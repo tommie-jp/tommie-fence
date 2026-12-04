@@ -3,6 +3,7 @@ import type { SceneRect } from 'fence-kit';
 import type { Layout } from '../model/layout.ts';
 import type { HoleAddress, PlacedPart, Point, Rect } from '../types.ts';
 import { CAPTION_CLASS, pinPoints } from './partCommon.ts';
+import { sipModuleRect } from './packages.ts';
 import { renderPart } from './parts.ts';
 import { bodyOf } from './scene.ts';
 import { BOARD_HALO_OPACITY, BOARD_INK_OPACITY, TEXT_HALO_WIDTH, num, svgText } from './svg.ts';
@@ -15,6 +16,7 @@ import { textScale } from './theme.ts';
  * (実機で「部品表の記号はボードに表示しているものと同じに。サイズも同じぐらいに」と頼まれた)。
  * 刷り込み (コンデンサの `104`) もトランジスタのピンの名前 (`E` `C` `B`) も基板と同じに出る。
  * 名札 (`R1 1k`) だけは表の ID と値の欄に並んでいるので外す。
+ * **例外は 4 穴より背の高い絵** (DIP 化キット・USB の受け口・トロイダル) — 縮めて行の送りを抑える (`shrunkToHeight`)。
  */
 export type PartsIcon = {
   /** 原点を絵の外形の左上に合わせた SVG。 */
@@ -168,12 +170,14 @@ const poleBox = (pole: Pole, size: number): Rect => {
 /** 絵の外形: 胴・ピン (余白つき)・ピンの名前・極性の字。 */
 function boxOf(part: PlacedPart, layout: Layout, theme: RenderTheme, poles: readonly Pole[]): Rect | null {
   const body = bodyRectOf(part, layout);
+  // キットの基板とジャックはヘッダの帯の外へ張り出す。入れないと行の送りが足りず、絵が下の行に重なる。
+  const module = part.kind === 'sip' ? sipModuleRect(part, layout) : null;
   const pins = (pinPoints(part, layout) ?? []).map((point) => ({
     x: point.x - PIN_MARGIN, y: point.y - PIN_MARGIN, width: PIN_MARGIN * 2, height: PIN_MARGIN * 2,
   }));
   const names = part.kind === 'three-lead' ? legNameBoxes(part, layout, theme, 0) : [];
   const size = theme.metrics.textSize * POLE_SIZE;
-  return union([...(body === null ? [] : [body]), ...pins, ...names, ...poles.map((pole) => poleBox(pole, size))]);
+  return union([...(body === null ? [] : [body]), ...(module === null ? [] : [module]), ...pins, ...names, ...poles.map((pole) => poleBox(pole, size))]);
 }
 
 /** 極性の字。トランジスタのピンの名前 (`threeLead.ts`) と同じ太字・縁取り・色で書く。 */
@@ -200,11 +204,25 @@ export function partsIcon(part: PlacedPart, layout: Layout, theme: RenderTheme, 
   if (box === null) return null;
   const drawn = renderPart(flat, layout, theme).replace(CAPTION_PATTERN, '');
   const marks = poles.map((pole) => poleText(pole, theme)).join('');
-  return {
-    svg: `<g transform="translate(${num(-box.x)} ${num(-box.y)})">${drawn}${marks}</g>`,
-    width: box.width,
-    height: box.height,
-  };
+  const placed = `<g transform="translate(${num(-box.x)} ${num(-box.y)})">${drawn}${marks}</g>`;
+  return shrunkToHeight({ svg: placed, width: box.width, height: box.height }, layout.pitch * MAX_ICON_PITCHES);
+}
+
+/**
+ * 絵の高さの上限 (穴の数)。**これより背の高い絵だけを縮める** — 基板と同じ大きさで描く決めの例外。
+ * DIP 化キットは基板とジャックが 6 穴ぶん以上あり、そのままだと行の送りが字の 5 倍ほどに開いて
+ * 表が読めない (実機で「記号が重なって見にくい。サイズを小さくして見やすく」と頼まれた)。
+ * トランジスタ (ピンの名前まで入れた絵、約 3.9 穴) はこの内に収まるので変わらない。
+ */
+const MAX_ICON_PITCHES = 4;
+
+/** 背の高い絵を縮める下限。キットの絵は外形が読めればよいので、ほかの絵 (`MIN_ICON_SCALE`) より小さくてよい。 */
+const MIN_TALL_SCALE = 0.35;
+
+function shrunkToHeight(icon: PartsIcon, maxHeight: number): PartsIcon {
+  if (icon.height <= maxHeight) return icon;
+  const scale = Math.max(MIN_TALL_SCALE, maxHeight / icon.height);
+  return { svg: `<g transform="scale(${num(scale)})">${icon.svg}</g>`, width: icon.width * scale, height: icon.height * scale };
 }
 
 /** これより短くするとリードが胴に隠れて、部品の姿が基板と違って見える。 */

@@ -113,6 +113,26 @@ describe('parts-list: symbols', () => {
     expect(second!.x).toBeGreaterThan(first!.x);
   });
 
+  test('DIP kits are shrunk to 4 holes tall so their drawings do not run into the next rows', () => {
+    const { svg, errors } = renderBreadboard(fence(
+      'board: full',
+      'parts:',
+      '  U1: sip4 @ j2 AE-DC-POWER-JACK-DIP',
+      '  U2: sip4 @ j18 AE-PHONE-JACK-DIP',
+      '  U3: sip8 @ j33 AE-RJ-45-LAN-DIP-A',
+    ));
+    expect(errors).toEqual([]);
+    const scales = [...listOf(svg).matchAll(/class="bf-parts-icon"[^>]*><g transform="scale\(([\d.]+)\)"/g)]
+      .map((m) => Number(m[1]));
+    expect(scales).toHaveLength(3);
+    for (const scale of scales) expect(scale).toBeLessThan(0.7);
+  });
+
+  test('a transistor (pin names included) stays within 4 holes and keeps the board size', () => {
+    const { svg } = renderBreadboard(fence('board: half', 'parts:', '  Q1: transistor f5 f6 f7 2SC1815'));
+    expect(listOf(svg)).not.toMatch(/class="bf-parts-icon"[^>]*><g transform="scale/);
+  });
+
   test('the drawing shows the printed code (22p is 220) as on the board', () => {
     const icon = /<g class="bf-parts-icon"[\s\S]*$/.exec(listOf(renderBreadboard(source('symbols')).svg))?.[0] ?? '';
     expect(icon).toContain('>220<');

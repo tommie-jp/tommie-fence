@@ -9,7 +9,7 @@ import { insertionDotRadius } from './wires.ts';
 import { isWideDip } from '../parts/wide.ts';
 import { element, num } from './svg.ts';
 import {
-  REAL_INK, dipChip, drawDipAdapter, drawModuleOutline, drawNamedChip, drawSipAdapter, lookupNamedChip, lookupPinout, plateLook, sipBox, sipLegendDepth, sipHeader,
+  REAL_INK, dipChip, drawDipAdapter, drawModuleOutline, drawNamedChip, drawSipAdapter, lookupNamedChip, lookupPinout, moduleBox, plateLook, sipBox, sipLegendDepth, sipHeader,
   transformerCore,
   transformerExtent,
 } from 'fence-kit';
@@ -115,6 +115,18 @@ const plateOption = (part: PlacedPart): { plate?: string } => {
 };
 
 const sipNameSide = (first: Point, layout: Layout): 1 | -1 => (first.y < layout.ravineNear(first.y) ? 1 : -1);
+
+/**
+ * キット (DIP 化したジャックなど) の基板とジャックの外形。`renderSip` が溝の側へ描くのと同じ箱。
+ * モジュールの外形を持たない型番は null。
+ */
+export function sipModuleRect(part: PlacedPart, layout: Layout): Rect | null {
+  const points = pinPoints(part, layout);
+  const first = points?.[0];
+  const outline = lookupPinout(part.value ?? part.label, part.pins.length)?.module;
+  if (!points || !first || outline === undefined) return null;
+  return moduleBox(points, layout.pitch, sipNameSide(first, layout), outline);
+}
 
 /**
  * ピンの名前が胴の縁から出る深さ。fence-kit の `sipLegends` と同じ寸法

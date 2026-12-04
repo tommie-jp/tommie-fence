@@ -1327,6 +1327,13 @@ describe('the library exit', () => {
     expect(renderBreadboard('parts:\n  R1: resistor a5 a9 1k').svg).toContain(`>${STAMP_TEXT}</text>`);
   });
 
+  test('the stamp is as large as a note of the default size', () => {
+    const { svg } = renderBreadboard(['parts:', '  R1: resistor a5 a9 1k', 'notes:', '  - text a20: memo'].join('\n'));
+    const sizeOf = (text: string) => new RegExp(`font-size="([\\d.]+)"[^>]*>${text}</text>`).exec(svg)?.[1];
+    expect(sizeOf('memo')).toBeDefined();
+    expect(sizeOf(STAMP_TEXT)).toBe(sizeOf('memo'));
+  });
+
   test('leaves the stamp out when told stamp: off', () => {
     expect(renderBreadboard(`${'parts:\n  R1: resistor a5 a9 1k'}\nstyle:\n  stamp: off`).svg).not.toContain(STAMP_TEXT);
   });

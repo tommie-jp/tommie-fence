@@ -132,7 +132,9 @@ export function renderDocument(input: DocumentInput): string {
   const figure = Math.max(layout.height, notesBottom(input.notes, theme, input.sourceLines) + OUTER_PAD);
   // 基板の外に置いた字は、画布を伸ばすのではなく自分の帯を持つ (部品リストと同じ)。
   const outside = outsideNotesHeight(input.notes, theme, input.sourceLines);
-  const height = head + figure + list + outside;
+  // 刻みは自分の 1 行を持つ。図の下の縁 (基板・部品表・注釈の帯) に重ねない。
+  const stampBand = style.stamp ? theme.metrics.textSize * STAMP_LINE : 0;
+  const height = head + figure + list + outside + stampBand;
 
   // 座標系 (viewBox) は動かさず、外側の大きさだけを指定の横幅に合わせる。
   // ピッチを変えるとレイアウトも配線の経路も総取り替えになるので、拡大縮小はここだけで済ませる。
@@ -283,10 +285,16 @@ function wireEndHits(points: readonly Point[], line: number, theme: RenderStyle[
     .join('');
 }
 
-/** 右下に小さく刻む版。字は書けない (処理系が埋めるものなので)。 */
+/** 刻みの行の高さ (字の大きさに対する比)。注釈の `loose` の行送りと同じ。 */
+const STAMP_LINE = 1.4;
+
+/**
+ * 右下に刻む版。字は書けない (処理系が埋めるものなので)。
+ * **字の大きさは注釈 (`notes:`) の既定 (`normal` = 図の字の大きさ) と同じ** — 9 つのフェンスでそろえる。
+ */
 function renderStamp(layout: Layout, height: number, theme: RenderStyle['theme']): string {
   return svgText(layout.board.x + layout.board.width, height - 4, STAMP_TEXT, {
-    'font-size': num(theme.metrics.textSize * 0.7),
+    'font-size': num(theme.metrics.textSize),
     fill: theme.palette.partText,
     'fill-opacity': 0.55,
     anchor: 'end',

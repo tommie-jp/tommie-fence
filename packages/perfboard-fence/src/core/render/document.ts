@@ -32,9 +32,16 @@ export type DocumentOptions = {
 /** 刻印を基板の縁からどれだけ内へ置くか。 */
 const STAMP_INSET = 4;
 
+/**
+ * 刻みの行の高さ (字の大きさに対する比)。刻みは図の下に**自分の 1 行**を持ち、図の縁に重ねない。
+ * 字の大きさは注釈の既定と同じ `textSize` — 9 つのフェンスでそろえる。
+ */
+const STAMP_LINE = 1.4;
+
 export function renderDocument(layout: Layout, body: string, options: DocumentOptions): string {
   const { theme, width = null, stamp = false, canvas: given = null, defs = '' } = options;
-  const size = given ?? { width: layout.width, height: layout.height };
+  const drawn = given ?? { width: layout.width, height: layout.height };
+  const size = { width: drawn.width, height: drawn.height + (stamp ? theme.metrics.textSize * STAMP_LINE : 0) };
 
   // **`width` は画布の大きさだけを変える。** viewBox はそのままなので、
   // 図の中身 (番地と実寸の対応) は動かない。
