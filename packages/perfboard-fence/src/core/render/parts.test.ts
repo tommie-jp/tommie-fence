@@ -35,6 +35,42 @@ describe('renderParts', () => {
     expect(svg).toContain(`y1="${from.y}"`);
   });
 
+  test('joins the far pins of a spread three-lead part to its body', () => {
+    // ピンの点だけでは、`b1 b5 b9` のように広げて挿すと外のピンが胴から離れて宙に浮いた。
+    const svg = draw(part({ id: 'Q1', type: 'transistor', holes: ['b1', 'b5', 'b9'] }));
+
+    for (const hole of ['b1', 'b9']) {
+      const pin = layout.point(parseAddress(hole, FENCE_SPELLING)!);
+      expect(svg).toContain(`x2="${pin.x}" y2="${pin.y}"`);
+    }
+  });
+
+  test('joins the far pins when the three-lead part stands vertically', () => {
+    const svg = draw(part({ id: 'Q1', type: 'transistor', holes: ['a5', 'c5', 'e5'] }));
+
+    for (const hole of ['a5', 'e5']) {
+      const pin = layout.point(parseAddress(hole, FENCE_SPELLING)!);
+      expect(svg).toContain(`x2="${pin.x}" y2="${pin.y}"`);
+    }
+  });
+
+  test('starts the leads of a spread TO-220 above the pin row, inside its body', () => {
+    // TO-220 の胴はピンの行より上にある。行に沿って引くと、線が胴に届かなかった。
+    const svg = draw(part({ id: 'U1', type: 'regulator', variant: 'to220', holes: ['d2', 'd5', 'd8'] }));
+    const pin = layout.point(parseAddress('d2', FENCE_SPELLING)!);
+    const start = new RegExp(`y1="([\\d.]+)" x2="${pin.x}" y2="${pin.y}"`).exec(svg);
+
+    expect(Number(start?.[1])).toBeLessThan(pin.y);
+  });
+
+  test('draws no lead for a three-lead part in neighbouring holes', () => {
+    // 隣の穴のピンは胴の下に隠れるので、今までどおり点だけ。
+    const svg = draw(part({ id: 'Q1', type: 'transistor', holes: ['b4', 'b5', 'b6'] }));
+    const pin = layout.point(parseAddress('b4', FENCE_SPELLING)!);
+
+    expect(svg).not.toContain(`x2="${pin.x}" y2="${pin.y}"`);
+  });
+
   test('turns the body to follow the leads', () => {
     // 斜めに置いた部品は、実物と同じく 2 穴を結ぶ線の上に寝る。
     expect(draw(part({ holes: ['b3', 'd5'] }))).toContain('rotate(45)');

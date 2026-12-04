@@ -28,7 +28,7 @@ export const OVERSIZED = {
   'packages/fence-kit/src/parts/chips.ts': 1110,
   'packages/fence-kit/src/parts/bodies.ts': 1060,
   'packages/fence-kit/src/editor/webview/mapState.ts': 1042,
-  'packages/perfboard-fence/src/core/render/parts.ts': 977,
+  'packages/perfboard-fence/src/core/render/parts.ts': 962,
   'packages/breadboard-fence/src/core/index.ts': 975,
   'packages/fence-kit/src/editor/panelHtml.ts': 974,
   'packages/breadboard-fence/src/core/router/route.ts': 911,

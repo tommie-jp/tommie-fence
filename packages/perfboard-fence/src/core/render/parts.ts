@@ -22,10 +22,10 @@ import { captionRoom, captionWidth } from './captions.ts';
 import type { CaptionRoom, Obstacle } from './captions.ts';
 import { jointMark } from './joints.ts';
 import { WHITE_OUTLINE } from './finish.ts';
+import { packageLeads, packagePinDots } from './packagePins.ts';
 import { OUTLINE_MARGIN, WIRE_WIDTH } from './wires.ts';
 import type { Theme } from './theme.ts';
 
-const LEAD_WIDTH = 2;
 /**
  * 胴の下端からキャプションの**頭**まで。**胴の大きさで変わる部品**があるので、
  * 下端から測る。字は基準線から上へ伸びるので、置くときは字の高さも足す
@@ -611,14 +611,7 @@ function renderPackage(part: PlacedPart, layout: Layout, theme: Theme, room?: Pa
     ? drawn
     : element('g', { transform: `rotate(${num(angle)} ${num(rect.cx)} ${num(rect.cy)})` }, drawn);
 
-  const leads = part.pins
-    .map((pin) => {
-      const point = layout.point(pin.address);
-      return element('circle', {
-        cx: num(point.x), cy: num(point.y), r: num(LEAD_WIDTH), fill: theme.palette.lead,
-      });
-    })
-    .join('');
+  const leads = packageLeads(part, asBody(part), { x: rect.cx, y: rect.cy }, angle, layout, theme);
 
   const label = partLabel(
     caption(part),
@@ -628,7 +621,7 @@ function renderPackage(part: PlacedPart, layout: Layout, theme: Theme, room?: Pa
     layout,
     room,
   );
-  return `${shell}${leads}${label}`;
+  return `${leads}${shell}${packagePinDots(part, layout, theme)}${label}`;
 }
 
 /**
@@ -788,15 +781,7 @@ function renderBox(part: PlacedPart, layout: Layout, theme: Theme, room?: PartRo
   const kind = footprintOf(part.type)?.kind;
   if (kind === 'dip' || kind === 'sip' || kind === 'board' || kind === 'named') return renderChip(part, kind, layout, theme, room);
 
-  const leads = part.pins
-    .map((pin) => {
-      const point = layout.point(pin.address);
-      return element('circle', {
-        cx: num(point.x), cy: num(point.y), r: num(LEAD_WIDTH),
-        fill: theme.palette.lead,
-      });
-    })
-    .join('');
+  const leads = packagePinDots(part, layout, theme);
 
   // **変圧器は箱の中身を fence-kit が描く** (実物の話で基板に依らない)。
   // 外の枠は要らないので、ここでは描かずに中身だけを置く。
