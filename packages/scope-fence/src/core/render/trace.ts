@@ -7,6 +7,8 @@ import type { Theme } from './theme.ts';
 
 /**
  * 波の折れ線。**8192 点を px の列ごとの min / max に間引く** (実機の描き方と同じ)。
+ * min と max は、その点の時刻の x に置く。列の真ん中に縦に並べると、1 列の中で上り続ける
+ * 急な坂 (方形波を RC に通した立ち上がりなど) が階段に見える。
  * 1 本の `polyline` は格子の幅 × 2 点まで (400 px なら 800 点)。読み値は間引く前の点で測る。
  * 理想は実測と重ねるときだけ破線 `5 3`、それ以外は実線。
  */
@@ -40,15 +42,20 @@ export function decimate(trace: Trace, grid: Rect, screen: Screen, scale: Scale)
     }
   }
   const yOf = (volts: number): number => grid.y + (1 - fractionY(volts, scale.perDiv, scale.position)) * grid.height;
+  const xOf = (index: number): number => {
+    const fraction = (trace.t0 + index * trace.dt - screen.left) / screen.span;
+    return grid.x + Math.min(1, Math.max(0, fraction)) * grid.width;
+  };
   const points: (readonly [number, number])[] = [];
   for (let column = 0; column < columns; column += 1) {
     if (firstAt[column] === -1) continue;
-    const x = grid.x + ((column + 0.5) / columns) * grid.width;
     const low = yOf(lows[column] ?? 0);
     const high = yOf(highs[column] ?? 0);
-    if (low === high) points.push([x, low]);
-    else if ((lowAt[column] ?? 0) <= (highAt[column] ?? 0)) points.push([x, low], [x, high]);
-    else points.push([x, high], [x, low]);
+    const lowIndex = lowAt[column] ?? 0;
+    const highIndex = highAt[column] ?? 0;
+    if (low === high) points.push([xOf(firstAt[column] ?? 0), low]);
+    else if (lowIndex <= highIndex) points.push([xOf(lowIndex), low], [xOf(highIndex), high]);
+    else points.push([xOf(highIndex), high], [xOf(lowIndex), low]);
   }
   return points;
 }
