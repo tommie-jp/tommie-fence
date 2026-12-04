@@ -17,22 +17,23 @@ parts:
   U1: dip4 1.75,2 3SK291
   U2: dip8 3.5,2 AE-SI5351A-B
   U3: dip8 5.5,2 ATtiny85
-  U4: dip8 7.25,2 LM358
-  U5: dip8 9.25,2 LM386
-  U6: dip8 11.25,2 LM393
-  U7: dip8 13.25,2 LM741
-  U8: dip8 15.25,2 LM75
-  U9: dip8 1.75,4 MCP6002
-  U10: dip8 3.75,4 MCP9808
-  U11: dip8 5.75,4 NE5532
-  U12: dip8 7.75,4 NE555
-  U13: dip8 9.75,4 NJM4556A
-  U14: dip8 11.5,4 PIC12F1822
-  U15: dip8 13.25,4 PIC12F683
-  U16: dip8 15.25,4 SA612
-  U17: dip8 1.75,6 TL071
-  U18: dip8 3.75,6 TL072
-  U19: dip8 5.5,6 TLC555
+  U4: dip8 7.25,2 ISO7721
+  U5: dip8 9.25,2 LM358
+  U6: dip8 11.25,2 LM386
+  U7: dip8 13.25,2 LM393
+  U8: dip8 15.25,2 LM741
+  U9: dip8 1.75,4 LM75
+  U10: dip8 3.75,4 MCP6002
+  U11: dip8 5.75,4 MCP9808
+  U12: dip8 7.5,4 NE5532
+  U13: dip8 9.5,4 NE555
+  U14: dip8 11.5,4 NJM4556A
+  U15: dip8 13.25,4 PIC12F1822
+  U16: dip8 15.25,4 PIC12F683
+  U17: dip8 1.75,6 SA612
+  U18: dip8 3.75,6 TL071
+  U19: dip8 5.75,6 TL072
+  U20: dip8 7.5,6 TLC555
 ```
 
 ![図01 ギャラリー DIP4・DIP8 の型番](out/21-gallery-chips-1.png)

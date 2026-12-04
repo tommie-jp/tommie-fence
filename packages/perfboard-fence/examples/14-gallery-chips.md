@@ -43,22 +43,23 @@ style:
 parts:
   U1: dip8 b2 AE-SI5351A-B
   U2: dip8 b8 ATtiny85
-  U3: dip8 b14 LM358
-  U4: dip8 b20 LM386
-  U5: dip8 b26 LM393
-  U6: dip8 b32 LM741
-  U7: dip8 b38 LM75
-  U8: dip8 g2 MCP6002
-  U9: dip8 g8 MCP9808
-  U10: dip8 g14 NE5532
-  U11: dip8 g20 NE555
-  U12: dip8 g26 NJM4556A
-  U13: dip8 g32 PIC12F1822
-  U14: dip8 g38 PIC12F683
-  U15: dip8 l2 SA612
-  U16: dip8 l8 TL071
-  U17: dip8 l14 TL072
-  U18: dip8 l20 TLC555
+  U3: dip8 b14 ISO7721
+  U4: dip8 b20 LM358
+  U5: dip8 b26 LM386
+  U6: dip8 b32 LM393
+  U7: dip8 b38 LM741
+  U8: dip8 g2 LM75
+  U9: dip8 g8 MCP6002
+  U10: dip8 g14 MCP9808
+  U11: dip8 g20 NE5532
+  U12: dip8 g26 NE555
+  U13: dip8 g32 NJM4556A
+  U14: dip8 g38 PIC12F1822
+  U15: dip8 l2 PIC12F683
+  U16: dip8 l8 SA612
+  U17: dip8 l14 TL071
+  U18: dip8 l20 TL072
+  U19: dip8 l26 TLC555
 ```
 
 ![図02 DIP8 の型番](out/14-gallery-chips-2.svg)

@@ -1,0 +1,8 @@
+# DW (16 ピン) は番号が違うので入れない。末尾 F (ISO7721F) は並びは同じだが、電源断のときの出力が L になる別の品なので入れない。
+models: [ISO7721, ISO7721D, ISO7721DR, ISO7721DWV, ISO7721DWVR]
+package: dip8
+role: デジタルアイソレータ (逆向き 2 チャネル)
+role-en: digital isolator (2 channels, opposite directions)
+pins: [VCC1, OUTA, INB, GND1, GND2, OUTB, INA, VCC2]
+note: デジタルアイソレータ。1〜4 番と 5〜8 番が絶縁された別の側で、`GND1` と `GND2` はつながない。`INA` → `OUTA`、`INB` → `OUTB`。面実装 (SOIC-8) なので DIP8 の変換基板に載せる。入力の側の電源が切れると出力は H (末尾 F の品は L)
+source: TI ISO7720・ISO7721 SLLSEP3G (2024-05)、Figure 5-4 と Table 5-1 (D・DWV の 8 ピン)。2026-12-04 に確かめた

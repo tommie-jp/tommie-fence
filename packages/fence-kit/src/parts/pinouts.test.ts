@@ -159,7 +159,7 @@ describe('ピンの名前の表', () => {
     const all = pinoutModels();
 
     // 並びは同梱の部品カードのファイルの名前の順 (52 の docs/160。ギャラリーの順にはこだわらない)。並びに依らず中身を見る。
-    expect(all.length).toBe(112);
+    expect(all.length).toBe(113);
     expect(all).toEqual(expect.arrayContaining(['NE555', 'TLC555', 'LM358', '62256', '6116', '74HC245', '3SK291', 'KY-040', '74LS00']));
     expect(new Set(all).size).toBe(all.length);
     expect([...pinoutModels(3)].sort()).toEqual(['A1324', 'A3144', 'CFULA455', 'HC-SR501', 'LM35', 'SFELF10M7', 'SFU455B', 'SG90', 'TA7642']);
@@ -482,10 +482,20 @@ describe('教科書で使う 3 本足の IC・センサ・フィルタと 8 ピ�
   test.each([
     ['LM75', ['SDA', 'SCL', 'OS', 'GND', 'A2', 'A1', 'A0', 'VS']],
     ['MCP9808', ['SDA', 'SCL', 'ALERT', 'GND', 'A2', 'A1', 'A0', 'VDD']],
+    ['ISO7721', ['VCC1', 'OUTA', 'INB', 'GND1', 'GND2', 'OUTB', 'INA', 'VCC2']],
   ] as const)('%s is an 8 pin chip without a look', (model, names) => {
     const found = lookupPinout(model, 8);
     expect(found?.names).toEqual(names);
     expect(found?.look).toBeUndefined();
+  });
+
+  test('reads the 8 pin packages of ISO7721 but not the default-low F version', () => {
+    expect(lookupPinout('ISO7721DR', 8)?.model).toBe('ISO7721');
+    expect(lookupPinout('ISO7721DWVR', 8)?.model).toBe('ISO7721');
+    // F は並びが同じでも、入力の側の電源が切れたときの出力が L。同じ部品として描かない。
+    expect(lookupPinout('ISO7721FDR', 8)).toBeNull();
+    // DW は 16 ピンで番号が違う。
+    expect(lookupPinout('ISO7721DWR', 8)).toBeNull();
   });
 
   test('accepts the suffixed spellings on the parts lists of the workbook', () => {

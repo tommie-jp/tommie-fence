@@ -31,14 +31,14 @@ board: full
 parts:
   U1: dip8 @ e2 AE-SI5351A-B
   U2: dip8 @ e8 ATtiny85
-  U3: dip8 @ e14 LM358
-  U4: dip8 @ e20 LM386
-  U5: dip8 @ e26 LM393
-  U6: dip8 @ e32 LM741
-  U7: dip8 @ e38 LM75
-  U8: dip8 @ e44 MCP6002
-  U9: dip8 @ e50 MCP9808
-  U10: dip8 @ e56 NE5532
+  U3: dip8 @ e14 ISO7721
+  U4: dip8 @ e20 LM358
+  U5: dip8 @ e26 LM386
+  U6: dip8 @ e32 LM393
+  U7: dip8 @ e38 LM741
+  U8: dip8 @ e44 LM75
+  U9: dip8 @ e50 MCP6002
+  U10: dip8 @ e56 MCP9808
 ```
 
 ![図02 DIP8 の型番 (1/2)](out/19-gallery-chips-2.svg)
@@ -48,14 +48,15 @@ parts:
 title: 図03 DIP8 の型番 (2/2)
 board: full
 parts:
-  U1: dip8 @ e2 NE555
-  U2: dip8 @ e8 NJM4556A
-  U3: dip8 @ e14 PIC12F1822
-  U4: dip8 @ e20 PIC12F683
-  U5: dip8 @ e26 SA612
-  U6: dip8 @ e32 TL071
-  U7: dip8 @ e38 TL072
-  U8: dip8 @ e44 TLC555
+  U1: dip8 @ e2 NE5532
+  U2: dip8 @ e8 NE555
+  U3: dip8 @ e14 NJM4556A
+  U4: dip8 @ e20 PIC12F1822
+  U5: dip8 @ e26 PIC12F683
+  U6: dip8 @ e32 SA612
+  U7: dip8 @ e38 TL071
+  U8: dip8 @ e44 TL072
+  U9: dip8 @ e50 TLC555
 ```
 
 ![図03 DIP8 の型番 (2/2)](out/19-gallery-chips-3.svg)

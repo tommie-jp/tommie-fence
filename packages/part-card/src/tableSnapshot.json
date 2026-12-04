@@ -3817,6 +3817,29 @@
   "role": "人感 (焦電) センサのモジュール",
   "roleEn": "PIR motion sensor module"
  },
+ "pin:ISO7721": {
+  "models": [
+   "ISO7721",
+   "ISO7721D",
+   "ISO7721DR",
+   "ISO7721DWV",
+   "ISO7721DWVR"
+  ],
+  "names": [
+   "VCC1",
+   "OUTA",
+   "INB",
+   "GND1",
+   "GND2",
+   "OUTB",
+   "INA",
+   "VCC2"
+  ],
+  "note": "デジタルアイソレータ。1〜4 番と 5〜8 番が絶縁された別の側で、`GND1` と `GND2` はつながない。`INA` → `OUTA`、`INB` → `OUTB`。面実装 (SOIC-8) なので DIP8 の変換基板に載せる。入力の側の電源が切れると出力は H (末尾 F の品は L)",
+  "package": "dip8",
+  "role": "デジタルアイソレータ (逆向き 2 チャネル)",
+  "roleEn": "digital isolator (2 channels, opposite directions)"
+ },
  "pin:KY-040": {
   "look": {
    "body": "#2f7d4f",
