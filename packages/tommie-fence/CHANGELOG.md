@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [0.109.0] - 2026-12-05
+
+### Changed
+
+- **束ねるフェンスを上げた** (breadboard-fence 0.79.0 / circuit-fence 0.55.1 / scope-fence 0.11.1 / vna-fence 0.13.0)。詳しくは各パッケージの CHANGELOG。
+
 ## [0.108.0] - 2026-12-05
 
 ### Changed
