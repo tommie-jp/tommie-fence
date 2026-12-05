@@ -49,4 +49,17 @@ describe('decimate', () => {
       expect(x).toBeLessThanOrEqual(column + 1);
     });
   });
+
+  // 辺の途中の点が列の終わりに来る形 (44) と、列の境目で跳ぶ形 (40・48) の両方。
+  test.each([40, 44, 47, 48])('draws a falling edge at sample %i within two sample intervals', (edge) => {
+    const square = Array.from({ length: 80 }, (_, index) => (index < edge ? 1 - (index % 3) * 1e-13 : index === edge ? 0.6 : 0));
+
+    const points = decimate(traceOf(square), GRID, SCREEN, SCALE);
+
+    const top = Math.min(...points.map(([, y]) => y));
+    const bottom = Math.max(...points.map(([, y]) => y));
+    const lastHigh = Math.max(...points.filter(([, y]) => y - top < 1e-6).map(([x]) => x));
+    const firstLow = Math.min(...points.filter(([, y]) => y === bottom).map(([x]) => x));
+    expect(firstLow - lastHigh).toBeLessThanOrEqual((2 * 10) / 80 + 1e-9);
+  });
 });

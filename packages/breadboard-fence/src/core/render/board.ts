@@ -1,6 +1,6 @@
 import type { Layout } from '../model/layout.ts';
 import { HOLE_ROWS } from '../types.ts';
-import type { Board, HoleRow, RailRow, Rect } from '../types.ts';
+import type { Board, HoleRow, Point, RailRow, Rect } from '../types.ts';
 import type { Palette, RenderTheme } from './theme.ts';
 import { BOARD_HALO_OPACITY, BOARD_INK_OPACITY, TEXT_HALO_WIDTH, element, num, svgText } from './svg.ts';
 
@@ -120,27 +120,71 @@ function renderTier(
     }
   }
 
+  parts.push(...columnNumbers(board, layout, theme, tier).filter(({ spot }) => !covered.some((band) => hides(band, spot))).map(({ svg }) => svg));
+
+  return parts.join('\n');
+}
+
+/** 列番号 1 つ。`spot` は字の占める所。 */
+type ColumnNumber = { readonly spot: Rect; readonly svg: string };
+
+/** 基板 1 枚の列番号 (a 行の上と j 行の下)。 */
+function columnNumbers(board: Board, layout: Layout, theme: RenderTheme, tier: number, veiled = false): ColumnNumber[] {
+  const { palette, metrics } = theme;
+  const numbers: ColumnNumber[] = [];
   for (let col = 1; col <= board.columns; col += 1) {
     if (board.numbers === 'every-5' && col !== 1 && col % 5 !== 0) continue;
     const options = {
-      'font-size': font(COLUMN_FONT),
+      'font-size': num(COLUMN_FONT * metrics.boardTextScale),
       'font-weight': LABEL_WEIGHT,
       fill: palette.label,
       // 配線がレーンを通るので、番号が読めるように地の色で縁取る。
       halo: palette.plate,
       haloWidth: TEXT_HALO_WIDTH * metrics.boardTextScale,
-      haloOpacity: BOARD_HALO_OPACITY, inkOpacity: BOARD_INK_OPACITY,
+      // 幕の上では縁取らない (縁取りが透けた線を消す)。字は濃く刷る。
+      haloOpacity: veiled ? 0 : BOARD_HALO_OPACITY, inkOpacity: veiled ? 1 : BOARD_INK_OPACITY,
     };
     const width = String(col).length * COLUMN_FONT * metrics.boardTextScale * 0.6;
-    for (const y of [rowY('a') - 12, rowY('j') + 17]) {
+    for (const y of [layout.rowY('a', tier) - 12, layout.rowY('j', tier) + 17]) {
       const spot = { x: layout.colX(col) - width / 2, y: y - COLUMN_FONT * metrics.boardTextScale, width, height: COLUMN_FONT * metrics.boardTextScale * 1.2 };
-      if (covered.some((band) => hides(band, spot))) continue;
-      parts.push(svgText(layout.colX(col), y, String(col), options));
+      numbers.push({ spot, svg: svgText(layout.colX(col), y, String(col), options) });
     }
   }
-
-  return parts.join('\n');
+  return numbers;
 }
+
+/**
+ * 線の下に隠れた列番号を、**線の上に刷り直す**。レールから a 行へ下ろす線は列番号の帯を
+ * 縦に横切るので、5 の倍数の列に挿すと番号が線の下に消えて、列を数えられなくなっていた。
+ * 基板の色の幕を敷いてから刷る。**幕は少し透かす** — 塗りつぶすと、線がそこで切れて見えて
+ * つながりを読み違える。透けた線が番号の後ろを通っているのが見えればよい。
+ * 線が番号の端に触れるだけなら触らない (読めるうえ、刷り直すと線のほうが欠ける)。
+ */
+export function renderHiddenColumnNumbers(
+  board: Board, layout: Layout, theme: RenderTheme, covered: readonly Rect[], wires: readonly (readonly Point[])[],
+): string {
+  const half = theme.metrics.wireWidth / 2;
+  const bands = wires.flatMap((points) => points.slice(1).flatMap((to, index) => {
+    const from = points[index];
+    return from === undefined ? [] : [{
+      x: Math.min(from.x, to.x) - half, y: Math.min(from.y, to.y) - half,
+      width: Math.abs(from.x - to.x) + 2 * half, height: Math.abs(from.y - to.y) + 2 * half,
+    }];
+  }));
+  return layout.tiers
+    .flatMap((_, index) => columnNumbers(board, layout, theme, index + 1, true))
+    .filter(({ spot }) => !covered.some((band) => hides(band, spot)) && bands.some((band) => hides(band, middleOf(spot))))
+    .map(({ spot, svg }) => element('rect', {
+      x: num(spot.x - 1), y: num(spot.y), width: num(spot.width + 2), height: num(spot.height), rx: 2, fill: theme.palette.plate, 'fill-opacity': VEIL_OPACITY,
+    }) + svg)
+    .join('\n');
+}
+
+/** 線の上に刷り直す番号の下に敷く幕の濃さ。 */
+const VEIL_OPACITY = 0.72;
+
+/** 番号の中ほど (左右の 3 割ずつを除いた所)。ここを線が通ると番号が読めない。 */
+const middleOf = (spot: Rect): Rect => ({ ...spot, x: spot.x + spot.width * 0.3, width: spot.width * 0.4 });
 
 /** 2 つの矩形が重なっているか (基板の印字を伏せるかどうかの判定)。 */
 const hides = (a: Rect, b: Rect): boolean =>

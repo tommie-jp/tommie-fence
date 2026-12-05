@@ -26,7 +26,15 @@ export type RelocateResult = {
    * 寄せは描き方としては正しく、直すかどうかは書き手が決める。
    */
   readonly moves: readonly FenceError[];
+  /** 書いた穴と違う穴に描いた部品。お知らせにはせず、CLI が結果に並べる。 */
+  readonly relocated: readonly Relocated[];
 };
+
+/** 寄せた部品 1 つ。`from` は書いた穴、`to` は描いた穴。 */
+export type Relocated = { readonly id: string; readonly from: readonly string[]; readonly to: readonly string[] };
+
+const holesOf = (part: PlacedPart): string[] =>
+  part.pins.flatMap((pin) => (pin.address ? [formatAddress(pin.address)] : []));
 
 /** 胴が基板から浮いていて、同じ列のまま行を変えても絵が成り立つ種類。 */
 const SLIDABLE_KINDS: ReadonlySet<string> = new Set(['two-lead', 'three-lead']);
@@ -85,7 +93,7 @@ export function relocateParts(
   // 続ける (図の見え方が変わってしまう) が、寄せきれなかったことは言わない。
   checking = true,
 ): RelocateResult {
-  if (ends.length === 0 && !hasOverlap(parts)) return { parts, errors: [], moves: [] };
+  if (ends.length === 0 && !hasOverlap(parts)) return { parts, errors: [], moves: [], relocated: [] };
 
   // 配線が塞ぐ穴 (端点そのもの) と、縦に走って通り過ぎる穴。
   const wireHoles = new Map<string, WireEnd[]>();
@@ -134,8 +142,11 @@ export function relocateParts(
     return current;
   });
 
-  const anyMoved = result.some((part, index) => part !== parts[index]);
-  return { parts: anyMoved ? result : parts, errors, moves };
+  const relocated = result.flatMap((part, index) => {
+    const written = parts[index];
+    return written === undefined || part === written ? [] : [{ id: part.id, from: holesOf(written), to: holesOf(part) }];
+  });
+  return { parts: relocated.length > 0 ? result : parts, errors, moves, relocated };
 }
 
 /** 胴が 1 行に寝る 2 ピンの、ピンとピンの間を含めた穴。重なりを見るのに使う。 */

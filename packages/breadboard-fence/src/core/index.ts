@@ -16,10 +16,11 @@ import type { NetMember } from './model/nets.ts';
 import { parseFence } from './parser/parseFence.ts';
 import { drawnOverHoles, placeParts } from './placement/place.ts';
 import { relocateParts } from './placement/relocate.ts';
-import type { WireEnd } from './placement/relocate.ts';
+import type { Relocated, WireEnd } from './placement/relocate.ts';
 import { routeWire, routeWires } from './router/route.ts';
 import { renderDocument } from './render/document.ts';
 import type { RenderedWire } from './render/document.ts';
+import { drawnPoints } from './render/wires.ts';
 import { deviceBandHeight, layoutDevices, sideBandWidth } from './render/devices.ts';
 import type { DevicePlacement } from './render/devices.ts';
 import type { NoteAnchor, ResolvedNote } from './render/notes.ts';
@@ -53,6 +54,8 @@ export type RenderResult = {
    * 画面に出す側で必ずエスケープすること (React のテキスト描画ならそのままでよい)。
    */
   readonly netlist: readonly Net[];
+  /** 書いた穴と違う穴に描いた部品 (線と同じ穴か、胴の重なり)。お知らせにはしない。 */
+  readonly relocated: readonly Relocated[];
   /** 読めなかったところ。行番号と、行の中身と、綴りを指す印を持つ。 */
   readonly errors: readonly FenceError[];
   /**
@@ -323,7 +326,7 @@ function renderOneSheet(input: string, options: OneSheetOptions): RenderResult &
     drawnOverHoles(part).map((address) => layout.point(address)));
   const rendered: RenderedWire[] = routeWires(drawable, layout, { obstacles, partHoles }).map((points, index) => ({
     // パッドへの線は入口まで引き回し、そこから横にパッドへ入る (`padEnds`)。
-    points: withPads(points, drawable[index]?.pads ?? [null, null]),
+    points: drawnPoints(points, drawable[index]?.pads ?? [null, null]),
     // パッドの線は板の上に載るので、部品より上に描く (下に描くと板に隠れる)。
     over: (drawable[index]?.pads ?? []).some((pad) => pad !== null),
     color: drawable[index]?.color ?? DEFAULT_WIRE_COLOR,
@@ -374,6 +377,7 @@ function renderOneSheet(input: string, options: OneSheetOptions): RenderResult &
   return {
     svg,
     netlist,
+    relocated: relocation.relocated,
     scene: breadboardScene({
       parts, devices: placements, wires: rendered, wireEnds: drawable.map((wire) => wire.ends), layout, theme: style.theme, drops,
       // 線のネット。同じネットの線どうしの重なりは数えない (fence-check の wire-overlap)。
@@ -918,10 +922,6 @@ function padEnds(
   const to = end(wire.to, toPoint, fromPoint);
   return from && to ? { from, to } : null;
 }
-
-/** 引き回した折れ線の端に、パッドへ横に入る区間を足す。 */
-const withPads = (points: readonly Point[], [from, to]: readonly [Point | null, Point | null]): readonly Point[] =>
-  [...(from === null ? [] : [from]), ...points, ...(to === null ? [] : [to])];
 
 /**
  * ボード外の機器は、つながる穴の平均 x に置くと配線が短くなる。

@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { errorText, extractBreadboardFences, renderBreadboard } from '../core/index.ts';
 import type { FenceError } from '../core/index.ts';
+import type { Relocated } from '../core/placement/relocate.ts';
 import { collectFiles, readInput, reportNetlist } from 'fence-kit/cli';
 import { outputStem, withCardsUsed } from 'fence-kit';
 import { cliCards, strictCardsMessage } from 'part-card/cli';
@@ -43,6 +44,16 @@ const reportErrors = (errors: readonly FenceError[], notices: readonly FenceErro
   for (const error of [...errors, ...notices]) console.error(errorText(error));
 };
 
+/**
+ * 書いた穴と違う穴に描いた部品を標準出力へ。寄せは認めた描き方なのでお知らせにはしないが、
+ * **本文に穴の番地を書く人**は、図が書いたとおりの穴でないことを知る必要がある。
+ */
+const reportRelocated = (relocated: readonly Relocated[]): void => {
+  if (relocated.length === 0) return;
+  console.log('  寄せて描いた部品 (線と同じ穴か、胴の重なり):');
+  for (const { id, from, to } of relocated) console.log(`    ${id} : ${from.join(' ')} → ${to.join(' ')}`);
+};
+
 function main(argv: readonly string[]): number {
   const parsed = parseArgs(argv);
   if (!parsed.ok) {
@@ -73,7 +84,7 @@ function main(argv: readonly string[]): number {
       const table = cards.tableFor(target);
       for (const job of jobsFor(target, outDir)) {
         const { value, used } = withCardsUsed(table, () => renderBreadboard(job.source, { offset: job.offset, ...langOption }));
-        const { svg, netlist, errors, notices } = value;
+        const { svg, netlist, relocated, errors, notices } = value;
         if (cards.strict && used.length > 0) {
           console.error(strictCardsMessage(job.label, used));
           failed += 1;
@@ -88,6 +99,7 @@ function main(argv: readonly string[]): number {
           console.log(`${job.label} → 図を組めませんでした`);
         }
         reportNetlist(netlist);
+        reportRelocated(relocated);
         reportErrors(errors, notices);
         failed += errors.length;
       }

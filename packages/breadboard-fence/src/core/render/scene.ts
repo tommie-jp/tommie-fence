@@ -9,7 +9,7 @@ import type { DevicePlacement } from './devices.ts';
 import { fourLeadBodyRect, sipBarRect, switchBodyRect } from './packages.ts';
 import { pinPoints, shiftOffsetOf } from './partCommon.ts';
 import type { RenderedWire } from './document.ts';
-import { bodyDown, bodyHalfWidth, bodyUp } from './threeLead.ts';
+import { threeLeadBodyRect } from './threeLead.ts';
 import type { RenderTheme } from './theme.ts';
 
 /**
@@ -87,7 +87,10 @@ export function bodyOf(part: PlacedPart, layout: Layout): SceneRect | null {
     case 'wound': return sceneRectOf(fourLeadBodyRect(part, layout));
     case 'connector': return nonEmpty(sceneRectOf(connectorBodyRect(part, layout)));
     case 'dip': return dipBody(part, layout);
-    case 'three-lead': return threeLeadBody(part, layout);
+    case 'three-lead': {
+      const rect = threeLeadBodyRect(part, layout);
+      return rect === null ? null : sceneRectOf(rect);
+    }
     case 'two-lead': return twoLeadBody(part, layout);
     default: return null;
   }
@@ -110,17 +113,6 @@ function dipBody(part: PlacedPart, layout: Layout): SceneRect | null {
   return sceneRectOf({
     x: left - 9, y: top - 5, width: Math.max(...xs) - left + 18, height: Math.max(...ys) - top + 10,
   });
-}
-
-/** 3 ピンの胴 (名札とピンの名前の帯は含めない)。 */
-function threeLeadBody(part: PlacedPart, layout: Layout): SceneRect | null {
-  const points = pointsOf(part, layout);
-  const center = points[1] ?? points[0];
-  if (center === undefined) return null;
-  const halfWidth = bodyHalfWidth(part, layout);
-  const up = bodyUp(part, layout);
-  const down = bodyDown(part, layout);
-  return sceneRectOf({ x: center.x - halfWidth, y: center.y - up, width: halfWidth * 2, height: up + down });
 }
 
 /** 2 ピンの胴。**傾けたまま**返す (斜めに挿した部品を軸に沿った箱で包むと広すぎる)。 */

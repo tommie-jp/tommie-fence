@@ -2,7 +2,7 @@ import type { Lang } from 'fence-kit';
 import type { Layout } from '../model/layout.ts';
 import type { Board, PartsListMode, PlacedPart, Point, Rect } from '../types.ts';
 import { captionBandOf, captionDrops, captionTextBandOf } from './captions.ts';
-import { renderBoard } from './board.ts';
+import { renderBoard, renderHiddenColumnNumbers } from './board.ts';
 import type { DevicePlacement } from './devices.ts';
 import { renderDevice } from './devices.ts';
 import { noteBands, notesBottom, outsideNotesHeight, renderNotes, renderOutsideNotes } from './notes.ts';
@@ -18,6 +18,7 @@ import { element, num, roundedPath, svgText } from './svg.ts';
 import type { RenderStyle } from './theme.ts';
 import { renderTitle, titleHeight } from './title.ts';
 import { STAMP_TEXT, VERSION } from '../version.ts';
+import { threeLeadBodyRect } from './threeLead.ts';
 import { renderWire } from './wires.ts';
 import { renderBoardPadNames } from './boardPart.ts';
 import { crossingPoints } from './crossings.ts';
@@ -164,11 +165,13 @@ export function renderDocument(input: DocumentInput): string {
     noteBands(input.notes, theme, input.sourceLines ?? []),
   );
   // 基板の印字 (列番号) を伏せる帯。名札と、縦に立てた 2 ピンの胴が乗る所
-  // (縦に立てた胴は番号の行を横切り、胴の下から番号の欠片が覗く)。
+  // (縦に立てた胴は番号の行を横切り、胴の下から番号の欠片が覗く)。3 ピンの胴も、
+  // 端の行 (a・j) に挿すと番号の上半分を隠す。
   const covered = input.parts
     .flatMap((part) => [
       captionBandOf(part, layout, theme, drops.get(part.id) ?? 0),
       uprightBodyRectOf(part, layout),
+      threeLeadCoverOf(part, layout),
     ])
     .filter((band): band is Rect => band !== null);
   // 穴を伏せる帯。名札の字の下だけ (`captionTextBandOf`)。
@@ -194,6 +197,7 @@ export function renderDocument(input: DocumentInput): string {
   const body = [
     renderBoard(input.board, layout, theme, covered, lettered),
     ...wireLayer(false),
+    renderHiddenColumnNumbers(input.board, layout, theme, covered, input.wires.map((wire) => wire.points)),
     ...lifted.bodies,
     input.cables ?? '',
     // パッド (Pico の SWD) へ入る線は板の上に載るので、部品の上・名札の下に描く。
@@ -237,6 +241,13 @@ export function renderDocument(input: DocumentInput): string {
     style.stamp ? renderStamp(layout, height, theme) : '',
     '</svg>',
   ].filter(Boolean).join('\n');
+}
+
+/** 3 ピンの胴が番号を伏せる範囲。**縁が触れるだけの番号は伏せない** (上下を少し狭める)。 */
+const TOUCH = 3;
+function threeLeadCoverOf(part: PlacedPart, layout: Layout): Rect | null {
+  const rect = part.kind === 'three-lead' ? threeLeadBodyRect(part, layout) : null;
+  return rect === null ? null : { ...rect, y: rect.y + TOUCH, height: Math.max(0, rect.height - 2 * TOUCH) };
 }
 
 /**

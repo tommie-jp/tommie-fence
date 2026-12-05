@@ -20,7 +20,7 @@ describe('renderVna', () => {
     expect(result.svg).not.toContain('stroke-dasharray="5 3"');
     expect(result.readings.basis).toBe('model');
     expect(result.readings.rows[0]).toEqual(['1', '10.000 MHz', '−6.02 dB', '−6.02 dB', '150.0 Ω + j0.0 Ω']);
-    expect(result.readingLines[0]).toBe('読み値 — 理想 (dut: の模型)');
+    expect(result.readingLines[0]).toBe('読み値 — 理想 (dut: のモデル)');
     expect(result.svg).not.toMatch(/NaN|Infinity/);
   });
 

@@ -18,6 +18,38 @@ const BARE_TIP = 9;
 /** 剥いた先の金属の太さ (被覆に対する比)。 */
 const BARE_WIDTH_RATIO = 0.6;
 
+/** これより小さい食い違いは、折れ線で吸収しない (px)。目では見えず、線の太さより小さい折れは欠けに見える。 */
+const JOG_MIN = 1;
+
+/**
+ * 端の区間のごく小さい食い違いをならした点の並び (元の並びは変えない)。
+ *
+ * 機器のピンは穴の真上に来るとは限らず、0.1 px ずれただけで途中に 2 つの角ができる。
+ * 太い線で描くと、その折れ目が白い欠けに見えた (機器の `V+` から `+t1` への線)。
+ * 端の点を隣の筋へ寄せれば 1 本の直線になる。
+ */
+export function straightenEnds(points: readonly Point[]): readonly Point[] {
+  const head = straightenHead(points);
+  return [...straightenHead([...head].reverse())].reverse();
+}
+
+/** 引き回した折れ線の端に、パッドへ横に入る区間を足し、端の小さい折れをならす。 */
+export const drawnPoints = (
+  points: readonly Point[], [from, to]: readonly [Point | null, Point | null],
+): readonly Point[] => straightenEnds([...(from === null ? [] : [from]), ...points, ...(to === null ? [] : [to])]);
+
+function straightenHead(points: readonly Point[]): readonly Point[] {
+  const [end, corner, next, after] = points;
+  if (!end || !corner || !next || !after) return points;
+  const dx = next.x - corner.x;
+  const dy = next.y - corner.y;
+  if (Math.abs(dx) + Math.abs(dy) >= JOG_MIN) return points;
+  // 食い違いの前後が同じ向きの筋のときだけ (縦なら x、横なら y を寄せる)。
+  if (end.x === corner.x && next.x === after.x && dy === 0) return [{ x: next.x, y: end.y }, ...points.slice(3)];
+  if (end.y === corner.y && next.y === after.y && dx === 0) return [{ x: end.x, y: next.y }, ...points.slice(3)];
+  return points;
+}
+
 /**
  * 1 本の配線を、下に敷く縁取りと線本体に分けて返す。
  * **分けるのは、縁取りが交差した相手の線を塗り潰さないようにするため。**

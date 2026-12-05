@@ -74,7 +74,7 @@ describe('render', () => {
 
     expect(output.svg).toMatch(/^<svg /);
     expect(output.netlist).toEqual([]);
-    expect(output.readings[0]).toBe('読み値 — 理想 (dut: の模型)');
+    expect(output.readings[0]).toBe('読み値 — 理想 (dut: のモデル)');
     expect(output.messages.join('\n')).toContain('この宿主では a.s2p を読めません');
     expect(output.broken).toBe(false);
   });

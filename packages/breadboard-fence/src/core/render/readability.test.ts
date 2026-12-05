@@ -4,7 +4,7 @@ import { createBoard } from '../model/board.ts';
 import { createLayout } from '../model/layout.ts';
 import { DEFAULT_THEME } from './theme.ts';
 import { DEFAULT_WIRE_COLOR, WIRE_COLORS } from './palette.ts';
-import { WIRE_OUTLINE, renderWire } from './wires.ts';
+import { WIRE_OUTLINE, renderWire, straightenEnds } from './wires.ts';
 
 /**
  * 実体配線図の読みやすさ。教科書の図を 1 枚ずつ見て分けた症状を、
@@ -100,10 +100,62 @@ describe('the board printing stays out from under an upright part', () => {
   });
 });
 
+describe('a column number survives the wire that crosses it', () => {
+  /** 番号 `15` を刷った所の、SVG の中の位置。 */
+  const printedAt = (svg: string): number[] =>
+    [...svg.matchAll(/<text(?![^>]*aria-hidden)[^>]*>15<\/text>/g)].map((match) => match.index);
+
+  test('reprints the number over a wire that runs through the middle of it', () => {
+    const { svg } = fence('wires:', '  - +t15 -- a15 red');
+    // 上の番号だけ、線より後ろにもう 1 度刷る (下の番号には線が無い)。
+    expect(printedAt(svg)).toHaveLength(3);
+    expect(printedAt(svg)[2]).toBeGreaterThan(svg.lastIndexOf('<path'));
+  });
+
+  test('leaves the number alone when the wire is in another column', () => {
+    const { svg } = fence('wires:', '  - +t16 -- a16 red');
+    expect(printedAt(svg)).toHaveLength(2);
+  });
+
+  test('hides the number that a three-lead body would cut in half', () => {
+    const { svg } = fence('parts:', '  Q1: transistor j14(B) j15(C) j16(E) 2SC1815');
+    expect(printedAt(svg)).toHaveLength(1);
+  });
+});
+
+describe('a device name fits in its box', () => {
+  /** 箱の幅と、名前の字の大きさ。 */
+  const boxOf = (svg: string, label: string): { width: number; font: number } => {
+    const at = svg.indexOf(`>${label}</text>`);
+    const width = [...svg.slice(0, at).matchAll(/<rect[^>]* width="([\d.]+)"[^>]*rx="6"/g)].at(-1)?.[1];
+    const font = [...svg.slice(0, at).matchAll(/font-size="([\d.]+)"/g)].at(-1)?.[1];
+    return { width: Number(width), font: Number(font) };
+  };
+
+  test('widens the box for a full-width name', () => {
+    const { svg } = fence('parts:', '  EAR:', '    type: device', '    at: bottom', '    label: クリスタルイヤホン', '    pins: [A, B]');
+    const { width, font } = boxOf(svg, 'クリスタルイヤホン');
+    expect(9 * font).toBeLessThan(width);
+  });
+
+  test('shrinks the name when the boxes are squeezed into the band', () => {
+    const name = '長い名前の計器を何台も並べたときの箱';
+    const { svg } = fence('parts:', ...[1, 2, 3, 4].flatMap((n) => [`  D${n}:`, '    type: device', '    at: top', `    label: ${name}${n}`, '    pins: [A]']));
+    const { width, font } = boxOf(svg, `${name}1`);
+    expect([...name].length * font).toBeLessThan(width);
+  });
+});
+
 describe('parts are drawn where they were written unless they cannot be', () => {
   test('a part slid off a wire end stays silent (the documented way of writing)', () => {
     const { notices } = fence('parts:', '  R1: resistor c3 c8 470', 'wires:', '  - c8 -- c12 orange');
     expect(notices).toEqual([]);
+  });
+
+  test('reports where a slid part was written and where it is drawn', () => {
+    const { relocated } = fence('parts:', '  R1: resistor c3 c8 470', '  R2: resistor c12 c16 470', 'wires:', '  - c8 -- d20 orange');
+    expect(relocated.map(({ id, from }) => ({ id, from }))).toEqual([{ id: 'R1', from: ['c3', 'c8'] }]);
+    expect(relocated[0]?.to).not.toEqual(['c3', 'c8']);
   });
 
   test('a long wire to a rail no longer pushes parts out of the rows it used to cover', () => {
@@ -157,5 +209,19 @@ describe('the legs of a three-lead part end in the same metal dot', () => {
 
     expect(dots).toHaveLength(3);
     expect(svg).not.toContain(`width="6" height="6" fill="${lead}"`);
+  });
+});
+
+describe('機器のピンと穴のごく小さい食い違い', () => {
+  const jog = [{ x: 42.11, y: 84 }, { x: 42.11, y: 103 }, { x: 42, y: 103 }, { x: 42, y: 146 }];
+
+  test('1 px に満たない折れは 1 本の直線にする (折れ目が白い欠けに見えた)', () => {
+    expect(straightenEnds(jog)).toEqual([{ x: 42, y: 84 }, { x: 42, y: 146 }]);
+    expect(straightenEnds([...jog].reverse())).toEqual([{ x: 42.11, y: 146 }, { x: 42.11, y: 84 }]);
+  });
+
+  test('見て分かる折れは変えない', () => {
+    const bend = [{ x: 98, y: 84 }, { x: 98, y: 95 }, { x: 72, y: 95 }, { x: 72, y: 146 }];
+    expect(straightenEnds(bend)).toEqual(bend);
   });
 });

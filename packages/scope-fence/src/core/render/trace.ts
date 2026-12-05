@@ -16,12 +16,26 @@ export type Scale = { readonly perDiv: number; readonly position: number };
 
 const DASH = '5 3';
 
+/** 同じ高さとみなす差 (1 目盛に対する比)。波の平均の丸め誤差で、平らな所が途切れないように。 */
+const FLAT_TOLERANCE = 1e-6;
+
+/**
+ * `from` から同じ値が続く最後の点 (`before` の手前まで)。**辺は平らな所の終わりから引く** —
+ * 始まりから引くと、方形波の縦の辺が 1 列ぶん斜めに見える。
+ */
+function endOfFlat(samples: ArrayLike<number>, from: number, before: number, tolerance: number): number {
+  let index = from;
+  while (index + 1 < before && Math.abs((samples[index + 1] ?? 0) - (samples[from] ?? 0)) <= tolerance) index += 1;
+  return index;
+}
+
 /** 画面の中の点を px の列に畳む。列の中で先に来たほうを先に置く (線が行き来しない)。 */
 export function decimate(trace: Trace, grid: Rect, screen: Screen, scale: Scale): readonly (readonly [number, number])[] {
   const columns = Math.max(1, Math.round(grid.width));
   const lows = new Float64Array(columns).fill(Infinity);
   const highs = new Float64Array(columns).fill(-Infinity);
   const firstAt = new Int32Array(columns).fill(-1);
+  const lastAt = new Int32Array(columns);
   const lowAt = new Int32Array(columns);
   const highAt = new Int32Array(columns);
   const { samples } = trace;
@@ -32,6 +46,7 @@ export function decimate(trace: Trace, grid: Rect, screen: Screen, scale: Scale)
     const column = Math.min(columns - 1, Math.max(0, Math.floor(x * columns)));
     const value = samples[index] ?? 0;
     if (firstAt[column] === -1) firstAt[column] = index;
+    lastAt[column] = index;
     if (value < (lows[column] ?? Infinity)) {
       lows[column] = value;
       lowAt[column] = index;
@@ -46,6 +61,7 @@ export function decimate(trace: Trace, grid: Rect, screen: Screen, scale: Scale)
     const fraction = (trace.t0 + index * trace.dt - screen.left) / screen.span;
     return grid.x + Math.min(1, Math.max(0, fraction)) * grid.width;
   };
+  const tolerance = scale.perDiv * FLAT_TOLERANCE;
   const points: (readonly [number, number])[] = [];
   for (let column = 0; column < columns; column += 1) {
     if (firstAt[column] === -1) continue;
@@ -53,9 +69,15 @@ export function decimate(trace: Trace, grid: Rect, screen: Screen, scale: Scale)
     const high = yOf(highs[column] ?? 0);
     const lowIndex = lowAt[column] ?? 0;
     const highIndex = highAt[column] ?? 0;
-    if (low === high) points.push([xOf(firstAt[column] ?? 0), low]);
-    else if (lowIndex <= highIndex) points.push([xOf(lowIndex), low], [xOf(highIndex), high]);
-    else points.push([xOf(highIndex), high], [xOf(lowIndex), low]);
+    if ((highs[column] ?? 0) - (lows[column] ?? 0) <= tolerance) {
+      const first = firstAt[column] ?? 0;
+      const last = lastAt[column] ?? first;
+      points.push([xOf(first), low]);
+      // 列の境目で跳ぶときは、平らな所の終わりも置く (次の列への線が斜めにならない)。
+      if (last > first && last + 1 < samples.length && Math.abs((samples[last + 1] ?? 0) - (samples[last] ?? 0)) > tolerance) points.push([xOf(last), low]);
+    }
+    else if (lowIndex <= highIndex) points.push([xOf(endOfFlat(samples, lowIndex, highIndex, tolerance)), low], [xOf(highIndex), high]);
+    else points.push([xOf(endOfFlat(samples, highIndex, lowIndex, tolerance)), high], [xOf(lowIndex), low]);
   }
   return points;
 }

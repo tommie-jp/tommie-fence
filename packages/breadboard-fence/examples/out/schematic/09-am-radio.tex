@@ -46,7 +46,7 @@
 \draw (x14y3) to[R, l_=$R_{c}$, a^=$1\mbox{.}5\,\mathrm{k}\Omega$] (x14y1); % line 13
 \draw (x12y5) to[R, l_=$R_{b}$, a^=$180\,\mathrm{k}\Omega$] (x12y3); % line 14
 \node[npn] (part-Q1) at (x14y5) {}; % line 15
-\node[font=\scriptsize, anchor=north] at (part-Q1.south) {$\mathrm{2SC1815}$}; % line 15
+\node[font=\scriptsize, anchor=north east] at (part-Q1.south -| part-Q1.emitter) {$\mathrm{2SC1815}$}; % line 15
 \node[anchor=west] at (part-Q1.east) {$Q_{1}$}; % line 15
 \node[ground] at (x14y7) {}; % line 16
 \node[vcc] at (x16y1) {+3V}; % line 17

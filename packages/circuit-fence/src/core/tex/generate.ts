@@ -23,6 +23,7 @@ import { NOTE_MARK_TEXT, noteFontTex, texColorOf } from '../notes.ts';
 import { escapeTex, hasUnicode } from './escape.ts';
 import { isMathLabel, mathInnerOf, mathLabelTex } from './mathLabel.ts';
 import { num } from './num.ts';
+import { besideStem, underAnchor } from './valueAnchor.ts';
 import { evenShiftOf, headerStepOf } from '../pinGrid.ts';
 import { readScaled } from '../values.ts';
 import type { ScaledValue } from '../values.ts';
@@ -657,24 +658,6 @@ function turnOptions(turn: Turn): string[] {
 }
 
 /**
- * 回った先で**下に来るアンカー**。型番はここに `anchor=north` で掛ける。
- *
- * 字そのものは別ノードなので立ったままだが、掛け先のアンカーは記号と一緒に
- * 回る (実機で確認。`.south` のままだと `r90` で型番が左へ回った)。
- */
-const UNDER: Readonly<Record<number, string>> = {
-  0: 'south', 90: 'east', 180: 'north', 270: 'west',
-};
-
-/** 左右反転は東と西を入れ替える (南北はそのまま)。 */
-const FLIPPED: Readonly<Record<string, string>> = { east: 'west', west: 'east' };
-
-function underAnchor(turn: Turn): string {
-  const anchor = UNDER[turn.rotate] ?? 'south';
-  return turn.mirror ? (FLIPPED[anchor] ?? anchor) : anchor;
-}
-
-/**
  * 反対の辺。2 つに使う:
  *
  * - **値を記号の上に出す**とき、下にピンがある部品 (レギュレータの GND) の
@@ -1015,6 +998,8 @@ function drawMultiTerminal(part: MultiTerminalPart, target: TexTarget, pitch: nu
   // **寄せを変えるのは、逃がし先を持つ部品だけ。** ほかは今までどおり
   // `north` に寄せる (回した先で下に来るアンカーを選ぶ形で実機で確かめてある)。
   const outward = free?.outward ?? 'north';
+  // トランジスタ・FET の型番は、下へ出る線 (エミッタ・ソース) に触れない側へ寄せる。
+  const aside = free === null ? besideStem(part, type, name) : null;
   // 回した箱の中の字は一緒に回る (`r180` で逆さま) ので、向きが付いたら
   // 別ノードへ移す (掛け先は `inner`)。
   const turnedInside = boxTurned && (kind ?? (valueInside ? annotation : null));
@@ -1036,7 +1021,7 @@ function drawMultiTerminal(part: MultiTerminalPart, target: TexTarget, pitch: nu
           ? [`\\node[font=\\scriptsize${besideAnchor === null ? '' : `, anchor=${besideAnchor}`}] at (${inner}) {${annotation}};`]
           : [])
         : (annotation === null
-          ? [] : [`\\node[font=\\scriptsize, anchor=${outward}] at (${name}.${place}) {${annotation}};`]);
+          ? [] : [`\\node[font=\\scriptsize, anchor=${aside?.anchor ?? outward}] at (${aside?.at ?? `${name}.${place}`}) {${annotation}};`]);
   // 値がどちらの側に出ているか (名札はそこを避ける)。**箱の中の値は外を塞がない。**
   // **寄せの反対が字の出る側** — `anchor=south` なら点の上に出る。
   const outside = annotation === null || (boxed && kind === null)

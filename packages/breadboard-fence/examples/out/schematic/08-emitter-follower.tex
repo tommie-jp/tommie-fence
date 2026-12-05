@@ -35,7 +35,7 @@
 \node[ground] at (x10y8) {}; % line 12
 \draw (x8y5) to[cC, l_=$C_{1}$, a^=$10\,\mu\mathrm{F}$] (x5y5); % line 13
 \node[npn] (part-Q1) at (x12y5) {}; % line 14
-\node[font=\scriptsize, anchor=north] at (part-Q1.south) {$\mathrm{2SC1815}$}; % line 14
+\node[font=\scriptsize, anchor=north east] at (part-Q1.south -| part-Q1.emitter) {$\mathrm{2SC1815}$}; % line 14
 \node[anchor=west] at (part-Q1.east) {$Q_{1}$}; % line 14
 \draw (x12y8) to[R, l_=$R_{e}$, a^=$47\,\Omega$] (x12y11); % line 15
 \node[ground] at (x12y11) {}; % line 16

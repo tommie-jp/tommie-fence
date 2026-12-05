@@ -231,3 +231,21 @@ describe('機器の名前は反転してもピンの名前に重ならない', (
     expect(tex).toContain('at (part-J1.value) {$\\mathrm{UART}$};');
   });
 });
+
+describe('トランジスタの型番は、下へ出る線に掛からない', () => {
+  test.each([
+    ['npn 2,2 2SC1815', 'north east', 'part-Q1.south -| part-Q1.emitter'],
+    ['npn 2,2 mirror 2SC1815', 'north west', 'part-Q1.south -| part-Q1.emitter'],
+    ['pnp 2,2 2SA1015', 'north east', 'part-Q1.south -| part-Q1.collector'],
+    ['npn 2,2 r180 2SC1815', 'north west', 'part-Q1.north -| part-Q1.collector'],
+    ['npn 2,2 r180 mirror 2SC1815', 'north east', 'part-Q1.north -| part-Q1.collector'],
+    ['nmos 2,2 2N7000', 'north east', 'part-Q1.south -| part-Q1.source'],
+  ])('%s', (part, anchor, at) => {
+    expect(generate('parts:', `  Q1: ${part}`)).toContain(`anchor=${anchor}] at (${at})`);
+  });
+
+  test('short values and parts lying on their side stay centred under the symbol', () => {
+    expect(generate('parts:', '  Q1: npn 2,2 NPN')).toContain('anchor=north] at (part-Q1.south)');
+    expect(generate('parts:', '  Q1: npn 2,2 r90 2SC1815')).toContain('anchor=north] at (part-Q1.east)');
+  });
+});

@@ -661,7 +661,7 @@ describe('多端子部品', () => {
 
     // label=below: は記号ではなくノードの (空の) 文字を基準にするので、
     // 記号の体の上に型番が乗る。南のアンカーに掛ければどの記号でも下に出る。
-    expect(tex).toContain('\\node[font=\\scriptsize, anchor=north] at (part-Q1.south) {$\\mathrm{2SC1815}$};');
+    expect(tex).toContain('\\node[font=\\scriptsize, anchor=north east] at (part-Q1.south -| part-Q1.emitter) {$\\mathrm{2SC1815}$};');
     expect(tex).not.toContain('label={');
   });
 
@@ -1259,7 +1259,7 @@ describe('向き', () => {
   describe('型番の掛け先', () => {
     const anchorOf = (turn: string) => {
       const { tex } = generate('parts:', `  Q1: npn 3,3 ${turn} 2SC1815`.trimEnd());
-      return /anchor=north\] at \(part-Q1\.(\w+)\)/.exec(tex)?.[1] ?? null;
+      return /anchor=north(?: east| west)?\] at \(part-Q1\.(\w+)/.exec(tex)?.[1] ?? null;
     };
 
     test('hangs under the symbol however it is turned', () => {

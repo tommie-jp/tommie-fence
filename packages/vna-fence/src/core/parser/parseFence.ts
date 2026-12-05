@@ -136,7 +136,7 @@ function readFence(source: string): ParseResult {
         continue;
       }
       if (result.value.kind === 'end' && index !== items.length - 1) {
-        errors.push(fenceError(`${result.value.end} は模型の最後に書きます (その先は CH1 に繋がりません)`, line, result.value.end));
+        errors.push(fenceError(`${result.value.end} はモデルの最後に書きます (その先は CH1 に繋がりません)`, line, result.value.end));
         continue;
       }
       dut.push({ ...result.value, line });

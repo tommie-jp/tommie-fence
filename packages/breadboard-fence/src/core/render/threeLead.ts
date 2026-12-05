@@ -42,6 +42,16 @@ export const bodyDown = (part: PlacedPart, layout: Layout): number => packageExt
 export const bodyHalfWidth = (part: PlacedPart, layout: Layout): number =>
   packageHalfWidth(part, layout.pitch);
 
+/** 3 ピンの胴の外枠 (名札とピンの名前の帯は含めない)。 */
+export function threeLeadBodyRect(part: PlacedPart, layout: Layout): Rect | null {
+  const points = part.pins.flatMap((pin) => (pin.address ? [layout.point(pin.address)] : []));
+  const center = points[1] ?? points[0];
+  if (center === undefined) return null;
+  const halfWidth = bodyHalfWidth(part, layout);
+  const up = bodyUp(part, layout);
+  return { x: center.x - halfWidth, y: center.y - up, width: halfWidth * 2, height: up + bodyDown(part, layout) };
+}
+
 /**
  * 隣り合うピンの名前の間に空ける幅 (字の大きさを 1 とする)。くっつくと `in gndout` と
  * 1 語に読めた (教科書の三端子レギュレータの図)。

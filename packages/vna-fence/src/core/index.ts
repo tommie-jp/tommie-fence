@@ -98,7 +98,7 @@ function traceNotices(doc: FenceDocument, data: readonly SPoint[] | null, traces
   const end = endOf(doc.dut);
   for (const { spec } of traces) {
     if (spec.param === 'S21' && end !== null && doc.dut.length > 0) {
-      said.push(notice(`模型が ${end} で終わるので S21 の理想は描きません (CH1 に繋がっていません)`, spec.line));
+      said.push(notice(`モデルが ${end} で終わるので S21 の理想は描きません (CH1 に繋がっていません)`, spec.line));
     }
     if (spec.param === 'S21' && data !== null && data.every((point) => point.s21 === null)) {
       said.push(notice(`${doc.data?.name ?? 'data'} は 1 端子 (.s1p) なので S21 の実測はありません`, spec.line));

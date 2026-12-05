@@ -7,6 +7,7 @@ import {
   PIN_NAME_GAP, deviceLookOf, deviceSilk, deviceWireColor, drawDeviceLook, wireColor, lookPinX, lookSize, pinNameInner, pinNameRow, pinNameWidth, pxPerMmOf,
 } from 'fence-kit';
 import { DEVICE_HEIGHT, PITCH } from '../model/layout.ts';
+import { textWidth } from './textFit.ts';
 
 /** 姿のある機器は実寸で描く (2.54 mm = 1 ピッチ)。 */
 const PX_PER_MM = pxPerMmOf(PITCH);
@@ -52,6 +53,19 @@ const SIDE_GAP = 16;
 
 const captionOf = (part: PlacedPart): string => part.label ?? part.id;
 
+/** 箱の名前の字と、箱の縁の間 (片側)。 */
+const LABEL_INSET = 8;
+/**
+ * 箱の名前に要る幅 (字の左右の空きは入れない)。**全角は字の大きさいっぱいに数える** —
+ * 字数 × 半角の幅で数えていたころは、`クリスタルイヤホン` が箱からはみ出した。
+ */
+const captionWidthOf = (part: PlacedPart, scale: number): number =>
+  Math.max(captionOf(part).length * CHAR_WIDTH, textWidth(captionOf(part)) * LABEL_FONT) * scale;
+
+/** 名前の字の大きさ。帯に詰め込まれて箱が縮んだら、字も箱に収まるまで縮める。 */
+const captionFontOf = (part: PlacedPart, width: number, scale: number): number =>
+  Math.min(scale * LABEL_FONT, Math.max(1, width - 2 * LABEL_INSET) / Math.max(1, textWidth(captionOf(part))));
+
 /**
  * ピン 1 本ぶんの幅。**ピンの名前が既定の大きさで隣と触れない幅**を取る
  * (`PIN_SPACING` だけで決めていたので、長い名前は隣と地続きになった)。
@@ -81,7 +95,7 @@ export function deviceBandHeight(devices: readonly PlacedPart[], side: 'top' | '
 /** 左右の帯の箱の大きさ。幅は名前とピンの名前の長いほう、高さはピンの数から。 */
 function sideBoxOf(part: PlacedPart, scale: number): { readonly width: number; readonly height: number } {
   const widestPin = part.pins.reduce((most, pin) => Math.max(most, pinNameWidth(pin.name) * scale * PIN_FONT), 0);
-  const width = Math.max(SIDE_MIN_WIDTH, captionOf(part).length * scale * CHAR_WIDTH + 20, widestPin + 2 * NAME_INSET + 12);
+  const width = Math.max(SIDE_MIN_WIDTH, captionWidthOf(part, scale) + 20, widestPin + 2 * NAME_INSET + 12);
   const height = Math.max(DEVICE_HEIGHT, SIDE_LABEL_BAND + part.pins.length * SIDE_PIN_SPACING);
   return { width, height };
 }
@@ -129,7 +143,7 @@ function renderSideDevice(part: PlacedPart, placement: DevicePlacement, theme: R
     x: num(rect.x), y: num(rect.y), width: num(rect.width), height: num(rect.height), rx: 6,
     fill: palette.deviceBody, stroke: palette.deviceEdge,
   }) + svgText(rect.x + rect.width / 2, rect.y + 20, captionOf(part), {
-    'font-size': num(scale * LABEL_FONT),
+    'font-size': num(captionFontOf(part, rect.width, scale)),
     fill: palette.deviceText,
   });
   const pins = part.pins.map((pin) => {
@@ -151,7 +165,7 @@ function renderSideDevice(part: PlacedPart, placement: DevicePlacement, theme: R
 }
 
 const boxWidthOf = (part: PlacedPart, scale: number): number =>
-  Math.max(part.pins.length * pinSpacingOf(part, scale), captionOf(part).length * scale * CHAR_WIDTH + 28, MIN_WIDTH);
+  Math.max(part.pins.length * pinSpacingOf(part, scale), captionWidthOf(part, scale) + 28, MIN_WIDTH);
 
 /**
  * ボード外の機器を上下の帯に並べる。
@@ -265,7 +279,7 @@ export function renderDevice(part: PlacedPart, placement: DevicePlacement, theme
     x: num(rect.x), y: num(rect.y), width: num(rect.width), height: num(rect.height), rx: 6,
     fill: palette.deviceBody, stroke: palette.deviceEdge,
   }) + svgText(rect.x + rect.width / 2, labelY, captionOf(part), {
-    'font-size': num(scale * LABEL_FONT),
+    'font-size': num(captionFontOf(part, rect.width, scale)),
     fill: palette.deviceText,
   });
   const printed = part.pins.map((pin) => pin.name);

@@ -9,7 +9,7 @@ export type Labels = {
   readonly frequency: string;
   readonly open: string;
   readonly short: string;
-  /** 理想 (dut: の模型) の名前。 */
+  /** 理想 (dut: のモデル) の名前。 */
   readonly ideal: string;
   /** `data:` に名前を書かなかったときの実測の名前。 */
   readonly measured: string;
@@ -40,7 +40,7 @@ export const LABELS: Readonly<Record<Lang, Labels>> = {
     bandPass: '帯域通過',
     peakMark: '山',
     readings: '読み値',
-    readingsIdeal: '理想 (dut: の模型)',
+    readingsIdeal: '理想 (dut: のモデル)',
     readingsMeasured: '実測 (data)',
     keyIdeal: '理想 (dut:)',
     peakLine: (trace, where, distance, ns, range) => `${trace} (${where}) の一番高い山: ${distance} m (${ns} ns)。見える範囲 ${range} m`,
