@@ -694,7 +694,7 @@ IC を IC ソケットに挿した姿 (`U1: dip8/socket e8 NE555`)。**中身の
 | `2N3904` | `transistor` | `E` `B` `C` | TO-92。NPN 汎用 40 V 200 mA |
 | `2N3906` | `transistor` | `E` `B` `C` | TO-92。PNP 汎用 -40 V -200 mA |
 | `2N5109` | `transistor` | `E` `B` `C` | TO-39。NPN 高周波 広帯域増幅 20 V 400 mA (fT 1.2 GHz)。金属缶。番号 (1=E 2=B 3=C、出っ張りの隣が 1) を穴の順に書く。**缶がどの足とつながるかは資料に書かれていないので、テスタで確かめる** |
-| `2N7000` | `transistor` | `S` `G` `D` | TO-92。N チャネル MOSFET 60 V 200 mA。**BS170 は D G S で逆**。**実物で確かめる: onsemi の 2007 年版の図は S G D、2022 年版の表は D G S で食い違い、表は 2007 年版 (S G D) に従う。実物はテスタで確かめる** |
+| `2N7000` | `transistor` | `S` `G` `D` | TO-92。N チャネル MOSFET 60 V 200 mA。**BS170 は D G S で逆**。**実物で確かめる: onsemi の 2007 年版の図は S G D、2022 年版の表は D G S で食い違う。このフェンスのピンの名前は 2007 年版 (S G D) に従う。実物はテスタで確かめる** |
 | `2N7002` (`2N7002K` `2N7002A`) | `transistor` | `G` `S` `D` | SOT-23。N チャネル MOSFET 60 V 300 mA (面実装)。**面実装 (SOT-23)**。穴の順は端子の番号 1 G・2 S・3 D とみなす (SOT-23 を挿せる変換基板の穴の並びは基板ごとに違うので、買った基板で確かめる)。ブレッドボードには `transistor/sot23-dip` |
 | `2SA1015` (`2SA1015Y` `2SA1015GR` `2SA1015-Y` …) | `transistor` | `E` `C` `B` | TO-92。PNP 汎用 -50 V -150 mA |
 | `2SA1020` (`2SA1020Y` `2SA1020O` `2SA1020-Y` …) | `transistor` | `E` `C` `B` | TO-92MOD。PNP -50 V -2 A。太い TO-92 (2-5J1A) |

@@ -122,7 +122,7 @@ export const BUNDLED_CARD_DOCS: Readonly<Record<string, CardDocs>> = {
   "discrete:2N3904": {"source":"onsemi 2N3903/D Rev. 9 (2021-08)、CASE 29-11 STYLE 1 (1 E・2 B・3 C)"},
   "discrete:2N3906": {"source":"onsemi 2N3906/D Rev. 4 (2010-02)、CASE 29 STYLE 1"},
   "discrete:2N5109": {"source":"Advanced Power Technology 2N5109 Rev. - (2004-06)、1 Emitter・2 Base・3 Collector (TO-39)","note":"金属缶。番号 (1=E 2=B 3=C、出っ張りの隣が 1) を穴の順に書く。**缶がどの足とつながるかは資料に書かれていないので、テスタで確かめる**"},
-  "discrete:2N7000": {"source":"ON Semi 2N7000/D Rev. 7 (2007-10)、印字面の図 (CASE 29 STYLE 22: 1 S・2 G・3 D)","note":"**BS170 は D G S で逆**。**実物で確かめる: onsemi の 2007 年版の図は S G D、2022 年版の表は D G S で食い違い、表は 2007 年版 (S G D) に従う。実物はテスタで確かめる**"},
+  "discrete:2N7000": {"source":"ON Semi 2N7000/D Rev. 7 (2007-10)、印字面の図 (CASE 29 STYLE 22: 1 S・2 G・3 D)","note":"**BS170 は D G S で逆**。**実物で確かめる: onsemi の 2007 年版の図は S G D、2022 年版の表は D G S で食い違う。このフェンスのピンの名前は 2007 年版 (S G D) に従う。実物はテスタで確かめる**"},
   "discrete:2N7002": {"source":"Nexperia 2N7002 Rev. 7 (2011-09)、Table 2 Pinning (SOT23: 1 G・2 S・3 D)。Diodes 2N7002 DS11303 Rev. 33-2 (2013-07) の Top View も同じ (D が頂点、G が左下、S が右下)","note":"**面実装 (SOT-23)**。穴の順は端子の番号 1 G・2 S・3 D とみなす (SOT-23 を挿せる変換基板の穴の並びは基板ごとに違うので、買った基板で確かめる)。ブレッドボードには `transistor/sot23-dip`"},
   "discrete:2SA1015": {"source":"東芝 2SA1015 (2007-11-01)、2-5F1B"},
   "discrete:2SA1020": {"source":"東芝 2SA1020 (2010-11-09)、2-5J1A","note":"太い TO-92 (2-5J1A)"},
