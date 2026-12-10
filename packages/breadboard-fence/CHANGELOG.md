@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- `tang-nano-20k` (Tang Nano 20K) を置けるようにした。列の間 8 ピッチ (b↔h など)。スピーカーの 2 つの穴は
+  線の端としてだけ指す (`U1.SPEAKER_P` `U1.SPEAKER_N`)
+
 ## [0.79.0] - 2026-12-05
 
 ### Added

@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vitest';
 import { boardPartNames, lookupBoardPart } from './boards.ts';
 
 describe('lookupBoardPart', () => {
-  test('knows the four boards of the pico series and the Tang Nano 9K', () => {
-    expect(boardPartNames()).toEqual(['pico', 'pico-w', 'pico2', 'pico2-w', 'tang-nano-9k']);
+  test('knows the four boards of the pico series and the Tang Nano 9K and 20K', () => {
+    expect(boardPartNames()).toEqual(['pico', 'pico-w', 'pico2', 'pico2-w', 'tang-nano-20k', 'tang-nano-9k']);
   });
 
   test('puts the 48 pins of the Tang Nano 9K in DIP order, 9 pitches apart, with the power pins by name', () => {

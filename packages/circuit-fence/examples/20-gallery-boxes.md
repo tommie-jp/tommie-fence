@@ -143,13 +143,15 @@ parts:
   U2: pico-w 4.75,4.5
   U3: pico2 7.25,4.5
   U4: pico2-w 9.75,4.5
-  U5: tang-nano-9k 12.25,4.5
+  U5: tang-nano-20k 12.25,4.5
+  U6: tang-nano-9k 14.75,4.5
 notes:
   - text 2,7.38 small center: pico
   - text 4.75,7.38 small center: pico-w
   - text 7.25,7.38 small center: pico2
   - text 9.75,7.38 small center: pico2-w
-  - text 12.25,7.88 small center: tang-nano-9k
+  - text 12.25,7.38 small center: tang-nano-20k
+  - text 14.75,7.88 small center: tang-nano-9k
 ```
 
 ![図05 ギャラリー マイコンボード](out/20-gallery-boxes-5.png)

@@ -33,14 +33,15 @@ parts:
 # ユニバーサル基板の実体配線図 (tommie-fence の perf フェンス)
 title: 図02 マイコンボード (2/2)
 board:
-  size: 46x11
+  size: 46x24
   h: 1.6mm
   material: FR-4
   slots: on
 style:
   check: off
 parts:
-  U1: tang-nano-9k b2
+  U1: tang-nano-20k b2
+  U2: tang-nano-9k o2
 ```
 
 ![図02 マイコンボード (2/2)](out/16-gallery-boards-2.svg)

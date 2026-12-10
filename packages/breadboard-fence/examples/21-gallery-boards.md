@@ -36,7 +36,8 @@ parts:
 title: 図03 マイコンボード (3/3)
 board: full
 parts:
-  B1: tang-nano-9k @ b2
+  B1: tang-nano-20k @ b2
+  B2: tang-nano-9k @ b32
 ```
 
 ![図03 マイコンボード (3/3)](out/21-gallery-boards-3.svg)

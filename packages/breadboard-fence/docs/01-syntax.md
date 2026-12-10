@@ -88,7 +88,7 @@ wires:
   - 巻き物 (変圧器) — `transformer` (4 ピン) / `transformer-ct` (5 ピン。2 次に中点) / `transformer-ct2` (6 ピン。両側に中点)。
     書かれた穴がそのままピンで、中点タップ付きは**穴を書く順がピンの名前の順** (`A1 A2 B1 CT B2` / `A1 ACT A2 B1 BCT B2`。circuit と同じ綴り)。`/toroid` の姿でトロイダルコアに巻いた形になる → [部品の姿](#部品の姿-variant)
   - まとまったピン — `button` (a 接点) / `button-nc` (b 接点) / `dipN` / `sipN`
-  - マイコンボード — `pico` / `pico-w` / `pico2` / `pico2-w` / `tang-nano-9k` (FPGA)
+  - マイコンボード — `pico` / `pico-w` / `pico2` / `pico2-w` / `tang-nano-9k` / `tang-nano-20k` (FPGA)
   - ボード外の機器 — `device`
 - 略記でも書ける → [種類の略記](#種類の略記)。図・部品リスト・エラーには
   正式名だけが出る。
@@ -887,6 +887,27 @@ parts:
   U1: tang-nano-9k @ b5
 ```
 
+## FPGA ボード (Tang Nano 20K)
+
+`tang-nano-20k` (Sipeed、Gowin GW2AR-18)。**2×20 ピン、列の間は 20.32 mm = 8 ピッチ**で、
+溝をまたぐと a↔g・b↔h・c↔i・d↔j に落ちる (**`b` 行がおすすめ**)。1 番は USB-C 側の左上、ピンは 40 本。
+ピンの名前は 9K と同じく FPGA のピン番号に `IO` を付けた物 (`U1.IO56`)。IO はどれも 3.3 V。
+同じ印字が何本もある電源は番号で分ける: `3V3_19` `3V3_25`、`GND20` `GND26` `GND39`、`5V`。
+
+**スピーカーの 2 つの穴** (ボードの MAX98357A の出力) はヘッダの外のパッドで、Pico の SWD と同じく
+線の端としてだけ指す (`U1.SPEAKER_P` `U1.SPEAKER_N`)。P は 34 番 (`IO56`)、N は 33 番 (`IO54`) の高さに並ぶ。
+実物は右の列の 1 ピッチ内側だが、図ではピンの名前の縦書きを避けて真ん中の側に寄せて描く。
+
+```yaml
+board: full
+parts:
+  U1: tang-nano-20k @ b5
+  SP1: speaker a40 a44 8Ω
+wires:
+  - U1.SPEAKER_P -- a40 orange
+  - U1.SPEAKER_N -- a44 blue
+```
+
 ## マイコンボード (Pico シリーズ)
 
 `pico` / `pico-w` / `pico2` / `pico2-w` の 4 つ。**40 ピンの並びはシリーズで共通**なので、
@@ -980,7 +1001,7 @@ wires:
 - 並びは公式のピンアウト図 (USB が上) で左から SWCLK・GND・SWDIO。USB が左の図では、
   **右の端を下から SWCLK・SWGND・SWDIO** と読む (SWCLK が 1〜20 番の列の側)
 - `pico` / `pico2` は USB と反対の端、**`pico-w` / `pico2-w` は中ほど** (アンテナが端にあるため)。
-  `tang-nano-9k` には無い
+  `tang-nano-9k` には無い (`tang-nano-20k` のパッドはスピーカーの 2 つ)
 - パッドは実物どおり 0.1 インチ間隔に描く。穴の行に重なるときだけ、穴の行と行の間に寄せる
   (Pico を `@ h5` のように a〜j の真ん中に置けば、3 つとも溝の中に来る)。線は基板の外の半列を降り、パッドの高さで横に入る。
   パッドの名前はボードの内側に刷る (ピンの名前の縦書きに触れるときは上下に少しずらす)機器を上に置くなら、
@@ -1251,7 +1272,7 @@ parts:
 
 | 項目 | 書き方 | 既定 |
 | --- | --- | --- |
-| `from:` | 挿す口 (`部品の ID.USB`)。口を持つのはマイコンボード (`pico` `pico2` ほか、`tang-nano-9k`) と、帯に並べた `model: RPI-DEBUG-PROBE` | 必須 |
+| `from:` | 挿す口 (`部品の ID.USB`)。口を持つのはマイコンボード (`pico` `pico2` ほか、`tang-nano-9k` `tang-nano-20k`) と、帯に並べた `model: RPI-DEBUG-PROBE` | 必須 |
 | `plug:` | 向こうの端 (パソコンや充電器の側) の差し込み。`usb-c` `usb-a` `micro-b` | `usb-c` |
 | `label:` | 部品表の値の欄に出す字 | `USB-C – micro-B` のように両端の種類 |
 | `size:` | 差し込みの大きさ。`large` (実寸)・`medium` (金物と胴の幅は実寸、胴を短く)・`small` (金物も胴も小さく) | `medium` |

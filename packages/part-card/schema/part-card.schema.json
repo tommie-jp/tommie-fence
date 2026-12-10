@@ -88,7 +88,19 @@
     "usb": { "description": "board の USB の口の種類。", "enum": ["micro-b", "usb-c", "usb-a"] },
     "mark": { "description": "board のチップに刷る字。", "type": "string" },
     "hdmi": { "type": "boolean" },
-    "wireless": { "type": "boolean" }
+    "wireless": { "type": "boolean" },
+    "pads": {
+      "description": "board の面のパッド (ヘッダの外。Pico の SWD、Tang Nano 20K のスピーカー)。線の端としてだけ指す。",
+      "type": "object",
+      "properties": {
+        "names": { "description": "パッドの名前。ヘッダのピンと重ねない。", "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 8 },
+        "along": { "description": "n/2 番のピンから 1 番の側へ戻る量 (ピッチ)。並びの真ん中がここに来る。", "type": "number" },
+        "across": { "description": "2 列の真ん中から n/2+1 番の列の側へ寄せる量 (ピッチ)。既定 0。", "type": "number" },
+        "run": { "description": "並ぶ向き。across は 2 列をまたぐ向き (既定)、along は列に沿う向き。", "enum": ["across", "along"] }
+      },
+      "required": ["names", "along"],
+      "additionalProperties": false
+    }
   },
   "additionalProperties": false,
   "allOf": [

@@ -341,7 +341,7 @@ wires:
 USB     usb-a (穴は VBUS GND D+ D- の順に 2 つから)  usb-c (穴は GND D+ D- VBUS の順に 4 つ)
 端子台  terminal2  terminal3  terminal4 (ねじ止め。5.08 mm ピッチなので穴は 1 つ飛ばし: J1: terminal2 a3 a5)
 パッケージ  button (a 接点)  button-nc (b 接点)  dip4〜dip40 (偶数)  sip2〜sip40
-ボード      pico  pico-w  pico2  pico2-w  tang-nano-9k
+ボード      pico  pico-w  pico2  pico2-w  tang-nano-9k  tang-nano-20k
 ```
 
 `ferrite-bead` はリード付きのフェライトビーズ。帯の無い濃い灰色の円筒で描く。
@@ -1130,7 +1130,7 @@ parts:
 
 | 項目 | 書き方 | 既定 |
 | --- | --- | --- |
-| `from:` | 挿す口 (`部品の ID.USB`)。口を持つのはマイコンボード (`pico` `pico2` ほか、`tang-nano-9k`) と、帯に並べた `model: RPI-DEBUG-PROBE` | 必須 |
+| `from:` | 挿す口 (`部品の ID.USB`)。口を持つのはマイコンボード (`pico` `pico2` ほか、`tang-nano-9k` `tang-nano-20k`) と、帯に並べた `model: RPI-DEBUG-PROBE` | 必須 |
 | `plug:` | 向こうの端 (パソコンや充電器の側) の差し込み。`usb-c` `usb-a` `micro-b` | `usb-c` |
 | `label:` | 部品表の値の欄に出す字 | `USB-C – micro-B` のように両端の種類 |
 | `size:` | 差し込みの大きさ。`large` (実寸)・`medium` (金物と胴の幅は実寸、胴を短く)・`small` (金物も胴も小さく) | `medium` |

@@ -110,7 +110,7 @@ parts:
 - ターミナルブロック (ピンは番号 `1` `2` …。ねじの頭を描いた箱)
   `terminal2` `terminal3` `terminal4`
 - マイコンボード (ピンは実物の印字で `U1.GP0`。図には `01 GP0` と番号も出る)
-  `pico` `pico-w` `pico2` `pico2-w` `tang-nano-9k` (FPGA。ピンは `IO38` など)
+  `pico` `pico-w` `pico2` `pico2-w` `tang-nano-9k` `tang-nano-20k` (FPGA。ピンは `IO38` など)
 - ピンに名前のある部品 (名前でも実物のピンの番号でも可。下の表)
   `relay` `photocoupler` `photocoupler6` `seg7` `seg7x4` `dip-switch4` `dip-switch8`
 

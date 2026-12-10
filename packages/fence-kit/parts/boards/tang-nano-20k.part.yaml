@@ -1,0 +1,28 @@
+# Sipeed Tang Nano 20K (Gowin GW2AR-18) の 2×20 ヘッダ。**1 番は USB-C 側の左上**、
+# 左の列を下へ 20 本、折り返して右の列を上へ 20 本 (Tang Nano 9K と同じ回り方)。
+# 名前は Sipeed の wiki のピン配置図の **FPGA のピン番号に `IO` を付けた物** (`IO56`)。IO はどれも 3.3 V。
+# 同じ印字が何本もある電源は番号を付けて分ける (Pico の `GND3` と同じ): 3V3 は 19 番と 25 番、GND は 20・26・39 番。
+# 列の間は 20.32 mm = 8 ピッチ (公開の KiCad のフットプリント 2 つが同じ値)。基板は 22.55 × 54.04 mm (wiki)。
+# スピーカーの 2 つの穴 (MAX98357A の OUTP・OUTN) はヘッダの外のパッド。表の「SPEAKER CONNECTOR」、裏の「SPK」。
+# 右の列の 1 ピッチ内側で、P が 34 番 (IO56) の高さ、N が 33 番 (IO54) の高さ (wiki のピン配置図の写真から)。
+# 図では真ん中の側へ寄せて 2 列の真ん中から 1.5 ピッチに置く (`across: 1.5`)。実物の位置 (3 ピッチ) だと
+# 34 番・33 番のピンの名前の縦書きに輪と名前が重なる (Pico W の SWD を寄せたのと同じ理由)。高さ (along) は実物どおり。
+models: [tang-nano-20k]
+package: board
+name: Tang Nano 20K
+chip: GW2AR-18
+row-span: 8
+reach: 1.14
+usb: usb-c
+mark: GW2AR
+hdmi: true
+wireless: false
+role: FPGA ボード (Gowin GW2AR-18)
+role-en: FPGA board (Gowin GW2AR-18)
+pins: [IO73, IO74, IO75, IO85, IO77, IO15, IO16, IO27, IO28, IO25, IO26, IO29, IO30, IO31, IO17, IO20, IO19, IO18, 3V3_19, GND20, IO52, IO53, IO71, IO72, 3V3_25, GND26, IO79, IO86, IO49, IO55, IO48, IO51, IO54, IO56, IO41, IO42, IO80, IO76, GND39, 5V]
+pads:
+  names: [SPEAKER_P, SPEAKER_N]
+  along: 12.5
+  across: 1.5
+  run: along
+source: Sipeed の wiki の Tang Nano 20K のピン配置図 (tang_nano_20k_pinlabel.png) と仕様の表 (基板 22.55 × 54.04 mm)。列の間 20.32 mm は KiCad のフットプリント (MiSTle-Dev/Boards の tang nano 20k.kicad_mod、ksr/P32W の Sipeed_Tang_Nano_20K_Socket.kicad_mod) で、足の並びも同じ。名前は FPGA のピン番号に IO を付けた物

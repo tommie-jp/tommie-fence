@@ -47,6 +47,7 @@ const boardPart = (card: Extract<SlimCard, { kind: 'board' }>): BoardPart => ({
   rowSpan: card.rowSpan, reach: card.reach, usb: card.usb,
   ...optional('mark', card.mark),
   pins: card.pins,
+  ...optional('debug', card.pads),
 });
 
 const ofKind = <K extends SlimCard['kind']>(cards: readonly SlimCard[], kind: K) =>

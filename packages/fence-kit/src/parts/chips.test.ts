@@ -359,6 +359,26 @@ describe('boardChip', () => {
     expect(boardPads(points, 0, lookupBoardPart('tang-nano-9k'), PITCH)).toEqual([]);
   });
 
+  test('lines up the speaker pads of the Tang Nano 20K along the row, P at pin 34 and N at pin 33', () => {
+    // 2×20 で列の間 8 ピッチ。1 番の列は y = 0、21〜40 番は y = 160 (34 番は x = 120、33 番は x = 140)。
+    const pads = boardPads(twoRows(40, 8), 0, lookupBoardPart('tang-nano-20k'), PITCH);
+
+    // 高さは実物どおり (34 番・33 番と同じ x)。真ん中から 21〜40 番の列の側へ 1.5 ピッチ (y = 80 + 30)。
+    expect(pads).toEqual([
+      { name: 'SPEAKER_P', point: { x: 120, y: 110 } },
+      { name: 'SPEAKER_N', point: { x: 140, y: 110 } },
+    ]);
+  });
+
+  test('writes the names of pads along the row upright, toward the middle of the board', () => {
+    const definition20k = lookupBoardPart('tang-nano-20k');
+    const svg = boardChip({ points: twoRows(40, 8), names: definition20k?.pins ?? [], definition: definition20k, pitch: PITCH, scale: 1, ink: INK });
+
+    // 横に書くと N の名前が P の輪を横切るので、縦書き (rotate(-90)) にする。
+    expect(svg).toMatch(/rotate\(-90\)"><text[^>]*>SPEAKER_P</);
+    expect(svg).toMatch(/rotate\(-90\)"><text[^>]*>SPEAKER_N</);
+  });
+
   test('draws the SWD pads with their names inside the board, toward pin 1', () => {
     const svg = drawn(0);
 

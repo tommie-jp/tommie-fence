@@ -8,6 +8,9 @@ import type { DeviceBox } from './tex/shapes.ts';
 import { lookupIcPinout } from './icLayouts.ts';
 import type { IcPinout } from './icLayouts.ts';
 import { icSides } from './tex/icShape.ts';
+import {
+  OHM, FARAD, HENRY, VOLT, AMPERE, MOTOR, WATT, GALVANO, DETECT, HERTZ, SI_OHM, SI_FARAD, SI_HENRY, SI_VOLT, SI_AMPERE, SI_HERTZ,
+} from './texUnits.ts';
 /**
  * 部品の種類の表。パーサ (どう書けるか) と TeX 生成 (どう描くか) の両方がここを見る。
  * 表を 2 つに割ると片方だけ増えて食い違うので、1 か所に集める。
@@ -416,24 +419,6 @@ const TAPPED_PINS_BOTH = { a1: 'A1', act: 'ACT', a2: 'A2', b1: 'B1', bct: 'BCT',
 const TAPPED_ROW_BOTH = {
   A1: 'left', ACT: 'left', A2: 'left', B1: 'right', BCT: 'right', B2: 'right',
 } as const;
-
-const OHM = '\\Omega';
-const FARAD = '\\mathrm{F}';
-const HENRY = '\\mathrm{H}';
-const VOLT = '\\mathrm{V}';
-const AMPERE = '\\mathrm{A}';
-const MOTOR = '\\mathrm{M}';
-const WATT = '\\mathrm{W}';
-const GALVANO = '\\mathrm{G}';
-const DETECT = '\\mathrm{D}';
-const HERTZ = '\\mathrm{Hz}';
-
-const SI_OHM = '\\ohm';
-const SI_FARAD = '\\farad';
-const SI_HENRY = '\\henry';
-const SI_VOLT = '\\volt';
-const SI_AMPERE = '\\ampere';
-const SI_HERTZ = '\\hertz';
 
 /** 単位を持たない種類 (値は型番や定格)。 */
 const NO_UNIT = { unitTex: null, unitSi: null } as const;
@@ -1338,6 +1323,7 @@ export const PART_TYPES = {
   pico2: boardchip(lookupBoardPart('pico2') as BoardPart),
   'pico2-w': boardchip(lookupBoardPart('pico2-w') as BoardPart),
   'tang-nano-9k': boardchip(lookupBoardPart('tang-nano-9k') as BoardPart),
+  'tang-nano-20k': boardchip(lookupBoardPart('tang-nano-20k') as BoardPart),
 } as const satisfies Record<string, PartType>;
 
 export type PartTypeName = keyof typeof PART_TYPES;
@@ -1467,6 +1453,7 @@ export const PART_NAMES: Readonly<Record<PartTypeName, string>> = {
   pico2: 'Pico 2',
   'pico2-w': 'Pico 2 W',
   'tang-nano-9k': 'Tang Nano 9K',
+  'tang-nano-20k': 'Tang Nano 20K',
   // ピンに名前のある DIP 型も実体配線図の 2 つと同じ字 (fence-kit の表)。
   relay: namedChipOf('relay').kindName,
   photocoupler: namedChipOf('photocoupler').kindName,
@@ -1603,6 +1590,7 @@ export const PART_PREFIXES: Readonly<Record<PartTypeName, string | null>> = {
   pico2: 'U',
   'pico2-w': 'U',
   'tang-nano-9k': 'U',
+  'tang-nano-20k': 'U',
   relay: namedChipOf('relay').prefix,
   photocoupler: namedChipOf('photocoupler').prefix,
   photocoupler6: namedChipOf('photocoupler6').prefix,

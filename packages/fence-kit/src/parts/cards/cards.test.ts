@@ -87,6 +87,20 @@ describe('readCard', () => {
     expect(issues.map((issue) => issue.path[0])).toEqual(expect.arrayContaining(['models', 'chip', 'row-span', 'usb']));
   });
 
+  test('reads pads of a board and refuses a pad named like a header pin or an unknown run', () => {
+    const pins = Array.from({ length: 8 }, (_, index) => `IO${index}`);
+    const board = { models: ['test-fpga'], package: 'board', pins, role: 'b', source: 's', chip: 'X', 'row-span': 6, usb: 'usb-c' };
+
+    const good = readCard({ ...board, pads: { names: ['SPK_P', 'SPK_N'], along: 1.5, across: 1, run: 'along' } });
+    expect(good.issues).toEqual([]);
+    expect(good.card).toMatchObject({ pads: { pads: ['SPK_P', 'SPK_N'], along: 1.5, across: 1, run: 'along' } });
+
+    const bad = readCard({ ...board, pads: { names: ['IO0'], along: 1, run: 'sideways' } });
+    expect(bad.card).toBeNull();
+    expect(bad.issues.map((issue) => issue.path)).toEqual(expect.arrayContaining([['pads', 'names', 0], ['pads', 'run']]));
+    expect(readCard({ ...board, pads: { names: ['A'] } }).issues.map((issue) => issue.path)).toContainEqual(['pads', 'along']);
+  });
+
   test('checks that spice nodes and ic sides name pins of the card', () => {
     const { issues } = readCard({ ...CHIP, spice: { model: 'XY', nodes: ['1A', 'OUT'] }, ic: { left: ['1A', 'Q'] } });
     expect(issues.map((issue) => issue.path)).toEqual(expect.arrayContaining([['spice', 'nodes', 1], ['ic', 'left', 1]]));

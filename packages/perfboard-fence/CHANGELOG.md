@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `tang-nano-20k` (Tang Nano 20K) を置けるようにした
+
 ## [0.74.0] - 2026-12-05
 
 ### Changed

@@ -5,6 +5,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- FPGA ボード `tang-nano-20k` (Sipeed Tang Nano 20K、Gowin GW2AR-18) の部品カードを足した。2×20 ピン、列の間 8 ピッチ。
+  スピーカーの 2 つの穴 (`SPEAKER_P` `SPEAKER_N`) をボードの面のパッドとして持つ
+- 部品カードの board に `pads:` (`names:` `along:` `across:` `run:`) を足した。ヘッダの外のパッドを書ける。
+  `run: along` は列に沿って並ぶパッドで、名前はボードの真ん中の側へ縦に書く
+
 ## [0.51.0] - 2026-12-06
 
 ### Changed

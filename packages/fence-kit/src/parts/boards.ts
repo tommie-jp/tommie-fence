@@ -28,7 +28,7 @@ export type BoardPart = {
   /** ピンの名前。**1 番から順に** (DIP と同じ回り方: 1 列目を進み、折り返して 2 列目を戻る)。 */
   readonly pins: readonly string[];
   /**
-   * 40 ピンとは別の、デバッグ用の 3 ピンのパッド (SWD)。**基板の穴には挿さらない**ので、
+   * ヘッダとは別の、ボードの面のパッド (Pico の SWD、Tang Nano 20K のスピーカー)。**基板の穴には挿さらない**ので、
    * ブレッドボードではボード外の機器のピンと同じく線の端としてだけ指す (`MCU.SWCLK`)。
    * 無ければ持たない (Tang Nano 9K)。
    */
@@ -40,13 +40,22 @@ export type BoardPart = {
 };
 
 /**
- * デバッグ用のパッドの並びと位置。
+ * ボードの面のパッドの並びと位置。間は 0.1 インチ = 1 ピッチ。
  *
- * - `pads` は **1〜n/2 番の列の側から**順に (Pico は SWCLK・GND・SWDIO)。間は 0.1 インチ = 1 ピッチで、
- *   真ん中のパッドが 2 列の真ん中に来る
- * - `along` は n/2 番 (Pico の 20 番) のピンの位置から 1 番の側へ戻る量 (ピッチ数)。負なら端の側へ出る
+ * - `run` はパッドが並ぶ向き。`across` (既定) は 2 列をまたぐ向き (Pico の SWD)、`along` は列に沿う向き
+ *   (Tang Nano 20K のスピーカー)
+ * - `pads` は、`across` なら **1〜n/2 番の列の側から**、`along` なら **1 番の端 (USB) の側から**順に
+ *   (Pico は SWCLK・GND・SWDIO)
+ * - `along` は n/2 番 (Pico の 20 番) のピンの位置から 1 番の側へ戻る量 (ピッチ数)。負なら端の側へ出る。
+ *   パッドの並びの真ん中がここに来る
+ * - `across` は 2 列の真ん中から n/2+1 番の列の側へ寄せる量 (ピッチ数)。書かなければ 0 (真ん中)
  */
-export type BoardDebug = { readonly pads: readonly string[]; readonly along: number };
+export type BoardDebug = {
+  readonly pads: readonly string[];
+  readonly along: number;
+  readonly across?: number;
+  readonly run?: 'across' | 'along';
+};
 
 /**
  * Raspberry Pi Pico の 40 ピンヘッダ。上から順に 1 番 (GP0) から 40 番 (VBUS) まで。

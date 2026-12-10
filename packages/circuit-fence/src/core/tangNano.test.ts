@@ -25,3 +25,20 @@ describe('Tang Nano 9K', () => {
     expect(result.netlist.find((net) => net.refs.includes('R1.1'))?.refs).toContain('U1.IO25');
   });
 });
+
+/** Tang Nano 20K。40 本。スピーカーのパッドはヘッダの外なので回路図の箱の足にはしない。 */
+describe('Tang Nano 20K', () => {
+  test('is a 40-pin box with the chip name GW2AR', () => {
+    const type = lookupPartType('tang-nano-20k')!;
+    const result = compileCircuit([
+      'parts:', '  U1: tang-nano-20k 5,4', '  R1: resistor 9,1 11,1 330', 'wires:', '  - U1.IO56 -| 9,1', '',
+    ].join('\n'));
+
+    expect(PART_NAMES['tang-nano-20k']).toBe('Tang Nano 20K');
+    expect(PART_PREFIXES['tang-nano-20k']).toBe('U');
+    expect(lookupPin(type, 'GND39')).not.toBeNull();
+    expect(result.errors).toEqual([]);
+    expect(result.tex).toContain('num pins=40');
+    expect(result.tex).toContain('GW2AR');
+  });
+});

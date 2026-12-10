@@ -1,3 +1,4 @@
+import type { BoardDebug } from '../boards.ts';
 import type { DiscreteKind } from '../discretes.ts';
 import type { UsbKind } from '../deviceLooks.ts';
 import { checkPinNames } from './pinNames.ts';
@@ -20,7 +21,7 @@ const BY_KIND: Readonly<Record<PartCard['kind'], readonly string[]>> = {
   chip: ['look', 'outline', 'smd', 'ic'],
   discrete: ['kind', 'case'],
   module: ['view', 'product'],
-  board: ['name', 'chip', 'row-span', 'reach', 'usb', 'mark', 'hdmi', 'wireless'],
+  board: ['name', 'chip', 'row-span', 'reach', 'usb', 'mark', 'hdmi', 'wireless', 'pads'],
 };
 
 /** 書ける欄 (JSON Schema と食い違わないことを `part-card` の試験が見張る)。 */
@@ -395,6 +396,39 @@ function buildBoard(reader: Reader, fields: Fields, base: Base, pins: readonly s
   const hdmi = reader.bool(fields, 'hdmi') ?? false;
   const wireless = reader.bool(fields, 'wireless') ?? false;
   const name = reader.text(fields, 'name', false) ?? base.models[0] ?? '';
+  const pads = fields['pads'] === undefined ? undefined : readPads(reader, fields['pads'], pins);
   if (chip === undefined || rowSpan === undefined || usb === undefined) return null;
-  return { kind: 'board', ...base, pins, name, chip, rowSpan, reach, usb, ...only('mark', mark), hdmi, wireless };
+  return { kind: 'board', ...base, pins, name, chip, rowSpan, reach, usb, ...only('mark', mark), hdmi, wireless, ...only('pads', pads) };
 }
+
+/** パッドの数の上限 (Pico の SWD は 3)。 */
+const MAX_PADS = 8;
+
+/**
+ * ボードの面のパッド (`pads: { names: [...], along: 12.5, across: 3, run: along }`)。名前はヘッダのピンと
+ * 重ねない — 線の端に書く名前が、どちらを指すか分からなくなる。
+ */
+function readPads(reader: Reader, value: unknown, pins: readonly string[]): BoardDebug | undefined {
+  const fields = reader.map(value, ['pads'], ['names', 'along', 'across', 'run']);
+  if (fields === undefined) return undefined;
+  const names = fields['names'] === undefined ? undefined : reader.list(fields['names'], ['pads', 'names'], 'pads.names:');
+  if (fields['names'] === undefined) reader.error(['pads', 'names'], 'pads.names: がありません (パッドの名前を並べます)');
+  if (names !== undefined && (names.length < 1 || names.length > MAX_PADS)) reader.error(['pads', 'names'], `pads.names: は 1〜${MAX_PADS} 本です`);
+  names?.forEach((name, index) => {
+    if (!PAD_NAME.test(name)) reader.error(['pads', 'names', index], `パッドの名前 ${name} は英数字と _ で書きます (SWCLK)`);
+    if (pins.some((pin) => pin.toUpperCase() === name.toUpperCase())) {
+      reader.error(['pads', 'names', index], `パッドの名前 ${name} がヘッダのピンと同じです。線の端の名前がどちらを指すか分からないので変えます (GND → SWGND)`);
+    }
+  });
+  const along = reader.number(fields, 'along', ['pads', 'along']);
+  if (fields['along'] === undefined) reader.error(['pads', 'along'], 'pads.along: がありません (n/2 番のピンから 1 番の側へ戻る量。ピッチ数)');
+  const across = reader.number(fields, 'across', ['pads', 'across']);
+  const runText = reader.text(fields, 'run', false);
+  const run = PAD_RUNS.find((one) => one === runText);
+  if (runText !== undefined && run === undefined) reader.error(['pads', 'run'], `pads.run: ${runText} は書けません (${PAD_RUNS.join(' ')})`);
+  if (names === undefined || along === undefined) return undefined;
+  return { pads: names, along, ...only('across', across), ...only('run', run) };
+}
+
+const PAD_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
+const PAD_RUNS = ['across', 'along'] as const;

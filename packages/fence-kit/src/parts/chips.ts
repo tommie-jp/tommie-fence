@@ -4,6 +4,11 @@ import { textWidth } from '../textFit.ts';
 import type { BoardPart } from './boards.ts';
 import { USB_STAMP } from './deviceLooks.ts';
 import type { UsbPort } from './deviceLooks.ts';
+import { boardLegends, boardPadNames, boardPads, drawPads, PAD_NAME_GAP } from './boardPads.ts';
+import type { BoardPad } from './boardPads.ts';
+
+export { boardLegends, boardPadFont, boardPadNames, boardPads } from './boardPads.ts';
+export type { BoardPad } from './boardPads.ts';
 
 /**
  * DIP・SIP・マイコンボードの姿。**実物のパッケージの話で盤面に依らない**ので、
@@ -44,7 +49,7 @@ export type ChipInk = {
 };
 
 /** 樹脂の縁。**どのテーマでも黒に近い** — 実物のパッケージの縁は影になる。 */
-const CHIP_EDGE = '#14171c';
+export const CHIP_EDGE = '#14171c';
 
 /** 本体の枠と字の間に残す余白。 */
 const CHIP_LABEL_PAD = 14;
@@ -686,8 +691,8 @@ const EDGE_ACROSS = 0.63;
 const USB_MM = { jut: 1.3, onBoard: 4.7, width: 7.5 } as const;
 const MM_PER_PITCH = 2.54;
 const usbMm = (value: number, pitch: number): number => (value / MM_PER_PITCH) * pitch;
-const PIN_FONT = 6.8;
-const PIN_NAME_GAP = 8;
+export const PIN_FONT = 6.8;
+export const PIN_NAME_GAP = 8;
 const CHIP_SIDE = 2.2;
 /** ピンの番号の桁 (`01` `40`)。揃えると名前の頭が縦に並ぶ。 */
 const PIN_NUMBER_DIGITS = 2;
@@ -866,138 +871,6 @@ export function boardUsbPort(
     ? { x: centre.x, y: box.y - usbMm(USB_MM.jut, pitch), dir: 'up', kind: definition.usb }
     : { x: centre.x, y: box.y + box.height + usbMm(USB_MM.jut, pitch), dir: 'down', kind: definition.usb };
 }
-
-/** デバッグ用のパッド 1 つ (名前と、画布の上の中心)。 */
-export type BoardPad = { readonly name: string; readonly point: ChipPoint };
-
-/**
- * デバッグ用のパッド (Pico の SWD) の位置。**点から決める** — 回しても (r180)、縦に置いても
- * 付いてくる。n/2 番のピン (Pico の 20 番) と向かいの n/2+1 番の真ん中から、1 番の側へ `along`
- * ピッチ戻った所が真ん中のパッド。並びは n/2 番の側から (`BoardDebug.pads`)。
- * パッドの無いボードは空。
- */
-export function boardPads(
-  points: readonly ChipPoint[],
-  pinOne: number,
-  definition: BoardPart | null,
-  pitch: number,
-): readonly BoardPad[] {
-  const debug = definition?.debug;
-  const count = points.length;
-  if (!debug || count < 4) return [];
-  const at = (offset: number): ChipPoint | undefined => points[(pinOne + offset + count) % count];
-  const [first, last, across] = [at(0), at(count / 2 - 1), at(count / 2)];
-  if (!first || !last || !across) return [];
-
-  const unit = (from: ChipPoint, to: ChipPoint): ChipPoint => {
-    const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-    return { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
-  };
-  const inward = unit(last, first);
-  const side = unit(last, across);
-  const middle = (debug.pads.length - 1) / 2;
-  const base = {
-    x: (last.x + across.x) / 2 + inward.x * debug.along * pitch,
-    y: (last.y + across.y) / 2 + inward.y * debug.along * pitch,
-  };
-  return debug.pads.map((name, index) => ({
-    name,
-    point: {
-      x: round2(base.x + side.x * (index - middle) * pitch),
-      y: round2(base.y + side.y * (index - middle) * pitch),
-    },
-  }));
-}
-
-/** 座標の端数を 0.01 px に丸める (浮動小数の 0.30000000000000004 を図と試験に出さない)。 */
-const round2 = (value: number): number => Math.round(value * 100) / 100 + 0;
-
-/** パッドの輪の半径と、名前までの隙間 (px)。 */
-const PAD_RADIUS = 3.5;
-const PAD_NAME_GAP = 6;
-
-/** パッドの輪。名前は `boardPadNames` (呼ぶ側が層を選べるように分けてある)。 */
-function drawPads(pads: readonly BoardPad[], ink: ChipInk): string {
-  return pads.map(({ point }) => element('circle', {
-    cx: num(point.x), cy: num(point.y), r: PAD_RADIUS, fill: ink.pin, stroke: CHIP_EDGE, 'stroke-width': 0.8,
-  })).join('');
-}
-
-/**
- * パッドの名前。**ボードの内側 (1 番の側) へ**横に書く。外に書くとパッドへ入る線の通り道と
- * ブレッドボードの穴に重なる。名前はピンと同じで、印字 (GND) ではなく配線に書く名前 (`SWGND`)。
- * 図の字と配線の字を突き合わせられるように。字はピンの名前より少し小さく (`PAD_NAME_SCALE`)。
- *
- * 内側にはピンの名前の縦書きがある。`legends` (点の順のピンの名前の字) を渡すと、名前の横の
- * 広がりにかかる列の縦書きを避けて、名前を**ボードの真ん中の側へ上下にずらす**。字はボードの地で
- * 縁取り、触れても下を消して読ませる。**横に置いたボードだけ** (縦に置いた perfboard は輪だけ描く)。
- *
- * `gap` はパッドの真ん中から名前の書き出しまで (px)。
- */
-export function boardPadNames(
-  pads: readonly BoardPad[],
-  points: readonly ChipPoint[],
-  pinOne: number,
-  box: ChipBox,
-  fontSize: number,
-  ink: ChipInk,
-  gap = PAD_NAME_GAP,
-  legends: readonly string[] = [],
-): string {
-  const first = points[pinOne] ?? points[0];
-  const sample = pads[0]?.point;
-  if (!first || !sample || !chipAlongX(points)) return '';
-  // 1 番の側が内側。
-  const inward = Math.sign(first.x - sample.x) || -1;
-  const size = fontSize * PAD_NAME_SCALE;
-  const centreY = box.y + box.height / 2;
-
-  return pads.map(({ name, point }) => {
-    const x = point.x + inward * gap;
-    const width = textWidth(name) * size;
-    const left = inward > 0 ? x : x - width;
-    const right = inward > 0 ? x + width : x;
-    // 名前の横の広がりにかかる列の縦書きが、上と下からどこまで届くか。
-    let top = -Infinity;
-    let bottom = Infinity;
-    points.forEach((pin, index) => {
-      const legend = legends[index] ?? '';
-      if (legend === '' || pin.x + fontSize / 2 < left || pin.x - fontSize / 2 > right) return;
-      const reach = PIN_NAME_GAP + textWidth(legend) * fontSize * LEGEND_WIDTH_MARGIN;
-      if (pin.y < centreY) top = Math.max(top, pin.y + reach);
-      else bottom = Math.min(bottom, pin.y - reach);
-    });
-    // 字の上端と下端 (基準線から上へ 0.75、下へ 0.25 字ぶん) が、届く範囲の外に出るまでずらす。
-    const lowest = top + size * 0.75 + PAD_NAME_CLEAR;
-    const highest = bottom - size * 0.25 - PAD_NAME_CLEAR;
-    const wanted = point.y + size * 0.35;
-    const y = lowest > highest ? wanted : Math.min(Math.max(wanted, lowest), highest);
-    return svgText(x, y, name, {
-      'font-size': num(size),
-      fill: ink.chipText,
-      halo: ink.body,
-      haloWidth: ink.haloWidth,
-      anchor: inward > 0 ? 'start' : 'end',
-    });
-  }).join('');
-}
-
-/** パッドの名前の字の大きさ (ピンの名前に対する比)。 */
-const PAD_NAME_SCALE = 0.85;
-/** パッドの名前とピンの名前の縦書きの間 (px)。 */
-const PAD_NAME_CLEAR = 3;
-/** 縦書きの字の長さの見積もりに掛ける余裕。`textWidth` は数字と大文字を少なめに見積もる (実測で 1〜2 割長い)。 */
-const LEGEND_WIDTH_MARGIN = 1.25;
-
-/**
- * ピンの名前の縦書きの字 (`boardChip` と同じ形: `GP0 01`)。`boardPadNames` が縦書きを避けるのに使う。
- * 字の長さだけが要るので、番号の前後は問わない。
- */
-export const boardLegends = (names: readonly string[], count: number): readonly string[] =>
-  Array.from({ length: count }, (_, index) => (names[index] === undefined ? '' : `${names[index]} 00`));
-
-/** パッドの名前の字の大きさ (ピンの名前と同じ)。 */
-export const boardPadFont = (scale: number): number => scale * PIN_FONT;
 
 /** HDMI の幅 (ピッチ数) と、基板の端から外へ出る量 (px)。USB と反対の端に付く。 */
 const HDMI_WIDTH = 6;

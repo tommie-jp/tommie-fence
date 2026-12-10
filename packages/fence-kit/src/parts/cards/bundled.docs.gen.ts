@@ -3,6 +3,7 @@
 import type { CardDocs } from './types.ts';
 
 export const BUNDLED_CARD_DOCS: Readonly<Record<string, CardDocs>> = {
+  "board:tang-nano-20k": {"source":"Sipeed の wiki の Tang Nano 20K のピン配置図 (tang_nano_20k_pinlabel.png) と仕様の表 (基板 22.55 × 54.04 mm)。列の間 20.32 mm は KiCad のフットプリント (MiSTle-Dev/Boards の tang nano 20k.kicad_mod、ksr/P32W の Sipeed_Tang_Nano_20K_Socket.kicad_mod) で、足の並びも同じ。名前は FPGA のピン番号に IO を付けた物"},
   "board:tang-nano-9k": {"source":"Sipeed の wiki のピン配置図と寸法図 (列の間 22.8169 mm = 9 ピッチ、基板 26.0 × 70.0 mm)。名前は FPGA のピン番号に IO を付けた物"},
   "chip:3SK291": {"source":"東芝 3SK291 (2014-03-01)、外形図の端子の番号 (SMQ。1 G1・2 G2・3 D・4 S)。変換基板が SMQ の番号をそのまま DIP / SIP の番号にしている前提","note":"SMQ の 1〜4 番。基板が番号を変えていれば `pins:` で名前を書く。1 列の変換基板なら `sip4`。面実装しか無いので、実体配線図は緑の変換基板に実寸の胴 (2.9 mm 角、印字 `U.F`) を載せた姿で描く。回路図の記号は `nmos-dg` で、`dip4` には書かない"},
   "chip:6116": {"source":"Renesas (IDT) IDT6116SA/LA DSC-3089/03、Pin Configurations (DIP) — I/O 0〜7 は `IO0`〜`IO7`","note":"`CS` `OE` `WE` は上に線。印字の `I/O` は `IO`"},
