@@ -169,6 +169,16 @@ const unicodeFontLines = (): string[] => [
 const MOS_ARROW_TYPES: ReadonlySet<string> = new Set(['nmos', 'pmos']);
 
 /**
+ * 添字の大きさ (pt)。本体は 10pt。TeX の既定は 7pt (本体の 70%) で、画面で見る図では
+ * `V_s` の s が潰れて読みにくい。8pt (80%) はブラウザの `<sub>` (83%) とほぼ同じで、
+ * 画面で見慣れた比になる。添字の添字も同じ比で 1 段上げる (5pt → 6pt)。
+ * 字は TeX が持っている cmmi8・cmr8 なので、拡大ではなくその大きさ用の字形で組まれる。
+ */
+const SUBSCRIPT_PT = 8;
+const SUBSUBSCRIPT_PT = 6;
+const SUBSCRIPT_SIZE_TEX = `\\DeclareMathSizes{10}{10}{${SUBSCRIPT_PT}}{${SUBSUBSCRIPT_PT}}`;
+
+/**
  * 実機コンパイルを確認した定型。
  * circuitikz 1.0 (フェンス側 WASM) で通る書き方だけを使う。
  * 書き出す `.tex` はそこにパッケージを足すだけで、図の中身は同じ。
@@ -188,6 +198,7 @@ const headerOf = (
   needsMarkings: boolean,
 ): string[] => [
   '\\usepackage{circuitikz}',
+  SUBSCRIPT_SIZE_TEX,
   // オペアンプの ± をアンカーからずらして置くのに要る。
   '\\usetikzlibrary{calc}',
   // 端子の向きの矢 (線の途中に矢を描く)。**向きを書いた端子があるときだけ**。

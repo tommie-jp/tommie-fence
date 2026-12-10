@@ -48,6 +48,8 @@ describe('generateTex', () => {
     expect(generate(...RC_LOWPASS).tex).toBe(
       [
         '\\usepackage{circuitikz}',
+        // 添字は 8pt (TeX の既定は 7pt。画面で読みにくい)
+        '\\DeclareMathSizes{10}{10}{8}{6}',
         '\\usetikzlibrary{calc}',
         '\\begin{document}',
         '\\begin{circuitikz}[american, line width=0.8pt]',
@@ -73,14 +75,14 @@ describe('generateTex', () => {
   test('maps each drawing line back to the line of YAML it came from', () => {
     const { lineMap } = generate(...RC_LOWPASS);
 
-    // 定型が 6 行 (usepackage / calc / document / circuitikz / ctikzset 2 つ)、
+    // 定型が 7 行 (usepackage / 添字の大きさ / calc / document / circuitikz / ctikzset 2 つ)、
     // そのあと座標 4 行。図はその次から。
-    expect(lineMap.get(11)).toBe(2);
-    expect(lineMap.get(12)).toBe(3);
-    expect(lineMap.get(16)).toBe(8);
+    expect(lineMap.get(12)).toBe(2);
+    expect(lineMap.get(13)).toBe(3);
+    expect(lineMap.get(17)).toBe(8);
     // 定型と座標の行は YAML のどの行でもない。
     expect(lineMap.get(1)).toBeUndefined();
-    expect(lineMap.get(7)).toBeUndefined();
+    expect(lineMap.get(8)).toBeUndefined();
   });
 
   test('puts the plus plate of an electrolytic capacitor on the address written first', () => {
