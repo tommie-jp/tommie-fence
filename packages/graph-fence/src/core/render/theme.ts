@@ -1,4 +1,5 @@
-import type { StyleSpec, ThemeName } from '../types.ts';
+import type { LineSpec } from '../model/lines.ts';
+import type { ColorName, ColorSpec, StyleSpec, ThemeName } from '../types.ts';
 
 /**
  * 図の配色と寸法。**配色だけがテーマで動く** — 同じフェンスを別のテーマで出しても
@@ -20,6 +21,8 @@ export type Palette = {
   readonly caption: string;
   /** 線の色 (書いた順)。 */
   readonly lines: readonly [string, string, string, string];
+  /** `colors:` の名前の色。**null なら名前を見ない** (白黒は色で意味を持たせない)。 */
+  readonly named: Readonly<Record<ColorName, string>> | null;
   /** band の塗り。 */
   readonly band: string;
   /** 注釈の字と印。 */
@@ -43,6 +46,7 @@ const LIGHT: Palette = {
   label: '#5f6a74',
   caption: '#2c3339',
   lines: ['#b07d00', '#1f6fb5', '#2e8b3e', '#b0368f'],
+  named: { yellow: '#b07d00', blue: '#1f6fb5', green: '#2e8b3e', magenta: '#b0368f', red: '#c0392b' },
   band: '#8fb3d9',
   note: '#c0392b',
   halo: '#ffffff',
@@ -55,6 +59,7 @@ const DARK: Palette = {
   label: '#9aa7b0',
   caption: '#e3e8ec',
   lines: ['#f2d21b', '#4cc3ff', '#5bd46b', '#e36ad0'],
+  named: { yellow: '#f2d21b', blue: '#4cc3ff', green: '#5bd46b', magenta: '#e36ad0', red: '#ff7b6b' },
   band: '#35506e',
   note: '#ff7b6b',
   halo: '#1b1d21',
@@ -68,6 +73,7 @@ const MONO: Palette = {
   label: '#3a3a3a',
   caption: '#000000',
   lines: ['#000000', '#555555', '#000000', '#555555'],
+  named: null,
   band: '#d0d0d0',
   note: '#000000',
   halo: '#ffffff',
@@ -102,3 +108,13 @@ export const resolveStyle = (style: StyleSpec): ResolvedStyle => ({
 
 /** 線の色 (書いた順の 0 始まり)。 */
 export const lineColor = (theme: Theme, index: number): string => theme.palette.lines[index % 4] ?? theme.palette.caption;
+
+/**
+ * 線の色を決める関数を作る。**`colors:` に書いた線はその名前の色、書かない線は書いた順の色**。
+ * 当たった実測は理想の線と名前も単位も同じなので、同じ色になる。
+ */
+export const lineColorOf = (theme: Theme, colors: readonly ColorSpec[]) => (line: LineSpec): string => {
+  const named = theme.palette.named;
+  const spec = named === null ? undefined : colors.find((one) => one.name === line.name && one.unit === line.unit);
+  return spec === undefined || named === null ? lineColor(theme, line.index) : named[spec.color];
+};

@@ -37,6 +37,8 @@ export const LIMITS = {
   dataBytes: 1_000_000,
   /** `data:` の凡例の名前の字数 (`計算` `QucsStudio の計算`)。 */
   dataLabel: 20,
+  /** `colors:` の行の数 (線 8 本 + `data:` の列 16)。 */
+  colors: 24,
   /** 図の題の長さ。 */
   titleLength: 60,
   /** 軸の名前と線の名前の長さ。 */
@@ -58,6 +60,12 @@ export const DATA_NAME = /^[\w-][\w.-]{0,63}\.(csv|txt)$/i;
  * 既定は実測。計算で作ったファイルは名前を書く (`data: x.csv 計算`)。
  */
 export const MEASURED_LABEL = '実測';
+
+/**
+ * `colors:` に書ける色の名前。**テーマごとに色を決める**ので、名前だけを受ける
+ * (`#RRGGBB` は light と dark の片方でしか読めない色になる)。前の 4 つは書いた順の色と同じ。
+ */
+export const COLOR_NAMES = ['yellow', 'blue', 'green', 'magenta', 'red'] as const;
 
 /** 選べるテーマ。**既定は light**。 */
 export const THEME_NAMES = ['light', 'dark', 'mono'] as const;

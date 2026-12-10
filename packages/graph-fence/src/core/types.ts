@@ -1,5 +1,5 @@
 import type { OutsideNote } from 'fence-kit';
-import type { THEME_NAMES } from './limits.ts';
+import type { COLOR_NAMES, THEME_NAMES } from './limits.ts';
 import type { Lang } from 'fence-kit';
 import type { LineSpec } from './model/lines.ts';
 
@@ -27,11 +27,21 @@ export type FenceError = {
 };
 
 /** フェンスの一番外側に書けるキー。知らないキーを名指すのにも使う。 */
-export const TOP_LEVEL_KEYS = ['title', 'x', 'y', 'lines', 'data', 'notes', 'style', 'lang', 'expect'] as const;
+export const TOP_LEVEL_KEYS = ['title', 'x', 'y', 'lines', 'data', 'colors', 'notes', 'style', 'lang', 'expect'] as const;
 
 export type TopLevelKey = (typeof TOP_LEVEL_KEYS)[number];
 
 export type ThemeName = (typeof THEME_NAMES)[number];
+
+export type ColorName = (typeof COLOR_NAMES)[number];
+
+/** `colors:` の 1 行。**線は名前と単位で指す** (`lines:` のキーと同じ形。`data:` の列も同じ)。 */
+export type ColorSpec = {
+  readonly name: string;
+  readonly unit: string;
+  readonly color: ColorName;
+  readonly line: number | null;
+};
 
 export type StyleSpec = {
   readonly theme: ThemeName | null;
@@ -73,6 +83,8 @@ export type FenceDocument = {
   readonly lines: readonly LineSpec[];
   /** 測った値のファイル名 (`.md` の隣)。 */
   readonly data: { readonly name: string; readonly label: string; readonly line: number | null } | null;
+  /** 線の色の指定 (書いた線だけ。書かない線は書いた順の色)。 */
+  readonly colors: readonly ColorSpec[];
   readonly notes: readonly NoteSpec[];
   readonly style: StyleSpec;
   /** `lang:` に書いた言語。書かなければ null (既定は ja)。 */

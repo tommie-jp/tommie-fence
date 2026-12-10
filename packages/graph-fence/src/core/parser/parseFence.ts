@@ -8,6 +8,7 @@ import type { LineSpec, Point } from '../model/lines.ts';
 import { TOP_LEVEL_KEYS } from '../types.ts';
 import type { AxisSpec, FenceDocument, FenceError, NoteSpec, StyleSpec } from '../types.ts';
 import { parseAxis } from './axes.ts';
+import { readColors } from './colors.ts';
 import { parseLineExpr, parseLineKey, parsePoint, parsePointLabel } from './lines.ts';
 import { parseNoteLine } from './notes.ts';
 import { EMPTY_STYLE, parseStyle } from './style.ts';
@@ -22,7 +23,7 @@ export type ParseResult = { readonly doc: FenceDocument; readonly errors: readon
 export const DEFAULT_X: AxisSpec = { name: null, unit: 'x', log: false, range: [0, 1], line: null };
 
 const emptyDocument = (): FenceDocument => ({
-  title: null, x: null, y: [], lines: [], data: null, notes: [], style: EMPTY_STYLE, lang: null, keys: [],
+  title: null, x: null, y: [], lines: [], data: null, colors: [], notes: [], style: EMPTY_STYLE, lang: null, keys: [],
 });
 
 export const scalarText = (node: unknown): string | null => {
@@ -104,12 +105,13 @@ function readFence(source: string): ParseResult {
   const y = pairs.has('y') ? readYAxes(valueOf('y'), at('y'), source, lineOf, errors) : [];
   const lines = pairs.has('lines') ? readLines(pairs.get('lines') as Pair, xUnit, source, lineOf, errors) : [];
   const data = pairs.has('data') ? readData(valueOf('data'), at('data'), errors) : null;
+  const colors = pairs.has('colors') ? readColors(pairs.get('colors') as Pair, { lineOf, textOf: scalarText }, errors) : [];
   const notes = pairs.has('notes') ? readNotes(valueOf('notes'), lineOf(pairs.get('notes')?.key as Node), xUnit, lineOf, errors) : [];
   const style = pairs.has('style') ? readStyle(valueOf('style'), at('style'), lineOf, errors) : EMPTY_STYLE;
 
   const lang = pairs.has('lang') ? readLang(valueOf('lang'), at('lang'), errors) : null;
 
-  return { doc: { title, x, y, lines, data, notes, style, lang, keys: [...pairs.keys()] }, errors };
+  return { doc: { title, x, y, lines, data, colors, notes, style, lang, keys: [...pairs.keys()] }, errors };
 }
 
 /** `lang:` — ja か en。読めなければ言って既定に戻す。 */

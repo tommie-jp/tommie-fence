@@ -21,7 +21,7 @@ import { linesSize, renderLines, sourceListing } from './render/mono.ts';
 import { renderBand, renderIdeal, renderLevel, renderMark, renderMarkLabels, renderMeasured, renderNoteText, renderPointLabels, renderPeak } from './render/plot.ts';
 import { legendRows, readingLinesOf, readingsSize, renderLegend, renderReadings } from './render/readings.ts';
 import type { LegendItem } from './render/readings.ts';
-import { lineColor, resolveStyle } from './render/theme.ts';
+import { lineColorOf, resolveStyle } from './render/theme.ts';
 import { renderTitle } from './render/title.ts';
 import type { AxisSpec, FenceDocument, FenceError, NoteSpec } from './types.ts';
 
@@ -91,6 +91,19 @@ function readData(doc: FenceDocument, xUnit: string, source: DataSource | undefi
     lines: matched.lines,
     said: [...read.notes, ...thinned, ...matched.said].map((one) => notice(`${name}: ${one}`, line, name)),
   };
+}
+
+/**
+ * `colors:` に書いたのに当たる線が無い行を言う。**`data:` を読めなかったときは言わない** —
+ * 列の名前が分からないので、当たらないのか読めていないのかを区別できない (読めないことは別に言っている)。
+ */
+function unusedColors(doc: FenceDocument, measured: readonly LineSpec[]): readonly FenceError[] {
+  if (doc.data !== null && measured.length === 0) return [];
+  const lines = [...doc.lines, ...measured];
+  const names = [...new Set(lines.map((line) => `${line.name} ${line.unit}`))].join(' / ');
+  return doc.colors
+    .filter((color) => !lines.some((line) => line.name === color.name && line.unit === color.unit))
+    .map((color) => notice(`colors: の ${color.name} ${color.unit} に当たる線がありません (線は ${names === '' ? '無し' : names})`, color.line, color.name));
 }
 
 /** 横軸。**式は範囲が無いと描けない** (どこからどこまで計算するかが決まらない)。 */
@@ -206,6 +219,8 @@ export function renderGraph(input: string, options: RenderOptions = {}): RenderR
   const measured = readData(doc, xSpec.unit, options.data);
   said.push(...measured.said);
   const { panels, drawn } = panelsOf(doc, [...doc.lines, ...measured.lines], said);
+  const colorOf = lineColorOf(theme, doc.colors);
+  said.push(...unusedColors(doc, measured.lines));
   const xAxis = xAxisOf(xSpec, drawn, doc.notes, said);
   if (xAxis.log) {
     for (const line of drawn) {
@@ -232,7 +247,7 @@ export function renderGraph(input: string, options: RenderOptions = {}): RenderR
   // 凡例: 線の名前と見本 (理想は実線、実測は ○)。
   const legendItems: LegendItem[] = drawn.map((line) => ({
     name: isMeasured(line) && drawn.some((other) => !isMeasured(other) && other.index === line.index) ? `${line.name} (${dataLabel})` : line.name,
-    color: lineColor(theme, line.index),
+    color: colorOf(line),
     measured: isMeasured(line),
   }));
   const rows = legendRows(legendItems, SIZE.plotWidth, theme);
@@ -267,7 +282,7 @@ export function renderGraph(input: string, options: RenderOptions = {}): RenderR
       : '';
     const lines = panel.lines.map((line) => {
       const points = sampled.get(line) ?? [];
-      const color = lineColor(theme, line.index);
+      const color = colorOf(line);
       return isMeasured(line) ? renderMeasured(points, xAxis, yAxis, rect, color) : renderIdeal(points, xAxis, yAxis, rect, color);
     }).join('');
     const levels = panel.notes.map((note) => (note.kind === 'level'
@@ -279,7 +294,7 @@ export function renderGraph(input: string, options: RenderOptions = {}): RenderR
     const peaks = doc.notes.some((note) => note.kind === 'peak')
       ? panel.lines.map((line) => {
         const top = peakOf(sampled.get(line) ?? []);
-        return top === null ? '' : renderPeak(top, formatReading(top.y, line.unit), xAxis, yAxis, rect, lineColor(theme, line.index), theme);
+        return top === null ? '' : renderPeak(top, formatReading(top.y, line.unit), xAxis, yAxis, rect, colorOf(line), theme);
       }).join('')
       : '';
     // 点の名札は枠ごとに置く (避ける線は、その枠の理想の線)。
@@ -287,7 +302,7 @@ export function renderGraph(input: string, options: RenderOptions = {}): RenderR
     const pointLabels = renderPointLabels(
       ideal.flatMap((line) => (sampled.get(line) ?? []).flatMap((point) => (point.label === undefined
         ? []
-        : [{ ...point, label: point.label, color: lineColor(theme, line.index) }]))),
+        : [{ ...point, label: point.label, color: colorOf(line) }]))),
       ideal.map((line) => sampled.get(line) ?? []), xAxis, yAxis, rect, theme,
     );
     for (const label of pointLabels.clashed) {
