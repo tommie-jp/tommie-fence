@@ -86,7 +86,7 @@ function readData(doc: FenceDocument, xUnit: string, source: DataSource | undefi
     thinned.push(`${column.name} の列は ${column.points.length} 点あるので、${LIMITS.pointsPerLine} 点に間引いて描いています`);
     return { ...column, points: Array.from({ length: LIMITS.pointsPerLine }, (_, index) => column.points[Math.floor(index * step)]).filter((point) => point !== undefined) };
   });
-  const matched = matchColumns(columns, doc.lines, doc.y[0]?.unit ?? '');
+  const matched = matchColumns(columns, doc.lines, doc.y[0]?.unit ?? '', doc.colors);
   return {
     lines: matched.lines,
     said: [...read.notes, ...thinned, ...matched.said].map((one) => notice(`${name}: ${one}`, line, name)),

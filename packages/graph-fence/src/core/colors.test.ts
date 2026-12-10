@@ -101,6 +101,18 @@ describe('colors:', () => {
     expect(notices).toContain('入力 V / LTspice V / WDF V');
   });
 
+  test('does not say a column is a new line when colors: names it', () => {
+    const notices = renderGraph(`${SOURCE}\ncolors:\n  WDF V: red`, { data }).notices.map((one) => one.message).join('\n');
+
+    expect(notices).not.toContain('新しい線として打ちました');
+  });
+
+  test('still says a column is a new line when colors: names only other lines', () => {
+    const notices = renderGraph(`${SOURCE}\ncolors:\n  入力 V: red`, { data }).notices.map((one) => one.message).join('\n');
+
+    expect(notices).toContain('WDF の列は当たる線が無いので、新しい線として打ちました');
+  });
+
   test('does not say so while data: could not be read', () => {
     const notices = renderGraph(`${SOURCE}\ncolors:\n  WDF V: red`).notices.map((one) => one.message).join('\n');
 

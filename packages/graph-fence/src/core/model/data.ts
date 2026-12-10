@@ -6,7 +6,8 @@ import type { LineSpec } from './lines.ts';
  *
  * 1. 単位が同じで、名前が線の名前と同じ (前後の空白と大文字小文字を無視) → その線の実測
  * 2. 1 で当たらず、単位が同じ理想の線が 1 本だけ → その線の実測
- * 3. どれにも当たらなければ**新しい線** (名前は見出し。単位も無ければ最初の線の単位) — 言う
+ * 3. どれにも当たらなければ**新しい線** (名前は見出し。単位も無ければ最初の線の単位) — 言う。
+ *    **`colors:` で名指しした列は言わない** (書き手がわざと別の線にしたと分かる)
  *
  * **1 本の線に当てる列は 1 つだけ** (2 列目からは新しい線)。含む・含まれるで当てると、
  * 1 字の線名 (`A`) が見出しのどこにでも当たってしまう。
@@ -18,7 +19,12 @@ export type Matched = { readonly lines: readonly LineSpec[]; readonly said: read
 
 const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-export function matchColumns(columns: readonly CsvColumn[], ideal: readonly LineSpec[], fallbackUnit: string): Matched {
+/** `colors:` で名指しした線 (名前と単位)。 */
+export type Chosen = { readonly name: string; readonly unit: string };
+
+export function matchColumns(
+  columns: readonly CsvColumn[], ideal: readonly LineSpec[], fallbackUnit: string, chosen: readonly Chosen[] = [],
+): Matched {
   const said: string[] = [];
   let next = ideal.length;
   const used = new Set<LineSpec>();
@@ -30,7 +36,8 @@ export function matchColumns(columns: readonly CsvColumn[], ideal: readonly Line
     if (target !== undefined) used.add(target);
     const source = { kind: 'data', points: column.points, column: column.name } as const;
     if (target !== undefined) return { name: target.name, unit, source, index: target.index, line: null };
-    if (ideal.length > 0) said.push(`${column.name} の列は当たる線が無いので、新しい線として打ちました (線の名前か単位を列の見出しに合わせると重なります)`);
+    const meant = chosen.some((one) => one.name === column.name && one.unit === unit);
+    if (ideal.length > 0 && !meant) said.push(`${column.name} の列は当たる線が無いので、新しい線として打ちました (線の名前か単位を列の見出しに合わせると重なります)`);
     const index = next;
     next += 1;
     return { name: column.name, unit, source, index, line: null };
