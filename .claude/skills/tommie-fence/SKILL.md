@@ -328,7 +328,44 @@ logic (ロジックアナライザの画面) も**基板も部品も無い**。s
   (例: `01-circuits/05-power-supplies/04-ldo-usb.md`)。「5-4」だけ、題名だけ、絶対パスにしない。
   題の番号を添えるのはよいが、パスは必ず書く
 
-## 6. GitHub 用の画像 (教科書の本文)
+## 6. フェンスの 1 行目の名札
+
+**どのフェンスにも、1 行目 (`title:` の前) に何の図かを示す名札のコメントを置く。**
+GitHub はフェンスの言語名を出さないので、字の側でも何の図か分かるようにする。
+名札は YAML のコメントなので、図には出ない。
+
+````markdown
+```circuit
+# 回路図 (tommie-fence の circuit フェンス)
+title: 図1 分圧回路とテスターの当て方
+parts:
+```
+````
+
+- 形は `# <何の図か> (tommie-fence の <フェンス名> フェンス)`。**フェンス名はフェンスの開きに書いた綴りのまま**
+  (` ```bread ` なら `bread`、` ```breadboard ` なら `breadboard`)
+- 英語の文書では `# <What it is> (tommie-fence <fence name> fence)`
+- 書き手のコメント (`# 上の赤いレール = +5V` など) は名札の下に置く。名札の行には他のことを書かない
+- **名札を自動で書く道具がある所では、手で書かない・直さない**。教科書 (`tommie-circuit-workbook`) は
+  `npm run figures` が書き、`check` が古さを言う。名札の形を正規表現で拾っているので、言い回しを変えない。
+  道具の無い所 (メモ・README の図の元など) では、下の表のとおり手で書く
+- ` ```plantuml ` には付けない (名の知れた言語なので)
+
+| フェンス | 名札 (日本語) | 名札 (英語) |
+| --- | --- | --- |
+| `circuit` | 回路図 | Schematic |
+| `bread` / `breadboard` | ブレッドボードの実体配線図 | Breadboard wiring diagram |
+| `perf` / `perfboard` | ユニバーサル基板の実体配線図 | Perfboard wiring diagram |
+| `copper` | 銅張り基板の寸法図 | Copper-clad board dimension drawing |
+| `vna` | NanoVNA の画面 | NanoVNA screen |
+| `scope` | オシロスコープの画面 | Oscilloscope screen |
+| `spectrum` | スペクトラムアナライザの画面 | Spectrum analyzer screen |
+| `graph` | グラフ | Graph |
+| `logic` | ロジックアナライザの画面 | Logic analyzer screen |
+
+表は教科書の `scripts/figures.mjs` の `LABELS` / `LABELS_EN` と同じ。片方を変えたら、もう片方も変える。
+
+## 7. GitHub 用の画像 (教科書の本文)
 
 GitHub はフェンスを図にしないので、教科書 (`tommie-circuit-workbook`) は図のフェンスの閉じの直後に、
 同じ図の SVG (GitHub Pages) への画像の行を置く。
@@ -346,7 +383,7 @@ GitHub はフェンスを図にしないので、教科書 (`tommie-circuit-work
   — `./doBuild.sh` で作り直して入れ直し、ウィンドウを読み込み直す
 - 畳まれない・二重に出るときは、拡張が古い (入れ直していない) か、画像の行がフェンスの直後にない
 
-## 7. 用語 (返事・本文・メモに書く言葉)
+## 8. 用語 (返事・本文・メモに書く言葉)
 
 フェンスの文法ではなく、**人に向けて書く文**の決まり。図の説明、教科書の本文、検討メモ、返事のどれでも守る。
 
