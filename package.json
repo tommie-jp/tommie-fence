@@ -41,7 +41,12 @@
     "check": "npm run labels:check && npm run gallery:check && npm run images:check && npm run size:check && npm run cards:check && npm run typecheck && npm run lint && npm run test"
   },
   "devDependencies": {
-    "eslint": "10.14.0",
-    "typescript-eslint": "8.72.1"
+    "eslint": "10.16.0",
+    "typescript-eslint": "8.75.0"
+  },
+  "overrides": {
+    "css-what": "^8.1.0",
+    "minimatch": "^11.0.8",
+    "glob": "^14.0.6"
   }
 }
