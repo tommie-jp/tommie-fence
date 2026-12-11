@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-12-11
+
 ### Added
 
 - HDMI ケーブル (`type: hdmi-cable`、`from: U1.HDMI`) を描けるようにした。Tang Nano 9K・20K の HDMI の口 (USB と反対の端) から

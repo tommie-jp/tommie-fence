@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-12-11
+
 ### Added
 
 - HDMI ケーブルの読み方 (`readHdmiCable`・`HDMI_CABLE_TYPE`) と、ボードの HDMI の口の位置 (`boardHdmiPort`)。
