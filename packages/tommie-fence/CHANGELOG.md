@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.113.0] - 2026-12-11
+
 ### Added
 
 - 部品カードの JSON Schema に board の `pads:` を足した

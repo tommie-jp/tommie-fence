@@ -1,5 +1,6 @@
 \documentclass{standalone}
 \usepackage{circuitikz}
+\DeclareMathSizes{10}{10}{8}{6}
 \usetikzlibrary{calc}
 \definecolor{circuitnotemark}{HTML}{FE00FE}
 \begin{document}
@@ -25,7 +26,7 @@
 \draw (x4y4) to[leD, l_=$D_{1}$] (x4y6); % line 8
 \node[anchor=west] at (6.8,-8) {$\mathrm{red}$}; % line 8
 \node[npn] (part-Q1) at (x4y7) {}; % line 9
-\node[font=\scriptsize, anchor=north] at (part-Q1.south) {$\mathrm{2SC2712}$}; % line 9
+\node[font=\scriptsize, anchor=north east] at (part-Q1.south -| part-Q1.emitter) {$\mathrm{2SC2712}$}; % line 9
 \node[anchor=west] at (part-Q1.east) {$Q_{1}$}; % line 9
 \node[ground] at (x4y9) {}; % line 10
 \draw (x1y7) to[R, l_=$R_{1}$, a^=$10\,\mathrm{k}\Omega$] (x3y7); % line 11

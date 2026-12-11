@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-12-11
+
 ### Added
 
 - FPGA ボード `tang-nano-20k` (Sipeed Tang Nano 20K、Gowin GW2AR-18) の部品カードを足した。2×20 ピン、列の間 8 ピッチ。

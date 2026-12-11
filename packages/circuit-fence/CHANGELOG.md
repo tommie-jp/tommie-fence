@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-11
+
 ### Added
 
 - `tang-nano-20k` (Tang Nano 20K、40 ピン) を回路図の箱にした
