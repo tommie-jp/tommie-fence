@@ -12,6 +12,7 @@
 
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import '../../../scripts/png-fonts.mjs'; // 字形をそろえる。sharp より先に読む
 import sharp from 'sharp';
 
 const targets = process.argv.slice(2);

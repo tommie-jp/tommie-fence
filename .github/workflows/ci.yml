@@ -28,6 +28,8 @@ jobs:
       # 1 ファイル 800 行まで。越えたまま残るファイルは、それ以上大きくしない (scripts/file-size.mjs)。
       - run: node --test scripts/file-size.test.mjs
       - run: node scripts/file-size.mjs
+      # PNG を焼くときの字形 (scripts/png-fonts.mjs)。
+      - run: node --test scripts/png-fonts.test.mjs
 
   # 型の情報を使う ESLint (非同期の取りこぼし)。パッケージごとに順に回す (scripts/lint.mjs)。
   lint:

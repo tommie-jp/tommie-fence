@@ -22,6 +22,7 @@
 
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
+import '../../../scripts/png-fonts.mjs'; // 字形をそろえる。sharp より先に読む
 import sharp from 'sharp';
 import { LIGHT_THEME, compileCircuit, extractCircuitFences, outputStem } from '../dist/core.mjs';
 
