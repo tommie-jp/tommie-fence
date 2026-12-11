@@ -90,14 +90,14 @@ export {
   deviceLookOf, deviceProductName, deviceRole, deviceSilk, deviceWireColor, lookupModule, moduleModels, moduleTable, resolveDeviceModel,
 } from './parts/modules.ts';
 export {
-  DEFAULT_PART_SIZE, USB_STAMP, drawDeviceLook, lookPinX, lookSize, lookUsbPort, lookupPartSize, lookupUsbKind, partSizes, pxPerMmOf,
+  DEFAULT_PART_SIZE, PLUG_STAMP, USB_STAMP, drawDeviceLook, lookPinX, lookSize, lookUsbPort, lookupPartSize, lookupUsbKind, partSizes, pxPerMmOf,
   usbKinds,
 } from './parts/deviceLooks.ts';
-export type { DeviceLookName, LookOptions, LookRect, PartSize, UsbKind, UsbPort } from './parts/deviceLooks.ts';
+export type { DeviceLookName, LookOptions, LookRect, PartSize, PlugKind, UsbKind, UsbPort } from './parts/deviceLooks.ts';
 export {
-  USB_CABLE_TYPE, drawUsbCable, readUsbCable, usbCableBox, usbCableListValue, usbCableMinLength,
+  HDMI_CABLE_TYPE, USB_CABLE_TYPE, drawUsbCable, readHdmiCable, readUsbCable, usbCableBox, usbCableListValue, usbCableMinLength,
 } from './parts/usbCable.ts';
-export type { UsbCableOptions, UsbCableRead } from './parts/usbCable.ts';
+export type { HdmiCableRead, UsbCableOptions, UsbCableRead } from './parts/usbCable.ts';
 export type { DeviceModelPins, ModuleRow } from './parts/modules.ts';
 export type { AdapterChip, GateUnit, IcSides, Pinout, PinoutRow } from './parts/pinouts.ts';
 export { drawModuleOutline, moduleBox, moduleSide } from './parts/moduleOutline.ts';
@@ -110,7 +110,7 @@ export {
   drawConnector, hasPadFeet, lookupConnector, lookupConnectorSymbol,
 } from './parts/connectors.ts';
 export type { Connector, ConnectorFacing, ConnectorShape } from './parts/connectors.ts';
-export { boardBox, boardChip, boardLegends, boardUsbPort, boardPadFont, boardPadNames, boardPads, chipAlongX, dipBox, dipChip, dipSocketBox, segmentFace, sipBox, sipHeader, sipLegendDepth, sipLegends } from './parts/chips.ts';
+export { boardBox, boardChip, boardHdmiPort, boardLegends, boardUsbPort, boardPadFont, boardPadNames, boardPads, chipAlongX, dipBox, dipChip, dipSocketBox, segmentFace, sipBox, sipHeader, sipLegendDepth, sipLegends } from './parts/chips.ts';
 export type {
   BoardChipOptions, BoardPad, ChipBox, ChipInk, ChipPoint, DipOptions, SipLook, SipOptions,
 } from './parts/chips.ts';

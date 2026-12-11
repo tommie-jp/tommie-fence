@@ -80,3 +80,36 @@ describe('図', () => {
     expect(svg).toMatch(/>IO38 01<|>01 IO38</);
   });
 });
+
+describe('HDMI ケーブル (hdmi-cable)', () => {
+  const cable = (...lines: string[]): string => fence('parts:', '  U1: tang-nano-9k @ b10', '  W2:', '    type: hdmi-cable', ...lines);
+
+  test.each(['tang-nano-9k', 'tang-nano-20k'])('plugs into the HDMI end of %s and lists the cable as a part', (type) => {
+    const { svg, errors, netlist } = renderBreadboard(fence('parts:', `  U1: ${type} @ b10`, '  W2:', '    type: hdmi-cable', '    from: U1.HDMI'));
+    expect(errors).toEqual([]);
+    expect(svg).toContain('cf-usb-cable');
+    expect(svg).toContain('>HDMI – HDMI<');
+    expect(svg).toContain('hdmi-cable');
+    expect(netlist.flatMap((net) => net.refs).some((ref) => ref.startsWith('W2'))).toBe(false);
+  });
+
+  test('runs out of the end opposite the USB, to the right of the board', () => {
+    const x = (source: string): number => Number(/class="cf-usb-cable"><line x1="([\d.]+)"/.exec(renderBreadboard(source).svg)?.[1]);
+    const usb = x(fence('parts:', '  U1: tang-nano-9k @ b10', '  W1:', '    type: usb-cable', '    from: U1.USB'));
+    expect(x(cable('    from: U1.HDMI'))).toBeGreaterThan(usb + 500);
+  });
+
+  test.each([
+    [['    from: U1.USB'], '「部品の ID.HDMI」'],
+    [['    from: U1.HDMI', '    plug: usb-c'], '書ける項目は'],
+    [[], 'from: に挿す口'],
+  ])('refuses %j', (lines, message) => {
+    const { errors } = renderBreadboard(cable(...lines));
+    expect(errors.map((one) => one.message).join('\n')).toContain(message);
+  });
+
+  test('refuses a board without an HDMI connector', () => {
+    const { errors } = renderBreadboard(fence('parts:', '  MCU: pico2 @ h15', '  W2:', '    type: hdmi-cable', '    from: MCU.HDMI'));
+    expect(errors.map((one) => one.message).join('\n')).toContain('MCU に HDMI の口がありません');
+  });
+});

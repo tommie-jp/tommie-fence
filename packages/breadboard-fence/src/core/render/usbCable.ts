@@ -1,7 +1,7 @@
 import {
-  boardUsbPort, deviceLookOf, pxPerMmOf, drawUsbCable, lookUsbPort, lookupBoardPart, usbCableBox, usbCableListValue, usbCableMinLength,
+  boardHdmiPort, boardUsbPort, deviceLookOf, pxPerMmOf, drawUsbCable, lookUsbPort, lookupBoardPart, usbCableBox, usbCableListValue, usbCableMinLength,
 } from 'fence-kit';
-import type { PartSize, UsbKind, UsbPort } from 'fence-kit';
+import type { PartSize, PlugKind, UsbPort } from 'fence-kit';
 import { fenceError, safeToken } from '../errors.ts';
 import { PITCH } from '../model/layout.ts';
 import type { Layout } from '../model/layout.ts';
@@ -21,7 +21,7 @@ import { textScale } from './theme.ts';
  */
 const BOARD_CLEAR = 30;
 /** 機器の口から帯の外へ引く長さ (px)。両端の胴と金物 (実寸) に、見せる線の分を足した最短。 */
-const deviceLength = (far: UsbKind, pxPerMm: number, size: PartSize): number => usbCableMinLength('micro-b', far, pxPerMm, size);
+const deviceLength = (far: PlugKind, pxPerMm: number, size: PartSize): number => usbCableMinLength('micro-b', far, pxPerMm, size);
 /** 画布の縁とケーブルの端の間。 */
 const EDGE_GAP = 6;
 
@@ -38,6 +38,12 @@ function portOf(
 ): PortResult {
   const part = parts.find((one) => one.id === spec.partId);
   if (part === undefined) return { error: `from: の ${safeToken(spec.partId)} という部品はありません` };
+  if (spec.port === 'HDMI') {
+    const definition = part.kind === 'board' ? lookupBoardPart(part.type) : null;
+    const points = definition === null ? null : pinPoints(part, layout);
+    const port = definition === null || points === null ? null : boardHdmiPort(points, layout.pitch, definition, pinOneOf(part));
+    return port === null ? { error: `${safeToken(part.id)} に HDMI の口がありません (HDMI の口を持つのは tang-nano-9k と tang-nano-20k)` } : { port };
+  }
   if (part.kind === 'board') {
     const definition = lookupBoardPart(part.type);
     const points = pinPoints(part, layout);
@@ -56,7 +62,7 @@ function portOf(
   return { error: `${safeToken(part.id)} に USB の口がありません (USB の口を持つのは マイコンボードと model: RPI-DEBUG-PROBE)` };
 }
 
-function lengthOf(port: UsbPort, layout: Layout, onDevice: boolean, far: UsbKind, size: PartSize): number {
+function lengthOf(port: UsbPort, layout: Layout, onDevice: boolean, far: PlugKind, size: PartSize): number {
   if (onDevice) return deviceLength(far, pxPerMmOf(layout.pitch), size);
   const { board } = layout;
   const reach = {
@@ -124,7 +130,7 @@ export function cableListParts(specs: readonly CableSpec[], planned: readonly Pl
   return specs.map((spec) => {
     const port = planned.find((cable) => cable.spec.id === spec.id)?.port ?? null;
     return {
-      id: spec.id, type: 'usb-cable', written: 'usb-cable', variant: null, kind: 'device', pins: [], bridges: [],
+      id: spec.id, type: spec.port === 'HDMI' ? 'hdmi-cable' : 'usb-cable', written: spec.port === 'HDMI' ? 'hdmi-cable' : 'usb-cable', variant: null, kind: 'device', pins: [], bridges: [],
       value: null, label: spec.label ?? usbCableListValue(spec.far, port === null ? null : port.kind),
       at: null, line: spec.line,
     } satisfies PlacedPart;

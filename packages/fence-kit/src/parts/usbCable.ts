@@ -1,7 +1,7 @@
 import { element } from '../markup.ts';
 import { num, svgText } from '../svg.ts';
-import { DEFAULT_PART_SIZE, USB_STAMP, lookupPartSize, lookupUsbKind, partSizes, usbKinds } from './deviceLooks.ts';
-import type { PartSize, UsbKind, UsbPort } from './deviceLooks.ts';
+import { DEFAULT_PART_SIZE, PLUG_STAMP, lookupPartSize, lookupUsbKind, partSizes, usbKinds } from './deviceLooks.ts';
+import type { PartSize, PlugKind, UsbKind, UsbPort } from './deviceLooks.ts';
 
 /**
  * USB ケーブル (52 の docs/157)。口 (`UsbPort`) から出ていく向きへまっすぐ伸ばし、
@@ -11,7 +11,7 @@ import type { PartSize, UsbKind, UsbPort } from './deviceLooks.ts';
 export type UsbCableOptions = {
   readonly port: UsbPort;
   /** 向こうの端の差し込みの種類。 */
-  readonly far: UsbKind;
+  readonly far: PlugKind;
   /** 口から向こうの端の差し込みの先まで (px)。`usbCableMinLength` より短ければ伸ばす。 */
   readonly length: number;
   readonly scale: number;
@@ -26,16 +26,22 @@ export type UsbCableOptions = {
  * - micro-B: 金物 6.85 × 5.4 (Micro-USB 1.01 Fig 4-7・4-8)、胴 10.6 × 25.6 (規格の幅の上限と Molex 68784)
  * - USB-C: 金物 8.25 × 6.65 (Type-C 1.1 Fig 3-3)、胴 12.2 × 35 (Newnex の図。規格の上限は 12.35 × 35)
  * - USB-A: 金物 12.0 × 11.75 (USB 2.0 Fig 6-9)、胴 15.7 × 36 (USB 2.0 Fig 6-2 の典型。根元 9 mm を含む)
+ * - HDMI (Type A): 金物 13.9 × 9.5、胴 21 × 38。**目安** — 金物の幅は口 (Type A の受け口 14 mm) に入る幅、
+ *   長さと胴は市販のケーブルのよくある大きさで、規格書とメーカー図では確かめていない
  */
-const PLUG: Readonly<Record<UsbKind, {
+const PLUG: Readonly<Record<PlugKind, {
   readonly tipWidth: number; readonly tipLength: number; readonly bodyWidth: number; readonly bodyLength: number; readonly round: number;
 }>> = {
   'micro-b': { tipWidth: 6.85, tipLength: 5.4, bodyWidth: 10.6, bodyLength: 25.6, round: 0.4 },
   'usb-c': { tipWidth: 8.25, tipLength: 6.65, bodyWidth: 12.2, bodyLength: 35, round: 1.2 },
   'usb-a': { tipWidth: 12.0, tipLength: 11.75, bodyWidth: 15.7, bodyLength: 36, round: 0.3 },
+  hdmi: { tipWidth: 13.9, tipLength: 9.5, bodyWidth: 21, bodyLength: 38, round: 0.6 },
 };
-/** ケーブルの太さ (mm)。USB 2.0 のケーブルは 3.5〜4.0 mm (Assmann・Qualtek の図)。 */
-const CORD_MM = 3.8;
+/**
+ * ケーブルの太さ (mm)。USB 2.0 のケーブルは 3.5〜4.0 mm (Assmann・Qualtek の図)。
+ * HDMI は 19 本を束ねるので太い (市販の 1〜2 m の物でよくある 7 mm 前後。目安)。
+ */
+const cordMm = (kind: PlugKind): number => (kind === 'hdmi' ? 7 : 3.8);
 
 /**
  * 大きさごとの倍率。`large` は実寸。`medium` は金物と胴の幅は実寸のまま胴の長さだけ縮め、`small` は
@@ -48,7 +54,7 @@ const SCALE: Readonly<Record<PartSize, { readonly tip: number; readonly width: n
 };
 
 /** 大きさに合わせた差し込みの寸法 (mm)。 */
-const plugOf = (kind: UsbKind, size: PartSize) => {
+const plugOf = (kind: PlugKind, size: PartSize) => {
   const plug = PLUG[kind];
   const k = SCALE[size];
   return {
@@ -66,7 +72,7 @@ const METAL_EDGE = '#8a929c';
 const MIN_CORD = 24;
 
 /** これより短く引くと線が見えない長さ (px)。手前の胴 + 向こうの胴と金物 + 見せる線。 */
-export const usbCableMinLength = (near: UsbKind, far: UsbKind, pxPerMm: number, size: PartSize = DEFAULT_PART_SIZE): number =>
+export const usbCableMinLength = (near: PlugKind, far: PlugKind, pxPerMm: number, size: PartSize = DEFAULT_PART_SIZE): number =>
   (plugOf(near, size).bodyLength + plugOf(far, size).bodyLength + plugOf(far, size).tipLength) * pxPerMm + MIN_CORD;
 
 /** ケーブルが占める矩形 (画布を広げる量を測るのに使う)。太さは太いほうの胴。 */
@@ -117,19 +123,19 @@ export function drawUsbCable(options: UsbCableOptions): string {
     const b = at(farBodyStart);
     return element('line', {
       x1: num(a.x), y1: num(a.y), x2: num(b.x), y2: num(b.y),
-      stroke: PLUG_FILL, 'stroke-width': num(mm(CORD_MM * SCALE[size].cord)), 'stroke-linecap': 'butt',
+      stroke: PLUG_FILL, 'stroke-width': num(mm(cordMm(far) * SCALE[size].cord)), 'stroke-linecap': 'butt',
     });
   })();
-  const body = (from: number, kind: UsbKind): string =>
+  const body = (from: number, kind: PlugKind): string =>
     slab(from, from + mm(plugOf(kind, size).bodyLength), mm(plugOf(kind, size).bodyWidth), { rx: num(mm(1.5 * SCALE[size].width)), fill: PLUG_FILL, stroke: PLUG_EDGE });
   const metal = slab(length - farTip, length, mm(farPlug.tipWidth), { rx: num(mm(farPlug.round)), fill: METAL_FILL, stroke: METAL_EDGE });
   // 胴の字は胴に沿って書く (縦のケーブルなら字も縦)。
-  const stamp = (from: number, kind: UsbKind): string => {
+  const stamp = (from: number, kind: PlugKind): string => {
     const plug = plugOf(kind, size);
     const centre = at(from + mm(plug.bodyLength) / 2);
     // 字は胴の長さと太さに収める (縮めた胴でも種類が読めるように)。
-    const fontSize = Math.min(9 * scale, mm(plug.bodyWidth) * 0.6, mm(plug.bodyLength) * 0.9 / (USB_STAMP[kind].length * 0.6));
-    const text = svgText(0, fontSize * 0.35, USB_STAMP[kind], { 'font-size': num(fontSize), fill: PLUG_INK });
+    const fontSize = Math.min(9 * scale, mm(plug.bodyWidth) * 0.6, mm(plug.bodyLength) * 0.9 / (PLUG_STAMP[kind].length * 0.6));
+    const text = svgText(0, fontSize * 0.35, PLUG_STAMP[kind], { 'font-size': num(fontSize), fill: PLUG_INK });
     return element('g', {
       class: 'cf-usb-stamp',
       transform: `translate(${num(centre.x)} ${num(centre.y)})${vertical ? ' rotate(-90)' : ''}`,
@@ -141,16 +147,45 @@ export function drawUsbCable(options: UsbCableOptions): string {
 
 /** 部品の種類の綴り (`type: usb-cable`)。 */
 export const USB_CABLE_TYPE = 'usb-cable';
+/** HDMI ケーブルの部品の種類の綴り (`type: hdmi-cable`)。 */
+export const HDMI_CABLE_TYPE = 'hdmi-cable';
 
 const CABLE_KEYS = ['type', 'from', 'plug', 'label', 'size'] as const;
-/** 口の名前。今は USB の口が 1 つの物だけなので `USB` だけ。 */
+const HDMI_CABLE_KEYS = ['type', 'from', 'label', 'size'] as const;
+/** 口の名前。USB の口 (`MCU.USB`) と HDMI の口 (`U1.HDMI`)。 */
 const PORT_REF = /^([A-Za-z0-9_-]+)\.USB$/;
+const HDMI_PORT_REF = /^([A-Za-z0-9_-]+)\.HDMI$/;
 /** 書かなければ向こうの端は Type-C (今のパソコンと充電器の口。52 の docs/157)。 */
 const DEFAULT_FAR: UsbKind = 'usb-c';
 
+type CableReadFailure = { readonly ok: false; readonly message: string; readonly token?: string };
+
 export type UsbCableRead =
-  | { readonly ok: true; readonly partId: string; readonly far: UsbKind; readonly label: string | null; readonly size: PartSize }
-  | { readonly ok: false; readonly message: string; readonly token?: string };
+  | {
+    readonly ok: true; readonly partId: string; readonly far: UsbKind; readonly label: string | null; readonly size: PartSize;
+    readonly port: 'USB';
+  }
+  | CableReadFailure;
+
+/** HDMI ケーブルを読んだ結果。両端とも HDMI。 */
+export type HdmiCableRead =
+  | {
+    readonly ok: true; readonly partId: string; readonly far: 'hdmi'; readonly label: string | null; readonly size: PartSize;
+    readonly port: 'HDMI';
+  }
+  | CableReadFailure;
+
+type CommonRead = { readonly ok: true; readonly label: string | null; readonly size: PartSize } | CableReadFailure;
+
+/** `label:` と `size:` (USB と HDMI で同じ)。 */
+function readCommon(raw: Readonly<Record<string, unknown>>, quote: (text: string) => string): CommonRead {
+  if (raw.label !== undefined && typeof raw.label !== 'string') return { ok: false, message: 'label は字で書きます' };
+  const size = raw.size === undefined ? DEFAULT_PART_SIZE : typeof raw.size === 'string' ? lookupPartSize(raw.size) : null;
+  if (size === null) {
+    return { ok: false, message: `size: は ${partSizes().join(' / ')} のどれかです (今は ${quote(String(raw.size))})`, token: String(raw.size) };
+  }
+  return { ok: true, label: typeof raw.label === 'string' ? raw.label : null, size };
+}
 
 /**
  * `type: usb-cable` のマップを読む (bread と perf で同じ決まり)。**線ではなく部品** — 部品表に
@@ -180,14 +215,35 @@ export function readUsbCable(raw: Readonly<Record<string, unknown>>, quote: (tex
   if (far === null) {
     return { ok: false, message: `plug: は ${usbKinds().join(' / ')} のどれかです (今は ${quote(String(raw.plug))})`, token: String(raw.plug) };
   }
-  if (raw.label !== undefined && typeof raw.label !== 'string') return { ok: false, message: 'label は字で書きます' };
-  const size = raw.size === undefined ? DEFAULT_PART_SIZE : typeof raw.size === 'string' ? lookupPartSize(raw.size) : null;
-  if (size === null) {
-    return { ok: false, message: `size: は ${partSizes().join(' / ')} のどれかです (今は ${quote(String(raw.size))})`, token: String(raw.size) };
+  const common = readCommon(raw, quote);
+  if (!common.ok) return common;
+  return { ok: true, partId: port[1] ?? '', far, label: common.label, size: common.size, port: 'USB' };
+}
+
+/**
+ * `type: hdmi-cable` のマップを読む。`usb-cable` と同じ立て付けで、**両端とも HDMI (Type A)** なので `plug:` は無い。
+ * 向こうの端 (モニタ) は描かない。中の 19 本は書かないので、ネットリストにも入れない。
+ *
+ * ```yaml
+ * W2:
+ *   type: hdmi-cable
+ *   from: U1.HDMI      # 挿す口。HDMI の口を持つボード (Tang Nano 9K・20K)
+ * ```
+ */
+export function readHdmiCable(raw: Readonly<Record<string, unknown>>, quote: (text: string) => string): HdmiCableRead {
+  const unknownKey = Object.keys(raw).find((key) => !(HDMI_CABLE_KEYS as readonly string[]).includes(key));
+  if (unknownKey !== undefined) {
+    return { ok: false, message: `HDMI ケーブルに書ける項目は ${HDMI_CABLE_KEYS.join(', ')} です (今は ${quote(unknownKey)})`, token: unknownKey };
   }
-  return { ok: true, partId: port[1] ?? '', far, label: typeof raw.label === 'string' ? raw.label : null, size };
+  const from = typeof raw.from === 'string' ? raw.from.trim() : null;
+  if (from === null) return { ok: false, message: 'HDMI ケーブルには from: に挿す口を書きます (例: from: U1.HDMI)' };
+  const port = HDMI_PORT_REF.exec(from);
+  if (port === null) return { ok: false, message: `from: は「部品の ID.HDMI」で書きます (今は ${quote(from)})`, token: from };
+  const common = readCommon(raw, quote);
+  if (!common.ok) return common;
+  return { ok: true, partId: port[1] ?? '', far: 'hdmi', label: common.label, size: common.size, port: 'HDMI' };
 }
 
 /** 部品表の値の欄 (`USB-C – micro-B`)。手前の口の種類が分からなければ向こうの端だけ。 */
-export const usbCableListValue = (far: UsbKind, near: UsbKind | null): string =>
-  `${USB_STAMP[far]}${near === null ? '' : ` – ${USB_STAMP[near]}`}`;
+export const usbCableListValue = (far: PlugKind, near: PlugKind | null): string =>
+  `${PLUG_STAMP[far]}${near === null ? '' : ` – ${PLUG_STAMP[near]}`}`;

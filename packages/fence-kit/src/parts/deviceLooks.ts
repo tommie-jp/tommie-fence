@@ -20,6 +20,15 @@ export type UsbKind = 'micro-b' | 'usb-c' | 'usb-a';
 /** 図に刷る種類の名前。 */
 export const USB_STAMP: Readonly<Record<UsbKind, string>> = { 'micro-b': 'micro-B', 'usb-c': 'USB-C', 'usb-a': 'USB-A' };
 
+/**
+ * ケーブルの差し込みの種類 (USB と HDMI)。**`usb-cable` の `plug:` で選べるのは `UsbKind` だけ** —
+ * HDMI は `hdmi-cable` の両端にだけ使う (USB の口に HDMI を挿す書き間違いを型で断つ)。
+ */
+export type PlugKind = UsbKind | 'hdmi';
+
+/** 差し込みの胴と口に刷る種類の名前 (HDMI を含む)。 */
+export const PLUG_STAMP: Readonly<Record<PlugKind, string>> = { ...USB_STAMP, hdmi: 'HDMI' };
+
 /** 書ける種類の綴り (`usb-c`)。 */
 export const usbKinds = (): readonly UsbKind[] => ['micro-b', 'usb-c', 'usb-a'];
 
@@ -31,12 +40,12 @@ export const lookupUsbKind = (written: string): UsbKind | null => {
 
 export type LookRect = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
 
-/** USB の口。`x` `y` は口の縁の真ん中、`dir` はケーブルが出ていく向き。 */
+/** ケーブルの口 (USB か HDMI)。`x` `y` は口の縁の真ん中、`dir` はケーブルが出ていく向き。 */
 export type UsbPort = {
   readonly x: number;
   readonly y: number;
   readonly dir: 'up' | 'down' | 'left' | 'right';
-  readonly kind: UsbKind;
+  readonly kind: PlugKind;
 };
 
 /**

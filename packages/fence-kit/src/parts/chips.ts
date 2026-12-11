@@ -4,6 +4,7 @@ import { textWidth } from '../textFit.ts';
 import type { BoardPart } from './boards.ts';
 import { USB_STAMP } from './deviceLooks.ts';
 import type { UsbPort } from './deviceLooks.ts';
+import { boardHdmiMouth, drawBoardHdmi } from './boardHdmi.ts';
 import { boardLegends, boardPadNames, boardPads, drawPads, PAD_NAME_GAP } from './boardPads.ts';
 import type { BoardPad } from './boardPads.ts';
 
@@ -820,7 +821,7 @@ export function boardChip(options: BoardChipOptions): string {
   const pads = drawPads(placedPads, ink)
     + (options.padNames === false ? '' : boardPadNames(placedPads, points, pinOne, box, fontSize, ink, PAD_NAME_GAP, boardLegends(names, points.length)));
   // **USB の口は基板の上に載る部品** (実物も上面実装)。基板より後に描き、口の内側に種類 (`micro-B`) を刷る。
-  return `${hdmi(definition, box, centre, alongX, nearStart, pitch)}${shell}${antenna(definition, box, centre, alongX, nearStart, ink.pin)}`
+  return `${definition?.hdmi ? drawBoardHdmi(box, centre, alongX, nearStart, pitch) : ''}${shell}${antenna(definition, box, centre, alongX, nearStart, ink.pin)}`
     + `${usb}${usbStamp}${chip}${chipName}${stubs}${legends}${pads}`;
 }
 
@@ -872,31 +873,14 @@ export function boardUsbPort(
     : { x: centre.x, y: box.y + box.height + usbMm(USB_MM.jut, pitch), dir: 'down', kind: definition.usb };
 }
 
-/** HDMI の幅 (ピッチ数) と、基板の端から外へ出る量 (px)。USB と反対の端に付く。 */
-const HDMI_WIDTH = 6;
-const HDMI_LENGTH = 24;
-const HDMI_OVERHANG = 4;
-
-/** HDMI つきの版 (Tang Nano 9K) は、USB と反対の端にコネクタが出ている。基板より先に描いて縁を隠す。 */
-function hdmi(
-  definition: BoardPart | null,
-  box: ChipBox,
-  centre: ChipPoint,
-  alongX: boolean,
-  nearStart: boolean,
-  pitch: number,
-): string {
-  if (!definition?.hdmi) return '';
-
-  const thick = HDMI_WIDTH * pitch;
-  const start = (from: number, size: number): number => (nearStart ? from + size - HDMI_LENGTH + HDMI_OVERHANG : from - HDMI_OVERHANG);
-  return element('rect', {
-    x: num(alongX ? start(box.x, box.width) : centre.x - thick / 2),
-    y: num(alongX ? centre.y - thick / 2 : start(box.y, box.height)),
-    width: num(alongX ? HDMI_LENGTH : thick),
-    height: num(alongX ? thick : HDMI_LENGTH), rx: 2.5,
-    fill: '#d9dde3', stroke: '#8a929c',
-  });
+/** HDMI の口 (Tang Nano 9K・20K)。USB と反対の端のコネクタの外の縁の真ん中。口の無いボードは null。 */
+export function boardHdmiPort(points: readonly ChipPoint[], pitch: number, definition: BoardPart, pinOne = 0): UsbPort | null {
+  const first = points[pinOne] ?? points[0];
+  if (!first || !definition.hdmi) return null;
+  const box = boardBox(points, pitch, definition);
+  const centre = centreOf(box);
+  const alongX = chipAlongX(points);
+  return boardHdmiMouth(box, centre, alongX, alongX ? first.x < centre.x : first.y < centre.y);
 }
 
 /** 無線つきの版は USB と反対の端にアンテナが載っている。 */

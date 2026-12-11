@@ -1,4 +1,4 @@
-import type { PartSize, UsbKind } from 'fence-kit';
+import type { PartSize, PlugKind } from 'fence-kit';
 import type { PartRatings } from 'fence-kit';
 import type { Lang } from 'fence-kit';
 import type { Turn } from './parts/orient.ts';
@@ -336,13 +336,18 @@ export type StyleSpec = {
   readonly line: number | null;
 };
 
-/** USB ケーブル (`type: usb-cable`。52 の docs/157)。部品の ID の名前空間を共有するが、基板にも帯にも置かない。 */
+/**
+ * USB ケーブル (`type: usb-cable`。52 の docs/157) と HDMI ケーブル (`type: hdmi-cable`)。
+ * 部品の ID の名前空間を共有するが、基板にも帯にも置かない。
+ */
 export type CableSpec = {
   readonly id: string;
   /** 挿す口を持つ部品 (`MCU.USB` の `MCU`)。 */
   readonly partId: string;
+  /** 挿す口の名前 (`USB` か `HDMI`)。 */
+  readonly port: 'USB' | 'HDMI';
   /** 向こうの端の差し込みの種類。 */
-  readonly far: UsbKind;
+  readonly far: PlugKind;
   readonly label: string | null;
   /** 大きさ (`size:`)。書かなければ medium。 */
   readonly size: PartSize;

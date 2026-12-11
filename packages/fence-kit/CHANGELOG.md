@@ -5,6 +5,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- HDMI ケーブルの読み方 (`readHdmiCable`・`HDMI_CABLE_TYPE`) と、ボードの HDMI の口の位置 (`boardHdmiPort`)。
+  差し込みの種類に `hdmi` を足した型 `PlugKind` と刷る字 `PLUG_STAMP`。`drawUsbCable` は HDMI の差し込みも描く
+  (`usb-cable` の `plug:` で選べる種類は変えていない)
+
+### Changed
+
+- ボードの HDMI のコネクタの絵を `chips.ts` から `boardHdmi.ts` へ移した (描く物は同じ)
+
 ## [0.52.0] - 2026-12-11
 
 ### Added

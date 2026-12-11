@@ -1287,6 +1287,35 @@ parts:
 - マイコンボードの口の脇には、ケーブルを描かなくても口の種類 (`micro-B` `USB-C`) を刷る
 - 図は [examples/07-pico.md](../examples/07-pico.md) の「USB ケーブルを挿す」
 
+## HDMI ケーブル (hdmi-cable)
+
+HDMI のケーブルも USB ケーブルと同じく**部品**として書く。挿す口を `from:` に書くと、口から外へまっすぐ伸びたケーブルを描き、
+両端の差し込みの胴に `HDMI` と刷る。部品表には `hdmi-cable` `HDMI – HDMI` と出る。
+口を持つのは HDMI のコネクタの付いたボード (`tang-nano-9k` `tang-nano-20k`) で、**USB と反対の端**にある。
+
+```yaml
+parts:
+  U1: tang-nano-9k @ b10
+  W1:
+    type: usb-cable
+    from: U1.USB       # 書き込みと給電
+  W2:
+    type: hdmi-cable
+    from: U1.HDMI      # モニタへ
+```
+
+| 項目 | 書き方 | 既定 |
+| --- | --- | --- |
+| `from:` | 挿す口 (`部品の ID.HDMI`) | 必須 |
+| `label:` | 部品表の値の欄に出す字 | `HDMI – HDMI` |
+| `size:` | 差し込みの大きさ。`usb-cable` と同じ `large` / `medium` / `small` | `medium` |
+
+- 両端とも HDMI (Type A) なので `plug:` は無い。向こうの端の相手 (モニタ) は描かない
+- 差し込みの寸法は目安 (金物 13.9 × 9.5 mm、胴 21 × 38 mm、ケーブルの太さ 7 mm)。金物の幅は Type A の口 (14 mm) に入る幅、
+  ほかは市販のケーブルのよくある大きさで、規格書とメーカー図では確かめていない
+- ケーブルはボード (基板) の縁の外まで伸ばす。USB ケーブルと同じく、ブレッドボードの穴の上を通る
+- 中の 19 本は書かないので、ネットリストには入らない
+
 ## ターミナルブロック (terminal2 / terminal3 / terminal4)
 
 ねじ止めのターミナルブロック (`J1: terminal2 a10 a12`)。**穴は 1 つ飛ばしに書く** — ピッチが 5.08 mm (2 穴) の基板用で、標準は秋月の TB111-2-x-U-1-1

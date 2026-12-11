@@ -19,7 +19,7 @@ import {
 } from './points.ts';
 import type { PointDef } from './points.ts';
 import { validateExpandedPart } from './schema.ts';
-import { CABLE_TYPE, validateCable } from './cable.ts';
+import { CABLE_TYPE, HDMI_CABLE_TYPE, validateCable } from './cable.ts';
 import { EMPTY_STYLE, mergeStyle, validateStyle } from './style.ts';
 
 /** 列挙にある値ならその型で返す。列挙は types.ts の as const 配列なので、二重定義にならない。 */
@@ -473,9 +473,9 @@ function collectParts(
     }
 
     if (isMap(pair.value)) {
-      // **USB ケーブルは基板にも帯にも置かない部品**なので、部品とは別の列に集める。
+      // **USB と HDMI のケーブルは基板にも帯にも置かない部品**なので、部品とは別の列に集める。
       const raw = pair.value.toJSON() as Record<string, unknown>;
-      if (raw.type === CABLE_TYPE) {
+      if (raw.type === CABLE_TYPE || raw.type === HDMI_CABLE_TYPE) {
         const cable = validateCable(id, raw, line);
         if (cable.ok) cables.push(cable.value);
         else errors.push(fenceError(`部品 ${safeToken(id)}: ${cable.message}`, line, cable.token));
