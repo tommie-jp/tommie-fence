@@ -6,6 +6,8 @@
 > まだ不安定です。[プレイグラウンド](https://tommie-jp.github.io/tommie-fence/)ですぐ
 > お試しできます。
 
+[![Markdown に書くと、電子工作の図になる](docs/images/social-card.ja.png)](https://tommie-jp.github.io/tommie-fence/)
+
 電子工作の図を描く Markdown フェンス言語のファミリーを、1 つのモノレポで育てる:
 回路図、ブレッドボード、ユニバーサル基板、銅張り基板、VNA (NanoVNA) の画面、オシロスコープの画面、スペクトラムの画面、教科書の x-y グラフ、ロジックアナライザの画面。
 

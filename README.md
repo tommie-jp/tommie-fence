@@ -6,6 +6,8 @@
 > finer behaviour is still unstable. You can try it right away in the
 > [playground](https://tommie-jp.github.io/tommie-fence/).
 
+[![Write Markdown, get electronics diagrams](docs/images/social-card.png)](https://tommie-jp.github.io/tommie-fence/)
+
 A family of Markdown fence languages that draw electronics, kept in one
 monorepo: schematic, breadboard, perfboard, copper-clad board, the screen of a
 vector network analyser (NanoVNA), the screen of an oscilloscope, the
