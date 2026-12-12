@@ -9,8 +9,8 @@
 #                              doRelease.sh --push のあと、教科書の版を上げて push
 #   ./doDeploy.sh              Release はせず、教科書を今の最新の Release に揃えるだけ
 #   ./doDeploy.sh --no-push …  教科書はコミットまで (push しない)
-#   ./doDeploy.sh --book DIR … 教科書の置き場 (既定: この直下から見た ../tommie-circuit-workbook
-#                              か、環境変数 WORKBOOK_DIR)
+#   ./doDeploy.sh --book DIR … 教科書の置き場 (既定: この直下から見た ../tommie-circuit-workbook。
+#                              worktree なら元の作業ツリーの隣も見る。環境変数 WORKBOOK_DIR でも指定)
 #   ./doDeploy.sh -h           この説明を出す
 #
 # 教科書の package.json にあるフェンスだけを上げる (使っていないフェンスは足さない)。
@@ -28,7 +28,20 @@ TF="$PWD"
 HELP_LINES='3,22p'
 die() { echo "doDeploy: $*" >&2; exit 1; }
 
-book="${WORKBOOK_DIR:-$TF/../tommie-circuit-workbook}"
+# 教科書の既定の置き場。この直下の隣に無ければ、worktree の元の作業ツリー (main の checkout) の隣を見る
+# (worktree を ~/.cache などに切ると、隣に教科書が無く --book を毎回書くことになるため。教科書の
+# scripts/fence-check.mjs と同じ探し方)。
+default_book() {
+  local here="$TF/../tommie-circuit-workbook" common
+  [ -f "$here/package.json" ] && { echo "$here"; return; }
+  common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || { echo "$here"; return; }
+  if [ "$(basename "$common")" = ".git" ] && [ -f "$(dirname "$common")/../tommie-circuit-workbook/package.json" ]; then
+    echo "$(dirname "$common")/../tommie-circuit-workbook"
+  else
+    echo "$here"
+  fi
+}
+book="${WORKBOOK_DIR:-$(default_book)}"
 
 # ---- 予想終了時刻 ----
 # 段ごとの所要秒数を覚えておき、次の見込みに使う。release は 1 パッケージあたり。
