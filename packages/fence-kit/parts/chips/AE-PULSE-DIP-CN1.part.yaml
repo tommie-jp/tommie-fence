@@ -1,0 +1,33 @@
+# 秋月のパルストランス内蔵モジュラージャックDIP化キット (販売コード 109374、キットの型番 AE-pulse-DIP_K) の CN1 の側。
+# 変換基板 (AE-pulse-DIP、109375) に TAIMAG の RJLD-260YC1 (10/100BASE-TX、トランスと LED 入り) が載り、
+# 基板の両側の縁に 2.54 mm の 1 列 6 本が出る (CN1 と CN2。DIP12)。この型番は CN1 の 6 本で、キット全体の外形を持つ。
+# CN2 は別の型番 (AE-PULSE-DIP-CN2) で、CN1 から 8 穴離した平行な列に、1 番を同じ端にそろえて挿す。
+# ピンの並びはデータシート (https://akizukidenshi.com/goodsaffix/AE-pulse-DIP_RJLD-260YC1.pdf) の Board Pin Assign:
+# 部品面から見て CN1 は左の列、上から 6 RD+・5 RD-・4 TD+・3 TD-・2 GREEN-A・1 GREEN-C。TD・RD はチップの側から見た名前 (MDI)。
+# 基板は商品ページ (https://akizukidenshi.com/catalog/g/g109375/) の 22.1 × 22.1 mm。列の間 20.32 mm (8 ピッチ) と、
+# 基板の中心が列の真ん中から 1 番の側へ約 2.5 mm ずれることは、定規の写った商品写真から測った目安 (2026-12-13)。
+# ジャックの胴はデータシートの 21.35 × 15.9 mm を、2 列の真ん中に、口を 1 番の端 (LED の側) へ向けて置いた。
+# 胴の列に沿う位置は写真からの目安 (基板の上にほぼ収まる)。
+models: [AE-PULSE-DIP-CN1, AE-PULSE-DIP_K-CN1, "109374-CN1"]
+package: sip6
+role: パルストランス入り RJ45 の DIP 化キットの CN1 (信号の側)
+role-en: CN1 (signal side) of the pulse-transformer RJ45 DIP breakout kit
+pins: [GREEN-C, GREEN-A, TD-, TD+, RD-, RD+]
+look:
+  body: "#b9bec5"
+  edge: "#7a8089"
+outline:
+  along: 22.1
+  across: 22.1
+  inset: 0.9
+  shift: 2.5
+  hand: right
+  jack:
+    along: 21.35
+    from: 2.2
+    to: 18.1
+    shift: 2.5
+    mouth: pin1
+  mark: RJ45
+note: "秋月のパルストランス内蔵モジュラージャックDIP化キット (109374) の CN1。中は TAIMAG RJLD-260YC1 (絶縁 2,250 V DC)。名前はチップの側から見た名前で、`TD+` `TD-` で送り `RD+` `RD-` で受ける (MDI)。`GREEN-A` `GREEN-C` は緑の LED。CN2 (`AE-PULSE-DIP-CN2`) は CN1 から 8 穴離した平行な列に、1 番を同じ端にそろえて挿す。実体配線図はヘッダを銀の帯で描き、キットの基板とジャックの外形を、1 番から 6 番へ進む向きの右側 (CN2 の側) へ添える (口は 1 番の端。列の間と胴の位置は写真からの目安)"
+source: 秋月のパルストランス内蔵モジュラージャックDIP化キット (販売コード 109374、AE-pulse-DIP_K) と基板 (109375、AE-pulse-DIP、22.1 × 22.1 mm)。ピンの並びはデータシート AE-pulse-DIP_RJLD-260YC1.pdf の Board Pin Assign。列の間 8 ピッチと基板のずれは定規の写った商品写真から測った目安

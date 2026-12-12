@@ -268,7 +268,7 @@ export function moduleOf(part: PlacedPart, layout: Layout): { readonly box: Chip
   const outline = lookupPinout(part.value, part.pins.length)?.module;
   if (outline === undefined) return null;
   const points = part.pins.map((pin) => layout.point(pin.address));
-  const side = moduleSide(points, layout.board);
+  const side = moduleSide(points, layout.board, outline);
   return { box: moduleBox(points, layout.pitch, side, outline), side };
 }
 

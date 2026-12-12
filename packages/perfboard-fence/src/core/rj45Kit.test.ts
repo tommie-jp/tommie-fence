@@ -77,3 +77,47 @@ describe('キットの基板とジャックの外形', () => {
     expect(Math.abs(Number(caption![1]) - names)).toBeGreaterThan(6);
   });
 });
+
+/**
+ * パルストランス入りの RJ45 の DIP 化キット (秋月 109374)。基板の両側に 1 列 6 本 (CN1・CN2) が出るので、
+ * **2 つの `sip6` + 型番**で書き、外形は CN1 が描く。張り出す向きはピンの順で決まる (1 番から 6 番へ進む向きの右)。
+ */
+const boardRect = (svg: string): { x: number; y: number; width: number; height: number } | null => {
+  const match = /<rect class="module-board" x="([\d.-]+)" y="([\d.-]+)" width="([\d.]+)" height="([\d.]+)"/.exec(svg);
+  return match === null ? null : { x: Number(match[1]), y: Number(match[2]), width: Number(match[3]), height: Number(match[4]) };
+};
+const mouthRect = (svg: string): { y: number; height: number } | null => {
+  const match = /<rect class="module-mouth" x="[\d.-]+" y="([\d.-]+)" width="[\d.]+" height="([\d.]+)"/.exec(svg);
+  return match === null ? null : { y: Number(match[1]), height: Number(match[2]) };
+};
+const stripX = (svg: string, word: string): number => textX(svg, word);
+
+describe('パルストランス入りの RJ45 の DIP 化キット (sip6 + 109374-CN1・109374-CN2)', () => {
+  test('names both headers by the datasheet pin assignment', () => {
+    const { errors, netlist } = renderPerfboard(fence('parts:', '  J1: sip6 j3 r270 109374-CN1', '  J2: sip6 j11 r270 109374-CN2'));
+    const refs = netlist.flatMap((net) => net.refs);
+
+    expect(errors).toEqual([]);
+    expect(refs).toEqual(expect.arrayContaining(['J1.GREEN-C', 'J1.TD-', 'J1.TD+', 'J1.RD-', 'J1.RD+', 'J2.GND', 'J2.GND2', 'J2.TD-TCT', 'J2.RD-TCT']));
+  });
+
+  test('draws the kit on the right of the pin order, whichever edge is nearer', () => {
+    // 上へ進む (r270) なら右、下へ進む (r90) なら左。どちらも基板の縁からは遠い列に立てる。
+    const up = renderPerfboard(fence('parts:', '  J1: sip6 h4 r270 109374-CN1')).svg;
+    const down = renderPerfboard(fence('parts:', '  J1: sip6 c12 r90 109374-CN1')).svg;
+
+    expect(boardRect(up)!.x).toBeGreaterThan(stripX(up, 'GREEN-A') - 40);
+    expect(boardRect(up)!.x + boardRect(up)!.width).toBeGreaterThan(stripX(up, 'GREEN-A') + 100);
+    expect(boardRect(down)!.x).toBeLessThan(stripX(down, 'GREEN-A') - 100);
+  });
+
+  test('puts the mouth of the jack at the pin 1 end, and leaves the CN2 header without an outline', () => {
+    const { svg } = renderPerfboard(fence('parts:', '  J1: sip6 c12 r90 109374-CN1', '  J2: sip6 c4 r90 109374-CN2'));
+    const board = boardRect(svg)!;
+    const mouth = mouthRect(svg)!;
+
+    // 下へ進むので 1 番は上。口は基板の上の端の近くにある。
+    expect(mouth.y - board.y).toBeLessThan(board.height / 4);
+    expect(svg.match(/class="module-board"/g)).toHaveLength(1);
+  });
+});

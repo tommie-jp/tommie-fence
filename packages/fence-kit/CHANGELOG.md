@@ -5,6 +5,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- 秋月のパルストランス内蔵モジュラージャックDIP化キット (109374) の部品カード 2 枚: `AE-PULSE-DIP-CN1` (`109374-CN1`、
+  `GREEN-C` `GREEN-A` `TD-` `TD+` `RD-` `RD+`) と `AE-PULSE-DIP-CN2` (`109374-CN2`、`YELLOW-C` `YELLOW-A` `GND` `GND2` `TD-TCT` `RD-TCT`)。
+  基板の両側に 1 列 6 本が出るキットで、外形は CN1 が持つ
+- モジュールの外形 (`ModuleOutline`) に、両側にヘッダの出るキットのための欄を足した: `hand` (張り出す向きをピンの順の右・左で決める)、
+  `shift` (基板を列の真ん中から 1 番の側へずらす)、`jack.shift`・`jack.mouth: pin1` (胴をずらし、口を 1 番の端に描く)。
+  `moduleSide` は外形を 3 つめの引数に取り、`hand` があればそれに従う。どれも書かなければ今までどおり
+
 ## [0.53.0] - 2026-12-11
 
 ### Added

@@ -60,6 +60,19 @@ describe('readCard', () => {
     expect(issues[0]?.message).toContain('dipN・sipN');
   });
 
+  test('reads the outline of a kit with headers on both sides, and refuses an unknown hand or mouth', () => {
+    const kit = {
+      models: ['KIT-CN1'], package: 'sip6', pins: ['A', 'B', 'C', 'D', 'E', 'F'], role: 'k', source: 's',
+      outline: { along: 22.1, across: 22.1, inset: 0.9, shift: 2.5, hand: 'right', jack: { along: 21.35, from: 2.2, to: 18.1, shift: 2.5, mouth: 'pin1' }, mark: 'RJ45' },
+    };
+    const { card, issues } = readCard(kit);
+    expect(issues).toEqual([]);
+    expect(card?.kind === 'chip' ? card.outline : undefined).toMatchObject({ shift: 2.5, hand: 'right', jack: { shift: 2.5, mouth: 'pin1' } });
+
+    const wrong = readCard({ ...kit, outline: { ...kit.outline, hand: 'up', jack: { ...kit.outline.jack, mouth: 'side' } } });
+    expect(wrong.issues.map((issue) => issue.message).join(' ')).toMatch(/outline\.hand: up.*outline\.jack\.mouth: side|outline\.jack\.mouth: side.*outline\.hand: up/);
+  });
+
   test('accepts a look after the slash (dip28/wide)', () => {
     const pins = Array.from({ length: 28 }, (_, index) => `P${index + 1}`);
     expect(cardOf({ ...CHIP, package: 'dip28/wide', pins }).package).toBe('dip28/wide');

@@ -218,15 +218,31 @@ function readChipExtras(reader: Reader, fields: Fields, pins: readonly string[])
   })();
 
   const outline = fields['outline'] === undefined ? undefined : (() => {
-    const map = reader.map(fields['outline'], ['outline'], ['along', 'across', 'inset', 'jack', 'mark']);
+    const map = reader.map(fields['outline'], ['outline'], ['along', 'across', 'inset', 'shift', 'hand', 'jack', 'mark']);
     if (map === undefined) return undefined;
     const sizes = reader.numbers({ along: map['along'], across: map['across'], inset: map['inset'] }, ['outline'], ['along', 'across', 'inset']);
-    const jack = reader.numbers(map['jack'], ['outline', 'jack'], ['along', 'from', 'to']);
+    const jackMap = reader.map(map['jack'], ['outline', 'jack'], ['along', 'from', 'to', 'shift', 'mouth']);
+    const jack = jackMap === undefined ? undefined
+      : reader.numbers({ along: jackMap['along'], from: jackMap['from'], to: jackMap['to'] }, ['outline', 'jack'], ['along', 'from', 'to']);
     const mark = reader.text(map, 'mark', false) ?? '';
+    // 両側にヘッダの出るキット (109374) のための欄。どれも書かなければ 1 列のキット (105404) の描き方のまま。
+    const shift = reader.number(map, 'shift', ['outline', 'shift']);
+    const jackShift = jackMap === undefined ? undefined : reader.number(jackMap, 'shift', ['outline', 'jack', 'shift']);
+    const hand = reader.text(map, 'hand', false);
+    if (hand !== undefined && hand !== 'left' && hand !== 'right') reader.error(['outline', 'hand'], `outline.hand: ${hand} は書けません (left right)`);
+    const mouth = jackMap === undefined ? undefined : reader.text(jackMap, 'mouth', false);
+    if (mouth !== undefined && mouth !== 'far' && mouth !== 'pin1') reader.error(['outline', 'jack', 'mouth'], `outline.jack.mouth: ${mouth} は書けません (far pin1)`);
     if (sizes === undefined || jack === undefined) return undefined;
     return {
       along: sizes['along'] ?? 0, across: sizes['across'] ?? 0, inset: sizes['inset'] ?? 0,
-      jack: { along: jack['along'] ?? 0, from: jack['from'] ?? 0, to: jack['to'] ?? 0 }, mark,
+      ...only('shift', shift),
+      ...(hand === 'left' || hand === 'right' ? { hand } : {}),
+      jack: {
+        along: jack['along'] ?? 0, from: jack['from'] ?? 0, to: jack['to'] ?? 0,
+        ...only('shift', jackShift),
+        ...(mouth === 'far' || mouth === 'pin1' ? { mouth } : {}),
+      },
+      mark,
     };
   })();
 

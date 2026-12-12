@@ -1,0 +1,15 @@
+# 秋月のパルストランス内蔵モジュラージャックDIP化キット (販売コード 109374) の CN2 の側。
+# キットの外形は CN1 の型番 (AE-PULSE-DIP-CN1) が描く。CN2 は CN1 から 8 穴離した平行な列に、1 番を同じ端にそろえて挿す。
+# ピンの並びはデータシート (https://akizukidenshi.com/goodsaffix/AE-pulse-DIP_RJLD-260YC1.pdf) の Board Pin Assign:
+# 部品面から見て CN2 は右の列、上から 6 RD-TCT・5 TD-TCT・4 GND・3 GND・2 YELLOW-A・1 YELLOW-C。
+# GND は 2 本あるので 4 番を `GND2` と呼ぶ (基板の中で GND とつながる。ジャックのシールド)。
+models: [AE-PULSE-DIP-CN2, AE-PULSE-DIP_K-CN2, "109374-CN2"]
+package: sip6
+role: パルストランス入り RJ45 の DIP 化キットの CN2 (中点と GND の側)
+role-en: CN2 (centre taps and ground) of the pulse-transformer RJ45 DIP breakout kit
+pins: [YELLOW-C, YELLOW-A, GND, GND2, TD-TCT, RD-TCT]
+look:
+  body: "#b9bec5"
+  edge: "#7a8089"
+note: "秋月のパルストランス内蔵モジュラージャックDIP化キット (109374) の CN2。`TD-TCT` `RD-TCT` はトランスのチップの側の中点、`GND` `GND2` はジャックのシールド (基板の中でつながる)、`YELLOW-A` `YELLOW-C` は黄の LED。CN1 (`AE-PULSE-DIP-CN1`) から 8 穴離した平行な列に、1 番を同じ端にそろえて挿す。キットの外形は CN1 が描く"
+source: 秋月のパルストランス内蔵モジュラージャックDIP化キット (販売コード 109374)。ピンの並びはデータシート AE-pulse-DIP_RJLD-260YC1.pdf の Board Pin Assign

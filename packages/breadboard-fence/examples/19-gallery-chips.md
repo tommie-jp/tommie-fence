@@ -306,19 +306,20 @@ parts:
   U2: sip3 @ a7 A3144
   U3: sip8 @ a12 ADAFRUIT-1782
   U4: sip7 @ a22 ADAFRUIT-2045
-  U5: sip3 @ a31 CFULA455
-  U6: sip4 @ a37 DHT11
-  U7: sip7 @ a43 GY-9833
-  U8: sip4 @ a52 HC-SR04
-  U9: sip3 @ a58 HC-SR501
-  U10: sip5 @ e2 KY-040
-  U11: sip3 @ e9 LM35
-  U12: sip4 @ e14 OSTA5131A
-  U13: sip4 @ e20 OSTAMA5B31A
-  U14: sip3 @ e27 SFELF10M7
-  U15: sip3 @ e33 SFU455B
-  U16: sip3 @ e39 SG90
-  U17: sip3 @ e44 TA7642
+  U5: sip6 @ a31 AE-PULSE-DIP-CN2
+  U6: sip3 @ a40 CFULA455
+  U7: sip4 @ a46 DHT11
+  U8: sip7 @ a52 GY-9833
+  U9: sip4 @ e2 HC-SR04
+  U10: sip3 @ e8 HC-SR501
+  U11: sip5 @ e14 KY-040
+  U12: sip3 @ e21 LM35
+  U13: sip4 @ e26 OSTA5131A
+  U14: sip4 @ e32 OSTAMA5B31A
+  U15: sip3 @ e39 SFELF10M7
+  U16: sip3 @ e45 SFU455B
+  U17: sip3 @ e51 SG90
+  U18: sip3 @ e56 TA7642
 ```
 
 ![図19 1 列の型番](out/19-gallery-chips-19.svg)
@@ -339,17 +340,31 @@ parts:
 
 ![図20 DIP 化キット](out/19-gallery-chips-20.svg)
 
+## 両側にヘッダの出るキット
+
+基板の両側に 1 列ずつヘッダが出るキット。型番は列ごとに分かれ、基板とジャックは 1 つめの列の型番に描く。
+
+```bread
+# ブレッドボードの実体配線図 (tommie-fence の bread フェンス)
+title: 図21 両側にヘッダの出るキット
+board: full
+parts:
+  U1: sip6 @ a2 AE-PULSE-DIP-CN1
+```
+
+![図21 両側にヘッダの出るキット](out/19-gallery-chips-21.svg)
+
 ## DIP 化した変換基板の姿
 
 `dipN/sop` `dipN/tssop` (面実装の IC を DIP 化した変換基板に載せた姿)。
 
 ```bread
 # ブレッドボードの実体配線図 (tommie-fence の bread フェンス)
-title: 図21 変換基板の姿
+title: 図22 変換基板の姿
 board: full
 parts:
   U1: dip8/sop @ e2
   U2: dip8/tssop @ e10
 ```
 
-![図21 変換基板の姿](out/19-gallery-chips-21.svg)
+![図22 変換基板の姿](out/19-gallery-chips-22.svg)

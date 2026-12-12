@@ -169,59 +169,67 @@ parts:
       model: AE-PHONE-JACK-DIP
   M7:
       type: device
-      at: 2.25,5.5
-      model: AE-RJ-45-LAN-DIP-A
+      at: 2.5,5.5
+      model: AE-PULSE-DIP-CN1
   M8:
       type: device
-      at: 4.75,5.5
-      model: CFULA455
+      at: 5.5,5.5
+      model: AE-PULSE-DIP-CN2
   M9:
       type: device
-      at: 6.75,5.5
-      model: DHT11
+      at: 8.25,5.5
+      model: AE-RJ-45-LAN-DIP-A
   M10:
       type: device
-      at: 8.75,5.5
-      model: GY-9833
+      at: 10.75,5.5
+      model: CFULA455
   M11:
       type: device
-      at: 10.75,5.5
-      model: HC-SR04
+      at: 12.75,5.5
+      model: DHT11
   M12:
       type: device
-      at: 13,5.5
-      model: HC-SR501
+      at: 14.75,5.5
+      model: GY-9833
   M13:
       type: device
-      at: 15,5.5
-      model: KY-040
+      at: 2,8
+      model: HC-SR04
   M14:
       type: device
-      at: 1.75,8
-      model: LM35
+      at: 4,8
+      model: HC-SR501
   M15:
       type: device
-      at: 3.75,8
-      model: OSTA5131A
+      at: 6,8
+      model: KY-040
   M16:
       type: device
-      at: 6,8
-      model: OSTAMA5B31A
+      at: 8,8
+      model: LM35
   M17:
       type: device
-      at: 8,8
-      model: SFELF10M7
+      at: 9.75,8
+      model: OSTA5131A
   M18:
       type: device
-      at: 10.25,8
-      model: SFU455B
+      at: 12,8
+      model: OSTAMA5B31A
   M19:
       type: device
-      at: 12,8
-      model: SG90
+      at: 14,8
+      model: SFELF10M7
   M20:
       type: device
-      at: 14,8
+      at: 2,10
+      model: SFU455B
+  M21:
+      type: device
+      at: 3.75,10
+      model: SG90
+  M22:
+      type: device
+      at: 5.75,10
       model: TA7642
 ```
 

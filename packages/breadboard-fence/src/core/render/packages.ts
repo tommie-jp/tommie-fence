@@ -9,7 +9,7 @@ import { insertionDotRadius } from './wires.ts';
 import { isWideDip } from '../parts/wide.ts';
 import { element, num } from './svg.ts';
 import {
-  REAL_INK, dipChip, drawDipAdapter, drawModuleOutline, drawNamedChip, drawSipAdapter, lookupNamedChip, lookupPinout, moduleBox, plateLook, sipBox, sipLegendDepth, sipHeader,
+  REAL_INK, dipChip, drawDipAdapter, drawModuleOutline, drawNamedChip, moduleSide, drawSipAdapter, lookupNamedChip, lookupPinout, moduleBox, plateLook, sipBox, sipLegendDepth, sipHeader,
   transformerCore,
   transformerExtent,
 } from 'fence-kit';
@@ -117,6 +117,16 @@ const plateOption = (part: PlacedPart): { plate?: string } => {
 const sipNameSide = (first: Point, layout: Layout): 1 | -1 => (first.y < layout.ravineNear(first.y) ? 1 : -1);
 
 /**
+ * ピンの名前と外形を出す向き。両側にヘッダの出るキット (`hand` のある外形) はピンの順で決まり
+ * (基板が張り出す側に名前も書く。逆に書くと名前が外形の外へ出て、表の絵が隣の行に重なる)、
+ * そうでなければ溝の側。
+ */
+function sipSide(part: PlacedPart, points: readonly Point[], first: Point, layout: Layout): 1 | -1 {
+  const outline = lookupPinout(part.value ?? part.label, part.pins.length)?.module;
+  return outline?.hand === undefined ? sipNameSide(first, layout) : moduleSide(points, { x: 0, y: 0, width: 0, height: 0 }, outline);
+}
+
+/**
  * キット (DIP 化したジャックなど) の基板とジャックの外形。`renderSip` が溝の側へ描くのと同じ箱。
  * モジュールの外形を持たない型番は null。
  */
@@ -125,7 +135,7 @@ export function sipModuleRect(part: PlacedPart, layout: Layout): Rect | null {
   const first = points?.[0];
   const outline = lookupPinout(part.value ?? part.label, part.pins.length)?.module;
   if (!points || !first || outline === undefined) return null;
-  return moduleBox(points, layout.pitch, sipNameSide(first, layout), outline);
+  return moduleBox(points, layout.pitch, sipSide(part, points, first, layout), outline);
 }
 
 /**
@@ -151,7 +161,7 @@ export function sipCaptionSpots(part: PlacedPart, layout: Layout, theme: RenderT
   const bar = sipBox(points, layout.pitch);
   const cap = theme.metrics.textSize * NAME_CAP;
   const lying = points.every((point) => point.y === first.y);
-  const namesBelow = lying && sipNameSide(first, layout) > 0;
+  const namesBelow = lying && sipSide(part, points, first, layout) > 0;
   const top = bar.y + bar.height + (namesBelow ? legendDepth(part, layout, theme) : 0);
   const below = { x: bar.x + bar.width / 2, y: top + CAPTION_CLEAR + cap, width };
   if (!lying) return [below];
@@ -185,7 +195,7 @@ export function sipExtent(part: PlacedPart, layout: Layout, theme: RenderTheme):
   const first = points?.[0];
   if (!points || !first) return { x: 0, y: 0, width: 0, height: 0 };
   const bar = sipBox(points, layout.pitch);
-  const side = sipNameSide(first, layout);
+  const side = sipSide(part, points, first, layout);
   if (points.every((point) => point.y === first.y)) {
     const depth = legendDepth(part, layout, theme);
     return { ...bar, y: side > 0 ? bar.y : bar.y - depth, height: bar.height + depth };
@@ -204,7 +214,7 @@ export function renderSip(part: PlacedPart, layout: Layout, theme: RenderTheme, 
     names: part.pins.map((pin) => pin.name),
     pitch: layout.pitch,
     scale: textScale(theme),
-    nameSide: sipNameSide(first, layout),
+    nameSide: sipSide(part, points, first, layout),
     ink: chipInk(theme),
   };
   const chip = adapterChipOf(part);

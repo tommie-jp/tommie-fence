@@ -52,4 +52,28 @@ describe('モジュールの外形 (1 列のヘッダに載った基板とジャ
     // 真ん中ならピンの名前の反対 (上か左)。
     expect(moduleSide(column(300), board)).toBe(-1);
   });
+
+  test('follows the pin order when the outline names a hand, whichever edge is nearer', () => {
+    const board = { x: 0, y: 0, width: 600, height: 400 };
+    const kit: ModuleOutline = { ...KIT, hand: 'right' };
+    const up = column(10).reverse();
+    // 下へ進む列の右手は左 (-1)、上へ進む列の右手は右 (+1)。縁の近さ (左の縁) には従わない。
+    expect(moduleSide(column(10), board, kit)).toBe(-1);
+    expect(moduleSide(up, board, kit)).toBe(1);
+    expect(moduleSide(row(390), board, kit)).toBe(1);
+    expect(moduleSide(row(390), board, { ...KIT, hand: 'left' })).toBe(-1);
+  });
+
+  test('shifts the board and the jack toward pin 1 and puts the mouth at the pin 1 end', () => {
+    const kit: ModuleOutline = { ...KIT, shift: 2.5, jack: { ...KIT.jack, shift: 2.5, mouth: 'pin1' } };
+    const points = column(300);
+    const plain = moduleBox(points, PITCH, 1, KIT);
+    const shifted = moduleBox(points, PITCH, 1, kit);
+    const svg = drawModuleOutline({ points, pitch: PITCH, side: 1, outline: kit });
+    const mouthY = Number(/class="module-mouth" x="[\d.-]+" y="([\d.-]+)"/.exec(svg)?.[1]);
+
+    // 1 番は上 (y の小さい側) なので、上へ 2.5 mm ずれる。口は胴の上の端の 2 mm。
+    expect(shifted.y).toBeCloseTo(plain.y - 2.5 * MM);
+    expect(mouthY).toBeCloseTo(100 + 3.5 * PITCH - (2.5 + 8) * MM);
+  });
 });

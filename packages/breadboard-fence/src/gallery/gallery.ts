@@ -248,10 +248,14 @@ function chipsFile(): GalleryFile {
     items: dips.filter((row) => row.names.length === pins).map(dipItem),
   }));
   const sips = rows.filter((row) => isSip(row) && row.module === undefined);
-  const modules = rows.filter((row) => row.module !== undefined);
+  const modules = rows.filter((row) => row.module !== undefined && row.module.hand === undefined);
+  // 両側にヘッダの出るキットは、基板がピンの順の右手へ張り出す。j の列に置くと盤の外へ出るので a の列に置く
+  // (実物も CN1 を a の列に挿すと、8 穴離れた CN2 が g の列に来て、基板が盤の上に載る)。
+  const twoSided = rows.filter((row) => row.module?.hand !== undefined);
   sections.push(
     { heading: '1 列の型番', text: '1 列 (`sipN`) で描く型番 (センサ・フィルタ・モジュールのヘッダ・フルカラー LED など)。', title: '1 列の型番', lanes: ['a', 'e', 'i'], items: sips.map(sipItem) },
     { heading: 'DIP 化キット', text: '基板とジャックの外形を帯の脇に描く型番。', title: 'DIP 化キット', lanes: ['j'], items: modules.map(sipItem) },
+    { heading: '両側にヘッダの出るキット', text: '基板の両側に 1 列ずつヘッダが出るキット。型番は列ごとに分かれ、基板とジャックは 1 つめの列の型番に描く。', title: '両側にヘッダの出るキット', lanes: ['a'], items: twoSided.map(sipItem) },
     { heading: 'DIP 化した変換基板の姿', text: '`dipN/sop` `dipN/tssop` (面実装の IC を DIP 化した変換基板に載せた姿)。', title: '変換基板の姿', lanes: ['e'], items: variantsOf('dip8').map((variant) => anchored('U', `dip8/${variant}`, 8)) },
   );
   return renderFile('19-gallery-chips', '部品ギャラリー: 型番のある IC とモジュール', [

@@ -300,19 +300,20 @@ parts:
   U2: sip3 c7 A3144
   U3: sip8 c12 ADAFRUIT-1782
   U4: sip7 c22 ADAFRUIT-2045
-  U5: sip3 c31 CFULA455
-  U6: sip4 c37 DHT11
-  U7: sip7 g2 GY-9833
-  U8: sip4 g11 HC-SR04
-  U9: sip3 g17 HC-SR501
-  U10: sip5 g23 KY-040
-  U11: sip3 g30 LM35
-  U12: sip4 g35 OSTA5131A
-  U13: sip4 g41 OSTAMA5B31A
-  U14: sip3 k2 SFELF10M7
-  U15: sip3 k8 SFU455B
-  U16: sip3 k14 SG90
-  U17: sip3 k19 TA7642
+  U5: sip6 c31 AE-PULSE-DIP-CN2
+  U6: sip3 c40 CFULA455
+  U7: sip4 g2 DHT11
+  U8: sip7 g8 GY-9833
+  U9: sip4 g17 HC-SR04
+  U10: sip3 g23 HC-SR501
+  U11: sip5 g29 KY-040
+  U12: sip3 g36 LM35
+  U13: sip4 g41 OSTA5131A
+  U14: sip4 k2 OSTAMA5B31A
+  U15: sip3 k9 SFELF10M7
+  U16: sip3 k15 SFU455B
+  U17: sip3 k21 SG90
+  U18: sip3 k26 TA7642
 ```
 
 ![図11 1 列の型番](out/14-gallery-chips-11.svg)
@@ -334,7 +335,8 @@ style:
 parts:
   U1: sip4 f2 AE-DC-POWER-JACK-DIP
   U2: sip4 f13 AE-PHONE-JACK-DIP
-  U3: sip8 f23 AE-RJ-45-LAN-DIP-A
+  U3: sip6 f23 AE-PULSE-DIP-CN1
+  U4: sip8 f33 AE-RJ-45-LAN-DIP-A
 ```
 
 ![図12 DIP 化キット](out/14-gallery-chips-12.svg)

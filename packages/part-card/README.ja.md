@@ -71,7 +71,7 @@ YAML のファイルで `part-card` と打つと、骨組みのスニペット�
 | `name:` `reach:` `mark:` `hdmi:` `wireless:` | `board` で省ける | 図に刷る名前、縁の張り出し (既定 0.55)、チップの刷り字など |
 | `pads:` | `board` で省ける | ヘッダの外のパッド (`names:` `along:` と、省ける `across:` `run:`)。線の端としてだけ指す。手本は `boards/tang-nano-20k.part.yaml` |
 | `look:` | 省ける | 1 列のモジュールの基板の色 (`body:` `edge:`、`#rrggbb`) |
-| `outline:` | 省ける | ヘッダに載った基板と胴の外形 (mm) |
+| `outline:` | 省ける | ヘッダに載った基板と胴の外形 (mm)。両側にヘッダの出るキットは `hand:` (張り出す向きをピンの順の右・左で)・`shift:` (列の真ん中からのずれ)・`jack:` の `shift:` `mouth: pin1` (口を 1 番の端に) も書ける。手本は `chips/AE-PULSE-DIP-CN1.part.yaml` |
 | `smd:` | 省ける | 変換基板に載せる面実装の胴の寸法 (mm) |
 | `ic:` | 省ける | 回路図の `ic` の箱の `left:` `right:` `top:` `bottom:` に並べるピン。**全部のピンを 1 度ずつ**置く |
 | `spice:` | 省ける | LTspice の模型 (`model:` `lib:` `nodes:`)。今は形だけ見る |

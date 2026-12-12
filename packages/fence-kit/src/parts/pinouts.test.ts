@@ -159,7 +159,7 @@ describe('ピンの名前の表', () => {
     const all = pinoutModels();
 
     // 並びは同梱の部品カードのファイルの名前の順 (52 の docs/160。ギャラリーの順にはこだわらない)。並びに依らず中身を見る。
-    expect(all.length).toBe(113);
+    expect(all.length).toBe(115);
     expect(all).toEqual(expect.arrayContaining(['NE555', 'TLC555', 'LM358', '62256', '6116', '74HC245', '3SK291', 'KY-040', '74LS00']));
     expect(new Set(all).size).toBe(all.length);
     expect([...pinoutModels(3)].sort()).toEqual(['A1324', 'A3144', 'CFULA455', 'HC-SR501', 'LM35', 'SFELF10M7', 'SFU455B', 'SG90', 'TA7642']);
@@ -180,7 +180,8 @@ describe('ピンの名前の表', () => {
     const table = pinoutTable();
     expect(table.map((row) => row.models[0])).toEqual(pinoutModels());
     expect(table.find((row) => row.models[0] === 'NE555')?.models).toContain('NE555P');
-    expect(table.every((row) => [3, 4, 5, 7, 8, 14, 16, 18, 20, 24, 28].includes(row.names.length))).toBe(true);
+    expect(table.every((row) => [3, 4, 5, 6, 7, 8, 14, 16, 18, 20, 24, 28].includes(row.names.length))).toBe(true);
+    expect([...pinoutModels(6)].sort()).toEqual(['AE-PULSE-DIP-CN1', 'AE-PULSE-DIP-CN2']);
   });
 
   test('gives every pin a name that cannot be mistaken for a pin number or split by a space', () => {
@@ -327,7 +328,7 @@ describe('SFU455B (1 列 3 ピンのセラミックフィルタ)', () => {
 describe('表の全部の行', () => {
   // 電源のピンを持たない部品 (トランジスタ・フィルタを変換基板や 1 列で載せた物、コネクタ)。
   // 電源の無い 1 列の部品 (オーディオジャックのキット・フルカラー LED) も外す。
-  const NO_SUPPLY = ['3SK291', 'SFU455B', 'AE-RJ-45-LAN-DIP-A', 'AE-PHONE-JACK-DIP', 'OSTA5131A', 'OSTAMA5B31A'];
+  const NO_SUPPLY = ['3SK291', 'SFU455B', 'AE-RJ-45-LAN-DIP-A', 'AE-PULSE-DIP-CN1', 'AE-PULSE-DIP-CN2', 'AE-PHONE-JACK-DIP', 'OSTA5131A', 'OSTAMA5B31A'];
   // 姿 (`look`) を持つ行は 1 列の部品 (フィルタ・モジュール・センサ) で、本数は偶数でなくてよい。
   const isEvenChip = (row: { look?: unknown }) => row.look === undefined;
   const SUPPLY = /^(V|GND|AGND|DGND|GROUND)/;

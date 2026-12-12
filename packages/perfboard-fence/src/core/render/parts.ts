@@ -720,7 +720,7 @@ function renderChip(
     // **モジュール (キットの基板とジャック) は、基板の縁に近い脇へ張り出す。** ピンの名前は
     // 反対の脇 (基板の側) に出す — 同じ脇だと胴の上に字が載る。外形は `moduleOf` と同じ判定。
     const module = pinout?.module;
-    const side = module === undefined ? null : moduleSide(points, layout.board);
+    const side = module === undefined ? null : moduleSide(points, layout.board, module);
     const nameSide: 1 | -1 = side === null ? 1 : side === 1 ? -1 : 1;
     const outline = module === undefined || side === null ? '' : drawModuleOutline({ points, pitch: layout.pitch, side, outline: module, ...(plate === null ? {} : { plate }) });
     const options = { ...shared, names: dipPinout(part) ?? numbers, nameSide, ...(look === undefined ? {} : { look }) };

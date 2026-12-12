@@ -47,9 +47,15 @@
       "type": "object", "additionalProperties": false, "required": ["along", "across", "inset", "jack"],
       "properties": {
         "along": { "type": "number" }, "across": { "type": "number" }, "inset": { "type": "number" },
+        "shift": { "type": "number", "description": "基板の中心を、列の真ん中から 1 番の側へずらす量 (mm)。" },
+        "hand": { "enum": ["left", "right"], "description": "張り出す向きを、1 番から終わりのピンへ進む向きの右か左で決める。省けば基板の縁に近い側。" },
         "jack": {
           "type": "object", "additionalProperties": false, "required": ["along", "from", "to"],
-          "properties": { "along": { "type": "number" }, "from": { "type": "number" }, "to": { "type": "number" } }
+          "properties": {
+            "along": { "type": "number" }, "from": { "type": "number" }, "to": { "type": "number" },
+            "shift": { "type": "number", "description": "胴の中心を 1 番の側へずらす量 (mm)。" },
+            "mouth": { "enum": ["far", "pin1"], "description": "口の端。far (既定) は奥の端、pin1 は列の 1 番の端。" }
+          }
         },
         "mark": { "type": "string" }
       }

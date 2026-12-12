@@ -3333,6 +3333,67 @@
   "role": "3.5 mm ステレオミニジャックの DIP 化キット",
   "roleEn": "3.5 mm stereo mini jack DIP breakout kit"
  },
+ "pin:AE-PULSE-DIP-CN1": {
+  "look": {
+   "body": "#b9bec5",
+   "edge": "#7a8089"
+  },
+  "models": [
+   "AE-PULSE-DIP-CN1",
+   "AE-PULSE-DIP_K-CN1",
+   "109374-CN1"
+  ],
+  "module": {
+   "across": 22.1,
+   "along": 22.1,
+   "hand": "right",
+   "inset": 0.9,
+   "jack": {
+    "along": 21.35,
+    "from": 2.2,
+    "mouth": "pin1",
+    "shift": 2.5,
+    "to": 18.1
+   },
+   "mark": "RJ45",
+   "shift": 2.5
+  },
+  "names": [
+   "GREEN-C",
+   "GREEN-A",
+   "TD-",
+   "TD+",
+   "RD-",
+   "RD+"
+  ],
+  "note": "秋月のパルストランス内蔵モジュラージャックDIP化キット (109374) の CN1。中は TAIMAG RJLD-260YC1 (絶縁 2,250 V DC)。名前はチップの側から見た名前で、`TD+` `TD-` で送り `RD+` `RD-` で受ける (MDI)。`GREEN-A` `GREEN-C` は緑の LED。CN2 (`AE-PULSE-DIP-CN2`) は CN1 から 8 穴離した平行な列に、1 番を同じ端にそろえて挿す。実体配線図はヘッダを銀の帯で描き、キットの基板とジャックの外形を、1 番から 6 番へ進む向きの右側 (CN2 の側) へ添える (口は 1 番の端。列の間と胴の位置は写真からの目安)",
+  "package": "sip6",
+  "role": "パルストランス入り RJ45 の DIP 化キットの CN1 (信号の側)",
+  "roleEn": "CN1 (signal side) of the pulse-transformer RJ45 DIP breakout kit"
+ },
+ "pin:AE-PULSE-DIP-CN2": {
+  "look": {
+   "body": "#b9bec5",
+   "edge": "#7a8089"
+  },
+  "models": [
+   "AE-PULSE-DIP-CN2",
+   "AE-PULSE-DIP_K-CN2",
+   "109374-CN2"
+  ],
+  "names": [
+   "YELLOW-C",
+   "YELLOW-A",
+   "GND",
+   "GND2",
+   "TD-TCT",
+   "RD-TCT"
+  ],
+  "note": "秋月のパルストランス内蔵モジュラージャックDIP化キット (109374) の CN2。`TD-TCT` `RD-TCT` はトランスのチップの側の中点、`GND` `GND2` はジャックのシールド (基板の中でつながる)、`YELLOW-A` `YELLOW-C` は黄の LED。CN1 (`AE-PULSE-DIP-CN1`) から 8 穴離した平行な列に、1 番を同じ端にそろえて挿す。キットの外形は CN1 が描く",
+  "package": "sip6",
+  "role": "パルストランス入り RJ45 の DIP 化キットの CN2 (中点と GND の側)",
+  "roleEn": "CN2 (centre taps and ground) of the pulse-transformer RJ45 DIP breakout kit"
+ },
  "pin:AE-RJ-45-LAN-DIP-A": {
   "look": {
    "body": "#b9bec5",
