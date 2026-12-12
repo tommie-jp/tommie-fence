@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [0.115.0] - 2026-12-13
+
+### Changed
+
+- **束ねるフェンスを上げた** (breadboard-fence 0.82.0 / circuit-fence 0.58.0 / fence-kit 0.54.0 / perfboard-fence 0.76.0)。詳しくは各パッケージの CHANGELOG。
+
 ## [0.114.0] - 2026-12-11
 
 ### Changed
