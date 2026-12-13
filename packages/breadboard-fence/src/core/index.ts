@@ -6,7 +6,7 @@ import { trimmerNotices } from './parts/trimmerNotices.ts';
 import { attachSourceText, fail, fenceError, notice, ok, safeToken, shiftErrors } from './errors.ts';
 import { normalizeNewlines } from './newlines.ts';
 import { LIMITS } from './limits.ts';
-import { formatAddress, isCrossing, parseAddress, withTier } from './model/address.ts';
+import { formatAddress, isCrossing, parseAddress } from './model/address.ts';
 import { createBoard, devicePinStrip, isOnBoard, offBoardReason, stripOf } from './model/board.ts';
 import type { SheetListing, SheetPartsList } from './render/sheetPartsList.ts';
 import { createLayout } from './model/layout.ts';
@@ -17,6 +17,7 @@ import { parseFence } from './parser/parseFence.ts';
 import { drawnOverHoles, placeParts } from './placement/place.ts';
 import { relocateParts } from './placement/relocate.ts';
 import type { Relocated, WireEnd } from './placement/relocate.ts';
+import { endExit, pathCorridor } from './placement/wirePath.ts';
 import { routeWire, routeWires } from './router/route.ts';
 import { renderDocument } from './render/document.ts';
 import type { RenderedWire } from './render/document.ts';
@@ -34,7 +35,7 @@ import { DEFAULT_WIRE_COLOR, wireColor as lookupWireColor, wireColorNames } from
 import { resolveStyle, textScale } from './render/theme.ts';
 import type { RenderTheme } from './render/theme.ts';
 import { titleHeight } from './render/title.ts';
-import { HOLE_ROWS, RAIL_ROWS } from './types.ts';
+import { RAIL_ROWS } from './types.ts';
 import type {
   Address, Board, FenceError, Net, NoteSpec, PartSpec, PlacedPart, Point, Rect, Result, StripId, WireHint,
   WireSpec,
@@ -74,6 +75,13 @@ export type RenderResult = {
 type Endpoint =
   | { readonly kind: 'hole'; readonly address: Address; readonly viaPin: boolean }
   | { readonly kind: 'device'; readonly partId: string; readonly pin: string };
+
+/** 線の端の穴の点 (名札が避ける)。機器の端は基板の外なので数えない。 */
+function wireHolePoints(wires: readonly ResolvedWire[], layout: Layout): Point[] {
+  return wires
+    .flatMap((wire) => [wire.from, wire.to])
+    .flatMap((end) => (end.kind === 'hole' ? [layout.point(end.address)] : []));
+}
 
 /** 線の端を字にする (fence-check の線の名前。穴は番地、機器はピン)。 */
 const endText = (end: Endpoint): string =>
@@ -287,7 +295,9 @@ function renderOneSheet(input: string, options: OneSheetOptions): RenderResult &
   // resolveWire より前に済ませるので、ピン参照 (`Re.2`) の配線は寄せた後の穴に付く。
   // **名札の逃がしも配線よけに効かせる** — 逃がした先の帯を渡さないと、
   // 下げた名札の上を配線が走る (`render/captions.ts`)。
-  const preDrops = captionDrops(placed, layout, style.theme);
+  // 線の端の穴は名札 (基板の名札) が避ける。寄せる前の部品で引いた番地で数える (寄せても穴の番地は変わらない)。
+  const preEnds = wireHolePoints(parsed.doc.wires.flatMap((spec) => resolveWire(spec, placed, board, []) ?? []), layout);
+  const preDrops = captionDrops(placed, layout, style.theme, [], preEnds);
   const preObstacles = placed.flatMap((part) => partObstacles(part, layout, style.theme, preDrops));
   const plan = planWires(parsed.doc.wires, placed, board, layout, preObstacles, style.theme);
   const relocation = relocateParts(placed, plan.ends, plan.corridor, style.check !== false);
@@ -315,7 +325,8 @@ function renderOneSheet(input: string, options: OneSheetOptions): RenderResult &
         endKinds: [endKindOf(wire.from), endKindOf(wire.to)] as const,
       }];
   });
-  const drops = captionDrops(parts, layout, style.theme);
+  const ends = wireHolePoints(wires, layout);
+  const drops = captionDrops(parts, layout, style.theme, [], ends);
   const obstacles = [
     ...parts.flatMap((part) => partObstacles(part, layout, style.theme, drops)),
     ...[...placements.values()].map((device) => device.rect),
@@ -363,6 +374,7 @@ function renderOneSheet(input: string, options: OneSheetOptions): RenderResult &
     cables: renderCables(cables, style.theme),
     listed,
     wires: rendered,
+    wireHoles: ends,
     notes,
     // **掴んで動かすときは書き出しを出さない** (52 の docs/45)。あれは公開する
     // 図に「元の字」を添えるためのもので、editor では字は隣の欄に出ている。
@@ -685,63 +697,6 @@ function planWires(
   }
 
   return { ends, corridor };
-}
-
-type EndExit = Pick<WireEnd, 'exit' | 'away'>;
-
-const UNKNOWN_EXIT: EndExit = { exit: 'unknown', away: null };
-
-/**
- * 経路の端の 1 区間から、配線が端点のどちら側に付いているかを読む。
- * 縦に走らない端点 (`none`) では、反対側の端点から遠ざかる側を「見た目に良い側」とする。
- */
-function endExit(
-  path: readonly Point[] | null,
-  atStart: boolean,
-  selfPoint: Point,
-  otherPoint: Point | null,
-): EndExit {
-  if (!path || path.length < 2 || !otherPoint) return UNKNOWN_EXIT;
-
-  const end = atStart ? path[0]! : path[path.length - 1]!;
-  const neighbor = atStart ? path[1]! : path[path.length - 2]!;
-  // 隣の点が横へずれていれば、この端では縦に走らない (斜めの短いホップや横のヒント)。
-  if (Math.abs(neighbor.x - end.x) > SAME_POINT_TOLERANCE || neighbor.y === end.y) {
-    if (otherPoint.y === selfPoint.y) return { exit: 'none', away: null };
-    return { exit: 'none', away: otherPoint.y > selfPoint.y ? 'up' : 'down' };
-  }
-  const exit = neighbor.y > end.y ? 'down' : 'up';
-  return { exit, away: exit === 'up' ? 'down' : 'up' };
-}
-
-/** 同じ列とみなす座標の揺れ。穴は 20px 間隔なので、これで取り違えは起きない。 */
-const SAME_POINT_TOLERANCE = 0.5;
-
-/**
- * 経路の縦の区間が**通り過ぎる**穴 (両端は含まない)。
- * 寄せた部品のピンがここに入ると、線がピンの上を走って挿さっているように見える。
- */
-function pathCorridor(path: readonly Point[], board: Board, layout: Layout): Address[] {
-  const rows = layout.tiers.flatMap((_, index) =>
-    HOLE_ROWS.map((row) => ({ row, tier: index + 1, y: layout.rowY(row, index + 1) })));
-  const holes: Address[] = [];
-
-  for (let index = 0; index + 1 < path.length; index += 1) {
-    const [a, b] = [path[index]!, path[index + 1]!];
-    if (Math.abs(a.x - b.x) > SAME_POINT_TOLERANCE) continue;
-
-    const col = Math.round((a.x - layout.colX(1)) / layout.pitch) + 1;
-    if (col < 1 || col > board.columns) continue;
-    if (Math.abs(layout.colX(col) - a.x) > SAME_POINT_TOLERANCE) continue;
-
-    const low = Math.min(a.y, b.y);
-    const high = Math.max(a.y, b.y);
-    for (const { row, tier, y } of rows) {
-      if (y > low && y < high) holes.push(withTier({ kind: 'hole', row, col }, tier));
-    }
-  }
-
-  return holes;
 }
 
 /**

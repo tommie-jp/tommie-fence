@@ -61,6 +61,8 @@ export type DocumentInput = {
   /** 部品表に並べる物 (部品と USB ケーブル)。書かなければ `parts`。 */
   readonly listed?: readonly PlacedPart[];
   readonly wires: readonly RenderedWire[];
+  /** 線の端の穴。基板の名札が避ける (`captionDrops`)。配線よけと同じ物を渡す。書かなければ避けない。 */
+  readonly wireHoles?: readonly Point[];
   readonly notes: readonly ResolvedNote[];
   /** `- source` が図に書き出すフェンスの中身 (囲みつき)。 */
   readonly sourceLines: readonly string[];
@@ -163,6 +165,7 @@ export function renderDocument(input: DocumentInput): string {
   const drops = captionDrops(
     input.parts, layout, theme,
     noteBands(input.notes, theme, input.sourceLines ?? []),
+    input.wireHoles ?? [],
   );
   // 基板の印字 (列番号) を伏せる帯。名札と、縦に立てた 2 ピンの胴が乗る所
   // (縦に立てた胴は番号の行を横切り、胴の下から番号の欠片が覗く)。3 ピンの胴も、

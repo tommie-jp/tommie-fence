@@ -103,7 +103,8 @@ export function renderPart(
   if (part.kind === 'switch') return renderPushbutton(part, layout, theme, drop);
   if (part.kind === 'wound') return renderTransformer(part, layout, theme, drop);
   if (part.kind === 'connector') return renderConnector(part, layout, theme, drop);
-  if (part.kind === 'board') return renderBoardPart(part, layout, theme, drop);
+  // 基板の名札も置き場の候補 (真ん中・左右へ半穴ずつ) から選ぶので、段の番号をそのまま渡す。
+  if (part.kind === 'board') return renderBoardPart(part, layout, theme, drops?.get(part.id) ?? 0);
   // 3 ピンの名札は置き場の候補 (ピンの名前の横・1 行下) から選ぶので、段の番号をそのまま渡す。
   // 書いて決めた名札 (`cap=`) は、配線よけと同じ答え (`explicitCaptionSpot`) の所へ置く。
   const spot = explicitCaptionSpot(part, layout, theme);

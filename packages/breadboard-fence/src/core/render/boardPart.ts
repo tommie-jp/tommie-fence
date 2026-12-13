@@ -3,7 +3,7 @@ import { HOLE_ROWS } from '../types.ts';
 import type { Layout } from '../model/layout.ts';
 import type { PlacedPart, Point, Rect } from '../types.ts';
 import {
-  CAPTION_CLEAR, NAME_CAP, caption, fitToBoard, partLabel, pinPoints,
+  CAPTION_CLEAR, NAME_CAP, NAME_LINE, caption, captionTextWidth, fitToBoard, partLabel, pinPoints,
 } from './partCommon.ts';
 import { chipInk } from './packages.ts';
 import type { RenderTheme } from './theme.ts';
@@ -13,6 +13,39 @@ export function boardBodyRect(part: PlacedPart, layout: Layout): Rect {
   const points = pinPoints(part, layout);
   if (!points || points.length === 0) return { x: 0, y: 0, width: 0, height: 0 };
   return boardBox(points, layout.pitch, lookupBoardPart(part.type), pinOneOf(part));
+}
+
+/** 名札の置き場の 1 つ。`x` は字の真ん中、`y` は基準線。 */
+export type BoardCaptionSpot = { readonly x: number; readonly y: number; readonly width: number };
+
+/** 名札を横へ逃がす刻み (ピッチに対する比)。線は穴から出るので、半穴ずつ動かせば穴の間に落とせる。 */
+const CAPTION_SLIDE = 0.5;
+
+/**
+ * 基板の名札の置き場の候補。**真ん中が先、次に半ピッチずつ右・左を交互に**、字が胴の幅から
+ * はみ出さない所まで。j 行 (胴の下の行) に挿した線は基板のピンの列から出るので動かせず、
+ * 名札のほうが横へ避ける (下げても、線は下へ伸びるので避けられない)。
+ */
+export function boardCaptionSpots(part: PlacedPart, layout: Layout, theme: RenderTheme, width: number): readonly BoardCaptionSpot[] {
+  const body = boardBodyRect(part, layout);
+  const centre = body.x + body.width / 2;
+  const y = body.y + body.height + CAPTION_CLEAR + theme.metrics.textSize * NAME_CAP;
+  const step = layout.pitch * CAPTION_SLIDE;
+  const room = Math.max(0, (body.width - width) / 2);
+  const reach = Math.floor(room / step);
+  const offsets = [0, ...Array.from({ length: reach }, (_, index) => index + 1).flatMap((k) => [k * step, -k * step])];
+  return offsets.map((offset) => ({ x: centre + offset, y, width }));
+}
+
+/**
+ * `slot` 番めの置き場。候補が尽きたら、真ん中から 1 行ずつ下げる (`captionDrops` の段)。
+ * 描く側と配線よけ・fence-check で同じ答えを使う。
+ */
+export function boardCaptionAt(part: PlacedPart, layout: Layout, theme: RenderTheme, width: number, slot = 0): BoardCaptionSpot {
+  const spots = boardCaptionSpots(part, layout, theme, width);
+  const first = spots[0]!;
+  if (slot < spots.length) return spots[slot] ?? first;
+  return { ...first, y: first.y + (slot - spots.length + 1) * theme.metrics.textSize * NAME_LINE };
 }
 
 /**
@@ -128,7 +161,7 @@ export function padEntry(part: PlacedPart, layout: Layout, _theme: RenderTheme, 
  * perfboard で共通にする」)。ここに残るのは基板の話 — ピンの点と、
  * 基板からはみ出す字の切り方。
  */
-export function renderBoardPart(part: PlacedPart, layout: Layout, theme: RenderTheme, drop = 0): string {
+export function renderBoardPart(part: PlacedPart, layout: Layout, theme: RenderTheme, slot = 0): string {
   const points = pinPoints(part, layout);
   if (!points || points.length === 0) return '';
 
@@ -150,13 +183,8 @@ export function renderBoardPart(part: PlacedPart, layout: Layout, theme: RenderT
   // **名前は胴の下。** 基板の中に置いていたころは、長いピンの名前
   // (`ADC_VREF 35`) と食い合っていた (実機で「文字が図形に被らないようにする」)。
   // ほかの部品と側も揃う (実機で「すべての部品名は部品の下側に表示する」)。
-  const body = boardBodyRect(part, layout);
-  const centreX = body.x + body.width / 2;
-  const label = partLabel(
-    centreX,
-    body.y + body.height + CAPTION_CLEAR + theme.metrics.textSize * NAME_CAP + drop,
-    fitToBoard(caption(part), centreX, theme.metrics.textSize, layout),
-    theme,
-  );
+  // 置き場は候補から選ぶ (段の番号は配線よけと同じ `captionDrops` の答え。線の端を避けて横へ逃がす)。
+  const at = boardCaptionAt(part, layout, theme, captionTextWidth(part, theme), slot);
+  const label = partLabel(at.x, at.y, fitToBoard(caption(part), at.x, theme.metrics.textSize, layout), theme);
   return `${drawn}${label}`;
 }

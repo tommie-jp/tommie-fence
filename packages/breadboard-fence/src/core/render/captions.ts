@@ -1,6 +1,6 @@
 import type { Layout } from '../model/layout.ts';
-import type { PlacedPart, Rect } from '../types.ts';
-import { boardBodyRect } from './boardPart.ts';
+import type { PlacedPart, Point, Rect } from '../types.ts';
+import { boardBodyRect, boardCaptionAt, boardCaptionSpots } from './boardPart.ts';
 import { connectorCaptionAt } from './connector.ts';
 import { fourLeadBodyRect, sipCaptionAt, sipCaptionSpots, sipExtent, switchBodyRect } from './packages.ts';
 import {
@@ -51,6 +51,7 @@ export function captionBandOf(
 function captionSpotOf(part: PlacedPart, layout: Layout, theme: RenderTheme, drop: number): CaptionBaseline | null {
   if (part.kind === 'three-lead') return threeLeadCaptionAt(part, layout, theme, captionWidth(part, theme), drop);
   if (part.kind === 'sip') return sipCaptionAt(part, layout, theme, captionWidth(part, theme), drop);
+  if (part.kind === 'board') return boardCaptionAt(part, layout, theme, captionWidth(part, theme), drop);
   const baseline = captionBaselineOf(part, layout, theme);
   return baseline === null ? null : { ...baseline, y: baseline.y + drop * theme.metrics.textSize * DROP_LINE };
 }
@@ -180,6 +181,9 @@ export function captionDrops(
   // **先に場所を取っているもの** (基板に書いた注釈)。番地で置き場所を指定した
   // ほうが強く、自動で置く名札が避ける。
   taken: readonly Rect[] = [],
+  // **線の端の穴** (番地に挿した端)。基板の名札だけが避ける — 胴の下の行に挿した線は
+  // 基板のピンの列から出るので動かせない。ほかの部品の名札は今までどおり (配線のほうが避ける)。
+  ends: readonly Point[] = [],
 ): ReadonlyMap<string, number> {
   const drops = new Map<string, number>();
   const placed: Rect[] = [...taken];
@@ -204,12 +208,23 @@ export function captionDrops(
     // (胴の下・右・左)。
     const spots = part.kind === 'three-lead'
       ? threeLeadCaptionSpots(part, layout, theme, captionWidth(part, theme)).length
-      : part.kind === 'sip' ? sipCaptionSpots(part, layout, theme, captionWidth(part, theme)).length : 1;
-    const bodies = spots > 1 ? parts.filter((other) => other !== part).flatMap((other) => footprintOf(other, layout)) : [];
+      : part.kind === 'sip' ? sipCaptionSpots(part, layout, theme, captionWidth(part, theme)).length
+      : part.kind === 'board' ? boardCaptionSpots(part, layout, theme, captionWidth(part, theme)).length : 1;
+    const plugged = part.kind === 'board' ? ends.map((end) => endBox(end, layout)) : [];
+    const bodies = spots > 1 && part.kind !== 'board' ? parts.filter((other) => other !== part).flatMap((other) => footprintOf(other, layout)) : [];
     const limit = spots - 1 + DROP_LIMIT;
-    const blocked = (box: Rect): boolean => [...placed, ...others, ...bodies].some((one) => overlaps(one, box));
+    const blocked = (box: Rect): boolean => [...placed, ...others, ...bodies, ...plugged].some((one) => overlaps(one, box));
     // 書いて決めた名札は動かさない (場所は上で取ってある)。
     if (part.caption) continue;
+    // 基板は下げても線を避けられない (線は穴から下へ伸びる)。候補が全部塞がっていたら、
+    // 掛かる線の端がいちばん少ない候補を選ぶ (同じなら真ん中に近いほう)。
+    if (part.kind === 'board') {
+      const slot = leastBlockedSlot(spots, (at) => captionBandOf(part, layout, theme, at), blocked, plugged);
+      const chosen = captionBandOf(part, layout, theme, slot);
+      if (chosen !== null) placed.push(chosen);
+      if (slot > 0) drops.set(part.id, slot);
+      continue;
+    }
     let drop = 0;
     let box = captionBandOf(part, layout, theme, drop);
     if (box === null) continue;
@@ -221,6 +236,36 @@ export function captionDrops(
     if (drop > 0) drops.set(part.id, drop);
   }
   return drops;
+}
+
+/** 塞がっていない最初の候補。全部塞がっていれば、掛かる線の端が最も少ない候補 (先の候補を優先)。 */
+function leastBlockedSlot(
+  spots: number,
+  bandAt: (slot: number) => Rect | null,
+  blocked: (box: Rect) => boolean,
+  plugged: readonly Rect[],
+): number {
+  let best = 0;
+  let fewest = Number.POSITIVE_INFINITY;
+  for (let slot = 0; slot < spots; slot++) {
+    const box = bandAt(slot);
+    if (box === null) return 0;
+    if (!blocked(box)) return slot;
+    const hits = plugged.filter((one) => overlaps(one, box)).length;
+    if (hits < fewest) {
+      fewest = hits;
+      best = slot;
+    }
+  }
+  return best;
+}
+
+/** 線の端が名札を邪魔する所。穴から上下に 1 ピッチ (線はどちらへ出るか分からない)、横は線の太さほど。 */
+const END_HALF_WIDTH = 0.3;
+
+function endBox(end: Point, layout: Layout): Rect {
+  const half = layout.pitch * END_HALF_WIDTH;
+  return { x: end.x - half, y: end.y - layout.pitch, width: half * 2, height: layout.pitch * 2 };
 }
 
 /**
