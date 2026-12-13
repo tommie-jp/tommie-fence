@@ -77,7 +77,7 @@ export function renderBackSide(
     + renderBoard(board, layout, theme, labels)
     // 縁の銅箔は基板そのものの持ち物なので、**裏返しても同じ場所にある**。
     + renderSlots(board, layout, theme)
-    + element('g', { opacity: GHOST }, renderParts(content.parts, layout, theme, false, [], content.wires.map((wire) => wireObstacle(layout.point(wire.from), layout.point(wire.to)))))
+    + element('g', { opacity: GHOST }, renderParts(content.parts, layout, theme, false, [], content.wires.map((wire) => wireObstacle(layout.point(wire.from), layout.point(wire.to))), undefined, lang))
     // 跨ぎは**この面の座標で数え直す** — 基板を裏返すと列の並びが逆になるので、
     // 表と同じ番号のままでは弧が別の場所に出る。
     + renderWires(content.wires, layout, theme, crossingPoints(content.wires.map((wire) => ({

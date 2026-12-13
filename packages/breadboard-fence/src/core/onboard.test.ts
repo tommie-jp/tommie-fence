@@ -28,6 +28,14 @@ describe('onboard parts of a board', () => {
     expect(renderBreadboard(fence('parts:', '  U1: tang-nano-9k @ b5 onboard=none')).svg).not.toContain('>S1<');
   });
 
+  test('marks the back slot in the figure language (lang: en, or the lang option)', () => {
+    const yaml = renderBreadboard(['lang: en', fence('parts:', '  U1: tang-nano-9k @ b5 onboard=TF')].join('\n'));
+    expect(yaml.errors).toEqual([]);
+    expect(yaml.svg).toContain('TF (back)');
+    expect(yaml.svg).not.toContain('裏');
+    expect(renderBreadboard(fence('parts:', '  U1: tang-nano-9k @ b5 onboard=TF'), { lang: 'en' }).svg).toContain('TF (back)');
+  });
+
   test('refuses an unknown name with the names it knows, and onboard= on a board without onboard parts', () => {
     const unknown = renderBreadboard(fence('parts:', '  U1: tang-nano-20k @ b5 onboard=SD'));
     expect(messages(unknown.errors)).toContain('S1 S2 LED WS2812 UPDATE TF none');

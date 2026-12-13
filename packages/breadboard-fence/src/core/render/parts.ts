@@ -1,3 +1,4 @@
+import type { Lang } from 'fence-kit';
 import type { Layout } from '../model/layout.ts';
 import type { PlacedPart, Point, Rect } from '../types.ts';
 import { boardBodyRect, renderBoardPart } from './boardPart.ts';
@@ -96,6 +97,8 @@ export function renderPart(
   layout: Layout,
   theme: RenderTheme,
   drops?: ReadonlyMap<string, number>,
+  // 図の固定の字の言語 (ボードの裏の物に添える語)。
+  lang: Lang = 'ja',
 ): string {
   // **名札がぶつかったら 1 行下げる** (`captions.ts`)。逃がす量は配線よけと同じ。
   const drop = captionDropOf(drops, part, theme);
@@ -104,7 +107,7 @@ export function renderPart(
   if (part.kind === 'wound') return renderTransformer(part, layout, theme, drop);
   if (part.kind === 'connector') return renderConnector(part, layout, theme, drop);
   // 基板の名札も置き場の候補 (真ん中・左右へ半穴ずつ) から選ぶので、段の番号をそのまま渡す。
-  if (part.kind === 'board') return renderBoardPart(part, layout, theme, drops?.get(part.id) ?? 0);
+  if (part.kind === 'board') return renderBoardPart(part, layout, theme, drops?.get(part.id) ?? 0, lang);
   // 3 ピンの名札は置き場の候補 (ピンの名前の横・1 行下) から選ぶので、段の番号をそのまま渡す。
   // 書いて決めた名札 (`cap=`) は、配線よけと同じ答え (`explicitCaptionSpot`) の所へ置く。
   const spot = explicitCaptionSpot(part, layout, theme);

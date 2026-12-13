@@ -1,3 +1,4 @@
+import type { Lang } from '../lang.ts';
 import { element } from '../markup.ts';
 import { num, svgText } from '../svg.ts';
 import { lookupBoardPart } from './boards.ts';
@@ -122,21 +123,30 @@ function halfSpan(part: PlacedOnboard, pitch: number): readonly [number, number]
     : [(along / 2) * pitch, (across / 2) * pitch + spread];
 }
 
+/** 裏の口の名前の終わりと、HDMI の側の破線との間 (ピッチ)。 */
+const SLOT_INSET = 0.25;
+
+/** 裏の物の名前に添える語。図の固定の字なので図の言語 (`lang:`) に従う。 */
+const BACK_WORD: Readonly<Record<Lang, string>> = { ja: '裏', en: 'back' };
+
 /**
  * 名前。**横に置いたボードだけ** (縦に置いた perfboard はパッドと同じく形だけ)。置き方は 3 つ:
  *
- * - 裏の口: 口の中の、HDMI の側の端の寄りに `TF (裏)`
+ * - 裏の口: 口の中の、HDMI の側の破線の内側に字の終わりを揃えて `TF (裏)` (英語の図は `TF (back)`)
  * - スイッチと RGB LED: 形の HDMI の側の隣に横書き。USB-C の両脇の S1・S2 の名前を真ん中に寄せると、
  *   2 つがくっついてどちらの名前か読めなかった
  * - 2 列の真ん中をまたぐ並び (9K の LED): 並びの HDMI の側に縦書き (ピンの名前と同じ向き)
  * - 列に沿う並び (20K の LED): 並びの、2 列の真ん中の側に横書き (ピンの名前の縦書きのある外側へ出さない)
  */
-function drawName(part: PlacedOnboard, pitch: number, size: number, ink: ChipInk): string {
+function drawName(part: PlacedOnboard, pitch: number, size: number, ink: ChipInk, lang: Lang): string {
   const style = { 'font-size': num(size), fill: part.side === 'back' ? LOOK.hidden : ink.chipText, halo: ink.body, haloWidth: ink.haloWidth };
   if (part.kind === 'slot') {
     const [along] = part.size ?? [1, 1];
-    const at = { x: part.centre.x + part.toward.x * (along / 2 - 0.7) * pitch, y: part.centre.y + part.toward.y * (along / 2 - 0.7) * pitch };
-    return svgText(at.x, at.y + size * 0.35, `${part.name} (裏)`, style);
+    // 字の終わりを HDMI の側の破線の少し内側に揃える。真ん中で揃えると、長い英語 (`TF (back)`) が破線にかかった。
+    const reach = (along / 2 - SLOT_INSET) * pitch;
+    const at = { x: part.centre.x + part.toward.x * reach, y: part.centre.y + part.toward.y * reach };
+    const anchor = part.toward.x < 0 ? 'start' : 'end';
+    return svgText(at.x, at.y + size * 0.35, `${part.name} (${BACK_WORD[lang]})`, { ...style, anchor });
   }
   const [halfAlong, reach] = halfSpan(part, pitch);
   if (part.kind !== 'led') {
@@ -159,13 +169,13 @@ function drawName(part: PlacedOnboard, pitch: number, size: number, ink: ChipInk
 
 /**
  * 置いた部品の絵。裏の物 (`back`) はボードの地のすぐ上 (USB の口やチップより下) に、表の物 (`front`) は
- * チップより上・ピンの名前より下に、呼ぶ側が重ねる。`withNames` が false なら形だけ。
+ * チップより上・ピンの名前より下に、呼ぶ側が重ねる。`withNames` が false なら形だけ。`lang` は裏の物に添える語の言語。
  */
 export function drawOnboard(
-  placed: readonly PlacedOnboard[], pitch: number, scale: number, ink: ChipInk, withNames: boolean,
+  placed: readonly PlacedOnboard[], pitch: number, scale: number, ink: ChipInk, withNames: boolean, lang: Lang = 'ja',
 ): { readonly back: string; readonly front: string } {
   const size = scale * PIN_FONT * NAME_SCALE;
-  const draw = (part: PlacedOnboard): string => drawShape(part, pitch) + (withNames ? drawName(part, pitch, size, ink) : '');
+  const draw = (part: PlacedOnboard): string => drawShape(part, pitch) + (withNames ? drawName(part, pitch, size, ink, lang) : '');
   return {
     back: placed.filter((part) => part.side === 'back').map(draw).join(''),
     front: placed.filter((part) => part.side === 'front').map(draw).join(''),

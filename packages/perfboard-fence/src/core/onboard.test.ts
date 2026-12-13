@@ -22,6 +22,14 @@ describe('onboard parts of a board on a perfboard', () => {
     expect(chosen.svg).not.toContain('>S1<');
   });
 
+  test('marks the back slot in the figure language (lang: en, or the lang option)', () => {
+    const yaml = renderPerfboard(['lang: en', fence('parts:', '  U1: tang-nano-9k c3 onboard=TF')].join('\n'));
+    expect(yaml.errors).toEqual([]);
+    expect(yaml.svg).toContain('TF (back)');
+    expect(yaml.svg).not.toContain('裏');
+    expect(renderPerfboard(fence('parts:', '  U1: tang-nano-9k c3 onboard=TF'), { lang: 'en' }).svg).toContain('TF (back)');
+  });
+
   test('refuses an unknown name with the names it knows', () => {
     expect(messages(renderPerfboard(fence('parts:', '  U1: tang-nano-9k c3 onboard=SD')).errors)).toContain('S1 S2 LED TF none');
   });

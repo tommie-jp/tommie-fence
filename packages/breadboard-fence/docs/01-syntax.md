@@ -992,7 +992,7 @@ Tang Nano 9K・20K は、**ボードに載ったスイッチ・LED を目印と�
 ```yaml
 parts:
   U1: tang-nano-20k @ b5                # 書かない: 表の物を描く。TF は描かない
-  U1: tang-nano-20k @ b5 onboard=TF     # TF だけ描く (破線と「TF (裏)」)
+  U1: tang-nano-20k @ b5 onboard=TF     # TF だけ描く (破線と「TF (裏)」。`lang: en` の図は「TF (back)」)
   U1: tang-nano-20k @ b5 onboard=S1,S2  # この 2 つだけ描く
   U1: tang-nano-20k @ b5 onboard=none   # 何も描かない
 ```

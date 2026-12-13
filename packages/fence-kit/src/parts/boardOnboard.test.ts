@@ -77,6 +77,13 @@ describe('drawOnboard', () => {
     expect(svg.back).toContain('TF (裏)');
   });
 
+  test('writes the back mark in the figure language (an English figure has no Japanese)', () => {
+    const placed = placeOnboard(boardPoints(40, 8), 0, TN20K, PITCH, ['TF']);
+    const svg = drawOnboard(placed, PITCH, 1, INK, true, 'en');
+    expect(svg.back).toContain('TF (back)');
+    expect(svg.back).not.toContain('裏');
+  });
+
   test('writes the names only on a board laid along x (an upright perf board shows shapes only)', () => {
     const placed = placeOnboard(uprightPoints(40, 8), 0, TN20K, PITCH, ['S1']);
     const svg = drawOnboard(placed, PITCH, 1, INK, false);

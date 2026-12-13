@@ -1,4 +1,5 @@
 import { boardBox, boardChip, boardLegends, boardPadFont, boardPadNames, boardPads, lookupBoardPart, pinLabel } from 'fence-kit';
+import type { Lang } from 'fence-kit';
 import { HOLE_ROWS } from '../types.ts';
 import type { Layout } from '../model/layout.ts';
 import type { PlacedPart, Point, Rect } from '../types.ts';
@@ -161,7 +162,7 @@ export function padEntry(part: PlacedPart, layout: Layout, _theme: RenderTheme, 
  * perfboard で共通にする」)。ここに残るのは基板の話 — ピンの点と、
  * 基板からはみ出す字の切り方。
  */
-export function renderBoardPart(part: PlacedPart, layout: Layout, theme: RenderTheme, slot = 0): string {
+export function renderBoardPart(part: PlacedPart, layout: Layout, theme: RenderTheme, slot = 0, lang: Lang = 'ja'): string {
   const points = pinPoints(part, layout);
   if (!points || points.length === 0) return '';
 
@@ -180,6 +181,8 @@ export function renderBoardPart(part: PlacedPart, layout: Layout, theme: RenderT
     padNames: false,
     // オンボードの部品 (`onboard=`)。書かなければ表の物を全部描く (52 の docs/170)。
     onboard: part.onboard ?? null,
+    // 裏の物に添える語 (`TF (裏)` / `TF (back)`) は図の言語に従う。
+    lang,
   });
 
   // **名前は胴の下。** 基板の中に置いていたころは、長いピンの名前

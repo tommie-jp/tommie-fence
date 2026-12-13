@@ -1,3 +1,4 @@
+import type { Lang } from '../lang.ts';
 import { element } from '../markup.ts';
 import { num, svgText } from '../svg.ts';
 import type { BoardPart } from './boards.ts';
@@ -46,6 +47,8 @@ export type BoardChipOptions = {
    * 書かなければ (null か省く) 表の物を全部描き、裏の物は描かない。空の並びなら何も描かない。
    */
   readonly onboard?: readonly string[] | null;
+  /** 図の固定の字 (裏の物に添える `(裏)` / `(back)`) の言語。既定は日本語。 */
+  readonly lang?: Lang;
 };
 
 /**
@@ -141,7 +144,7 @@ export function boardChip(options: BoardChipOptions): string {
     .join('');
 
   // オンボードの部品 (52 の docs/170)。名前は横に置いたボードだけ (パッドの名前と同じ)。
-  const parts = drawOnboard(placeOnboard(points, pinOne, definition, pitch, options.onboard ?? null), pitch, scale, ink, alongX);
+  const parts = drawOnboard(placeOnboard(points, pinOne, definition, pitch, options.onboard ?? null), pitch, scale, ink, alongX, options.lang);
 
   const placedPads = options.pads ?? boardPads(points, pinOne, definition, pitch);
   const pads = drawPads(placedPads, ink)

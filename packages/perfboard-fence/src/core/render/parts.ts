@@ -6,7 +6,7 @@ import {
   smaBody as drawSmaBody, svgText, chipAlongX, sipBox, sipLegendDepth, transformerCore, transformerExtent, TEXT_HALO_WIDTH, drawModuleOutline, moduleSide,
   partPlateColor, pinLabel, plateInk, plateLook,
 } from 'fence-kit';
-import type { BodyInk, BodyPart, ChipInk } from 'fence-kit';
+import type { BodyInk, BodyPart, ChipInk, Lang } from 'fence-kit';
 import { dipPinout } from '../parts/pinout.ts';
 import { LIMITS, clampText } from '../limits.ts';
 import type { Layout } from '../model/layout.ts';
@@ -664,6 +664,7 @@ function renderChip(
   layout: Layout,
   theme: Theme,
   room?: PartRoom,
+  lang: Lang = 'ja',
 ): string {
   const points = part.pins.map((pin) => layout.point(pin.address));
   if (points.length === 0) return '';
@@ -751,17 +752,12 @@ function renderChip(
     // 使う機能 (`use=`) を選んだピンは、名前の欄に機能の名前を出す (`ADC1 32`)。
     names: (definition?.pins ?? []).map((pin) => pinLabel(pin, part.uses)),
     definition,
-    // オンボードの部品 (`onboard=`)。書かなければ表の物を全部描く (52 の docs/170)。
-    onboard: part.onboard ?? null,
+    // オンボードの部品 (`onboard=`)。書かなければ表の物を全部描く (52 の docs/170)。裏の物に添える語は図の言語。
+    onboard: part.onboard ?? null, lang,
   });
   const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   return drawn + partLabel(
-    caption(part),
-    { cx: centre.x, cy: centre.y, height: box.height, angle: 0 },
-    centre,
-    theme,
-    layout,
-    room,
+    caption(part), { cx: centre.x, cy: centre.y, height: box.height, angle: 0 }, centre, theme, layout, room,
   );
 }
 
@@ -771,7 +767,7 @@ function renderChip(
  * DIP は 1 番ピン側にノッチを描く。実物と同じ向きの目印が無いと、
  * **図を見ながら挿すときに 180 度回して挿せてしまう**。
  */
-function renderBox(part: PlacedPart, layout: Layout, theme: Theme, room?: PartRoom): string {
+function renderBox(part: PlacedPart, layout: Layout, theme: Theme, room?: PartRoom, lang: Lang = 'ja'): string {
   const rect = bodyRect(part, layout);
   const first = part.pins[0];
   if (!rect || !first) return '';
@@ -779,7 +775,7 @@ function renderBox(part: PlacedPart, layout: Layout, theme: Theme, room?: PartRo
   // **パッケージの姿は fence-kit が描く** (`parts/chips.ts`)。ここに残るのは
   // タクトスイッチと変圧器の 2 つだけ。
   const kind = footprintOf(part.type)?.kind;
-  if (kind === 'dip' || kind === 'sip' || kind === 'board' || kind === 'named') return renderChip(part, kind, layout, theme, room);
+  if (kind === 'dip' || kind === 'sip' || kind === 'board' || kind === 'named') return renderChip(part, kind, layout, theme, room, lang);
 
   const leads = packagePinDots(part, layout, theme);
 
@@ -908,11 +904,11 @@ function renderDirectSot(part: PlacedPart, layout: Layout, theme: Theme, room?: 
 }
 
 /** 形ごとの描き方。部品表の絵 (`partsListIcons.ts`) も同じ関数で描く。 */
-export function renderOne(part: PlacedPart, layout: Layout, theme: Theme, room: PartRoom): string {
+export function renderOne(part: PlacedPart, layout: Layout, theme: Theme, room: PartRoom, lang: Lang = 'ja'): string {
   const kind = footprintOf(part.type, part.variant)?.kind;
   if (kind === 'connector') return renderConnector(part, layout, theme, room);
   if (kind === 'three-lead' && directSotSpec(part.variant) !== null) return renderDirectSot(part, layout, theme, room);
-  if (isBoxed(part)) return renderBox(part, layout, theme, room);
+  if (isBoxed(part)) return renderBox(part, layout, theme, room, lang);
   if (kind === 'three-lead') return renderPackage(part, layout, theme, room);
   return renderTwoLead(part, layout, theme, room);
 }
@@ -933,12 +929,13 @@ export const renderParts = (
   lines: readonly Obstacle[] = [],
   // 置いた名札を知らせる先 (fence-check の幾何。52 の docs/148)。
   record?: (owner: string, box: Rect) => void,
+  lang: Lang = 'ja',
 ): string => {
   // **名札の逃がしは書かれた順に決まる** (`captions.ts`)。
   const room = captionRoom(theme, taken, [...lines, ...parts.flatMap((part) => bodyObstacle(part, layout))], layout.board, record);
   return parts
     .map((part) => {
-      const drawn = renderOne(part, layout, theme, roomOf(room, part.id));
+      const drawn = renderOne(part, layout, theme, roomOf(room, part.id), lang);
       return edit ? element('g', { class: 'cf-chip', 'data-part': part.id }, drawn) : drawn;
     })
     .join('');

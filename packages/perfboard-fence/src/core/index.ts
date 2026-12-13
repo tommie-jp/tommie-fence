@@ -512,7 +512,7 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
           const from = devicePin.get(wire.device)?.get(wire.pin);
           return from === undefined ? [] : [wireObstacle(from, layout.point(wire.hole))];
         }),
-      ], (owner, box) => { captionLog.push({ owner, box }); })
+      ], (owner, box) => { captionLog.push({ owner, box }); }, lang)
       // USB ケーブルは部品の上に載せる (口に挿した差し込みが基板の上に寝ている)。
       + renderCables(cables, THEME.metrics.textSize / 9)
       // ピンへ来る線は胴の上にも重ね、ピンの真ん中まで線を見せる (USB-C のパッドも同じ)。

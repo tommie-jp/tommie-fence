@@ -183,7 +183,7 @@ export function renderDocument(input: DocumentInput): string {
     .filter((band): band is Rect => band !== null);
   const onBoard = input.parts
     .filter((part) => part.kind !== 'device')
-    .map((part) => marked(renderPart(part, layout, theme, drops), { class: 'cf-chip', 'data-part': part.id }));
+    .map((part) => marked(renderPart(part, layout, theme, drops, input.lang ?? 'ja'), { class: 'cf-chip', 'data-part': part.id }));
   // 掴むための図では名札を部品の包みから出さない (名札を掴んで部品を動かせるように)。
   const lifted = edit === null ? liftCaptions(onBoard) : { bodies: onBoard, captions: [] };
   // 配線は細くて掴めないので、見える線に**太い透明な線**を重ねる (circuit と同じ手)。
