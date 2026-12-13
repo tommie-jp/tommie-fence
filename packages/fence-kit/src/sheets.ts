@@ -33,6 +33,9 @@ const ordinalOf = (lang: Lang, n: number): { readonly paren: string; readonly ba
     ? { paren: `(sheet ${n})`, bare: `sheet ${n}`, name: `sheet${n}` }
     : { paren: `(${n}枚め)`, bare: `${n}枚め`, name: `${n}枚め` };
 
+/** 外の `title:` と枚の名前のつなぎ。英語の図に日本語の中黒を出さない。 */
+const nameJoinOf = (lang: Lang): string => (lang === 'en' ? ': ' : '・');
+
 /** YAML の `lang: en` の行から言語を読む (読めなければ null)。 */
 const langOfLines = (lines: readonly string[]): Lang | null => {
   for (const line of lines) {
@@ -210,7 +213,7 @@ export function splitSheets(source: string, extra: SheetOptions = {}): SheetSpli
   /**
    * 枚の題。**末尾に必ず `(N枚め)` を付ける** — 本文から「図01 (2枚め)」と指せ、
    * 名前を書いた枚と書かなかった枚で題の形が変わらない。枚の名前があれば外の
-   * `title:` に `・名前` で続ける。枚が自分で `title:` を書けば、その題に付ける。
+   * `title:` に `・名前` (英語は `: 名前`) で続ける。枚が自分で `title:` を書けば、その題に付ける。
    */
   const titleLine = (base: string | null, index: number, lang: Lang): string => {
     const nth = ordinalOf(lang, index + 1);
@@ -227,7 +230,7 @@ export function splitSheets(source: string, extra: SheetOptions = {}): SheetSpli
       if (match === null) continue;
       name = unquote((match[1] ?? '').replace(/\s+#.*$/, ''));
       // 枚が `title:` を持つならそちらを使う。
-      body[at] = titled || name === '' ? '' : titleLine(figureTitle === null ? name : `${figureTitle}・${name}`, index, lang);
+      body[at] = titled || name === '' ? '' : titleLine(figureTitle === null ? name : `${figureTitle}${nameJoinOf(lang)}${name}`, index, lang);
       break;
     }
     if (titled) {

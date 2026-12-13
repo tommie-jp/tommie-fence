@@ -68,7 +68,7 @@ describe('lang: en', () => {
         .filter((text) => JAPANESE.test(text))
         // 書いた字は、長いと `…` で切られ、名札では ID や値と空白で並ぶ。
         // 日本語を含む語がどれも書いた字の中にあれば書き手の字。
-        .filter((text) => text.split(/[\s・]+/).some((word) => JAPANESE.test(word) && !fence.source.includes(word.replace(/…$/, ''))));
+        .filter((text) => text.split(/[\s・]+|:(?=\s)/).some((word) => JAPANESE.test(word) && !fence.source.includes(word.replace(/…$/, ''))));
 
       expect(own, name).toEqual([]);
     });
