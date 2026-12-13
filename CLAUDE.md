@@ -77,6 +77,9 @@
 - `.claude/skills/readable-schematic` — 人が読む回路図を circuit フェンスで描くときの番地の間の
   目安 (実測)。**流儀そのものは [electronics-drawing-skills](https://github.com/tommie-jp/electronics-drawing-skills)
   に置き、ここには写さない** (2 か所にあると片方だけ直る)。**記号や字の大きさ・置き方を変えたら目安を測り直す**
+- `.claude/skills/part-dimensions` — 部品カードに寸法 (`reach:` `reach-far:` `row-span:` `outline:` など) を
+  書くときの、資料を当たる順 (メーカーの寸法図 → フットプリントの F.Fab → 定規を当てた写真) と検算・出典の残し方。
+  **端ごとに確かめ、両端を同じと決めつけない** (Tang Nano 9K の縁の出の直しから)
 
 しくみの全体図 (パッケージの関係・描画の流れ・拡張と殻の組み込み) は
 [docs/architecture.ja.md](docs/architecture.ja.md) (PlantUML)。**パッケージの分け方や

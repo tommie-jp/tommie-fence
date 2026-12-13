@@ -318,6 +318,8 @@ logic (ロジックアナライザの画面) も**基板も部品も無い**。s
   手元で試すなら `.tommie-fence/parts/`、公開側に足すなら `packages/fence-kit/parts/` に置いて `npm run cards` → `npm run rows` → 各フェンスの `npm run gallery`。
   `node <root>/packages/fence-check/dist/part-card.cjs check <カード>` で検め、`preview` で焼いた図を**データシートの端子図と 1 本ずつ見比べる**
   (並びが正しいかは機械では見られない)
+  寸法 (`reach:` `reach-far:` `row-span:` `outline:` など) を書くときは
+  [part-dimensions](../part-dimensions/SKILL.md) の順で資料を当たる (寸法も機械では見られない)
 
 ## 5. 返すとき
 
