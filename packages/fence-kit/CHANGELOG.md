@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.56.1] - 2026-12-14
+
 ### Fixed
 
 - `boardChip` / `drawOnboard` に `lang` を足した。裏の物の名前に添える語を図の言語で書く (`TF (裏)` / `TF (back)`)。
