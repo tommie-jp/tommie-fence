@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.76.1] - 2026-12-14
+
 ### Fixed
 
 - Tang Nano 9K・20K の外形を実物に合わせ、USB-C の側の縁を短く、HDMI の側を長くした (fence-kit の部品カードの `reach-far:`)
