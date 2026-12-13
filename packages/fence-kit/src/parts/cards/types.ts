@@ -1,4 +1,4 @@
-import type { BoardDebug, BoardPart } from '../boards.ts';
+import type { BoardDebug, BoardOnboard, BoardPart } from '../boards.ts';
 import type { SipLook } from '../chips.ts';
 import type { UsbKind } from '../deviceLooks.ts';
 import type { DiscreteKind, DiscreteRow, DiscreteType } from '../discretes.ts';
@@ -78,6 +78,8 @@ export type BoardCard = CardCommon & {
   readonly wireless: boolean;
   /** ボードの面のパッド (ヘッダの外。Tang Nano 20K のスピーカー)。 */
   readonly pads?: BoardDebug;
+  /** ボードに載った部品 (スイッチ・LED・裏の TF の口)。目印で、線の相手ではない。 */
+  readonly onboard?: readonly BoardOnboard[];
 };
 
 export type PartCard = ChipCard | DiscreteCard | ModuleCard | BoardCard;

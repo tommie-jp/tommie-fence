@@ -2,6 +2,7 @@ import type { BoardDebug } from '../boards.ts';
 import type { DiscreteKind } from '../discretes.ts';
 import type { UsbKind } from '../deviceLooks.ts';
 import { checkPinNames } from './pinNames.ts';
+import { readOnboard } from './readOnboard.ts';
 import type { CardIssue, CardSpice, PartCard } from './types.ts';
 
 /**
@@ -21,7 +22,7 @@ const BY_KIND: Readonly<Record<PartCard['kind'], readonly string[]>> = {
   chip: ['look', 'outline', 'smd', 'ic'],
   discrete: ['kind', 'case'],
   module: ['view', 'product'],
-  board: ['name', 'chip', 'row-span', 'reach', 'reach-far', 'usb', 'mark', 'hdmi', 'wireless', 'pads'],
+  board: ['name', 'chip', 'row-span', 'reach', 'reach-far', 'usb', 'mark', 'hdmi', 'wireless', 'pads', 'onboard'],
 };
 
 /** 書ける欄 (JSON Schema と食い違わないことを `part-card` の試験が見張る)。 */
@@ -73,7 +74,8 @@ function readPackage(written: string): PackageRead | string {
 const caseOf = (variant: string | null): string =>
   (variant === null ? 'TO-92' : variant.replace(/^to(\d+)(.*)$/, (_all, digits: string, rest: string) => `TO-${digits}${rest.toUpperCase()}`).replace(/^(sot\d+).*/, (sot: string) => sot.toUpperCase()));
 
-class Reader {
+/** カードを読む道具 (誤りを道筋つきで貯める)。`readOnboard.ts` も使う。 */
+export class Reader {
   readonly issues: CardIssue[] = [];
 
   error(path: Path, message: string): void {
@@ -418,8 +420,12 @@ function buildBoard(reader: Reader, fields: Fields, base: Base, pins: readonly s
   const wireless = reader.bool(fields, 'wireless') ?? false;
   const name = reader.text(fields, 'name', false) ?? base.models[0] ?? '';
   const pads = fields['pads'] === undefined ? undefined : readPads(reader, fields['pads'], pins);
+  const onboard = fields['onboard'] === undefined ? undefined : readOnboard(reader, fields['onboard'], pins, pads?.pads ?? []);
   if (chip === undefined || rowSpan === undefined || usb === undefined) return null;
-  return { kind: 'board', ...base, pins, name, chip, rowSpan, reach, ...only('reachFar', reachFar), usb, ...only('mark', mark), hdmi, wireless, ...only('pads', pads) };
+  return {
+    kind: 'board', ...base, pins, name, chip, rowSpan, reach, ...only('reachFar', reachFar), usb, ...only('mark', mark), hdmi, wireless,
+    ...only('pads', pads), ...only('onboard', onboard),
+  };
 }
 
 /** パッドの数の上限 (Pico の SWD は 3)。 */

@@ -685,6 +685,94 @@
   "hdmi": true,
   "mark": "GW2AR",
   "name": "Tang Nano 20K",
+  "onboard": [
+   {
+    "across": -1,
+    "along": 17.4,
+    "count": 1,
+    "kind": "button",
+    "name": "S1",
+    "pins": [
+     "IO88"
+    ],
+    "run": "along",
+    "side": "front",
+    "step": 1
+   },
+   {
+    "across": 1,
+    "along": 17.4,
+    "count": 1,
+    "kind": "button",
+    "name": "S2",
+    "pins": [
+     "IO87"
+    ],
+    "run": "along",
+    "side": "front",
+    "step": 1
+   },
+   {
+    "across": -1,
+    "along": 14.8,
+    "count": 6,
+    "kind": "led",
+    "name": "LED",
+    "pins": [
+     "IO15",
+     "IO16",
+     "IO17",
+     "IO18",
+     "IO19",
+     "IO20"
+    ],
+    "run": "along",
+    "side": "front",
+    "step": 0.6
+   },
+   {
+    "across": 1.1,
+    "along": 4.9,
+    "count": 1,
+    "kind": "rgb-led",
+    "name": "WS2812",
+    "pins": [
+     "IO79"
+    ],
+    "run": "along",
+    "side": "front",
+    "step": 1
+   },
+   {
+    "across": -0.5,
+    "along": 4.9,
+    "count": 1,
+    "kind": "button",
+    "name": "UPDATE",
+    "pins": [],
+    "run": "along",
+    "side": "front",
+    "step": 1
+   },
+   {
+    "across": 0,
+    "along": 17.5,
+    "count": 1,
+    "kind": "slot",
+    "name": "TF",
+    "pins": [
+     "IO85",
+     "IO80"
+    ],
+    "run": "along",
+    "side": "back",
+    "size": [
+     5,
+     5.5
+    ],
+    "step": 1
+   }
+  ],
   "pins": [
    "IO73",
    "IO74",
@@ -738,6 +826,72 @@
   "hdmi": true,
   "mark": "GW1NR",
   "name": "Tang Nano 9K",
+  "onboard": [
+   {
+    "across": -1.2,
+    "along": 21.4,
+    "count": 1,
+    "kind": "button",
+    "name": "S2",
+    "pins": [
+     "IO4"
+    ],
+    "run": "along",
+    "side": "front",
+    "step": 1
+   },
+   {
+    "across": 1.2,
+    "along": 21.4,
+    "count": 1,
+    "kind": "button",
+    "name": "S1",
+    "pins": [
+     "IO3"
+    ],
+    "run": "along",
+    "side": "front",
+    "step": 1
+   },
+   {
+    "across": 0,
+    "along": 17,
+    "count": 6,
+    "kind": "led",
+    "name": "LED",
+    "pins": [
+     "IO10",
+     "IO11",
+     "IO13",
+     "IO14",
+     "IO15",
+     "IO16"
+    ],
+    "run": "across",
+    "side": "front",
+    "step": 0.7
+   },
+   {
+    "across": 0,
+    "along": 21.4,
+    "count": 1,
+    "kind": "slot",
+    "name": "TF",
+    "pins": [
+     "IO38",
+     "IO37",
+     "IO36",
+     "IO39"
+    ],
+    "run": "along",
+    "side": "back",
+    "size": [
+     5.2,
+     5.8
+    ],
+    "step": 1
+   }
+  ],
   "pins": [
    "IO38",
    "IO37",

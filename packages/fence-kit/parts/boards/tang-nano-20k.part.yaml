@@ -30,3 +30,21 @@ pads:
   across: 1.5
   run: along
 source: Sipeed の wiki の Tang Nano 20K のピン配置図 (tang_nano_20k_pinlabel.png) と仕様の表 (基板 22.55 × 54.04 mm)。列の間 20.32 mm は KiCad のフットプリント (MiSTle-Dev/Boards の tang nano 20k.kicad_mod、ksr/P32W の Sipeed_Tang_Nano_20K_Socket.kicad_mod) で、足の並びも同じ。名前は FPGA のピン番号に IO を付けた物
+# ボードに載った部品 (52 の docs/170)。図の目印で、線の相手ではない。位置の測り方は pads: と同じ
+# (along は 20 番ピンから 1 番の側へ戻る量 = 19 − 1 番から HDMI の側へ測った量、across は 2 列の真ん中から 21〜40 番の列の側へ)。
+# 実物の位置は Sipeed の Tang Nano 20K Datasheet v1.3 の寸法図と表の写真から読んだ (±0.5 ピッチ)。
+# - S1・S2: USB-C の両脇 (1 番から −0.5 ピッチ、2 列の真ん中から ∓2.8)。**1〜20 番の列の側が S1** (9K とは逆)。
+#   図ではピンの名前の縦書きと USB-C の箱を避けて、1 番から 1.6 ピッチ・真ん中から ±1 に寄せる
+# - LED × 6: 1〜20 番の列の内側に列に沿って並ぶ (1 番から 2.7〜5.7、真ん中から −2.8)。図では真ん中の側へ寄せる
+# - WS2812 と UPDATE (BL616 を書き換えるときのスイッチ。FPGA にはつながらない): 1 番から 14.2 ピッチ、
+#   WS2812 は真ん中から +2.1、UPDATE は真ん中
+# - TF の口は裏の USB-C の端 (1 番の手前 1 ピッチから 1 番の先 4 ピッチ、幅は基板のほぼいっぱい)。
+#   ヘッダに出ているのは SDIO_D1 (IO85、4 番) と SDIO_D2 (IO80、37 番) だけ (Sipeed の wiki のピン配置図)
+# FPGA のピン: S1 88・S2 87・WS2812 79 (Sipeed の TangNano-20K-example の .cst)、LED 15〜20 (同じく led/blink_leds)。
+onboard:
+  - { name: S1, kind: button, along: 17.4, across: -1.0, pins: [IO88] }
+  - { name: S2, kind: button, along: 17.4, across: 1.0, pins: [IO87] }
+  - { name: LED, kind: led, count: 6, step: 0.6, along: 14.8, across: -1.0, pins: [IO15, IO16, IO17, IO18, IO19, IO20] }
+  - { name: WS2812, kind: rgb-led, along: 4.9, across: 1.1, pins: [IO79] }
+  - { name: UPDATE, kind: button, along: 4.9, across: -0.5 }
+  - { name: TF, kind: slot, side: back, along: 17.5, size: [5.0, 5.5], pins: [IO85, IO80] }

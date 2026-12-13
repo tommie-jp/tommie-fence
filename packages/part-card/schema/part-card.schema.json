@@ -107,6 +107,29 @@
       },
       "required": ["names", "along"],
       "additionalProperties": false
+    },
+    "onboard": {
+      "description": "board に載った部品 (スイッチ・LED・裏の TF の口)。図の目印で、線の相手ではない。部品の行の onboard= で描く物を選ぶ。",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "description": "基板の印字の名前 (S1、LED、TF)。ヘッダのピン・パッドと重ねない。none は使えない。", "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
+          "kind": { "description": "種類。形と大きさは種類で決まる。", "enum": ["button", "led", "rgb-led", "slot"] },
+          "along": { "description": "n/2 番のピンから 1 番の側へ戻る量 (ピッチ)。形 (並びなら真ん中) がここに来る。", "type": "number" },
+          "across": { "description": "2 列の真ん中から n/2+1 番の列の側へ寄せる量 (ピッチ)。既定 0。", "type": "number" },
+          "side": { "description": "面。back は破線で描き、既定では描かない。既定 front。", "enum": ["front", "back"] },
+          "count": { "description": "同じ形を並べる数 (LED × 6)。既定 1。", "type": "integer", "minimum": 1, "maximum": 12 },
+          "step": { "description": "並びの間 (ピッチ)。既定 1。", "type": "number", "exclusiveMinimum": 0 },
+          "run": { "description": "並ぶ向き。along は列に沿う向き (既定)、across は 2 列をまたぐ向き。", "enum": ["along", "across"] },
+          "size": { "description": "slot の大きさ (列に沿う向き, またぐ向き。ピッチ)。slot にだけ書く。", "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 2, "maxItems": 2 },
+          "pins": { "description": "つながる FPGA のピン (ヘッダと同じ綴り IO88)。ヘッダにある名前は取り合うピンとして知らせる。", "type": "array", "items": { "type": "string" }, "maxItems": 12 }
+        },
+        "required": ["name", "kind", "along"],
+        "additionalProperties": false
+      }
     }
   },
   "additionalProperties": false,

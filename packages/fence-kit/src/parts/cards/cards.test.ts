@@ -114,6 +114,55 @@ describe('readCard', () => {
     expect(readCard({ ...board, pads: { names: ['A'] } }).issues.map((issue) => issue.path)).toContainEqual(['pads', 'along']);
   });
 
+  test('reads the onboard parts of a board and fills their defaults', () => {
+    const pins = Array.from({ length: 8 }, (_, index) => `IO${index}`);
+    const board = { models: ['test-fpga'], package: 'board', pins, role: 'b', source: 's', chip: 'X', 'row-span': 6, usb: 'usb-c' };
+
+    const good = readCard({
+      ...board,
+      onboard: [
+        { name: 'S1', kind: 'button', along: 2, across: -1, pins: ['IO88'] },
+        { name: 'LED', kind: 'led', along: 1, count: 3, step: 0.6, run: 'across', pins: ['IO1', 'IO2', 'IO3'] },
+        { name: 'TF', kind: 'slot', side: 'back', along: 2.5, size: [5, 5.5] },
+      ],
+    });
+    expect(good.issues).toEqual([]);
+    expect(good.card).toMatchObject({
+      onboard: [
+        { name: 'S1', kind: 'button', along: 2, across: -1, side: 'front', count: 1, step: 1, run: 'along', pins: ['IO88'] },
+        { name: 'LED', kind: 'led', along: 1, across: 0, side: 'front', count: 3, step: 0.6, run: 'across', pins: ['IO1', 'IO2', 'IO3'] },
+        { name: 'TF', kind: 'slot', along: 2.5, across: 0, side: 'back', count: 1, size: [5, 5.5], pins: [] },
+      ],
+    });
+  });
+
+  test('refuses onboard parts that clash with the header, the pads or the reserved word none', () => {
+    const pins = Array.from({ length: 8 }, (_, index) => `IO${index}`);
+    const board = {
+      models: ['test-fpga'], package: 'board', pins, role: 'b', source: 's', chip: 'X', 'row-span': 6, usb: 'usb-c',
+      pads: { names: ['SPK_P'], along: 1 },
+    };
+
+    const bad = readCard({
+      ...board,
+      onboard: [
+        { name: 'IO0', kind: 'button', along: 1 },
+        { name: 'SPK_P', kind: 'led', along: 1 },
+        { name: 'none', kind: 'led', along: 1 },
+        { name: 'S1', kind: 'switch', along: 1 },
+        { name: 'S2', kind: 'button', along: 1, size: [1, 1] },
+        { name: 'TF', kind: 'slot', along: 1 },
+        { name: 'S2', kind: 'button', along: 2, side: 'under', pins: ['IO 9'] },
+      ],
+    });
+    expect(bad.card).toBeNull();
+    expect(bad.issues.map((issue) => issue.path)).toEqual(expect.arrayContaining([
+      ['onboard', 0, 'name'], ['onboard', 1, 'name'], ['onboard', 2, 'name'], ['onboard', 3, 'kind'],
+      ['onboard', 4, 'size'], ['onboard', 5, 'size'], ['onboard', 6, 'name'], ['onboard', 6, 'side'], ['onboard', 6, 'pins', 0],
+    ]));
+    expect(bad.issues.find((issue) => issue.path.join('.') === 'onboard.3.kind')?.message).toContain('button led rgb-led slot');
+  });
+
   test('reads the overhang of a board at each end, and refuses reach-far without reach', () => {
     const pins = Array.from({ length: 8 }, (_, index) => `IO${index}`);
     const board = { models: ['test-fpga'], package: 'board', pins, role: 'b', source: 's', chip: 'X', 'row-span': 6, usb: 'usb-c' };
