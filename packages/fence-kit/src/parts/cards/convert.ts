@@ -45,6 +45,7 @@ const moduleRow = (card: Extract<SlimCard, { kind: 'module' }>, origin: Origin):
 const boardPart = (card: Extract<SlimCard, { kind: 'board' }>): BoardPart => ({
   name: card.name, chip: card.chip, wireless: card.wireless, hdmi: card.hdmi,
   rowSpan: card.rowSpan, reach: card.reach, usb: card.usb,
+  ...optional('reachFar', card.reachFar),
   ...optional('mark', card.mark),
   pins: card.pins,
   ...optional('debug', card.pads),

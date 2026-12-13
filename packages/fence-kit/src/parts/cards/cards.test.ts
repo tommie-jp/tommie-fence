@@ -114,6 +114,18 @@ describe('readCard', () => {
     expect(readCard({ ...board, pads: { names: ['A'] } }).issues.map((issue) => issue.path)).toContainEqual(['pads', 'along']);
   });
 
+  test('reads the overhang of a board at each end, and refuses reach-far without reach', () => {
+    const pins = Array.from({ length: 8 }, (_, index) => `IO${index}`);
+    const board = { models: ['test-fpga'], package: 'board', pins, role: 'b', source: 's', chip: 'X', 'row-span': 6, usb: 'usb-c' };
+
+    expect(cardOf({ ...board, reach: 1, 'reach-far': 3.56 })).toMatchObject({ reach: 1, reachFar: 3.56 });
+    expect(cardOf({ ...board, reach: 1.14 })).not.toHaveProperty('reachFar');
+
+    const alone = readCard({ ...board, 'reach-far': 3.56 });
+    expect(alone.card).toBeNull();
+    expect(alone.issues).toContainEqual(expect.objectContaining({ path: ['reach-far'], message: expect.stringContaining('reach:') }));
+  });
+
   test('checks that spice nodes and ic sides name pins of the card', () => {
     const { issues } = readCard({ ...CHIP, spice: { model: 'XY', nodes: ['1A', 'OUT'] }, ic: { left: ['1A', 'Q'] } });
     expect(issues.map((issue) => issue.path)).toEqual(expect.arrayContaining([['spice', 'nodes', 1], ['ic', 'left', 1]]));

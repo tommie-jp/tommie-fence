@@ -3,6 +3,9 @@
 # 名前は Sipeed の wiki のピン配置図の **FPGA のピン番号に `IO` を付けた物** (`IO56`)。IO はどれも 3.3 V。
 # 同じ印字が何本もある電源は番号を付けて分ける (Pico の `GND3` と同じ): 3V3 は 19 番と 25 番、GND は 20・26・39 番。
 # 列の間は 20.32 mm = 8 ピッチ (公開の KiCad のフットプリント 2 つが同じ値)。基板は 22.55 × 54.04 mm (wiki)。
+# 縁の出は両端で少し違う: USB-C の側は 1 番ピンから端まで 2.64 mm (1.04 ピッチ)、反対 (HDMI) の側は 20 番ピンから端まで 3.14 mm
+# (1.24 ピッチ)。ksr/P32W の Sipeed_Tang_Nano_20K_Socket.kicad_mod の F.Fab の外形 (y −2.64〜51.40、1 番のパッドが y 0) の値で、
+# 定規を当てた実物の写真でも USB の側が約 0.5 mm 短い。足すと 54.04 − 48.26 (19 ピッチ) = 5.78 mm。
 # スピーカーの 2 つの穴 (MAX98357A の OUTP・OUTN) はヘッダの外のパッド。表の「SPEAKER CONNECTOR」、裏の「SPK」。
 # 右の列の 1 ピッチ内側で、P が 34 番 (IO56) の高さ、N が 33 番 (IO54) の高さ (wiki のピン配置図の写真から)。
 # 図では真ん中の側へ寄せて 2 列の真ん中から 1.5 ピッチに置く (`across: 1.5`)。実物の位置 (3 ピッチ) だと
@@ -12,7 +15,8 @@ package: board
 name: Tang Nano 20K
 chip: GW2AR-18
 row-span: 8
-reach: 1.14
+reach: 1.04
+reach-far: 1.24
 usb: usb-c
 mark: GW2AR
 hdmi: true

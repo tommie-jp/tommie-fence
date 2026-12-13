@@ -68,7 +68,7 @@ YAML のファイルで `part-card` と打つと、骨組みのスニペット�
 | `case:` | 省ける | パッケージの名前 (`TO-92MOD`)。省けば `package:` の姿から |
 | `view:` `product:` | `device` で必須 | 並びを見る向き、標準に決めた品 |
 | `chip:` `row-span:` `usb:` | `board` で必須 | 載っているチップ、列の間のピッチの数、USB の口 (`micro-b` `usb-c` `usb-a`) |
-| `name:` `reach:` `mark:` `hdmi:` `wireless:` | `board` で省ける | 図に刷る名前、縁の張り出し (既定 0.55)、チップの刷り字など |
+| `name:` `reach:` `reach-far:` `mark:` `hdmi:` `wireless:` | `board` で省ける | 図に刷る名前、縁の張り出し (既定 0.55。`reach-far:` を書くと `reach:` は 1 番ピンの USB の側、`reach-far:` は反対の端)、チップの刷り字など |
 | `pads:` | `board` で省ける | ヘッダの外のパッド (`names:` `along:` と、省ける `across:` `run:`)。線の端としてだけ指す。手本は `boards/tang-nano-20k.part.yaml` |
 | `look:` | 省ける | 1 列のモジュールの基板の色 (`body:` `edge:`、`#rrggbb`) |
 | `outline:` | 省ける | ヘッダに載った基板と胴の外形 (mm)。両側にヘッダの出るキットは `hand:` (張り出す向きをピンの順の右・左で)・`shift:` (列の真ん中からのずれ)・`jack:` の `shift:` `mouth: pin1` (口を 1 番の端に) も書ける。手本は `chips/AE-PULSE-DIP-CN1.part.yaml` |

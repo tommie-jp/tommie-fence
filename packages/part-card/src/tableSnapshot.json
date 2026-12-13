@@ -727,7 +727,8 @@
    "GND39",
    "5V"
   ],
-  "reach": 1.14,
+  "reach": 1.04,
+  "reachFar": 1.24,
   "rowSpan": 8,
   "usb": "usb-c",
   "wireless": false
@@ -787,7 +788,8 @@
    "IO86",
    "IO63"
   ],
-  "reach": 2.28,
+  "reach": 1,
+  "reachFar": 3.56,
   "rowSpan": 9,
   "usb": "usb-c",
   "wireless": false

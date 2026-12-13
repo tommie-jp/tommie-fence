@@ -21,7 +21,7 @@ const BY_KIND: Readonly<Record<PartCard['kind'], readonly string[]>> = {
   chip: ['look', 'outline', 'smd', 'ic'],
   discrete: ['kind', 'case'],
   module: ['view', 'product'],
-  board: ['name', 'chip', 'row-span', 'reach', 'usb', 'mark', 'hdmi', 'wireless', 'pads'],
+  board: ['name', 'chip', 'row-span', 'reach', 'reach-far', 'usb', 'mark', 'hdmi', 'wireless', 'pads'],
 };
 
 /** 書ける欄 (JSON Schema と食い違わないことを `part-card` の試験が見張る)。 */
@@ -405,6 +405,11 @@ function buildBoard(reader: Reader, fields: Fields, base: Base, pins: readonly s
   if (fields['row-span'] === undefined) reader.error(['row-span'], 'board は row-span: を書きます (列の間のピッチの数。Pico は 7)');
   if (rowSpan !== undefined && (!Number.isInteger(rowSpan) || rowSpan < 2 || rowSpan > 20)) reader.error(['row-span'], 'row-span: は 2〜20 の整数です');
   const reach = reader.number(fields, 'reach') ?? DEFAULT_REACH;
+  // 両端で違うボード (Tang Nano 9K) だけが書く。書くなら reach (1 番の側) も書かせる — 片方だけだと既定の 0.55 と組むことになる。
+  const reachFar = reader.number(fields, 'reach-far');
+  if (reachFar !== undefined && fields['reach'] === undefined) {
+    reader.error(['reach-far'], 'reach-far: を書くなら reach: (1 番ピンの USB の側の張り出し) も書きます (例: reach: 1.0 と reach-far: 3.56)');
+  }
   const usbText = reader.text(fields, 'usb', true);
   const usb = USB_KINDS.find((kind) => kind === usbText);
   if (usbText !== undefined && usb === undefined) reader.error(['usb'], `usb: ${usbText} は書けません (${USB_KINDS.join(' ')})`);
@@ -414,7 +419,7 @@ function buildBoard(reader: Reader, fields: Fields, base: Base, pins: readonly s
   const name = reader.text(fields, 'name', false) ?? base.models[0] ?? '';
   const pads = fields['pads'] === undefined ? undefined : readPads(reader, fields['pads'], pins);
   if (chip === undefined || rowSpan === undefined || usb === undefined) return null;
-  return { kind: 'board', ...base, pins, name, chip, rowSpan, reach, usb, ...only('mark', mark), hdmi, wireless, ...only('pads', pads) };
+  return { kind: 'board', ...base, pins, name, chip, rowSpan, reach, ...only('reachFar', reachFar), usb, ...only('mark', mark), hdmi, wireless, ...only('pads', pads) };
 }
 
 /** パッドの数の上限 (Pico の SWD は 3)。 */

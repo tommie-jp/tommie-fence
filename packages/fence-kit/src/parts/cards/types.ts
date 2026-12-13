@@ -70,6 +70,8 @@ export type BoardCard = CardCommon & {
   readonly chip: string;
   readonly rowSpan: number;
   readonly reach: number;
+  /** USB と反対の端の張り出し (ピッチ)。書かなければ `reach` と同じ (両端が同じ)。 */
+  readonly reachFar?: number;
   readonly usb: UsbKind;
   readonly mark?: string;
   readonly hdmi: boolean;

@@ -8,6 +8,8 @@ import { holesOf, partName, partPrefix } from './parts/catalog.ts';
 import { lookupFootprint, placeableTypes } from './placement/footprints.ts';
 import { applyRewrite } from 'fence-kit';
 import { insertPart } from './edit/insert.ts';
+import { createLayout } from './model/layout.ts';
+import { boardBodyRect } from './render/boardPart.ts';
 
 /**
  * Tang Nano 9K。**列の間は 22.8 mm = 9 ピッチ**なので、溝をまたぐと a↔h・b↔i・c↔j の
@@ -78,6 +80,38 @@ describe('図', () => {
     expect(errors).toEqual([]);
     expect(svg).toContain('GW1NR-9');
     expect(svg).toMatch(/>IO38 01<|>01 IO38</);
+  });
+});
+
+describe('外形', () => {
+  // 縁の出は実物どおり両端で違う: USB-C の側 1.0 ピッチ、HDMI の側 3.56 ピッチ (fence-kit の部品カードの reach-far:)。
+  const layout = createLayout(createBoard('full'));
+  const edges = (line: string) => {
+    const part = placeParts(parseFence(fence('parts:', `  ${line}`)).doc.parts, createBoard('full')).parts[0];
+    if (part === undefined) throw new Error('置けなかった');
+    const xs = part.pins.flatMap((pin) => (pin.address === null ? [] : [layout.point(pin.address).x]));
+    const body = boardBodyRect(part, layout);
+    const one = part.pins.find((pin) => pin.name === 'IO38')?.address ?? null;
+    const pinOneX = one === null ? NaN : layout.point(one).x;
+    return {
+      left: (Math.min(...xs) - body.x) / layout.pitch,
+      right: (body.x + body.width - Math.max(...xs)) / layout.pitch,
+      pinOneLeft: pinOneX === Math.min(...xs),
+    };
+  };
+
+  test('keeps the USB-C end short and the HDMI end long', () => {
+    const { left, right, pinOneLeft } = edges('U1: tang-nano-9k @ i5');
+    expect(pinOneLeft).toBe(true);
+    expect(left).toBeCloseTo(1.0);
+    expect(right).toBeCloseTo(3.56);
+  });
+
+  test('moves the short end with pin 1 when the board is turned round (r180)', () => {
+    const { left, right, pinOneLeft } = edges('U1: tang-nano-9k @ i5 r180');
+    expect(pinOneLeft).toBe(false);
+    expect(left).toBeCloseTo(3.56);
+    expect(right).toBeCloseTo(1.0);
   });
 });
 

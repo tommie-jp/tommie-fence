@@ -21,8 +21,16 @@ export type BoardPart = {
   readonly hdmi: boolean;
   /** ピンの 2 列の間隔 (ピッチ数)。Pico は 0.7 インチ = 7、Tang Nano 9K は 22.8 mm = 9。 */
   readonly rowSpan: number;
-  /** 基板の縁がピン列の端から外へ出る量 (ピッチ数)。Pico は 0.55、Tang Nano 9K は USB と HDMI の分だけ長い。 */
+  /**
+   * 基板の縁がピン列の端から外へ出る量 (ピッチ数)。Pico は 0.55。`reachFar` が無ければ両端とも
+   * この値、あれば **1 番ピン (USB) の側の端**だけ。
+   */
   readonly reach: number;
+  /**
+   * USB と反対の端の縁の出 (ピッチ数)。両端で違うボードだけが持つ。Tang Nano 9K は USB-C の側が 1.0、
+   * HDMI の側が取り付け穴の分だけ長く 3.56 (定規を当てた写真の実測)。無ければ `reach` と同じ。
+   */
+  readonly reachFar?: number;
   /** 回路図の箱の中に書く字。無ければ種類名 (長い種類名はピンの名前とぶつかるので、チップの名前に替える)。 */
   readonly mark?: string;
   /** ピンの名前。**1 番から順に** (DIP と同じ回り方: 1 列目を進み、折り返して 2 列目を戻る)。 */

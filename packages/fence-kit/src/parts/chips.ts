@@ -5,10 +5,12 @@ import type { BoardPart } from './boards.ts';
 import { USB_STAMP } from './deviceLooks.ts';
 import type { UsbPort } from './deviceLooks.ts';
 import { boardHdmiMouth, drawBoardHdmi } from './boardHdmi.ts';
+import { boardBox, pinOneNearStart } from './boardBox.ts';
 import { boardLegends, boardPadNames, boardPads, drawPads, PAD_NAME_GAP } from './boardPads.ts';
 import type { BoardPad } from './boardPads.ts';
 
 export { boardLegends, boardPadFont, boardPadNames, boardPads } from './boardPads.ts';
+export { boardBox } from './boardBox.ts';
 export type { BoardPad } from './boardPads.ts';
 
 /**
@@ -681,10 +683,6 @@ export function sipHeader(options: SipOptions): string {
   return `${shell}${pins}${sipLegends(options)}`;
 }
 
-/** 基板の縁がピン列の外へ出る量 (ピッチに対する比)。Pico は 21mm 幅 / ピン間隔 0.7 インチ。 */
-const EDGE_ALONG = 0.55;
-const EDGE_ACROSS = 0.63;
-
 /**
  * Pico の USB の口 (micro-B) の実寸 (mm)。Pico 2 データシート Figure 3: 基板の縁から 1.3 mm 出る (寸法の書き込み)。
  * 幅 7.5 mm・全長 6.0 mm は図の縮尺から読んだ値 (誤差 ±0.3 mm ほど)。
@@ -697,17 +695,6 @@ export const PIN_NAME_GAP = 8;
 const CHIP_SIDE = 2.2;
 /** ピンの番号の桁 (`01` `40`)。揃えると名前の頭が縦に並ぶ。 */
 const PIN_NUMBER_DIGITS = 2;
-
-/** マイコンボードの外形。**当たり判定と描画で同じ形を使う**ので、外にも出す。 */
-export function boardBox(points: readonly ChipPoint[], pitch: number, definition: BoardPart | null = null): ChipBox {
-  const alongX = chipAlongX(points);
-  const along = definition?.reach ?? EDGE_ALONG;
-  return boxOf(
-    points,
-    (alongX ? along : EDGE_ACROSS) * pitch,
-    (alongX ? EDGE_ACROSS : along) * pitch,
-  );
-}
 
 export type BoardChipOptions = {
   readonly points: readonly ChipPoint[];
@@ -740,11 +727,11 @@ export function boardChip(options: BoardChipOptions): string {
   const first = points[pinOne] ?? points[0];
   if (!first) return '';
 
-  const box = boardBox(points, pitch, definition);
+  const box = boardBox(points, pitch, definition, pinOne);
   const centre = centreOf(box);
   const alongX = chipAlongX(points);
   // **USB はピン 1 の側の端。** 回すと 1 番も回るので、点から見る。
-  const nearStart = alongX ? first.x < centre.x : first.y < centre.y;
+  const nearStart = pinOneNearStart(points, first, alongX);
 
   // USB は基板の下から出ているので、本体より先に描いて縁を隠す。
   const usbJut = usbMm(USB_MM.jut, pitch);
@@ -859,10 +846,10 @@ export function boardUsbPort(
 ): UsbPort | null {
   const first = points[pinOne] ?? points[0];
   if (!first) return null;
-  const box = boardBox(points, pitch, definition);
+  const box = boardBox(points, pitch, definition, pinOne);
   const centre = centreOf(box);
   const alongX = chipAlongX(points);
-  const nearStart = alongX ? first.x < centre.x : first.y < centre.y;
+  const nearStart = pinOneNearStart(points, first, alongX);
   if (alongX) {
     return nearStart
       ? { x: box.x - usbMm(USB_MM.jut, pitch), y: centre.y, dir: 'left', kind: definition.usb }
@@ -877,10 +864,10 @@ export function boardUsbPort(
 export function boardHdmiPort(points: readonly ChipPoint[], pitch: number, definition: BoardPart, pinOne = 0): UsbPort | null {
   const first = points[pinOne] ?? points[0];
   if (!first || !definition.hdmi) return null;
-  const box = boardBox(points, pitch, definition);
+  const box = boardBox(points, pitch, definition, pinOne);
   const centre = centreOf(box);
   const alongX = chipAlongX(points);
-  return boardHdmiMouth(box, centre, alongX, alongX ? first.x < centre.x : first.y < centre.y);
+  return boardHdmiMouth(box, centre, alongX, pinOneNearStart(points, first, alongX));
 }
 
 /** 無線つきの版は USB と反対の端にアンテナが載っている。 */
