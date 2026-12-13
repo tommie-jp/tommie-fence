@@ -5,6 +5,19 @@
 
 ## [Unreleased]
 
+### Added
+
+- ボードの部品カードに `onboard:` (ボードに載ったスイッチ・LED・裏の TF の口) を足した。図の目印で、線の相手ではない。
+  位置は `pads:` と同じ測り方、種類は `button` `led` `rgb-led` `slot`、`side: back` は裏の物。
+  Tang Nano 20K (S1・S2・LED × 6・WS2812・UPDATE・TF) と 9K (S1・S2・LED × 6・TF) に書いた
+- `boardChip` の `onboard` (描くオンボードの部品の名前)。書かなければ表の物を全部描き、裏の物は破線なので描かない
+- `readOnboardChoice` (部品の行の `onboard=S1,TF` を読む)・`onboardPins` (オンボードの部品と取り合うヘッダのピン)・
+  `placeOnboard`・`drawOnboard`
+
+### Changed
+
+- マイコンボードの絵 (`boardChip` `boardUsbPort` `boardHdmiPort`) を `chips.ts` から `boardChip.ts` へ割った。入口は今までどおり
+
 ## [0.55.0] - 2026-12-14
 
 ### Added
