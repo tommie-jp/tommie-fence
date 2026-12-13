@@ -7,6 +7,7 @@ import { boardHdmiMouth, drawBoardHdmi } from './boardHdmi.ts';
 import { boardBox, pinOneNearStart } from './boardBox.ts';
 import { boardLegends, boardPadNames, boardPads, drawPads, PAD_NAME_GAP } from './boardPads.ts';
 import type { BoardPad } from './boardPads.ts';
+import { drawOnboard, placeOnboard } from './boardOnboard.ts';
 import { centreOf, CHIP_EDGE, chipAlongX, PIN_FONT, PIN_NAME_GAP } from './chips.ts';
 import type { ChipBox, ChipInk, ChipPoint } from './chips.ts';
 
@@ -40,6 +41,11 @@ export type BoardChipOptions = {
   readonly pads?: readonly BoardPad[];
   /** パッドの名前を描くか (既定は描く)。配線より上の層に描きたい呼び手は false にして自分で描く。 */
   readonly padNames?: boolean;
+  /**
+   * 描くオンボードの部品の名前 (部品の行の `onboard=`、fence-kit の `readOnboardChoice` で読んだ物)。
+   * 書かなければ (null か省く) 表の物を全部描き、裏の物は描かない。空の並びなら何も描かない。
+   */
+  readonly onboard?: readonly string[] | null;
 };
 
 /**
@@ -134,12 +140,16 @@ export function boardChip(options: BoardChipOptions): string {
     })
     .join('');
 
+  // オンボードの部品 (52 の docs/170)。名前は横に置いたボードだけ (パッドの名前と同じ)。
+  const parts = drawOnboard(placeOnboard(points, pinOne, definition, pitch, options.onboard ?? null), pitch, scale, ink, alongX);
+
   const placedPads = options.pads ?? boardPads(points, pinOne, definition, pitch);
   const pads = drawPads(placedPads, ink)
     + (options.padNames === false ? '' : boardPadNames(placedPads, points, pinOne, box, fontSize, ink, PAD_NAME_GAP, boardLegends(names, points.length)));
   // **USB の口は基板の上に載る部品** (実物も上面実装)。基板より後に描き、口の内側に種類 (`micro-B`) を刷る。
+  // 裏の物 (TF の口の破線) はボードの地のすぐ上、表の物はチップより上でピンの名前より下。
   return `${definition?.hdmi ? drawBoardHdmi(box, centre, alongX, nearStart, pitch) : ''}${shell}${antenna(definition, box, centre, alongX, nearStart, ink.pin)}`
-    + `${usb}${usbStamp}${chip}${chipName}${stubs}${legends}${pads}`;
+    + `${parts.back}${usb}${usbStamp}${chip}${chipName}${stubs}${parts.front}${legends}${pads}`;
 }
 
 const USB_STAMP_FONT = 6.5;

@@ -1,4 +1,4 @@
-import { readRating, readPinUses } from 'fence-kit';
+import { readOnboardChoice, readRating, readPinUses } from 'fence-kit';
 import type { PartRatings } from 'fence-kit';
 import { fenceError, safeToken } from '../errors.ts';
 import { LIMITS, isReferenceable } from '../limits.ts';
@@ -140,7 +140,17 @@ export function parsePartLine(id: string, line: string, board: BoardExtent = ANY
   let ratings: PartRatings = {};
   // マイコンボードの使う機能 (`use=GP27:ADC1`)。ピンの名前の欄に機能の名前を出す (breadboard と同じ。fence-kit の readPinUses)。
   let usesOf: { uses?: Readonly<Record<string, string>>; usesWritten?: string } = {};
+  // 描くオンボードの部品 (`onboard=S1,TF`)。書かなければ表の物を全部 (breadboard と同じ。fence-kit の readOnboardChoice)。
+  let onboardOf: { onboard?: readonly string[]; onboardWritten?: string } = {};
   for (const token of after) {
+    const onboard = /^onboard=(.*)$/.exec(token);
+    if (onboard) {
+      if (onboardOf.onboard !== undefined) return fail(`${safeToken(written)}: onboard= が 2 回書かれています`, token);
+      const read = readOnboardChoice(type, onboard[1] ?? '');
+      if (!read.ok) return fail(`${safeToken(written)}: ${read.message}`, read.token);
+      onboardOf = { onboard: read.names, onboardWritten: onboard[1] ?? '' };
+      continue;
+    }
     const use = /^use=(.*)$/.exec(token);
     if (use) {
       if (usesOf.uses !== undefined) return fail(`${safeToken(written)}: use= が 2 回書かれています`, token);
@@ -214,6 +224,7 @@ export function parsePartLine(id: string, line: string, board: BoardExtent = ANY
       ...(socket ? { socket: true } : {}),
       ...(Object.keys(ratings).length === 0 ? {} : { ratings }),
       ...usesOf,
+      ...onboardOf,
     },
   };
 }

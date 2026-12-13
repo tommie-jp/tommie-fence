@@ -35,5 +35,6 @@ export function spellPart(part: PartSpec): string {
     ...(part.color == null ? [] : [part.color]),
     ...ratingWords(part.ratings),
     ...(part.usesWritten === undefined ? [] : [`use=${part.usesWritten}`]),
+    ...(part.onboardWritten === undefined ? [] : [`onboard=${part.onboardWritten}`]),
   ].join(' ');
 }

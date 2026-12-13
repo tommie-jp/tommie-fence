@@ -110,11 +110,13 @@ export {
   drawConnector, hasPadFeet, lookupConnector, lookupConnectorSymbol,
 } from './parts/connectors.ts';
 export type { Connector, ConnectorFacing, ConnectorShape } from './parts/connectors.ts';
+export { drawOnboard, onboardPins, placeOnboard, readOnboardChoice } from './parts/boardOnboard.ts';
+export type { OnboardChoice, PlacedOnboard } from './parts/boardOnboard.ts';
 export { boardBox, boardChip, boardHdmiPort, boardLegends, boardUsbPort, boardPadFont, boardPadNames, boardPads, chipAlongX, dipBox, dipChip, dipSocketBox, segmentFace, sipBox, sipHeader, sipLegendDepth, sipLegends } from './parts/chips.ts';
 export type {
   BoardChipOptions, BoardPad, ChipBox, ChipInk, ChipPoint, DipOptions, SipLook, SipOptions,
 } from './parts/chips.ts';
-export type { BoardDebug, BoardPart } from './parts/boards.ts';
+export type { BoardDebug, BoardOnboard, BoardPart, OnboardKind } from './parts/boards.ts';
 export { PIN_NAME_GAP, pinNameInner, pinNameRow, pinNameWidth } from './parts/pinNameRow.ts';
 export type { PinNameRow, PinNameRowOptions } from './parts/pinNameRow.ts';
 export { drawPackage, packageExtent, packageHalfWidth, packageReach } from './parts/packages.ts';

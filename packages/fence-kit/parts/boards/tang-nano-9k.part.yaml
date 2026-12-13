@@ -29,11 +29,12 @@ source: Sipeed の wiki のピン配置図と寸法図 (列の間 22.8169 mm = 9
 #   図ではピンの名前の縦書きと USB-C の箱を避けて、1 番から 1.6 ピッチ・真ん中から ±1.2 に寄せる
 # - LED × 6: 1 番から約 6 ピッチの所に、2 列をまたぐ向きに並ぶ (真ん中から ±2.1)。図では ±1.75 に詰める
 # - TF の口は裏の USB-C の端 (1 番の手前 1 ピッチから 1 番の先 4.2 ピッチ、真ん中から ±2.9)。
-#   線は CS 38・MOSI 37・SCLK 36・MISO 39 で、どれもヘッダの 1〜4 番に出ている
+#   線は CS 38・MOSI 37・SCLK 36・MISO 39 で、どれもヘッダの 1〜4 番に出ている。
+#   図の破線は、またぐ向きを真ん中の帯 (±2.4) に収める (実物の幅 5.8 だとピンの名前の縦書きを横切った)
 # FPGA のピン: S1 3 (Sipeed の回路図の線の名前 PIN3_IOT2A_BUTTON_S1_1V8)・S2 4、LED 10・11・13・14・15・16
 # (Sipeed の TangNano-9K-example の led の .cst)。ボタンは押すと 0 (1.8 V へ 10 kΩ で吊ってある)。
 onboard:
-  - { name: S2, kind: button, along: 21.4, across: -1.2, pins: [IO4] }
   - { name: S1, kind: button, along: 21.4, across: 1.2, pins: [IO3] }
+  - { name: S2, kind: button, along: 21.4, across: -1.2, pins: [IO4] }
   - { name: LED, kind: led, count: 6, step: 0.7, run: across, along: 17.0, pins: [IO10, IO11, IO13, IO14, IO15, IO16] }
-  - { name: TF, kind: slot, side: back, along: 21.4, size: [5.2, 5.8], pins: [IO38, IO37, IO36, IO39] }
+  - { name: TF, kind: slot, side: back, along: 21.4, size: [5.2, 4.8], pins: [IO38, IO37, IO36, IO39] }

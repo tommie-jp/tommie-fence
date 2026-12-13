@@ -728,10 +728,10 @@
     ],
     "run": "along",
     "side": "front",
-    "step": 0.6
+    "step": 0.5
    },
    {
-    "across": 1.1,
+    "across": 0.9,
     "along": 4.9,
     "count": 1,
     "kind": "rgb-led",
@@ -744,7 +744,7 @@
     "step": 1
    },
    {
-    "across": -0.5,
+    "across": -0.7,
     "along": 4.9,
     "count": 1,
     "kind": "button",
@@ -768,7 +768,7 @@
     "side": "back",
     "size": [
      5,
-     5.5
+     3
     ],
     "step": 1
    }
@@ -828,19 +828,6 @@
   "name": "Tang Nano 9K",
   "onboard": [
    {
-    "across": -1.2,
-    "along": 21.4,
-    "count": 1,
-    "kind": "button",
-    "name": "S2",
-    "pins": [
-     "IO4"
-    ],
-    "run": "along",
-    "side": "front",
-    "step": 1
-   },
-   {
     "across": 1.2,
     "along": 21.4,
     "count": 1,
@@ -848,6 +835,19 @@
     "name": "S1",
     "pins": [
      "IO3"
+    ],
+    "run": "along",
+    "side": "front",
+    "step": 1
+   },
+   {
+    "across": -1.2,
+    "along": 21.4,
+    "count": 1,
+    "kind": "button",
+    "name": "S2",
+    "pins": [
+     "IO4"
     ],
     "run": "along",
     "side": "front",
@@ -887,7 +887,7 @@
     "side": "back",
     "size": [
      5.2,
-     5.8
+     4.8
     ],
     "step": 1
    }

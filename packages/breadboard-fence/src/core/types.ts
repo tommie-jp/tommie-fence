@@ -189,6 +189,9 @@ export type PartSpec = {
   /** マイコンボードの使う機能 (`use=GP27:ADC1`、ピンの名前 → 機能の名前)。書いた綴りは `usesWritten`。 */
   readonly uses?: Readonly<Record<string, string>> | null;
   readonly usesWritten?: string | null;
+  /** 描くオンボードの部品 (`onboard=S1,TF`。fence-kit の `readOnboardChoice` で読んだ名前)。書いた綴りは `onboardWritten`。 */
+  readonly onboard?: readonly string[] | null;
+  readonly onboardWritten?: string | null;
   /** 名札の置き場所 (`cap=above`)。書かなければ null で、今までどおり自動で胴の下に置く。 */
   readonly caption?: CaptionSpec | null;
   /** 胴を半穴ずらす向き (`shift=down`)。2 ピンの部品だけ。 */
@@ -418,6 +421,8 @@ export type PlacedPart = {
   readonly size?: PartSize | null;
   /** マイコンボードの使う機能 (ピンの名前 → 機能の名前)。ピンの名前の欄に機能の名前を出し、配線からも指せる。 */
   readonly uses?: Readonly<Record<string, string>> | null;
+  /** 描くオンボードの部品の名前。null なら表の物を全部 (裏の物は描かない)。 */
+  readonly onboard?: readonly string[] | null;
   /** 書いて決めた名札の置き場所。無ければ自動 (`render/captions.ts`)。 */
   readonly caption?: CaptionSpec | null;
   /** 胴を半穴ずらす向き (2 ピンだけ)。 */

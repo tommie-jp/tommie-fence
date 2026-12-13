@@ -1,0 +1,68 @@
+import { describe, expect, test } from 'vitest';
+import { renderBreadboard } from './index.ts';
+import { parseFence } from './parser/parseFence.ts';
+import { spellPart } from './write/spellPart.ts';
+
+/**
+ * ボードに載った部品 (52 の docs/170)。Tang Nano のスイッチ・LED・裏の TF の口を目印として描く。
+ * 部品の行の `onboard=` で描く物を選び、ヘッダと取り合うピンに線を挿したら知らせる。
+ */
+const fence = (...lines: string[]): string => ['board: full', ...lines, ''].join('\n');
+const messages = (errors: readonly { readonly message: string }[]): string => errors.map((error) => error.message).join('\n');
+
+describe('onboard parts of a board', () => {
+  test('draws the front parts by default and leaves the back slot out', () => {
+    const { errors, svg } = renderBreadboard(fence('parts:', '  U1: tang-nano-20k @ b5'));
+    expect(errors).toEqual([]);
+    expect(svg).toContain('>S1<');
+    expect(svg).toContain('>WS2812<');
+    expect(svg).not.toContain('TF (裏)');
+  });
+
+  test('draws only what onboard= names, the back slot included', () => {
+    const { errors, svg } = renderBreadboard(fence('parts:', '  U1: tang-nano-9k @ b5 onboard=TF,s1'));
+    expect(errors).toEqual([]);
+    expect(svg).toContain('TF (裏)');
+    expect(svg).toContain('>S1<');
+    expect(svg).not.toContain('>S2<');
+    expect(renderBreadboard(fence('parts:', '  U1: tang-nano-9k @ b5 onboard=none')).svg).not.toContain('>S1<');
+  });
+
+  test('refuses an unknown name with the names it knows, and onboard= on a board without onboard parts', () => {
+    const unknown = renderBreadboard(fence('parts:', '  U1: tang-nano-20k @ b5 onboard=SD'));
+    expect(messages(unknown.errors)).toContain('S1 S2 LED WS2812 UPDATE TF none');
+    expect(messages(renderBreadboard(fence('parts:', '  U1: pico2 @ b5 onboard=LED')).errors)).toContain('オンボードの部品がありません');
+    expect(messages(renderBreadboard(fence('parts:', '  U1: tang-nano-9k @ b5 onboard=TF onboard=S1')).errors)).toContain('2 回');
+  });
+
+  test('tells when a wire plugs into a header pin that an onboard part also uses, drawn or not', () => {
+    const { errors, notices } = renderBreadboard(fence(
+      'parts:',
+      '  U1: tang-nano-9k @ b5 onboard=none',
+      'wires:',
+      '  - U1.IO36 -- a40 green',
+      '  - j6 -- a45 green',
+    ));
+    expect(errors).toEqual([]);
+    // 名前で書いた IO36 (3 番) と、穴で書いた j6 (1 番は h5 なので、h6 の IO37 と同じ列) の両方を見る。
+    expect(messages(notices)).toContain('U1.IO36 はボードに載った TF にもつながっています');
+    expect(messages(notices)).toContain('U1.IO37 はボードに載った TF にもつながっています');
+    expect(messages(notices)).not.toContain('U1.IO38');
+  });
+
+  test('says nothing when no wire touches a shared pin', () => {
+    const { errors, notices } = renderBreadboard(fence('parts:', '  U1: tang-nano-9k @ b5', 'wires:', '  - U1.IO25 -- a40 green'));
+    expect(errors).toEqual([]);
+    expect(notices).toEqual([]);
+  });
+
+  test('refuses a wire to an onboard part and says it is only a landmark', () => {
+    const { errors } = renderBreadboard(fence('parts:', '  U1: tang-nano-20k @ b5', 'wires:', '  - U1.S1 -- a40 green'));
+    expect(messages(errors)).toContain('オンボードの部品');
+  });
+
+  test('keeps onboard= when the part line is written back', () => {
+    const part = parseFence(fence('parts:', '  U1: tang-nano-9k @ b5 onboard=TF')).doc.parts[0];
+    expect(part === undefined ? null : spellPart(part)).toBe('U1: tang-nano-9k @ b5 onboard=TF');
+  });
+});

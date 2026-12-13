@@ -25,24 +25,11 @@ export function boardPads(
   pitch: number,
 ): readonly BoardPad[] {
   const debug = definition?.debug;
-  const count = points.length;
-  if (!debug || count < 4) return [];
-  const at = (offset: number): ChipPoint | undefined => points[(pinOne + offset + count) % count];
-  const [first, last, across] = [at(0), at(count / 2 - 1), at(count / 2)];
-  if (!first || !last || !across) return [];
-
-  const unit = (from: ChipPoint, to: ChipPoint): ChipPoint => {
-    const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-    return { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
-  };
-  const inward = unit(last, first);
-  const side = unit(last, across);
+  const frame = boardFrame(points, pinOne);
+  if (!debug || frame === null) return [];
+  const { inward, side } = frame;
   const middle = (debug.pads.length - 1) / 2;
-  const shift = debug.across ?? 0;
-  const base = {
-    x: (last.x + across.x) / 2 + (inward.x * debug.along + side.x * shift) * pitch,
-    y: (last.y + across.y) / 2 + (inward.y * debug.along + side.y * shift) * pitch,
-  };
+  const base = frame.at(debug.along, debug.across ?? 0, pitch);
   // 列に沿う並びは 1 番の端の側から (1 つめが 1 番にいちばん近い)。
   const step = debug.run === 'along' ? { x: -inward.x, y: -inward.y } : side;
   return debug.pads.map((name, index) => ({
@@ -54,8 +41,43 @@ export function boardPads(
   }));
 }
 
+/**
+ * ボードの面の物 (パッド・オンボードの部品) を置く物差し。**点から決める** — 回しても (r180)、縦に置いても付いてくる。
+ * 原点は n/2 番のピン (Pico の 20 番) と向かいの n/2+1 番の真ん中。`inward` は 1 番の側へ、`side` は n/2+1 番の
+ * 列の側への単位ベクトル。`at(along, across, pitch)` がその物差しで測った点 (ピッチ数から px へ)。
+ * ピンが 4 本より少ないボードは null。
+ */
+export type BoardFrame = {
+  readonly inward: ChipPoint;
+  readonly side: ChipPoint;
+  readonly at: (along: number, across: number, pitch: number) => ChipPoint;
+};
+
+export function boardFrame(points: readonly ChipPoint[], pinOne: number): BoardFrame | null {
+  const count = points.length;
+  if (count < 4) return null;
+  const pick = (offset: number): ChipPoint | undefined => points[(pinOne + offset + count) % count];
+  const [first, last, across] = [pick(0), pick(count / 2 - 1), pick(count / 2)];
+  if (!first || !last || !across) return null;
+  const unit = (from: ChipPoint, to: ChipPoint): ChipPoint => {
+    const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+    return { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
+  };
+  const inward = unit(last, first);
+  const side = unit(last, across);
+  const origin = { x: (last.x + across.x) / 2, y: (last.y + across.y) / 2 };
+  return {
+    inward,
+    side,
+    at: (along, shift, pitch) => ({
+      x: origin.x + (inward.x * along + side.x * shift) * pitch,
+      y: origin.y + (inward.y * along + side.y * shift) * pitch,
+    }),
+  };
+}
+
 /** 座標の端数を 0.01 px に丸める (浮動小数の 0.30000000000000004 を図と試験に出さない)。 */
-const round2 = (value: number): number => Math.round(value * 100) / 100 + 0;
+export const round2 = (value: number): number => Math.round(value * 100) / 100 + 0;
 
 /** パッドの輪の半径と、名前までの隙間 (px)。 */
 const PAD_RADIUS = 3.5;

@@ -747,12 +747,12 @@ function renderChip(
   const box = boardBox(points, layout.pitch, definition);
   const drawn = boardChip({
     points,
-    pitch: layout.pitch,
-    scale: CHIP_SCALE,
-    ink: chipInk(theme),
+    pitch: layout.pitch, scale: CHIP_SCALE, ink: chipInk(theme),
     // 使う機能 (`use=`) を選んだピンは、名前の欄に機能の名前を出す (`ADC1 32`)。
     names: (definition?.pins ?? []).map((pin) => pinLabel(pin, part.uses)),
     definition,
+    // オンボードの部品 (`onboard=`)。書かなければ表の物を全部描く (52 の docs/170)。
+    onboard: part.onboard ?? null,
   });
   const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   return drawn + partLabel(

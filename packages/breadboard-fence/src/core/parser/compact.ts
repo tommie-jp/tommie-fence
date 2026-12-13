@@ -1,5 +1,5 @@
 import type { PartRatings } from 'fence-kit';
-import { partValueProblem, readPlateColor, readRating, readPinUses } from 'fence-kit';
+import { partValueProblem, readOnboardChoice, readPlateColor, readRating, readPinUses } from 'fence-kit';
 import { fail, ok, safeToken } from '../errors.ts';
 import { LIMITS, clampText } from '../limits.ts';
 import { parseAddress } from '../model/address.ts';
@@ -35,6 +35,8 @@ const CAPTION_VALUE = new RegExp(`^(?:(above|below|left|right)(?::${CAPTION_NUMB
 const SHIFT_TAG = /^shift=(.*)$/;
 /** `use=GP27:ADC1,GP0:UART0_TX` — マイコンボードの使う機能。ピンの名前の欄に機能の名前を出す (fence-kit の `readPinUses`)。 */
 const USE_TAG = /^use=(.*)$/;
+/** `onboard=S1,TF` — 描くオンボードの部品 (fence-kit の `readOnboardChoice`)。書かなければ表の物を全部。 */
+const ONBOARD_TAG = /^onboard=(.*)$/;
 const SHIFT_WORDS: readonly BodyShift[] = ['up', 'down', 'left', 'right'];
 /** ずらせる量の上限 (穴の数)。これより遠いと、どの部品の名札か分からなくなる。 */
 const CAPTION_REACH = 10;
@@ -119,7 +121,17 @@ export function parseCompactPart(
       if (!read.ok) return fail(`部品 ${safeToken(id)}: ${read.message}`, line, read.token);
       usesOf = { uses: read.uses, usesWritten };
     }
-    const turn = { ...turned, value: { ...turned.value, rest: turned.value.rest.filter((token) => !USE_TAG.test(token)) } };
+    const onboardTags = turned.value.rest.filter((token) => ONBOARD_TAG.test(token));
+    if (onboardTags.length > 1) return fail(`部品 ${safeToken(id)}: onboard= が 2 回書かれています`, line, onboardTags[1]);
+    let onboardOf: { onboard?: readonly string[]; onboardWritten?: string } = {};
+    if (onboardTags[0] !== undefined) {
+      const onboardWritten = ONBOARD_TAG.exec(onboardTags[0])?.[1] ?? '';
+      const read = readOnboardChoice(type, onboardWritten);
+      if (!read.ok) return fail(`部品 ${safeToken(id)}: ${read.message}`, line, read.token);
+      onboardOf = { onboard: read.names, onboardWritten };
+    }
+    const taken = (token: string): boolean => USE_TAG.test(token) || ONBOARD_TAG.test(token);
+    const turn = { ...turned, value: { ...turned.value, rest: turned.value.rest.filter((token) => !taken(token)) } };
 
     // 名札と胴の置き場所は、@ で置く部品 (DIP・ボードなど) には効かない。ラベルに飲み込まない。
     // **1 列の部品 (`sipN`) だけは名札を書ける** — 胴に字を刷らず、名札を胴の外に置くので。
@@ -148,10 +160,10 @@ export function parseCompactPart(
     const written = tag?.[1] ?? joined;
     const label = written ? clampText(written, LIMITS.labelLength) : null;
     const labelTagged = tag !== null;
-    if (target === 'top' || target === 'bottom' || target === 'left' || target === 'right') return ok({ ...base, at: target, label, anchored: true, labelTagged, ...captionOf, ...colorOf, ...usesOf });
+    if (target === 'top' || target === 'bottom' || target === 'left' || target === 'right') return ok({ ...base, at: target, label, anchored: true, labelTagged, ...captionOf, ...colorOf, ...usesOf, ...onboardOf });
     return ok({
       ...base, holes: [{ addr: target, tag: '1', tagged: false, written: target }],
-      turn: turn.value.turn, label, anchored: true, labelTagged, ...captionOf, ...colorOf, ...usesOf,
+      turn: turn.value.turn, label, anchored: true, labelTagged, ...captionOf, ...colorOf, ...usesOf, ...onboardOf,
     });
   }
 

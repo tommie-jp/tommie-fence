@@ -137,6 +137,9 @@ export type PartSpec = {
   /** マイコンボードの使う機能 (`use=GP27:ADC1`、ピンの名前 → 機能の名前)。書いた綴りは `usesWritten`。 */
   readonly uses?: Readonly<Record<string, string>>;
   readonly usesWritten?: string;
+  /** 描くオンボードの部品 (`onboard=S1,TF`。fence-kit の `readOnboardChoice` で読んだ名前)。書いた綴りは `onboardWritten`。 */
+  readonly onboard?: readonly string[];
+  readonly onboardWritten?: string;
   readonly line: number | null;
 };
 
@@ -155,6 +158,8 @@ export type PlacedPart = {
   readonly socket?: boolean;
   /** マイコンボードの使う機能 (ピンの名前 → 機能の名前)。ピンの名前の欄に機能の名前を出す。 */
   readonly uses?: Readonly<Record<string, string>>;
+  /** 描くオンボードの部品の名前。無ければ表の物を全部 (裏の物は描かない)。 */
+  readonly onboard?: readonly string[];
   readonly line: number | null;
   readonly pins: readonly { readonly address: Address; readonly strip: StripId }[];
 };

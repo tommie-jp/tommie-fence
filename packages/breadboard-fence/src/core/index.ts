@@ -1,8 +1,7 @@
 import { applyExpectations, deviceWireColor, hasSheets, keptSourceLines, renderSheets, resolveLang, splitSheets, withCards } from 'fence-kit';
 import type { CardTable, Lang, Scene, SceneEndKind, SheetExtras, SheetPoint } from 'fence-kit';
 import { breadboardScene } from './render/scene.ts';
-import { toroidNotices } from './parts/toroidNotices.ts';
-import { trimmerNotices } from './parts/trimmerNotices.ts';
+import { onboardPinHint, partNotices } from './parts/partNotices.ts';
 import { attachSourceText, fail, fenceError, notice, ok, safeToken, shiftErrors } from './errors.ts';
 import { normalizeNewlines } from './newlines.ts';
 import { LIMITS } from './limits.ts';
@@ -242,8 +241,7 @@ function renderOneSheet(input: string, options: OneSheetOptions): RenderResult &
   const board = createBoard(parsed.doc.board);
   const placement = placeParts(parsed.doc.parts, board);
   errors.push(...placement.errors);
-  errors.push(...toroidNotices(placement.parts));
-  errors.push(...trimmerNotices(placement.parts));
+  errors.push(...partNotices(placement.parts, parsed.doc.wires));
 
   const resolved = resolveStyle(parsed.doc.style);
   const style = resolved.style;
@@ -808,6 +806,8 @@ const MAX_PIN_HINTS = 4;
 
 function nearbyPins(part: PlacedPart, wanted: string): string {
   const prefix = wanted.toUpperCase();
+  const onboard = onboardPinHint(part, wanted);
+  if (onboard !== null) return onboard;
   const near = [...part.pins, ...(part.pads ?? [])]
     .filter((pin) => pin.name.toUpperCase().startsWith(prefix))
     .slice(0, MAX_PIN_HINTS)

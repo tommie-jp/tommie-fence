@@ -178,6 +178,8 @@ export function renderBoardPart(part: PlacedPart, layout: Layout, theme: RenderT
     // パッドは行の間へ寄せた位置で描き、名前は配線より上の層で描く (`renderBoardPadNames`)。
     pads: [...boardPadPoints(part, layout)].map(([name, point]) => ({ name, point })),
     padNames: false,
+    // オンボードの部品 (`onboard=`)。書かなければ表の物を全部描く (52 の docs/170)。
+    onboard: part.onboard ?? null,
   });
 
   // **名前は胴の下。** 基板の中に置いていたころは、長いピンの名前

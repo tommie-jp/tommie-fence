@@ -25,6 +25,7 @@ import { deviceBandHeight, deviceOverhang, layoutDevices, renderDevices } from '
 import { netlistOf, resolveWires } from './wiring/wiring.ts';
 import { cableMargins, cableOverhang, cableRows, planCables, renderCables } from './render/usbCable.ts';
 import { unnamedDipNotices } from './parts/pinout.ts';
+import { onboardNotices } from './parts/onboardNotices.ts';
 import { toroidNotices } from './parts/toroidNotices.ts';
 import { checkErc } from './erc/erc.ts';
 import { checkFit } from './placement/collide.ts';
@@ -583,7 +584,9 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
   // **行順に並べる。** 段ごとに集めた順のままだと、帯の打ち切り (8 件) で
   // 後ろの段の報告から先に消え、行を追って直せなくなる。
   const collected = [
-    ...parsed.errors, ...pointErrors, ...placement.errors, ...unnamedDipNotices(placement.parts), ...toroidNotices(placement.parts), ...wiring.errors, ...cableErrors, ...noteErrors,
+    ...parsed.errors, ...pointErrors, ...placement.errors, ...unnamedDipNotices(placement.parts), ...toroidNotices(placement.parts),
+    ...onboardNotices(placement.parts, [...wiring.wires.flatMap((wire) => [wire.from, wire.to]), ...wiring.deviceWires.map((wire) => wire.hole)]),
+    ...wiring.errors, ...cableErrors, ...noteErrors,
     ...placedDevices.notices, ...fit, ...notChecked,
     ...(language.error === null ? [] : [fenceError(language.error, null)]),
   ];
