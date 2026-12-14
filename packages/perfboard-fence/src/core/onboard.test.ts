@@ -41,6 +41,14 @@ describe('onboard parts of a board on a perfboard', () => {
     expect(messages(notices)).not.toContain('U1.IO37');
   });
 
+  test('adds the note of the onboard part: pin 3 (IO75) of the 20K is the BOOT of the BL616', () => {
+    // 20K を c3 に置くと、3 番 (IO75) の穴は k5。
+    const { errors, notices } = renderPerfboard(fence('parts:', '  U1: tang-nano-20k c3 onboard=none', 'wires:', '  - k5 -- a30 green'));
+    expect(errors).toEqual([]);
+    expect(messages(notices)).toContain('U1.IO75 はボードに載った UPDATE にもつながっています');
+    expect(messages(notices)).toContain('BL616 の起動の切り替え (BOOT)');
+  });
+
   test('keeps onboard= when the part line is written back', () => {
     const part = parseFence(fence('parts:', '  U1: tang-nano-9k c3 onboard=TF')).doc.parts[0];
     expect(part === undefined ? null : spellPart(part)).toBe('U1: tang-nano-9k c3 onboard=TF');

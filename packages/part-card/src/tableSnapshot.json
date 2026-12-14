@@ -749,7 +749,10 @@
     "count": 1,
     "kind": "button",
     "name": "UPDATE",
-    "pins": [],
+    "note": "IO75 は書き込みの石 BL616 の起動の切り替え (BOOT) で、電源を入れるときに H だと BL616 が書き換えのモードで立ち上がり、USB で書き込めなくなるおそれがあります",
+    "pins": [
+     "IO75"
+    ],
     "run": "along",
     "side": "front",
     "step": 1

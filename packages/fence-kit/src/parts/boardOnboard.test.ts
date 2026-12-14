@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { lookupBoardPart } from './boards.ts';
-import { drawOnboard, onboardPins, placeOnboard, readOnboardChoice } from './boardOnboard.ts';
+import { drawOnboard, onboardPinNotes, onboardPins, placeOnboard, readOnboardChoice } from './boardOnboard.ts';
 import type { ChipInk, ChipPoint } from './chips.ts';
 
 const PITCH = 20;
@@ -113,5 +113,13 @@ describe('onboardPins', () => {
     expect(onboardPins(TN9K).get('IO36')).toEqual(['TF']);
     expect(onboardPins(TN20K).get('IO79')).toEqual(['WS2812']);
     expect(onboardPins(TN20K).has('IO88')).toBe(false);
+  });});
+
+describe('onboardPinNotes', () => {
+  test('gives the note of the onboard part for each header pin it uses', () => {
+    expect(onboardPins(TN20K).get('IO75')).toEqual(['UPDATE']);
+    expect(onboardPinNotes(TN20K).get('IO75')?.[0]).toContain('BOOT');
+    expect(onboardPinNotes(TN20K).has('IO79')).toBe(false);
+    expect(onboardPinNotes(TN9K).size).toBe(0);
   });
 });

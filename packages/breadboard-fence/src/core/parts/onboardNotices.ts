@@ -1,4 +1,4 @@
-import { lookupBoardPart, onboardPins } from 'fence-kit';
+import { lookupBoardPart, onboardPinNotes, onboardPins } from 'fence-kit';
 import { notice, safeToken } from '../errors.ts';
 import { parseAddress } from '../model/address.ts';
 import { stripOf } from '../model/board.ts';
@@ -14,8 +14,10 @@ import type { FenceError, PlacedPart, WireSpec } from '../types.ts';
  */
 export function onboardNotices(parts: readonly PlacedPart[], wires: readonly WireSpec[]): FenceError[] {
   return parts.flatMap((part) => {
-    const shared = onboardPins(lookupBoardPart(part.type));
+    const definition = lookupBoardPart(part.type);
+    const shared = onboardPins(definition);
     if (shared.size === 0) return [];
+    const notes = onboardPinNotes(definition);
     const used = usedStrips(part, parts, wires);
     const named = new Set(wires.flatMap((wire) => [wire.from, wire.to]));
     return part.pins.flatMap((pin) => {
@@ -24,7 +26,8 @@ export function onboardNotices(parts: readonly PlacedPart[], wires: readonly Wir
       if (!used.has(stripOf(pin.address)) && !named.has(`${part.id}.${pin.name}`)) return [];
       return [notice(
         `${safeToken(part.id)}.${safeToken(pin.name)} はボードに載った ${owners.map(safeToken).join('・')} にもつながっています`
-        + ' (FPGA の同じピン)。ボードの部品と信号がぶつからないか確かめます',
+        + ' (FPGA の同じピン)。ボードの部品と信号がぶつからないか確かめます'
+        + (notes.get(pin.name) ?? []).map((note) => `。${note.replace(/。$/, '')}`).join(''),
         part.line,
       )];
     });

@@ -97,6 +97,11 @@ export type BoardOnboard = {
   readonly run: 'along' | 'across';
   readonly size?: readonly [number, number];
   readonly pins: readonly string[];
+  /**
+   * そのピンを使ったときのお知らせに添える注 (`pins:` のどれかを使った図に出る)。ボードの部品とぶつかると
+   * 何が起きるかを 1 文で (Tang Nano 20K の UPDATE = BL616 の BOOT)。
+   */
+  readonly note?: string;
 };
 
 /**

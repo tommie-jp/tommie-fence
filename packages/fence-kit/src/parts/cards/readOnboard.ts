@@ -21,7 +21,9 @@ const MAX_COUNT = 12;
 const MAX_ONBOARD_PINS = 12;
 /** 位置と大きさの範囲 (ピッチ数)。48 ピンのボードの端から端より少し広く。 */
 const MAX_REACH = 40;
-const ONBOARD_FIELDS = ['name', 'kind', 'along', 'across', 'side', 'count', 'step', 'run', 'size', 'pins'];
+const ONBOARD_FIELDS = ['name', 'kind', 'along', 'across', 'side', 'count', 'step', 'run', 'size', 'pins', 'note'];
+/** 注の長さの上限 (お知らせの 1 文に添えるので短く)。 */
+const MAX_NOTE = 120;
 const SIDES = ['front', 'back'] as const;
 const RUNS = ['along', 'across'] as const;
 const NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
@@ -79,11 +81,13 @@ function readOne(
   if (step <= 0 || step > MAX_REACH) reader.error(at('step'), `${at('step').join('.')}: は 0 より大きいピッチ数です`);
   const size = readSize(reader, fields['size'], at('size'), kind);
   const pinNames = readPins(reader, fields['pins'], at('pins'));
+  const note = readNote(reader, fields['note'], at('note'), pinNames);
 
   if (name === undefined || kind === undefined || along === undefined || pinNames === undefined) return undefined;
   if (kind === 'slot' && size === undefined) return undefined;
   return {
     name, kind, along, across, side, count, step, run, ...(size === undefined ? {} : { size }), pins: pinNames,
+    ...(note === undefined ? {} : { note }),
   };
 }
 
@@ -131,6 +135,20 @@ function readSize(reader: Reader, value: unknown, path: Path, kind: OnboardKind 
     return undefined;
   }
   return [a, b];
+}
+
+/** お知らせに添える注。つながるピンが無い部品には書かない (出る場所が無いので)。 */
+function readNote(reader: Reader, value: unknown, path: Path, pins: readonly string[] | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || value.trim() === '' || value.includes('\n') || value.length > MAX_NOTE) {
+    reader.error(path, `${path.join('.')}: は ${MAX_NOTE} 字までの 1 行の文で書きます`);
+    return undefined;
+  }
+  if (pins !== undefined && pins.length === 0) {
+    reader.error(path, `${path.join('.')}: は pins: のある部品にだけ書きます (そのピンを使ったときのお知らせに添えるので)`);
+    return undefined;
+  }
+  return value.trim();
 }
 
 function readPins(reader: Reader, value: unknown, path: Path): readonly string[] | undefined {

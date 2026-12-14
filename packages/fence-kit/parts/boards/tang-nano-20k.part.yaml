@@ -56,5 +56,6 @@ onboard:
   - { name: S2, kind: button, along: 19.5, across: 2.3, pins: [IO87] }
   - { name: LED, kind: led, count: 6, step: 0.6, along: 14.6, across: -1.5, pins: [IO15, IO16, IO17, IO18, IO19, IO20] }
   - { name: WS2812, kind: rgb-led, along: 4.8, across: 1.3, pins: [IO79] }
-  - { name: UPDATE, kind: button, along: 4.8, across: 0.2 }
+  # UPDATE (SW4) は BL616 の GPIO_2 (BOOT) にある。同じ線がヘッダの 3 番 (IO75) に出る (回路図 v3921、52 の docs/171)
+  - { name: UPDATE, kind: button, along: 4.8, across: 0.2, pins: [IO75], note: "IO75 は書き込みの石 BL616 の起動の切り替え (BOOT) で、電源を入れるときに H だと BL616 が書き換えのモードで立ち上がり、USB で書き込めなくなるおそれがあります" }
   - { name: TF, kind: slot, side: back, along: 17.5, size: [5.0, 3.0], pins: [IO85, IO80] }

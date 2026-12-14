@@ -136,6 +136,28 @@ describe('readCard', () => {
     });
   });
 
+  test('reads the note of an onboard part, and refuses a note without pins or a long one', () => {
+    const pins = Array.from({ length: 8 }, (_, index) => `IO${index}`);
+    const board = { models: ['test-fpga'], package: 'board', pins, role: 'b', source: 's', chip: 'X', 'row-span': 6, usb: 'usb-c' };
+
+    const good = readCard({ ...board, onboard: [{ name: 'BOOT', kind: 'button', along: 1, pins: ['IO2'], note: ' 起動の切り替え ' }] });
+    expect(good.issues).toEqual([]);
+    expect(good.card).toMatchObject({ onboard: [{ name: 'BOOT', pins: ['IO2'], note: '起動の切り替え' }] });
+
+    const bad = readCard({
+      ...board,
+      onboard: [
+        { name: 'A', kind: 'button', along: 1, note: 'ピンが無い' },
+        { name: 'B', kind: 'button', along: 2, pins: ['IO1'], note: 'x'.repeat(121) },
+        { name: 'C', kind: 'button', along: 3, pins: ['IO3'], note: '2 行\nの注' },
+      ],
+    });
+    expect(bad.card).toBeNull();
+    expect(bad.issues.map((issue) => issue.path)).toEqual(expect.arrayContaining([
+      ['onboard', 0, 'note'], ['onboard', 1, 'note'], ['onboard', 2, 'note'],
+    ]));
+  });
+
   test('refuses onboard parts that clash with the header, the pads or the reserved word none', () => {
     const pins = Array.from({ length: 8 }, (_, index) => `IO${index}`);
     const board = {

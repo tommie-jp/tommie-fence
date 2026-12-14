@@ -125,7 +125,8 @@
           "step": { "description": "並びの間 (ピッチ)。既定 1。", "type": "number", "exclusiveMinimum": 0 },
           "run": { "description": "並ぶ向き。along は列に沿う向き (既定)、across は 2 列をまたぐ向き。", "enum": ["along", "across"] },
           "size": { "description": "slot の大きさ (列に沿う向き, またぐ向き。ピッチ)。slot にだけ書く。", "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 2, "maxItems": 2 },
-          "pins": { "description": "つながる FPGA のピン (ヘッダと同じ綴り IO88)。ヘッダにある名前は取り合うピンとして知らせる。", "type": "array", "items": { "type": "string" }, "maxItems": 12 }
+          "pins": { "description": "つながる FPGA のピン (ヘッダと同じ綴り IO88)。ヘッダにある名前は取り合うピンとして知らせる。", "type": "array", "items": { "type": "string" }, "maxItems": 12 },
+          "note": { "description": "pins: のどれかを使った図のお知らせに添える 1 文 (ぶつかると何が起きるか)。pins: のある部品にだけ書く。120 字まで。", "type": "string", "minLength": 1, "maxLength": 120 }
         },
         "required": ["name", "kind", "along"],
         "additionalProperties": false

@@ -58,6 +58,13 @@ describe('onboard parts of a board', () => {
     expect(messages(notices)).not.toContain('U1.IO38');
   });
 
+  test('adds the note of the onboard part: pin 3 (IO75) of the 20K is the BOOT of the BL616', () => {
+    const { errors, notices } = renderBreadboard(fence('parts:', '  U1: tang-nano-20k @ b5', 'wires:', '  - U1.IO75 -- a40 green'));
+    expect(errors).toEqual([]);
+    expect(messages(notices)).toContain('U1.IO75 はボードに載った UPDATE にもつながっています');
+    expect(messages(notices)).toContain('BL616 の起動の切り替え (BOOT)');
+  });
+
   test('says nothing when no wire touches a shared pin', () => {
     const { errors, notices } = renderBreadboard(fence('parts:', '  U1: tang-nano-9k @ b5', 'wires:', '  - U1.IO25 -- a40 green'));
     expect(errors).toEqual([]);

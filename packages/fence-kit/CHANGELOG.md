@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- ボードのカードの `onboard:` の部品に `note:` (そのピンを使ったときのお知らせに添える 1 文) を書けるようにした。`onboardPinNotes` で引ける
+- Tang Nano 20K の UPDATE に、つながる FPGA のピン IO75 (ヘッダの 3 番) を書いた。UPDATE は BL616 の起動の切り替え (BOOT) の線にあり、同じ線が 3 番に出る (回路図 v3921)
+
 ## [0.58.4] - 2026-12-15
 
 ### Fixed

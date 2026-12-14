@@ -217,6 +217,21 @@ export function readOnboardChoice(type: string, written: string): OnboardChoice 
  * ヘッダのピンのうち、オンボードの部品にもつながっている物 (ピンの名前 → 部品の名前)。ブレッドボードでそのピンを
  * 使うと、ボードの部品も一緒に動く (LED が光る、TF の線とぶつかる)。`check` のお知らせに使う。**描く・描かないに依らない。**
  */
+/**
+ * ヘッダのピンごとに、オンボードの部品の注 (`note:`) を並べる。注の無いピンは入らない。
+ */
+export function onboardPinNotes(definition: BoardPart | null): ReadonlyMap<string, readonly string[]> {
+  const header = new Set(definition?.pins ?? []);
+  const notes = new Map<string, string[]>();
+  for (const part of definition?.onboard ?? []) {
+    if (part.note === undefined) continue;
+    for (const pin of part.pins) {
+      if (header.has(pin)) notes.set(pin, [...(notes.get(pin) ?? []), part.note]);
+    }
+  }
+  return notes;
+}
+
 export function onboardPins(definition: BoardPart | null): ReadonlyMap<string, readonly string[]> {
   const header = new Set(definition?.pins ?? []);
   const shared = new Map<string, string[]>();

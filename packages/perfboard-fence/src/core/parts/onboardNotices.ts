@@ -1,4 +1,4 @@
-import { lookupBoardPart, onboardPins } from 'fence-kit';
+import { lookupBoardPart, onboardPinNotes, onboardPins } from 'fence-kit';
 import { notice, safeToken } from '../errors.ts';
 import type { Address, FenceError, PlacedPart } from '../types.ts';
 
@@ -13,6 +13,7 @@ export function onboardNotices(parts: readonly PlacedPart[], ends: readonly Addr
     const definition = lookupBoardPart(part.type);
     const shared = onboardPins(definition);
     if (shared.size === 0) return [];
+    const notes = onboardPinNotes(definition);
     // ピンは 1 番から順に並ぶ (`render/parts.ts` が名前を当てるのと同じ並び)。
     return (definition?.pins ?? []).flatMap((name, index) => {
       const owners = shared.get(name);
@@ -20,7 +21,8 @@ export function onboardNotices(parts: readonly PlacedPart[], ends: readonly Addr
       if (owners === undefined || hole === undefined || !touched.has(holeKey(hole))) return [];
       return [notice(
         `${safeToken(part.id)}.${safeToken(name)} はボードに載った ${owners.map(safeToken).join('・')} にもつながっています`
-        + ' (FPGA の同じピン)。ボードの部品と信号がぶつからないか確かめます',
+        + ' (FPGA の同じピン)。ボードの部品と信号がぶつからないか確かめます'
+        + (notes.get(name) ?? []).map((note) => `。${note.replace(/。$/, '')}`).join(''),
         part.line,
       )];
     });
