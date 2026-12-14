@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-14
+
 ### Added
 
 - `EXPECTED_MARK` と `isExpectedText` を出した。`markExpected` が付ける頭の字と、文面がそれで始まるかの判定。

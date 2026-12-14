@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.118.0] - 2026-12-14
+
 ### Changed
 
 - **`expect:` で承知したお知らせを Problems に並べない。** 重さを Warning から Hint に下げた。
