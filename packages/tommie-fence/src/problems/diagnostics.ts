@@ -1,3 +1,4 @@
+import { isExpectedText } from 'fence-kit';
 import * as vscode from 'vscode';
 import { collectProblems } from './collect.ts';
 import type { Problem, ProblemSource } from './collect.ts';
@@ -42,6 +43,17 @@ const SEVERITY: Readonly<Record<Problem['kind'], vscode.DiagnosticSeverity>> = {
 };
 
 /**
+ * `expect:` で承知したお知らせは **Hint** — Problems の一覧にも件数にも出ず、波線も
+ * 出ない (行の頭の薄い点だけ)。承知したものが Warning で並び続けると、直す場所のある
+ * お知らせが埋もれる。**消しはしない** — 点に乗せれば理由が読め、`check` も
+ * 「想定どおり」として別に数える (52 の docs/145)。
+ */
+const severityOf = (problem: Problem): vscode.DiagnosticSeverity =>
+  (problem.kind === 'notice' && isExpectedText(problem.message)
+    ? vscode.DiagnosticSeverity.Hint
+    : SEVERITY[problem.kind]);
+
+/**
  * ERC も出すか。**既定は出さない** — perfboard は組んでいる途中、ピン 1 本ごとに
  * 「つながっていません」が出る。Problems に常に並ぶと、直す場所のある報告が
  * 埋もれる (52 の docs/52 / 55 の「普段は OFF、最後に ON」)。
@@ -52,7 +64,7 @@ function toDiagnostic(document: vscode.TextDocument, problem: Problem): vscode.D
   // **行ぜんぶ。** コアは桁を持っていない。行は文書の中に収める (書き換えの途中で
   // 文書が縮んでいても、範囲の外を指さない)。
   const index = Math.min(Math.max(problem.line - 1, 0), document.lineCount - 1);
-  const diagnostic = new vscode.Diagnostic(document.lineAt(index).range, problem.message, SEVERITY[problem.kind]);
+  const diagnostic = new vscode.Diagnostic(document.lineAt(index).range, problem.message, severityOf(problem));
   diagnostic.source = SOURCE;
   diagnostic.code = problem.language;
   return diagnostic;

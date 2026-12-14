@@ -83,6 +83,21 @@ describe('registerProblems', () => {
     expect(severities('file:///loose.md')).toEqual(new Set([2]));
   });
 
+  test('puts notices the fence expects (expect:) as hints, which the Problems panel does not list', () => {
+    // Arrange — ボードの LED と同じピンのお知らせを、expect: で承知した図。
+    const expected = '```bread\nparts:\n  U1: tang-nano-20k @ b10\nwires:\n  - j15 -- j20 yellow\n'
+      + 'expect:\n  - match: ボードに載った LED\n    why: 見本\n```\n';
+    state.textDocuments = [documentOf(expected)];
+
+    // Act
+    register();
+
+    // Assert — 消さずに Hint (3) へ下げる。理由は文面に残る。
+    const diagnostics = lastFor('file:///note.md') ?? [];
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]).toMatchObject({ severity: 3, message: expect.stringContaining('[想定どおり: 見本]') });
+  });
+
   test('leaves ERC out unless the setting asks for it', () => {
     state.textDocuments = [documentOf(LOOSE)];
 

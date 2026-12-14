@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { applyExpectations, markInfo, readExpectations } from './expect.ts';
+import { applyExpectations, isExpectedText, markExpected, markInfo, readExpectations } from './expect.ts';
 import type { Said } from './expect.ts';
 
 const kit = {
@@ -103,5 +103,20 @@ describe('applyExpectations', () => {
     const out = applyExpectations('expect:\n  - match: a', { errors: [], notices: [] }, kit, 10);
 
     expect(out.errors[0]?.line).toBe(12);
+  });
+});
+
+describe('isExpectedText', () => {
+  test('tells the text markExpected wrote from a plain notice', () => {
+    // Arrange
+    const said: Said = { message: 'U1.IO15 はボードに載った LED にもつながっています', line: 3, notice: true };
+
+    // Act
+    const marked = markExpected(said, '見本');
+
+    // Assert
+    expect(isExpectedText(marked.message)).toBe(true);
+    expect(isExpectedText(said.message)).toBe(false);
+    expect(isExpectedText(markInfo(said).message)).toBe(false);
   });
 });

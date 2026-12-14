@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- `EXPECTED_MARK` と `isExpectedText` を出した。`markExpected` が付ける頭の字と、文面がそれで始まるかの判定。
+  文面でしか報告を受け取らない拡張の Problems が、承知したお知らせを見分けるのに使う
+
 ## [0.56.1] - 2026-12-14
 
 ### Fixed

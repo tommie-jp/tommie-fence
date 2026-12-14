@@ -138,9 +138,18 @@ function readItem(
   return { expectation: { match, why, line } };
 }
 
+/**
+ * 想定どおりの印の頭の字。**文面の頭だけが印を運ぶ所がある** — 拡張の Problems は
+ * フェンスの報告を文面 (`IssueRow.text`) でしか受け取らないので、この字で見分ける。
+ */
+export const EXPECTED_MARK = '[想定どおり: ';
+
+/** 文面が `expect:` で承知したお知らせか (頭に想定どおりの印があるか)。 */
+export const isExpectedText = (text: string): boolean => text.startsWith(EXPECTED_MARK);
+
 /** 想定どおりの印を付ける。ログでは行の頭に理由が出る。 */
 export const markExpected = <E extends Said>(said: E, why: string): E =>
-  ({ ...said, message: `[想定どおり: ${why}] ${said.message}`, expected: why });
+  ({ ...said, message: `${EXPECTED_MARK}${why}] ${said.message}`, expected: why });
 
 /** 指摘でない知らせの印を付ける (計算した値など)。 */
 export const markInfo = <E extends Said>(said: E): E =>
