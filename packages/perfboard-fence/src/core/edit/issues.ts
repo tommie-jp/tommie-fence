@@ -1,4 +1,4 @@
-import { escapeMarkup, normalizeNewlines } from 'fence-kit';
+import { escapeMarkup, normalizeNewlines, withoutExpected } from 'fence-kit';
 import type { IssueRow } from 'fence-kit';
 import { errorLine, sourceRows } from '../render/errorText.ts';
 import { drawnForEdit } from './drawn.ts';
@@ -61,7 +61,7 @@ const shift = (fenceLine: number) => (error: FenceError): FenceError =>
 export function issuesOf(source: string, fenceLine = 0): readonly IssueRow[] {
   const { errors, notices } = drawnForEdit(source);
   const at = shift(fenceLine);
-  const shown = showsNotices(source) ? notices : [];
+  const shown = showsNotices(source) ? withoutExpected(notices) : [];
 
   return [...errors.map(at).map(rowOf('error')), ...shown.map(at).map(rowOf('notice'))];
 }

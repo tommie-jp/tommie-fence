@@ -1,4 +1,4 @@
-import { escapeMarkup, normalizeNewlines, renderIssues } from 'fence-kit';
+import { escapeMarkup, normalizeNewlines, renderIssues, withoutExpected } from 'fence-kit';
 import { parseFence } from '../parser/parseFence.ts';
 import { resolveStyle } from '../render/theme.ts';
 import type { IssueRow } from 'fence-kit';
@@ -25,7 +25,7 @@ const noticesShown = (source: string): boolean =>
 
 export function issuesOf(source: string, fenceLine = 0): readonly IssueRow[] {
   const { errors, notices } = renderCopper(source, { offset: fenceLine });
-  return [...errors.map(rowOf('error')), ...(noticesShown(source) ? notices : []).map(rowOf('notice'))];
+  return [...errors.map(rowOf('error')), ...(noticesShown(source) ? withoutExpected(notices) : []).map(rowOf('notice'))];
 }
 
 export function ercView(source: string, fenceLine = 0): { readonly count: number; readonly html: string } {

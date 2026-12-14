@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { applyExpectations, isExpectedText, markExpected, markInfo, readExpectations } from './expect.ts';
+import { applyExpectations, isExpectedText, markExpected, markInfo, readExpectations, withoutExpected } from './expect.ts';
 import type { Said } from './expect.ts';
 
 const kit = {
@@ -118,5 +118,16 @@ describe('isExpectedText', () => {
     expect(isExpectedText(marked.message)).toBe(true);
     expect(isExpectedText(said.message)).toBe(false);
     expect(isExpectedText(markInfo(said).message)).toBe(false);
+  });
+});
+
+describe('withoutExpected', () => {
+  test('drops only the notices expect: covered', () => {
+    // Arrange
+    const plain: Said = { message: 'R1 の胴が重なっています', line: 3, notice: true };
+    const covered = markExpected({ ...plain, line: 4 }, '見本');
+
+    // Act / Assert
+    expect(withoutExpected([plain, covered, markInfo(plain)])).toEqual([plain, markInfo(plain)]);
   });
 });

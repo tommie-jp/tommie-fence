@@ -1,4 +1,4 @@
-import { applyExpectations, hasSheets, normalizeNewlines, renderSheets, textWidth, wireColor } from 'fence-kit';
+import { applyExpectations, hasSheets, normalizeNewlines, renderSheets, textWidth, wireColor, withoutExpected } from 'fence-kit';
 import { resolveLang } from 'fence-kit';
 import type { Lang, SheetExtras, SheetPoint } from 'fence-kit';
 import type { Net } from 'fence-kit';
@@ -321,7 +321,7 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
     erc: attachSourceText(byLine(erc), source),
   }, { error: fenceError, notice });
   const at = (list: readonly FenceError[]): readonly FenceError[] => shiftErrors(list, options.offset ?? 0);
-  const shown = style.debug ? [...at(errors), ...at(notices), ...at(ercAt)] : at(errors);
+  const shown = style.debug ? [...at(errors), ...at(withoutExpected(notices)), ...at(ercAt)] : at(errors);
   return {
     svg,
     netlist: wiring.netlist,

@@ -107,7 +107,8 @@ function plainCircuitEditor(look: LookSource): FenceEditor {
       return {
         map: renderMapHtml(gridMap(source), bad, look()),
         // 帯は Markdown の行で出す。押すとそこへ飛べる (フェンスの中の行では飛べない)。
-        issues: renderIssues(shiftIssues(issues, fenceLine)),
+        // 承知したお知らせ (`expect:`) は帯に出さない。Problems (`problemsOf`) には Hint で残る
+        issues: renderIssues(shiftIssues(issues.filter((issue) => issue.error.expected === undefined), fenceLine)),
         erc: { count: erc.length, html: renderIssues(shiftIssues(erc, fenceLine)) },
       };
     },

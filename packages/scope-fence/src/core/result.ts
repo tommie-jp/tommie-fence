@@ -1,4 +1,4 @@
-import { applyExpectations } from 'fence-kit';
+import { applyExpectations, withoutExpected } from 'fence-kit';
 import type { Lang } from 'fence-kit';
 import { attachSourceText, fenceError, notice, shiftErrors } from './errors.ts';
 import type { Readings } from './model/readings.ts';
@@ -66,6 +66,6 @@ export function finishResult(input: {
     readingLines: input.readingLines,
     errors,
     notices,
-    errorHtml: renderErrorBanner(input.debug ? [...errors, ...notices] : errors),
+    errorHtml: renderErrorBanner(input.debug ? [...errors, ...withoutExpected(notices)] : errors),
   };
 }

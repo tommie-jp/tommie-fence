@@ -4,7 +4,7 @@ import {
   shiftErrors,
 } from './core/index.ts';
 import type { FenceError, Theme } from './core/index.ts';
-import { withCards } from 'fence-kit';
+import { withCards, withoutExpected } from 'fence-kit';
 import type { CardReader, CardTable } from 'fence-kit';
 import { gridMap } from './core/edit/map.ts';
 import { renderMapHtml } from './core/edit/mapSvg.ts';
@@ -124,7 +124,7 @@ function bodyOf(
       // `debug: off` の図はお知らせを帯に出さない。読めなかった行は残す
       // (黙らせられるのは「描けてはいる」ものだけ)。
       renderErrorBanner(
-        shiftErrors([...errors, ...drawingErrors, ...(debug ? notices : [])], offset),
+        shiftErrors([...errors, ...drawingErrors, ...(debug ? withoutExpected(notices) : [])], offset),
       ),
     theme,
   };

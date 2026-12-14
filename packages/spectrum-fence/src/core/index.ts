@@ -1,4 +1,4 @@
-import { outsideNotesSize, renderOutsideNotes } from 'fence-kit';
+import { outsideNotesSize, renderOutsideNotes, withoutExpected } from 'fence-kit';
 import { applyExpectations, formatHertzShort, normalizeNewlines, resolveLang } from 'fence-kit';
 import type { Lang } from 'fence-kit';
 import { attachSourceText, fenceError, notice, safeToken, shiftErrors } from './errors.ts';
@@ -189,7 +189,7 @@ export function renderSpectrum(input: string, options: RenderOptions = {}): Rend
     readingLines: readingLinesOf(drawn.readings, drawn.dataName, lang),
     errors,
     notices,
-    errorHtml: renderErrorBanner(style.debug ? [...errors, ...notices] : errors),
+    errorHtml: renderErrorBanner(style.debug ? [...errors, ...withoutExpected(notices)] : errors),
   };
 }
 

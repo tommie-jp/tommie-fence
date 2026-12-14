@@ -1,4 +1,4 @@
-import { applyExpectations, deviceWireColor, hasSheets, keptSourceLines, renderSheets, resolveLang, splitSheets, withCards } from 'fence-kit';
+import { applyExpectations, deviceWireColor, hasSheets, keptSourceLines, renderSheets, resolveLang, splitSheets, withCards, withoutExpected } from 'fence-kit';
 import type { CardTable, Lang, Scene, SceneEndKind, SheetExtras, SheetPoint } from 'fence-kit';
 import { breadboardScene } from './render/scene.ts';
 import { onboardPinHint, partNotices } from './parts/partNotices.ts';
@@ -451,7 +451,7 @@ function report(errors: readonly FenceError[], source: string, debug: boolean, o
   }, { error: fenceError, notice });
   // 読めなかった行を先に並べる。直さないと図が出ないのはこちらなので、
   // お知らせに埋もれると探すことになる (CLI の並びとも揃える)。
-  const shown = debug ? [...hard, ...notices] : hard;
+  const shown = debug ? [...hard, ...withoutExpected(notices)] : hard;
 
   // **行番号は Markdown の行に直して出す。** 読むのはフェンスの中の数え方だが、
   // 書き手が直しに行くのは Markdown の行 (実機で指摘された)。

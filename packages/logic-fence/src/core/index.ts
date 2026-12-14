@@ -1,4 +1,4 @@
-import { outsideNotesSize, renderOutsideNotes } from 'fence-kit';
+import { outsideNotesSize, renderOutsideNotes, withoutExpected } from 'fence-kit';
 import { applyExpectations, formatSeconds, normalizeNewlines, resolveLang } from 'fence-kit';
 import type { Lang } from 'fence-kit';
 import { attachSourceText, fenceError, notice, shiftErrors } from './errors.ts';
@@ -103,7 +103,7 @@ export function renderLogic(input: string, options: RenderOptions = {}): RenderR
     readingLines: [...readingLinesOf(screen.readings, lang), ...summaryLines(screen.rows, window)],
     errors,
     notices,
-    errorHtml: renderErrorBanner(style.debug ? [...errors, ...notices] : errors),
+    errorHtml: renderErrorBanner(style.debug ? [...errors, ...withoutExpected(notices)] : errors),
   };
 }
 

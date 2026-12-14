@@ -1,4 +1,4 @@
-import { applyExpectations, normalizeNewlines, outsideNotesSize, renderOutsideNotes, resolveLang } from 'fence-kit';
+import { applyExpectations, normalizeNewlines, outsideNotesSize, renderOutsideNotes, resolveLang, withoutExpected } from 'fence-kit';
 import type { Lang } from 'fence-kit';
 import { LABELS } from './render/labels.ts';
 import { sweepAdvice } from './advice.ts';
@@ -242,7 +242,7 @@ export function renderVna(input: string, options: RenderOptions = {}): RenderRes
     readingLines: readingLinesOf(readings, dataName, lang),
     errors,
     notices,
-    errorHtml: renderErrorBanner(style.debug ? [...errors, ...notices] : errors),
+    errorHtml: renderErrorBanner(style.debug ? [...errors, ...withoutExpected(notices)] : errors),
   };
 }
 

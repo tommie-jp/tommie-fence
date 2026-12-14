@@ -1,4 +1,4 @@
-import { applyExpectations, deviceWireColor, element, hasSheets, normalizeNewlines, num, renderSheets, resolveLang, splitSheets, withCards } from 'fence-kit';
+import { applyExpectations, deviceWireColor, element, hasSheets, normalizeNewlines, num, renderSheets, resolveLang, splitSheets, withCards, withoutExpected } from 'fence-kit';
 import { perfboardScene } from './render/scene.ts';
 import { attachSourceText } from './errors.ts';
 import { createLayout } from './model/layout.ts';
@@ -607,7 +607,7 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
   const at = (list: readonly FenceError[]): readonly FenceError[] => shiftErrors(list, options.offset ?? 0);
   // **図の下の帯と CLI は今までどおり両方を並べる。** 分けて返るようになったのは
   // editor の帯で畳むためで、読み手への見え方を変える理由は無い。
-  const shown = style.debug ? [...at(errors), ...at(notices), ...at(ercAt)] : at(errors);
+  const shown = style.debug ? [...at(errors), ...at(withoutExpected(notices)), ...at(ercAt)] : at(errors);
   // **`points:` で名前を付けた穴**は、枚をまたぐ線 (links) の出る所 (52 の docs/118)。
   const anchors = Object.fromEntries([...points].map(([name, address]) => {
     const at = layout.point(address);

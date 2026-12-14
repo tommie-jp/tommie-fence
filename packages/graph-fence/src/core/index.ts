@@ -1,4 +1,4 @@
-import { applyExpectations, normalizeNewlines, outsideNotesSize, renderOutsideNotes, resolveLang, textWidth } from 'fence-kit';
+import { applyExpectations, normalizeNewlines, outsideNotesSize, renderOutsideNotes, resolveLang, textWidth, withoutExpected } from 'fence-kit';
 import type { Lang } from 'fence-kit';
 import { attachSourceText, fenceError, notice, safeToken, shiftErrors } from './errors.ts';
 import { linearAxis, logAxis, startsAtZero } from './layout/axis.ts';
@@ -349,7 +349,7 @@ export function renderGraph(input: string, options: RenderOptions = {}): RenderR
     readingLines: readingLinesOf(readings, dataName, lang),
     errors,
     notices,
-    errorHtml: renderErrorBanner(style.debug ? [...errors, ...notices] : errors),
+    errorHtml: renderErrorBanner(style.debug ? [...errors, ...withoutExpected(notices)] : errors),
   };
 }
 

@@ -1,3 +1,4 @@
+import { withoutExpected } from 'fence-kit';
 import type { IssueRow } from 'fence-kit';
 import { escapeXml } from '../render/svg.ts';
 import { errorLine } from '../render/errorText.ts';
@@ -63,7 +64,7 @@ const rowOf = (kind: IssueRow['kind']) => (error: FenceError): IssueRow => ({
 export function issuesOf(source: string, fenceLine = 0): readonly IssueRow[] {
   const { errors, notices } = drawnForEdit(source);
   const at = shift(fenceLine);
-  const shown = showsNotices(source) ? notices : [];
+  const shown = showsNotices(source) ? withoutExpected(notices) : [];
 
   return [...errors.map(at).map(rowOf('error')), ...shown.map(at).map(rowOf('notice'))];
 }

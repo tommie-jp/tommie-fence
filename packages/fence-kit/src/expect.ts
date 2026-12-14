@@ -151,6 +151,14 @@ export const isExpectedText = (text: string): boolean => text.startsWith(EXPECTE
 export const markExpected = <E extends Said>(said: E, why: string): E =>
   ({ ...said, message: `${EXPECTED_MARK}${why}] ${said.message}`, expected: why });
 
+/**
+ * 帯に出すお知らせ。**`expect:` で承知したものは帯に出さない** — 書き手が理由を添えて
+ * 承知したものが図の下に並び続けると、直す場所のあるお知らせが埋もれる。
+ * 数えるために `notices` には残し、`check` は「想定どおり N 件」と数で言う (52 の docs/145)。
+ */
+export const withoutExpected = <E extends { readonly expected?: string }>(said: readonly E[]): readonly E[] =>
+  said.filter((one) => one.expected === undefined);
+
 /** 指摘でない知らせの印を付ける (計算した値など)。 */
 export const markInfo = <E extends Said>(said: E): E =>
   ({ ...said, message: `[情報] ${said.message}`, info: true });
