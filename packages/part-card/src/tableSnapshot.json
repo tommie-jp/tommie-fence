@@ -854,8 +854,8 @@
     "step": 1
    },
    {
-    "across": 0,
-    "along": 17,
+    "across": -0.2,
+    "along": 16.6,
     "count": 6,
     "kind": "led",
     "name": "LED",
@@ -869,7 +869,7 @@
     ],
     "run": "across",
     "side": "front",
-    "step": 0.7
+    "step": 0.6
    },
    {
     "across": 0,
