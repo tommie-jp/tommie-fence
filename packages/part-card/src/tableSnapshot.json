@@ -828,8 +828,8 @@
   "name": "Tang Nano 9K",
   "onboard": [
    {
-    "across": 1.2,
-    "along": 21.4,
+    "across": 2.2,
+    "along": 23.4,
     "count": 1,
     "kind": "button",
     "name": "S1",
@@ -841,8 +841,8 @@
     "step": 1
    },
    {
-    "across": -1.2,
-    "along": 21.4,
+    "across": -2.2,
+    "along": 23.4,
     "count": 1,
     "kind": "button",
     "name": "S2",
