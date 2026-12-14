@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.119.5] - 2026-12-15
+
 ### Changed
 
 - **束ねるフェンスを上げた** (fence-kit・breadboard-fence・perfboard-fence。Tang Nano 9K の LED の位置)。詳しくは各パッケージの CHANGELOG。
