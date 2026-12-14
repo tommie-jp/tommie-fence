@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.78.1] - 2026-12-15
+
 ### Fixed
 
 - Tang Nano 9K のスイッチ S1・S2 を実物どおり USB-C の上下に描く (fence-kit 0.58.1 の直しを束ね直した)。
