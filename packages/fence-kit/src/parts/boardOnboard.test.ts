@@ -40,14 +40,14 @@ describe('placeOnboard', () => {
   });
 
   test('measures the place like the pads: from pin n/2 back towards pin 1, across towards pin n/2+1', () => {
-    // S1 は 20 番 (x = 19 ピッチ) から 1 番の側へ 17.4 ピッチ、真ん中 (y = 4 ピッチ) から 1 番の列の側 (下) へ 1 ピッチ。
+    // S1 は 20 番 (x = 19 ピッチ) から 1 番の側へ 19.5 ピッチ (1 番の先、基板の端の側)、真ん中 (y = 4 ピッチ) から 1 番の列の側 (下) へ 2.3 ピッチ。
     const [s1] = placeOnboard(boardPoints(40, 8), 0, TN20K, PITCH, ['S1']);
-    expect(s1?.cells).toEqual([{ x: 32, y: 100 }]);
+    expect(s1?.cells).toEqual([{ x: -10, y: 126 }]);
   });
 
   test('follows the board when it is turned round (pin 1 at the other end)', () => {
     const [s1] = placeOnboard(boardPoints(40, 8, true), 0, TN20K, PITCH, ['S1']);
-    expect(s1?.cells).toEqual([{ x: 19 * PITCH - 32, y: 60 }]);
+    expect(s1?.cells).toEqual([{ x: 19 * PITCH + 10, y: 34 }]);
   });
 
   test('spreads a row of LEDs around its middle, along or across the rows', () => {
