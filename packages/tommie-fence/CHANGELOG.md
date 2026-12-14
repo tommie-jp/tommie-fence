@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **束ねるフェンスを上げた** (fence-kit・breadboard-fence・perfboard-fence。Tang Nano 20K のスイッチの位置)。詳しくは各パッケージの CHANGELOG。
+
 ## [0.119.2] - 2026-12-15
 
 ### Changed
