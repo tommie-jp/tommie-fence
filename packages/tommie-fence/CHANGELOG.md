@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.119.4] - 2026-12-15
+
 ### Changed
 
 - **束ねるフェンスを上げた** (fence-kit・breadboard-fence・perfboard-fence。Tang Nano 20K の UPDATE・WS2812・LED の位置)。詳しくは各パッケージの CHANGELOG。
