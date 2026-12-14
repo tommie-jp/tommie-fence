@@ -39,10 +39,13 @@ source: Sipeed の wiki の Tang Nano 20K のピン配置図 (tang_nano_20k_pinl
 #   ピンの名前の縦書きに少し重なるが、位置を実物に合わせるほうを取った (2026-12-15)。
 #   1 番から 1.5 ピッチ内側 (18.5) だと 1・2・39・40 番の 4 本に重なった。
 #   (以前は 1 番から 1.6 ピッチ内側・±1 に置いていて、USB-C の右に並んで写真と違って見えた)
-# - LED × 6: 1〜20 番の列の内側に列に沿って並ぶ (1 番から 2.7〜5.7、真ん中から −2.8)。図では真ん中の側へ寄せ、
-#   間を 0.5 ピッチに詰める (0.6 だと右端が 7 番の高さのスピーカーのパッドの名前に触れた)
-# - WS2812 と UPDATE (BL616 を書き換えるときのスイッチ。FPGA にはつながらない): 1 番から 14.2 ピッチ、
-#   WS2812 は真ん中から +2.1、UPDATE は真ん中
+# - LED × 6: 1〜20 番の列の内側に列に沿って並ぶ (1 番から 2.9〜5.9、間 0.6、真ん中から −3.0。wiki のピン配置図・
+#   3D の図・定規を当てた写真で一致)。図では間と高さは実物どおり、真ん中からは −1.5 に寄せる
+#   (−3.0 だと 3〜6 番のピンの名前の縦書きに重なる)
+# - WS2812 と UPDATE (BL616 を書き換えるときのスイッチ。FPGA にはつながらない): 1 番から 14.2 ピッチ (along 4.8)。
+#   **UPDATE は真ん中より少し 21〜40 番の列の側 (+0.1〜+0.3)、WS2812 はその外 (+1.8〜+2.0)** (同じ 3 つから)。
+#   図では UPDATE を +0.2、WS2812 を +1.3 に置く (+1.4 で 25・26 番のピンの名前に触れた)。
+#   (以前は UPDATE を −0.7 の 1〜20 番の列の側に置いていて、写真と逆だった。2026-12-15)
 # - TF の口は裏の USB-C の端 (1 番の手前 1 ピッチから 1 番の先 4 ピッチ、幅は基板のほぼいっぱい)。
 #   ヘッダに出ているのは SDIO_D1 (IO85、4 番) と SDIO_D2 (IO80、37 番) だけ (Sipeed の wiki のピン配置図)。
 #   図の破線は、列に沿う向きは実物どおり、またぐ向きは真ん中の帯 (±1.5) に収める。実物の幅 (5.5) だと
@@ -51,7 +54,7 @@ source: Sipeed の wiki の Tang Nano 20K のピン配置図 (tang_nano_20k_pinl
 onboard:
   - { name: S1, kind: button, along: 19.5, across: -2.3, pins: [IO88] }
   - { name: S2, kind: button, along: 19.5, across: 2.3, pins: [IO87] }
-  - { name: LED, kind: led, count: 6, step: 0.5, along: 14.8, across: -1.0, pins: [IO15, IO16, IO17, IO18, IO19, IO20] }
-  - { name: WS2812, kind: rgb-led, along: 4.9, across: 0.9, pins: [IO79] }
-  - { name: UPDATE, kind: button, along: 4.9, across: -0.7 }
+  - { name: LED, kind: led, count: 6, step: 0.6, along: 14.6, across: -1.5, pins: [IO15, IO16, IO17, IO18, IO19, IO20] }
+  - { name: WS2812, kind: rgb-led, along: 4.8, across: 1.3, pins: [IO79] }
+  - { name: UPDATE, kind: button, along: 4.8, across: 0.2 }
   - { name: TF, kind: slot, side: back, along: 17.5, size: [5.0, 3.0], pins: [IO85, IO80] }

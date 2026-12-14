@@ -55,7 +55,7 @@ describe('placeOnboard', () => {
     const xs = led20?.cells.map((cell) => cell.x) ?? [];
     expect(xs).toHaveLength(6);
     expect(new Set(led20?.cells.map((cell) => cell.y)).size).toBe(1);
-    expect((xs[0] ?? 0) + (xs[5] ?? 0)).toBeCloseTo(2 * (19 - 14.8) * PITCH);
+    expect((xs[0] ?? 0) + (xs[5] ?? 0)).toBeCloseTo(2 * (19 - 14.6) * PITCH);
 
     const [led9] = placeOnboard(boardPoints(48, 9), 0, TN9K, PITCH, ['LED']);
     expect(new Set(led9?.cells.map((cell) => cell.x)).size).toBe(1);
