@@ -716,6 +716,7 @@
     "across": -1.5,
     "along": 14.6,
     "count": 6,
+    "first": 0,
     "kind": "led",
     "name": "LED",
     "pins": [

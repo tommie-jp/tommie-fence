@@ -84,6 +84,22 @@ describe('drawOnboard', () => {
     expect(svg.back).not.toContain('裏');
   });
 
+  test('numbers the LEDs of the Tang Nano 20K 0 to 5 from the USB side, inside the shapes', () => {
+    const placed = placeOnboard(boardPoints(40, 8), 0, TN20K, PITCH, ['LED']);
+    const svg = drawOnboard(placed, PITCH, 1, INK, true).front;
+    const digits = [...svg.matchAll(/<text x="([\d.]+)"[^>]*>(\d)<\/text>/g)].map((hit) => ({ x: Number(hit[1]), text: hit[2] }));
+    expect(digits.map((digit) => digit.text)).toEqual(['0', '1', '2', '3', '4', '5']);
+    expect(digits.map((digit) => digit.x)).toEqual(placed[0]?.cells.map((cell) => expect.closeTo(cell.x, 1)));
+    expect(svg).toContain('>LED<');
+  });
+
+  test('keeps the LED numbers on an upright board, and writes none when the card says first: none (9K)', () => {
+    const upright = drawOnboard(placeOnboard(uprightPoints(40, 8), 0, TN20K, PITCH, ['LED']), PITCH, 1, INK, false).front;
+    expect(upright.match(/<text/g)).toHaveLength(6);
+    const plain = drawOnboard(placeOnboard(uprightPoints(48, 9), 0, TN9K, PITCH, ['LED']), PITCH, 1, INK, false).front;
+    expect(plain).not.toContain('<text');
+  });
+
   test('writes the names only on a board laid along x (an upright perf board shows shapes only)', () => {
     const placed = placeOnboard(uprightPoints(40, 8), 0, TN20K, PITCH, ['S1']);
     const svg = drawOnboard(placed, PITCH, 1, INK, false);

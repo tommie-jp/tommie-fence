@@ -28,6 +28,8 @@ export type PlacedOnboard = {
   readonly across: number;
   readonly run: 'along' | 'across';
   readonly size?: readonly [number, number];
+  /** 並びの最初の番号。あれば形の中に刷る。 */
+  readonly first?: number;
 };
 
 /**
@@ -55,6 +57,7 @@ export function placeOnboard(
       return {
         name: part.name, kind: part.kind, side: part.side, centre: { x: round2(centre.x), y: round2(centre.y) }, cells,
         toward, sideward: frame.side, across: part.across, run: part.run, ...(part.size === undefined ? {} : { size: part.size }),
+        ...(part.first === undefined ? {} : { first: part.first }),
       };
     });
 }
@@ -66,9 +69,11 @@ const SHAPE: Readonly<Record<Exclude<OnboardKind, 'slot'>, readonly [number, num
   'rgb-led': [0.8, 0.8],
 };
 /** 部品の色。**ボードの地 (暗い) の上で読める明るい色**にする (実物も金物と白い樹脂)。 */
-const LOOK = { metal: '#d5d9df', cap: '#f2f3f5', resin: '#efeee6', dot: '#d9d7cc', edge: '#7d858f', hidden: '#aab2bc' } as const;
+const LOOK = { metal: '#d5d9df', cap: '#f2f3f5', resin: '#efeee6', dot: '#d9d7cc', edge: '#7d858f', hidden: '#aab2bc', digit: '#22262c' } as const;
 /** 名前の字の大きさ (ピンの名前に対する比。パッドの名前と同じ)。 */
 const NAME_SCALE = 0.85;
+/** 数字の高さの半分 (字の大きさに対する比)。形の真ん中に数字の真ん中を合わせる。 */
+const DIGIT_HALF = 0.36;
 /** 形と名前の間 (px)。 */
 const NAME_GAP = 2;
 /** 裏の物の破線。 */
@@ -123,6 +128,18 @@ function halfSpan(part: PlacedOnboard, pitch: number): readonly [number, number]
     : [(along / 2) * pitch, (across / 2) * pitch + spread];
 }
 
+/**
+ * LED の番号 (`first:` のある並びだけ)。**形の中に 1 字ずつ**刷るので場所を取らず、縦に置いたボードでも描く。
+ * 形が明るい樹脂の色なので、字は濃くして縁取りは付けない。
+ */
+function drawNumbers(part: PlacedOnboard, size: number): string {
+  const { first } = part;
+  if (first === undefined) return '';
+  return part.cells
+    .map((cell, index) => svgText(cell.x, cell.y + size * DIGIT_HALF, String(first + index), { 'font-size': num(size), fill: LOOK.digit }))
+    .join('');
+}
+
 /** 裏の口の名前の終わりと、HDMI の側の破線との間 (ピッチ)。 */
 const SLOT_INSET = 0.25;
 
@@ -169,13 +186,13 @@ function drawName(part: PlacedOnboard, pitch: number, size: number, ink: ChipInk
 
 /**
  * 置いた部品の絵。裏の物 (`back`) はボードの地のすぐ上 (USB の口やチップより下) に、表の物 (`front`) は
- * チップより上・ピンの名前より下に、呼ぶ側が重ねる。`withNames` が false なら形だけ。`lang` は裏の物に添える語の言語。
+ * チップより上・ピンの名前より下に、呼ぶ側が重ねる。`withNames` が false なら形と LED の番号だけ。`lang` は裏の物に添える語の言語。
  */
 export function drawOnboard(
   placed: readonly PlacedOnboard[], pitch: number, scale: number, ink: ChipInk, withNames: boolean, lang: Lang = 'ja',
 ): { readonly back: string; readonly front: string } {
   const size = scale * PIN_FONT * NAME_SCALE;
-  const draw = (part: PlacedOnboard): string => drawShape(part, pitch) + (withNames ? drawName(part, pitch, size, ink, lang) : '');
+  const draw = (part: PlacedOnboard): string => drawShape(part, pitch) + drawNumbers(part, size) + (withNames ? drawName(part, pitch, size, ink, lang) : '');
   return {
     back: placed.filter((part) => part.side === 'back').map(draw).join(''),
     front: placed.filter((part) => part.side === 'front').map(draw).join(''),

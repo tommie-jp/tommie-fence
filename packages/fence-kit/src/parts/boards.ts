@@ -80,6 +80,9 @@ export type OnboardKind = (typeof ONBOARD_KINDS)[number];
  * - `along` は n/2 番のピンから 1 番の側へ戻る量、`across` は 2 列の真ん中から n/2+1 番の列の側へ寄せる量 (ピッチ数)。
  *   形 (並びなら並びの真ん中) がここに来る
  * - `count` 個を `step` ピッチおきに `run` の向きへ並べる (LED × 6)。名前は並びに 1 つだけ描く
+ * - `first` は並びの最初 (`run: along` なら 1 番の端 (USB) の側、`across` なら 1〜n/2 番の列の側) の LED の番号。
+ *   形の中に 1 字ずつ番号を刷る (基板の印字の `LED0`〜`LED5` の数字)。カードに書かなければ 0、
+ *   `first: none` (並びの向きが分からないとき) と 1 個だけの LED は持たず、刷らない
  * - `side: back` は裏の物。破線の輪郭で描き、**既定では描かない** (部品の行の `onboard=` で選ぶ)
  * - `size` は `slot` の大きさ (列に沿う向き, またぐ向き。ピッチ数)
  * - `pins` はつながる FPGA のピンの名前 (ヘッダと同じ綴り `IO88`)。ヘッダにある名前なら「取り合うピン」
@@ -95,6 +98,7 @@ export type BoardOnboard = {
   readonly count: number;
   readonly step: number;
   readonly run: 'along' | 'across';
+  readonly first?: number;
   readonly size?: readonly [number, number];
   readonly pins: readonly string[];
   /**

@@ -32,6 +32,8 @@ source: Sipeed の wiki のピン配置図と寸法図 (列の間 22.8169 mm = 9
 # - LED × 6: 1 番から 6.4 ピッチ (along 16.6) の所に、2 列をまたぐ向きに 0.6 ピッチおきに並ぶ。並びの真ん中は
 #   2 列の真ん中から −0.2 (1〜24 番の列の側へ少し)。定規を当てた写真とピン配置図で一致 (2026-12-15)。図も実物どおり。
 #   (以前は along 17.0・0.7 おき・真ん中 0 で、注には「±2.1」と書いていた。実物の並びは ±1.5)
+#   番号は出さない (`first: none`)。基板に番号の印字が無く、S1・S2 のどちらの側が LED0 (10 番) かを確かめていない。
+#   FPGA の足の並びからは S1 の側が 10 番と読めるが、推定 (2026-12-15)
 # - TF の口は裏の USB-C の端 (1 番の手前 1 ピッチから 1 番の先 4.2 ピッチ、真ん中から ±2.9)。
 #   線は CS 38・MOSI 37・SCLK 36・MISO 39 で、どれもヘッダの 1〜4 番に出ている。
 #   図の破線は、またぐ向きを真ん中の帯 (±2.4) に収める (実物の幅 5.8 だとピンの名前の縦書きを横切った)
@@ -44,5 +46,5 @@ source: Sipeed の wiki のピン配置図と寸法図 (列の間 22.8169 mm = 9
 onboard:
   - { name: S1, kind: button, along: 23.4, across: 2.2, pins: [IO4] }
   - { name: S2, kind: button, along: 23.4, across: -2.2, pins: [IO3] }
-  - { name: LED, kind: led, count: 6, step: 0.6, run: across, along: 16.6, across: -0.2, pins: [IO10, IO11, IO13, IO14, IO15, IO16] }
+  - { name: LED, kind: led, count: 6, step: 0.6, first: none, run: across, along: 16.6, across: -0.2, pins: [IO10, IO11, IO13, IO14, IO15, IO16] }
   - { name: TF, kind: slot, side: back, along: 21.4, size: [5.2, 4.8], pins: [IO38, IO37, IO36, IO39] }

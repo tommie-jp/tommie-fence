@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- ボードに載った LED の並びに、形の中へ番号を刷る (既定は 0 から。Tang Nano 20K は USB-C の側から `0`〜`5`)。
+  部品カードの `onboard:` の `first:` で最初の番号を変え、`first: none` で出さない。
+  Tang Nano 9K は並びの向きを確かめていないので `none`
+
 ### Fixed
 
 - Tang Nano 9K の S1・S2 につながる FPGA のピンが逆だったのを直す (S1 は IO4、S2 は IO3)。

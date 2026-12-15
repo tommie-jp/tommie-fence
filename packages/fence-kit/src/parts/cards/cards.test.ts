@@ -158,6 +158,36 @@ describe('readCard', () => {
     ]));
   });
 
+  test('reads the first number of a row of LEDs, and refuses it on other kinds or past one digit', () => {
+    const pins = Array.from({ length: 8 }, (_, index) => `IO${index}`);
+    const board = { models: ['test-fpga'], package: 'board', pins, role: 'b', source: 's', chip: 'X', 'row-span': 6, usb: 'usb-c' };
+    const good = readCard({ ...board, onboard: [{ name: 'LED', kind: 'led', along: 1, count: 6, first: 0 }] });
+    expect(good.issues).toEqual([]);
+    expect(good.card).toMatchObject({ onboard: [{ name: 'LED', first: 0 }] });
+
+    // 書かなければ並びは 0 から。1 個だけの LED と first: none には番号が無い。
+    const defaults = readCard({
+      ...board,
+      onboard: [
+        { name: 'LED', kind: 'led', along: 1, count: 6 },
+        { name: 'PWR', kind: 'led', along: 2 },
+        { name: 'D', kind: 'led', along: 3, count: 6, first: 'none' },
+      ],
+    });
+    expect(defaults.issues).toEqual([]);
+    const firsts = defaults.card?.kind === 'board' ? defaults.card.onboard?.map((part) => part.first) : null;
+    expect(firsts).toEqual([0, undefined, undefined]);
+    const bad = readCard({
+      ...board,
+      onboard: [
+        { name: 'S1', kind: 'button', along: 1, first: 0 },
+        { name: 'LED', kind: 'led', along: 1, count: 6, first: 5 },
+        { name: 'D', kind: 'led', along: 1, first: -1 },
+      ],
+    });
+    expect(bad.issues.map((issue) => issue.path)).toEqual([['onboard', 0, 'first'], ['onboard', 1, 'first'], ['onboard', 2, 'first']]);
+  });
+
   test('refuses onboard parts that clash with the header, the pads or the reserved word none', () => {
     const pins = Array.from({ length: 8 }, (_, index) => `IO${index}`);
     const board = {

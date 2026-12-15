@@ -17,11 +17,15 @@ import type { Reader } from './read.ts';
 const MAX_ONBOARD = 16;
 /** 並びの数の上限 (LED × 6 の倍)。 */
 const MAX_COUNT = 12;
+/** 並びの番号の上限。LED の形の中には 1 字しか入らない。 */
+const MAX_NUMBER = 9;
+/** `first: none` — 番号を出さない。 */
+const NO_NUMBER = 'none';
 /** つながるピンの数の上限 (SD の 6 本と LED の並びの 12)。 */
 const MAX_ONBOARD_PINS = 12;
 /** 位置と大きさの範囲 (ピッチ数)。48 ピンのボードの端から端より少し広く。 */
 const MAX_REACH = 40;
-const ONBOARD_FIELDS = ['name', 'kind', 'along', 'across', 'side', 'count', 'step', 'run', 'size', 'pins', 'note'];
+const ONBOARD_FIELDS = ['name', 'kind', 'along', 'across', 'side', 'count', 'step', 'first', 'run', 'size', 'pins', 'note'];
 /** 注の長さの上限 (お知らせの 1 文に添えるので短く)。 */
 const MAX_NOTE = 120;
 const SIDES = ['front', 'back'] as const;
@@ -79,6 +83,7 @@ function readOne(
   if (!Number.isInteger(count) || count < 1 || count > MAX_COUNT) reader.error(at('count'), `${at('count').join('.')}: は 1〜${MAX_COUNT} の整数です`);
   const step = reader.number(fields, 'step', at('step')) ?? 1;
   if (step <= 0 || step > MAX_REACH) reader.error(at('step'), `${at('step').join('.')}: は 0 より大きいピッチ数です`);
+  const first = readFirst(reader, fields, at('first'), kind, count);
   const size = readSize(reader, fields['size'], at('size'), kind);
   const pinNames = readPins(reader, fields['pins'], at('pins'));
   const note = readNote(reader, fields['note'], at('note'), pinNames);
@@ -86,7 +91,7 @@ function readOne(
   if (name === undefined || kind === undefined || along === undefined || pinNames === undefined) return undefined;
   if (kind === 'slot' && size === undefined) return undefined;
   return {
-    name, kind, along, across, side, count, step, run, ...(size === undefined ? {} : { size }), pins: pinNames,
+    name, kind, along, across, side, count, step, run, ...(first === undefined ? {} : { first }), ...(size === undefined ? {} : { size }), pins: pinNames,
     ...(note === undefined ? {} : { note }),
   };
 }
@@ -116,6 +121,29 @@ function pick<T extends string>(reader: Reader, value: unknown, path: Path, choi
 
 function checkRange(reader: Reader, value: number | undefined, path: Path): void {
   if (value !== undefined && Math.abs(value) > MAX_REACH) reader.error(path, `${path.join('.')}: は −${MAX_REACH}〜${MAX_REACH} ピッチです`);
+}
+
+/**
+ * 並びの最初の番号。形の中に刷るので、`led` にだけ、最後の番号が 1 桁に収まるように書く。
+ * **書かなければ、2 個以上の LED の並びは 0 から** (Verilog の `led[0]` と合う)。並びの向きを確かめていないボードは
+ * `first: none` で番号を出さない (違う番号を図に載せないため)。
+ */
+function readFirst(
+  reader: Reader, fields: Readonly<Record<string, unknown>>, path: Path, kind: OnboardKind | undefined, count: number,
+): number | undefined {
+  if (fields['first'] === undefined) return kind === 'led' && count > 1 && count - 1 <= MAX_NUMBER ? 0 : undefined;
+  if (kind === 'led' && fields['first'] === NO_NUMBER) return undefined;
+  const first = reader.number(fields, 'first', path);
+  if (first === undefined) return undefined;
+  if (kind !== 'led') {
+    reader.error(path, `${path.join('.')}: は led にだけ書きます (並びの最初の番号)`);
+    return undefined;
+  }
+  if (!Number.isInteger(first) || first < 0 || first + count - 1 > MAX_NUMBER) {
+    reader.error(path, `${path.join('.')}: は 0 以上の整数で、並びの最後の番号が ${MAX_NUMBER} までに収まるように書きます (番号を出さないなら ${NO_NUMBER})`);
+    return undefined;
+  }
+  return first;
 }
 
 /** `slot` の大きさ (`[5, 5.5]`)。`slot` には要り、ほかの種類には書かない (形が種類で決まるので)。 */
