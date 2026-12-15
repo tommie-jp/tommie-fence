@@ -252,6 +252,20 @@ describe('renderSheets', () => {
     expect('look' in result).toBe(false);
   });
 
+  test('joins the ends of a tag with a comma in English and with 、 in Japanese', () => {
+    const withAnchors = (text: string, options: { offset: number; stamp: boolean }) => ({
+      ...fake(text, options),
+      anchors: { GND: { x: 2, y: 3 } },
+      look: { wire: 1, outline: '#000', ink: '#000', paper: '#fff', textSize: 4, mono: false },
+    });
+    const source = 'sheets:\n  - name: a\n    parts: R1\n  - name: b\n    parts: R2\n  - name: c\n    parts: R3\nlinks:\n  - a.GND b.GND c.GND';
+    expect(renderSheets(source, {}, withAnchors, kit).svg).toContain('→ b.GND、c.GND');
+    const english = renderSheets(source, { lang: 'en' }, withAnchors, kit).svg;
+    expect(english).toContain('→ b.GND, c.GND');
+    expect(english).not.toContain('、');
+    expect(renderSheets(`lang: en\n${source}`, {}, withAnchors, kit, { shared: ['lang'] }).svg).toContain('→ a.GND, c.GND');
+  });
+
   test('says so when a linked net has no hole to start the wire from', () => {
     const source = 'sheets:\n  - name: a\n    parts: R1\n  - name: b\n    parts: R2\nlinks:\n  - a.GND b.GND';
     const result = renderSheets(source, {}, (text, options) => ({ ...fake(text, options), anchors: {} }), kit);

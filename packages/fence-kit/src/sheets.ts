@@ -36,6 +36,9 @@ const ordinalOf = (lang: Lang, n: number): { readonly paren: string; readonly ba
 /** 外の `title:` と枚の名前のつなぎ。英語の図に日本語の中黒を出さない。 */
 const nameJoinOf = (lang: Lang): string => (lang === 'en' ? ': ' : '・');
 
+/** `links:` の札に並べる行き先のつなぎ。英語の図に日本語の読点を出さない。 */
+const tagJoinOf = (lang: Lang): string => (lang === 'en' ? ', ' : '、');
+
 /** YAML の `lang: en` の行から言語を読む (読めなければ null)。 */
 const langOfLines = (lines: readonly string[]): Lang | null => {
   for (const line of lines) {
@@ -65,6 +68,8 @@ export type SheetSource = {
   readonly ownLines: number;
   /** 足した既定の行 → 元の行 (足した行は共通のキーの行を指す)。 */
   readonly sharedLine: number | null;
+  /** この枚の字の言語 (`options.lang` > 枚の `lang:` > 共通の `lang:` > ja)。 */
+  readonly lang: Lang;
 };
 
 /** 枚をまたぐ線。`color` は書いた色の名前 (書かなければ節点の名前で決める)。 */
@@ -265,6 +270,7 @@ export function splitSheets(source: string, extra: SheetOptions = {}): SheetSpli
       firstLine: one.firstLine,
       ownLines,
       sharedLine,
+      lang,
     };
   });
   return { sheets, links, problems, sheetsLine };
@@ -612,7 +618,7 @@ function linksToDraw(
       ends: ends.map((end) => ({
         sheet: end.sheet,
         point: end.point,
-        tag: `→ ${ends.filter((other) => other !== end).map((other) => other.token).join('、')}`,
+        tag: `→ ${ends.filter((other) => other !== end).map((other) => other.token).join(tagJoinOf(split.sheets[end.sheet]?.lang ?? 'ja'))}`,
       })),
     }];
   });
