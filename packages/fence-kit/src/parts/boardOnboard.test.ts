@@ -93,10 +93,23 @@ describe('drawOnboard', () => {
     expect(svg).toContain('>LED<');
   });
 
-  test('keeps the LED numbers on an upright board, and writes none when the card says first: none (9K)', () => {
+  test('numbers the LEDs of the Tang Nano 9K 0 to 5 from the S1 side (the row of pins 25 to 48)', () => {
+    const points = boardPoints(48, 9);
+    const [led] = placeOnboard(points, 0, TN9K, PITCH, ['LED']);
+    const [s1] = placeOnboard(points, 0, TN9K, PITCH, ['S1']);
+    const ys = led?.cells.map((cell) => cell.y) ?? [];
+    // 横に置くと 25〜48 番の列が上 (y が小さい)。S1 も上なので、0 番が S1 に近い。
+    expect([...ys].sort((a, b) => a - b)).toEqual(ys);
+    expect(Math.abs((ys[0] ?? 0) - (s1?.centre.y ?? 0))).toBeLessThan(Math.abs((ys[5] ?? 0) - (s1?.centre.y ?? 0)));
+    const svg = drawOnboard(led === undefined ? [] : [led], PITCH, 1, INK, false).front;
+    expect([...svg.matchAll(/>(\d)<\/text>/g)].map((hit) => hit[1])).toEqual(['0', '1', '2', '3', '4', '5']);
+  });
+
+  test('keeps the LED numbers on an upright board, and writes none on LEDs without first', () => {
     const upright = drawOnboard(placeOnboard(uprightPoints(40, 8), 0, TN20K, PITCH, ['LED']), PITCH, 1, INK, false).front;
     expect(upright.match(/<text/g)).toHaveLength(6);
-    const plain = drawOnboard(placeOnboard(uprightPoints(48, 9), 0, TN9K, PITCH, ['LED']), PITCH, 1, INK, false).front;
+    const unnumbered = placeOnboard(uprightPoints(48, 9), 0, TN9K, PITCH, ['LED']).map(({ first: _first, ...part }) => part);
+    const plain = drawOnboard(unnumbered, PITCH, 1, INK, false).front;
     expect(plain).not.toContain('<text');
   });
 

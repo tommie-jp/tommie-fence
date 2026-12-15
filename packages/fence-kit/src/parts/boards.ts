@@ -79,7 +79,7 @@ export type OnboardKind = (typeof ONBOARD_KINDS)[number];
  *
  * - `along` は n/2 番のピンから 1 番の側へ戻る量、`across` は 2 列の真ん中から n/2+1 番の列の側へ寄せる量 (ピッチ数)。
  *   形 (並びなら並びの真ん中) がここに来る
- * - `count` 個を `step` ピッチおきに `run` の向きへ並べる (LED × 6)。名前は並びに 1 つだけ描く
+ * - `count` 個を `step` ピッチおきに `run` の向きへ並べる (LED × 6)。`step` が負なら逆の端から。名前は並びに 1 つだけ描く
  * - `first` は並びの最初 (`run: along` なら 1 番の端 (USB) の側、`across` なら 1〜n/2 番の列の側) の LED の番号。
  *   形の中に 1 字ずつ番号を刷る (基板の印字の `LED0`〜`LED5` の数字)。カードに書かなければ 0、
  *   `first: none` (並びの向きが分からないとき) と 1 個だけの LED は持たず、刷らない

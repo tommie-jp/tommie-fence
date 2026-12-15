@@ -70,7 +70,7 @@ YAML のファイルで `part-card` と打つと、骨組みのスニペット�
 | `chip:` `row-span:` `usb:` | `board` で必須 | 載っているチップ、列の間のピッチの数、USB の口 (`micro-b` `usb-c` `usb-a`) |
 | `name:` `reach:` `reach-far:` `mark:` `hdmi:` `wireless:` | `board` で省ける | 図に刷る名前、縁の張り出し (既定 0.55。`reach-far:` を書くと `reach:` は 1 番ピンの USB の側、`reach-far:` は反対の端)、チップの刷り字など |
 | `pads:` | `board` で省ける | ヘッダの外のパッド (`names:` `along:` と、省ける `across:` `run:`)。線の端としてだけ指す。手本は `boards/tang-nano-20k.part.yaml` |
-| `onboard:` | `board` で省ける | ボードに載った部品 (スイッチ・LED・裏の TF の口)。図の目印で、線の相手ではない。`name:` `kind:` (`button` `led` `rgb-led` `slot`) `along:` と、省ける `across:` `side:` (`back` は既定で描かない) `count:` `step:` `first:` (`led` だけ。形の中に刷る番号の最初。並びなら既定 0、`none` で刷らない) `run:` `size:` (`slot` だけ) `pins:` `note:` (そのピンを使ったときのお知らせに添える 1 文。`pins:` のある部品だけ)。手本は `boards/tang-nano-20k.part.yaml` |
+| `onboard:` | `board` で省ける | ボードに載った部品 (スイッチ・LED・裏の TF の口)。図の目印で、線の相手ではない。`name:` `kind:` (`button` `led` `rgb-led` `slot`) `along:` と、省ける `across:` `side:` (`back` は既定で描かない) `count:` `step:` (負なら並びを逆の端から数える) `first:` (`led` だけ。形の中に刷る番号の最初。並びなら既定 0、`none` で刷らない) `run:` `size:` (`slot` だけ) `pins:` `note:` (そのピンを使ったときのお知らせに添える 1 文。`pins:` のある部品だけ)。手本は `boards/tang-nano-20k.part.yaml` |
 | `look:` | 省ける | 1 列のモジュールの基板の色 (`body:` `edge:`、`#rrggbb`) |
 | `outline:` | 省ける | ヘッダに載った基板と胴の外形 (mm)。両側にヘッダの出るキットは `hand:` (張り出す向きをピンの順の右・左で)・`shift:` (列の真ん中からのずれ)・`jack:` の `shift:` `mouth: pin1` (口を 1 番の端に) も書ける。手本は `chips/AE-PULSE-DIP-CN1.part.yaml` |
 | `smd:` | 省ける | 変換基板に載せる面実装の胴の寸法 (mm) |

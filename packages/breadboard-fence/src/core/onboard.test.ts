@@ -88,12 +88,12 @@ describe('onboard parts of a board', () => {
     expect(lamps('tang-nano-20k @ b5 led=5 onboard=LED')).toBe(1);
   });
 
-  test('refuses led= it cannot draw: unknown numbers, bits, hidden LEDs, unnumbered boards, written twice', () => {
+  test('refuses led= it cannot draw: unknown numbers, bits, hidden LEDs, boards without LEDs, written twice', () => {
     const errorOf = (line: string): string => messages(renderBreadboard(fence('parts:', `  U1: ${line}`)).errors);
     expect(errorOf('tang-nano-20k @ b5 led=6')).toContain('0 1 2 3 4 5');
     expect(errorOf('tang-nano-20k @ b5 led=101100')).toContain('led=0,2,3');
     expect(errorOf('tang-nano-20k @ b5 led=0 onboard=TF')).toContain('onboard=');
-    expect(errorOf('tang-nano-9k @ b5 led=0')).toContain('番号の付いた LED がありません');
+    expect(errorOf('pico2 @ b5 led=0')).toContain('番号の付いた LED がありません');
     expect(errorOf('tang-nano-20k @ b5 led=0 led=1')).toContain('2 回');
   });
 

@@ -40,7 +40,7 @@ describe('readLitLeds', () => {
     }
   });
 
-  test('refuses a board without LEDs, and LEDs whose order is not numbered', () => {
+  test('refuses a board without LEDs', () => {
     const none = readLitLeds('pico2', '0', null);
     expect(none.ok ? '' : none.message).toContain('番号の付いた LED がありません');
   });
@@ -66,6 +66,19 @@ describe('lit LEDs', () => {
     const down = Math.max(...ys) - (cell?.y ?? 0);
     expect(down).toBeCloseTo(up, 1);
     expect(down).toBeLessThanOrEqual((0.275 + 0.3) * PITCH);
+  });
+
+  test('send the rays sideways on the 9K, whose LEDs stand in a column', () => {
+    const points = [
+      ...Array.from({ length: 24 }, (_, index) => ({ x: index * PITCH, y: 9 * PITCH })),
+      ...Array.from({ length: 24 }, (_, index) => ({ x: (23 - index) * PITCH, y: 0 })),
+    ];
+    const [led] = placeOnboard(points, 0, lookupBoardPart('tang-nano-9k'), PITCH, ['LED'], [0]);
+    const svg = drawOnboard(led === undefined ? [] : [led], PITCH, 1, INK, true).front;
+    const xs = [...(/<path d="([^"]+)"/.exec(svg)?.[1] ?? '').matchAll(/[ML]([\d.]+) /g)].map((hit) => Number(hit[1]));
+    const x = led?.cells[0]?.x ?? 0;
+    expect(Math.min(...xs)).toBeLessThan(x - 0.5 * PITCH);
+    expect(Math.max(...xs)).toBeGreaterThan(x + 0.5 * PITCH);
   });
 
   test('leave the drawing as it was when nothing is lit', () => {

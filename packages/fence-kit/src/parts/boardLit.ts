@@ -9,7 +9,7 @@ import type { ChipPoint } from './chips.ts';
  * 動かさない (点滅の時間は logic・scope の画面の仕事)。
  */
 
-/** 点灯の色。Tang Nano 20K の実物の LED はアンバー。 */
+/** 点灯の色。Tang Nano 20K の実物の LED はアンバー、9K は回路図で Orange LED。 */
 export const LIT = { lamp: '#ffb000', rim: '#fff2c2', ray: '#ffd24a' } as const;
 
 /** 光の筋の始まりと終わり (形の端から。ピッチ。**上下で対称**。これより長いとピンの名前に触れる)、根元と先の開き (形の真ん中から。ピッチ)。 */
@@ -59,7 +59,7 @@ export function readLitLeds(type: string, written: string, shown: readonly strin
   const refuse = (message: string, token = written): LitChoice => ({ ok: false, message, token });
   const rows = (lookupBoardPart(type)?.onboard ?? []).filter((part) => part.kind === 'led' && part.first !== undefined);
   if (rows.length === 0) {
-    return refuse(`${type} には番号の付いた LED がありません (led= を書けるのは、図の LED に番号を刷るボードです。例: tang-nano-20k)`);
+    return refuse(`${type} には番号の付いた LED がありません (led= を書けるのは、図の LED に番号を刷るボードです。例: tang-nano-9k、tang-nano-20k)`);
   }
   const visible = rows.filter((row) => shown === null ? row.side === 'front' : shown.includes(row.name));
   if (visible.length === 0) {

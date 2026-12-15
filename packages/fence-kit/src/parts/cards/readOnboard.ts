@@ -82,7 +82,7 @@ function readOne(
   const count = reader.number(fields, 'count', at('count')) ?? 1;
   if (!Number.isInteger(count) || count < 1 || count > MAX_COUNT) reader.error(at('count'), `${at('count').join('.')}: は 1〜${MAX_COUNT} の整数です`);
   const step = reader.number(fields, 'step', at('step')) ?? 1;
-  if (step <= 0 || step > MAX_REACH) reader.error(at('step'), `${at('step').join('.')}: は 0 より大きいピッチ数です`);
+  if (step === 0 || Math.abs(step) > MAX_REACH) reader.error(at('step'), `${at('step').join('.')}: は 0 でないピッチ数です (負なら並びを逆の端から数える)`);
   const first = readFirst(reader, fields, at('first'), kind, count);
   const size = readSize(reader, fields['size'], at('size'), kind);
   const pinNames = readPins(reader, fields['pins'], at('pins'));
