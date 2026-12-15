@@ -108,6 +108,15 @@ describe('readOnboardChoice', () => {
   });
 });
 
+describe('the buttons of the Tang Nano 9K', () => {
+  // 回路図の線の名前 (PIN3_…_BUTTON_S1) は古い名前のまま。スイッチの記号は S1 が 4 番、S2 が 3 番につながる
+  test('are wired as the switches of the schematic: S1 to IO4 and S2 to IO3', () => {
+    const pinsOf = (name: string) => TN9K?.onboard?.find((part) => part.name === name)?.pins;
+    expect(pinsOf('S1')).toEqual(['IO4']);
+    expect(pinsOf('S2')).toEqual(['IO3']);
+  });
+});
+
 describe('onboardPins', () => {
   test('lists the header pins that an onboard part also uses', () => {
     expect(onboardPins(TN9K).get('IO36')).toEqual(['TF']);

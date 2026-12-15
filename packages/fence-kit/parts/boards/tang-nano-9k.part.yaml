@@ -35,10 +35,14 @@ source: Sipeed の wiki のピン配置図と寸法図 (列の間 22.8169 mm = 9
 # - TF の口は裏の USB-C の端 (1 番の手前 1 ピッチから 1 番の先 4.2 ピッチ、真ん中から ±2.9)。
 #   線は CS 38・MOSI 37・SCLK 36・MISO 39 で、どれもヘッダの 1〜4 番に出ている。
 #   図の破線は、またぐ向きを真ん中の帯 (±2.4) に収める (実物の幅 5.8 だとピンの名前の縦書きを横切った)
-# FPGA のピン: S1 3 (Sipeed の回路図の線の名前 PIN3_IOT2A_BUTTON_S1_1V8)・S2 4、LED 10・11・13・14・15・16
-# (Sipeed の TangNano-9K-example の led の .cst)。ボタンは押すと 0 (1.8 V へ 10 kΩ で吊ってある)。
+# FPGA のピン: **S1 4・S2 3**。Sipeed の回路図 (3672・3674) の 2 頁で、4 番の線がスイッチ S1、3 番の線がスイッチ S2 につながる。
+#   線の名前 (PIN3_IOT2A_BUTTON_S1_1V8・PIN4_IOL5A_JTAG_SEL_S2_1V8) は古い名前のままで逆に見えるので、名前から読まない。
+#   改版の記録に「6202 2022/10/23 S1 と S2 のシルク印刷を直した」とあり、それより前のボードは印字が逆かもしれない。
+#   実機の報告: https://github.com/fabricgate/nanopynq/issues/59 (S1 と印字のボタンが 4 番)。
+#   S1・S2 の絵の側は wiki の写真から読んだ物で、写真が直す前の版かどうかは確かめていない。
+# LED は 10・11・13・14・15・16 (Sipeed の TangNano-9K-example の led の .cst)。ボタンは押すと 0 (1.8 V へ 10 kΩ で吊ってある)。
 onboard:
-  - { name: S1, kind: button, along: 23.4, across: 2.2, pins: [IO3] }
-  - { name: S2, kind: button, along: 23.4, across: -2.2, pins: [IO4] }
+  - { name: S1, kind: button, along: 23.4, across: 2.2, pins: [IO4] }
+  - { name: S2, kind: button, along: 23.4, across: -2.2, pins: [IO3] }
   - { name: LED, kind: led, count: 6, step: 0.6, run: across, along: 16.6, across: -0.2, pins: [IO10, IO11, IO13, IO14, IO15, IO16] }
   - { name: TF, kind: slot, side: back, along: 21.4, size: [5.2, 4.8], pins: [IO38, IO37, IO36, IO39] }

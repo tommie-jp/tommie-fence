@@ -837,7 +837,7 @@
     "kind": "button",
     "name": "S1",
     "pins": [
-     "IO3"
+     "IO4"
     ],
     "run": "along",
     "side": "front",
@@ -850,7 +850,7 @@
     "kind": "button",
     "name": "S2",
     "pins": [
-     "IO4"
+     "IO3"
     ],
     "run": "along",
     "side": "front",
