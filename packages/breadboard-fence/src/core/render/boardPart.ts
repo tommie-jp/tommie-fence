@@ -192,6 +192,11 @@ export function renderBoardPart(part: PlacedPart, layout: Layout, theme: RenderT
   // ほかの部品と側も揃う (実機で「すべての部品名は部品の下側に表示する」)。
   // 置き場は候補から選ぶ (段の番号は配線よけと同じ `captionDrops` の答え。線の端を避けて横へ逃がす)。
   const at = boardCaptionAt(part, layout, theme, captionTextWidth(part, theme), slot);
-  const label = partLabel(at.x, at.y, fitToBoard(caption(part), at.x, theme.metrics.textSize, layout), theme);
+  // **字も縁取りも透かさない。** 名札は胴の下の行の穴に重なって出るので、透かすと穴の黒が
+  // 字に混ざって読めなかった (実機で「読みにくい」)。その行に挿した線は名札のほうが横へ避けている。
+  const label = partLabel(
+    at.x, at.y, fitToBoard(caption(part), at.x, theme.metrics.textSize, layout), theme,
+    { haloOpacity: 1, inkOpacity: 1 },
+  );
   return `${drawn}${label}`;
 }

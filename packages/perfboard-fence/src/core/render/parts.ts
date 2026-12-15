@@ -109,6 +109,8 @@ function partLabel(
    * **名札はこの側を先に試し、字の外へ置く** — 反対の脇は、モジュールの胴が張り出していることがある。
    */
   extraSide: 1 | -1 = 1,
+  /** 字も縁取りも透かさない (マイコンボードの名札)。胴の下の穴に重なるので、透かすと穴が字に混ざる。 */
+  solid = false,
 ): string {
   const size = theme.metrics.textSize;
   const style = {
@@ -117,7 +119,7 @@ function partLabel(
     fill: theme.palette.plateText,
     'font-size': num(size),
     halo: theme.palette.plate,
-    haloOpacity: BOARD_HALO_OPACITY, inkOpacity: BOARD_INK_OPACITY,
+    haloOpacity: solid ? 1 : BOARD_HALO_OPACITY, inkOpacity: solid ? 1 : BOARD_INK_OPACITY,
   };
   // **横に寝ている胴はそのまま下に書く。** 図の大半はこれなので、傾きの計算に
   // 巻き込まないでおく (`sin` の丸めで字が 0.01 度ずれるようなことも起きない)。
@@ -757,7 +759,7 @@ function renderChip(
   });
   const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   return drawn + partLabel(
-    caption(part), { cx: centre.x, cy: centre.y, height: box.height, angle: 0 }, centre, theme, layout, room,
+    caption(part), { cx: centre.x, cy: centre.y, height: box.height, angle: 0 }, centre, theme, layout, room, 0, 1, true,
   );
 }
 
