@@ -1,6 +1,6 @@
 import type { PartSize, UsbKind } from 'fence-kit';
 import type { PartRatings } from 'fence-kit';
-import type { Lang } from 'fence-kit';
+import type { Lang, LedStates, LedWritten } from 'fence-kit';
 import { THEME_NAMES } from './limits.ts';
 /**
  * perfboard フェンスの型。**ブレッドボードと分けてある理由は物理**で、
@@ -140,9 +140,9 @@ export type PartSpec = {
   /** 描くオンボードの部品 (`onboard=S1,TF`。fence-kit の `readOnboardChoice` で読んだ名前)。書いた綴りは `onboardWritten`。 */
   readonly onboard?: readonly string[];
   readonly onboardWritten?: string;
-  /** 点いているオンボードの LED の番号 (`led=0,2,3`。fence-kit の `readLitLeds`)。書いた綴りは `litWritten`。 */
-  readonly lit?: readonly number[];
-  readonly litWritten?: string;
+  /** オンボードの LED の状態 (`led=0,4 blink=2,3`。fence-kit の `readLedStates`)。書いた綴りは `ledsWritten`。 */
+  readonly leds?: LedStates;
+  readonly ledsWritten?: LedWritten;
   readonly line: number | null;
 };
 
@@ -163,8 +163,8 @@ export type PlacedPart = {
   readonly uses?: Readonly<Record<string, string>>;
   /** 描くオンボードの部品の名前。無ければ表の物を全部 (裏の物は描かない)。 */
   readonly onboard?: readonly string[];
-  /** 点いているオンボードの LED の番号。無ければ全部消えた絵。 */
-  readonly lit?: readonly number[];
+  /** オンボードの LED の状態。無ければ状態を示さない絵。 */
+  readonly leds?: LedStates;
   readonly line: number | null;
   readonly pins: readonly { readonly address: Address; readonly strip: StripId }[];
 };

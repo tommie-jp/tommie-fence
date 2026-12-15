@@ -181,8 +181,8 @@ export function renderBoardPart(part: PlacedPart, layout: Layout, theme: RenderT
     padNames: false,
     // オンボードの部品 (`onboard=`)。書かなければ表の物を全部描く (52 の docs/170)。
     onboard: part.onboard ?? null,
-    // 点いている LED (`led=`)。
-    lit: part.lit ?? null,
+    // LED の状態 (`led=` と `blink=`)。
+    leds: part.leds ?? null,
     // 裏の物に添える語 (`TF (裏)` / `TF (back)`) は図の言語に従う。
     lang,
   });

@@ -1,7 +1,8 @@
 import type { Lang } from '../lang.ts';
 import { element } from '../markup.ts';
 import { num, svgText } from '../svg.ts';
-import { drawHalo, LIT, LIT_REACH } from './boardLit.ts';
+import { drawBlinkHalf, drawBlinkHalo, drawHalo, LIT, LIT_REACH } from './boardLit.ts';
+import type { LedStates } from './boardLit.ts';
 import { lookupBoardPart } from './boards.ts';
 import type { BoardOnboard, BoardPart, OnboardKind } from './boards.ts';
 import { boardFrame, round2 } from './boardPads.ts';
@@ -31,18 +32,18 @@ export type PlacedOnboard = {
   readonly size?: readonly [number, number];
   /** 並びの最初の番号。あれば形の中に刷る。 */
   readonly first?: number;
-  /** 点いている LED の番号 (`led=0,2,3`)。無ければ全部消えた絵。 */
-  readonly lit?: readonly number[];
+  /** LED の状態 (`led=0,4 blink=2,3`)。無ければ状態を示さない絵 (明るい樹脂の色)。 */
+  readonly leds?: LedStates;
 };
 
 /**
  * 描く部品を選んで置く。`shown` が null (部品の行に `onboard=` が無い) なら表の物を全部、裏の物は描かない。
  * 並びがあれば、その名前の物だけ (表でも裏でも)。並びの順ではなくカードの順で返す。
- * `lit` は点いている LED の番号 (`readLitLeds` で読んだ物)。
+ * `leds` は LED の状態 (`readLedStates` で読んだ物)。
  */
 export function placeOnboard(
   points: readonly ChipPoint[], pinOne: number, definition: BoardPart | null, pitch: number, shown: readonly string[] | null,
-  lit: readonly number[] | null = null,
+  leds: LedStates | null = null,
 ): readonly PlacedOnboard[] {
   const frame = boardFrame(points, pinOne);
   const parts = definition?.onboard ?? [];
@@ -63,7 +64,7 @@ export function placeOnboard(
         name: part.name, kind: part.kind, side: part.side, centre: { x: round2(centre.x), y: round2(centre.y) }, cells,
         toward, sideward: frame.side, across: part.across, run: part.run, ...(part.size === undefined ? {} : { size: part.size }),
         ...(part.first === undefined ? {} : { first: part.first }),
-        ...(part.kind !== 'led' || part.first === undefined || lit === null ? {} : { lit }),
+        ...(part.kind !== 'led' || part.first === undefined || leds === null ? {} : { leds }),
       };
     });
 }
@@ -94,9 +95,27 @@ function extent(part: PlacedOnboard, along: number, across: number): { readonly 
 const rect = (centre: ChipPoint, width: number, height: number, attrs: Readonly<Record<string, string | number>>): string =>
   element('rect', { x: num(centre.x - width / 2), y: num(centre.y - height / 2), width: num(width), height: num(height), ...attrs });
 
-/** 並びの中の `index` 番目の LED が点いているか。 */
-const isLit = (part: PlacedOnboard, index: number): boolean =>
-  part.first !== undefined && (part.lit?.includes(part.first + index) ?? false);
+/** `plain` は状態を書いていない図。 */
+type LedState = 'lit' | 'blink' | 'off' | 'plain';
+
+/** 並びの中の `index` 番目の LED の状態。 */
+function ledState({ first, leds }: PlacedOnboard, index: number): LedState {
+  if (first === undefined || leds === undefined) return 'plain';
+  if (leds.lit.includes(first + index)) return 'lit';
+  return leds.blink.includes(first + index) ? 'blink' : 'off';
+}
+
+/** LED 1 つの形 (番号と後光は別に描く)。 */
+function drawLed(centre: ChipPoint, width: number, height: number, state: LedState): string {
+  const shape = (attrs: Readonly<Record<string, string | number>>): string => rect(centre, width, height, { rx: 0.8, ...attrs });
+  switch (state) {
+    case 'lit': return shape({ fill: LIT.lamp, stroke: LIT.rim, 'stroke-width': 1 });
+    // 縁は半分の塗りの上に描く (塗りの角を縁で隠す)。
+    case 'blink': return shape({ fill: LOOK.resin }) + drawBlinkHalf({ centre, width, height }) + shape({ fill: 'none', stroke: LIT.rim, 'stroke-width': 1 });
+    case 'off': return shape({ fill: LIT.off, stroke: LIT.offRim, 'stroke-width': 0.8 });
+    case 'plain': return shape({ fill: LOOK.resin, stroke: LOOK.edge, 'stroke-width': 0.6 });
+  }
+}
 
 function drawShape(part: PlacedOnboard, pitch: number): string {
   if (part.kind === 'slot') {
@@ -111,12 +130,13 @@ function drawShape(part: PlacedOnboard, pitch: number): string {
   const { width, height } = extent(part, along * pitch, across * pitch);
   // 後光は並びの全部の形より下 (隣の消えた LED に光をかぶせない)。
   const run = part.run === 'along' ? part.toward : part.sideward;
-  const halos = part.cells.map((centre, index) => (isLit(part, index) ? drawHalo({ centre, width, height, run, pitch }) : '')).join('');
+  const halos = part.cells.map((centre, index) => {
+    const state = ledState(part, index);
+    if (state !== 'lit' && state !== 'blink') return '';
+    return (state === 'lit' ? drawHalo : drawBlinkHalo)({ centre, width, height, run, pitch });
+  }).join('');
   return halos + part.cells.map((cell, index) => {
-    if (part.kind === 'led') {
-      const look = isLit(part, index) ? { fill: LIT.lamp, stroke: LIT.rim, 'stroke-width': 1 } : { fill: LOOK.resin, stroke: LOOK.edge, 'stroke-width': 0.6 };
-      return rect(cell, width, height, { rx: 0.8, ...look });
-    }
+    if (part.kind === 'led') return drawLed(cell, width, height, ledState(part, index));
     const body = rect(cell, width, height, {
       rx: 1.5, fill: part.kind === 'button' ? LOOK.metal : LOOK.resin, stroke: LOOK.edge, 'stroke-width': 0.6,
     });
@@ -134,12 +154,12 @@ function cellSize(part: PlacedOnboard): readonly [number, number] {
   return part.kind === 'led' && part.run === 'across' ? [across, along] : [along, across];
 }
 
-/** 並び全体の大きさの半分 (px。列に沿う向き, またぐ向き)。点いた LED があれば後光まで入れる (名前を外へ逃がす)。 */
+/** 並び全体の大きさの半分 (px。列に沿う向き, またぐ向き)。点灯か点滅の LED があれば後光まで入れる (名前を外へ逃がす)。 */
 function halfSpan(part: PlacedOnboard, pitch: number): readonly [number, number] {
   const [along, across] = cellSize(part);
   const [a, b] = part.cells;
   const spread = a === undefined || b === undefined ? 0 : ((part.cells.length - 1) / 2) * Math.hypot(b.x - a.x, b.y - a.y);
-  const halo = part.cells.some((_, index) => isLit(part, index)) ? LIT_REACH : 0;
+  const halo = part.cells.some((_, index) => ['lit', 'blink'].includes(ledState(part, index))) ? LIT_REACH : 0;
   return part.run === 'along'
     ? [(along / 2) * pitch + spread, (across / 2 + halo) * pitch]
     : [(along / 2 + halo) * pitch, (across / 2) * pitch + spread];
@@ -147,13 +167,15 @@ function halfSpan(part: PlacedOnboard, pitch: number): readonly [number, number]
 
 /**
  * LED の番号 (`first:` のある並びだけ)。**形の中に 1 字ずつ**刷るので場所を取らず、縦に置いたボードでも描く。
- * 形が明るい樹脂の色なので、字は濃くして縁取りは付けない。
+ * 形が明るいので字は濃くし、縁取りは付けない。暗い消灯の形だけ字を明るくする。
  */
 function drawNumbers(part: PlacedOnboard, size: number): string {
   const { first } = part;
   if (first === undefined) return '';
   return part.cells
-    .map((cell, index) => svgText(cell.x, cell.y + size * DIGIT_HALF, String(first + index), { 'font-size': num(size), fill: LOOK.digit }))
+    .map((cell, index) => svgText(cell.x, cell.y + size * DIGIT_HALF, String(first + index), {
+      'font-size': num(size), fill: ledState(part, index) === 'off' ? LIT.offDigit : LOOK.digit,
+    }))
     .join('');
 }
 

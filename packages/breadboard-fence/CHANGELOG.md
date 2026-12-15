@@ -5,6 +5,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- 例 `examples/22-tang-nano-led.md`: Tang Nano 20K・9K のボードに載った LED を点ける (`led=`)、点滅させる (`blink=`)
+- 部品の行の `blink=2,3` で、ボードに載った LED の点滅を、斜めに半分の塗りと点線の光の筋で描く (Tang Nano 9K・20K)。
+  全部消えた絵は `led=none`
+
+### Changed
+
+- `led=` か `blink=` を書いた図では、消えている LED を暗い塗りと細い枠で描く (どちらも書かない図は今までと同じ)
+
 ## [0.86.0] - 2026-12-15
 
 ### Added

@@ -97,6 +97,24 @@ describe('onboard parts of a board', () => {
     expect(errorOf('tang-nano-20k @ b5 led=0 led=1')).toContain('2 回');
   });
 
+  test('draws blink= and led=none, and refuses a number in both or a second blink=', () => {
+    const draw = (line: string) => renderBreadboard(fence('parts:', `  U1: ${line}`));
+    const off = (line: string): number => draw(line).svg.split('fill="#3d444d"').length - 1;
+    expect(off('tang-nano-20k @ b5 blink=2,3 led=0')).toBe(3);
+    expect(off('tang-nano-20k @ b5 led=none')).toBe(6);
+    expect(off('tang-nano-20k @ b5')).toBe(0);
+    expect(messages(draw('tang-nano-20k @ b5 led=2 blink=2').errors)).toContain('両方');
+    expect(messages(draw('tang-nano-20k @ b5 blink=1 blink=2').errors)).toContain('blink= が 2 回');
+    expect(messages(draw('pico2 @ b5 blink=0').errors)).toContain('番号の付いた LED がありません');
+  });
+
+  test('keeps blink= and led=none when the part line is written back', () => {
+    for (const line of ['U1: tang-nano-20k @ b5 led=0,4 blink=2,3', 'U1: tang-nano-20k @ b5 blink=1', 'U1: tang-nano-20k @ b5 led=none']) {
+      const part = parseFence(fence('parts:', `  ${line}`)).doc.parts[0];
+      expect(part === undefined ? null : spellPart(part)).toBe(line);
+    }
+  });
+
   test('keeps led= when the part line is written back', () => {
     const part = parseFence(fence('parts:', '  U1: tang-nano-20k @ b5 led=0,2')).doc.parts[0];
     expect(part === undefined ? null : spellPart(part)).toBe('U1: tang-nano-20k @ b5 led=0,2');

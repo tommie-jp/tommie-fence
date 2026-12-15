@@ -112,8 +112,8 @@ export {
 export type { Connector, ConnectorFacing, ConnectorShape } from './parts/connectors.ts';
 export { drawOnboard, onboardPinNotes, onboardPins, placeOnboard, readOnboardChoice } from './parts/boardOnboard.ts';
 export type { OnboardChoice, PlacedOnboard } from './parts/boardOnboard.ts';
-export { readLitLeds } from './parts/boardLit.ts';
-export type { LitChoice } from './parts/boardLit.ts';
+export { readLedStates } from './parts/boardLit.ts';
+export type { LedChoice, LedStates, LedWritten } from './parts/boardLit.ts';
 export { boardBox, boardChip, boardHdmiPort, boardLegends, boardUsbPort, boardPadFont, boardPadNames, boardPads, chipAlongX, dipBox, dipChip, dipSocketBox, segmentFace, sipBox, sipHeader, sipLegendDepth, sipLegends } from './parts/chips.ts';
 export type {
   BoardChipOptions, BoardPad, ChipBox, ChipInk, ChipPoint, DipOptions, SipLook, SipOptions,

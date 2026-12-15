@@ -1,5 +1,5 @@
 import type { PartRatings } from 'fence-kit';
-import { partValueProblem, readLitLeds, readOnboardChoice, readPlateColor, readRating, readPinUses } from 'fence-kit';
+import { partValueProblem, readLedStates, readOnboardChoice, readPlateColor, readRating, readPinUses } from 'fence-kit';
 import { fail, ok, safeToken } from '../errors.ts';
 import { LIMITS, clampText } from '../limits.ts';
 import { parseAddress } from '../model/address.ts';
@@ -37,8 +37,9 @@ const SHIFT_TAG = /^shift=(.*)$/;
 const USE_TAG = /^use=(.*)$/;
 /** `onboard=S1,TF` — 描くオンボードの部品 (fence-kit の `readOnboardChoice`)。書かなければ表の物を全部。 */
 const ONBOARD_TAG = /^onboard=(.*)$/;
-/** `led=0,2,3` — 点いているオンボードの LED の番号 (fence-kit の `readLitLeds`)。書かなければ全部消えた絵。 */
+/** `led=0,4 blink=2,3` — 点いている・点滅するオンボードの LED の番号 (fence-kit の `readLedStates`)。 */
 const LED_TAG = /^led=(.*)$/;
+const BLINK_TAG = /^blink=(.*)$/;
 const SHIFT_WORDS: readonly BodyShift[] = ['up', 'down', 'left', 'right'];
 /** ずらせる量の上限 (穴の数)。これより遠いと、どの部品の名札か分からなくなる。 */
 const CAPTION_REACH = 10;
@@ -134,14 +135,16 @@ export function parseCompactPart(
     }
     const ledTags = turned.value.rest.filter((token) => LED_TAG.test(token));
     if (ledTags.length > 1) return fail(`部品 ${safeToken(id)}: led= が 2 回書かれています`, line, ledTags[1]);
-    let litOf: { lit?: readonly number[]; litWritten?: string } = {};
-    if (ledTags[0] !== undefined) {
-      const litWritten = LED_TAG.exec(ledTags[0])?.[1] ?? '';
-      const read = readLitLeds(type, litWritten, onboardOf.onboard ?? null);
-      if (!read.ok) return fail(`部品 ${safeToken(id)}: ${read.message}`, line, read.token || ledTags[0]);
-      litOf = { lit: read.lit, litWritten };
+    const blinkTags = turned.value.rest.filter((token) => BLINK_TAG.test(token));
+    if (blinkTags.length > 1) return fail(`部品 ${safeToken(id)}: blink= が 2 回書かれています`, line, blinkTags[1]);
+    let ledsOf: Pick<PartSpec, 'leds' | 'ledsWritten'> = {};
+    if (ledTags[0] !== undefined || blinkTags[0] !== undefined) {
+      const ledsWritten = { led: LED_TAG.exec(ledTags[0] ?? '')?.[1], blink: BLINK_TAG.exec(blinkTags[0] ?? '')?.[1] };
+      const read = readLedStates(type, ledsWritten, onboardOf.onboard ?? null);
+      if (!read.ok) return fail(`部品 ${safeToken(id)}: ${read.message}`, line, read.token || (ledTags[0] ?? blinkTags[0]));
+      ledsOf = { leds: read.leds, ledsWritten };
     }
-    const taken = (token: string): boolean => [USE_TAG, ONBOARD_TAG, LED_TAG].some((tag) => tag.test(token));
+    const taken = (token: string): boolean => [USE_TAG, ONBOARD_TAG, LED_TAG, BLINK_TAG].some((tag) => tag.test(token));
     const turn = { ...turned, value: { ...turned.value, rest: turned.value.rest.filter((token) => !taken(token)) } };
 
     // 名札と胴の置き場所は、@ で置く部品 (DIP・ボードなど) には効かない。ラベルに飲み込まない。
@@ -171,10 +174,10 @@ export function parseCompactPart(
     const written = tag?.[1] ?? joined;
     const label = written ? clampText(written, LIMITS.labelLength) : null;
     const labelTagged = tag !== null;
-    if (target === 'top' || target === 'bottom' || target === 'left' || target === 'right') return ok({ ...base, at: target, label, anchored: true, labelTagged, ...captionOf, ...colorOf, ...usesOf, ...onboardOf, ...litOf });
+    if (target === 'top' || target === 'bottom' || target === 'left' || target === 'right') return ok({ ...base, at: target, label, anchored: true, labelTagged, ...captionOf, ...colorOf, ...usesOf, ...onboardOf, ...ledsOf });
     return ok({
       ...base, holes: [{ addr: target, tag: '1', tagged: false, written: target }],
-      turn: turn.value.turn, label, anchored: true, labelTagged, ...captionOf, ...colorOf, ...usesOf, ...onboardOf, ...litOf,
+      turn: turn.value.turn, label, anchored: true, labelTagged, ...captionOf, ...colorOf, ...usesOf, ...onboardOf, ...ledsOf,
     });
   }
 

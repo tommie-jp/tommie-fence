@@ -39,7 +39,8 @@ export function spellPart(part: PartSpec): string | null {
       ...(part.caption ? [`cap=${part.caption.written}`] : []),
       ...(part.usesWritten ? [`use=${part.usesWritten}`] : []),
       ...(part.onboardWritten ? [`onboard=${part.onboardWritten}`] : []),
-      ...(part.litWritten ? [`led=${part.litWritten}`] : []),
+      ...(part.ledsWritten?.led ? [`led=${part.ledsWritten.led}`] : []),
+      ...(part.ledsWritten?.blink ? [`blink=${part.ledsWritten.blink}`] : []),
     ].join(' ');
   }
 

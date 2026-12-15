@@ -9,6 +9,7 @@ import { boardBox, pinOneNearStart } from './boardBox.ts';
 import { boardLegends, boardPadNames, boardPads, drawPads, PAD_NAME_GAP } from './boardPads.ts';
 import type { BoardPad } from './boardPads.ts';
 import { drawOnboard, placeOnboard } from './boardOnboard.ts';
+import type { LedStates } from './boardLit.ts';
 import { centreOf, CHIP_EDGE, chipAlongX, PIN_FONT, PIN_NAME_GAP } from './chips.ts';
 import type { ChipBox, ChipInk, ChipPoint } from './chips.ts';
 
@@ -47,8 +48,8 @@ export type BoardChipOptions = {
    * 書かなければ (null か省く) 表の物を全部描き、裏の物は描かない。空の並びなら何も描かない。
    */
   readonly onboard?: readonly string[] | null;
-  /** 点いている LED の番号 (部品の行の `led=`、fence-kit の `readLitLeds` で読んだ物)。 */
-  readonly lit?: readonly number[] | null;
+  /** LED の状態 (部品の行の `led=` と `blink=`、fence-kit の `readLedStates` で読んだ物)。 */
+  readonly leds?: LedStates | null;
   /** 図の固定の字 (裏の物に添える `(裏)` / `(back)`) の言語。既定は日本語。 */
   readonly lang?: Lang;
 };
@@ -146,7 +147,7 @@ export function boardChip(options: BoardChipOptions): string {
     .join('');
 
   // オンボードの部品 (52 の docs/170)。名前は横に置いたボードだけ (パッドの名前と同じ)。
-  const placedParts = placeOnboard(points, pinOne, definition, pitch, options.onboard ?? null, options.lit ?? null);
+  const placedParts = placeOnboard(points, pinOne, definition, pitch, options.onboard ?? null, options.leds ?? null);
   const parts = drawOnboard(placedParts, pitch, scale, ink, alongX, options.lang);
 
   const placedPads = options.pads ?? boardPads(points, pinOne, definition, pitch);

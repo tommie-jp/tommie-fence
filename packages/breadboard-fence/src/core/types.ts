@@ -1,6 +1,6 @@
 import type { PartSize, PlugKind } from 'fence-kit';
 import type { PartRatings } from 'fence-kit';
-import type { Lang } from 'fence-kit';
+import type { Lang, LedStates, LedWritten } from 'fence-kit';
 import type { Turn } from './parts/orient.ts';
 // フェンス構文からレンダリングまでで共有する型。DOM にも Node にも依存しない。
 
@@ -192,9 +192,9 @@ export type PartSpec = {
   /** 描くオンボードの部品 (`onboard=S1,TF`。fence-kit の `readOnboardChoice` で読んだ名前)。書いた綴りは `onboardWritten`。 */
   readonly onboard?: readonly string[] | null;
   readonly onboardWritten?: string | null;
-  /** 点いているオンボードの LED の番号 (`led=0,2,3`。fence-kit の `readLitLeds`)。書いた綴りは `litWritten`。 */
-  readonly lit?: readonly number[] | null;
-  readonly litWritten?: string | null;
+  /** オンボードの LED の状態 (`led=0,4 blink=2,3`。fence-kit の `readLedStates`)。書いた綴りは `ledsWritten`。 */
+  readonly leds?: LedStates | null;
+  readonly ledsWritten?: LedWritten | null;
   /** 名札の置き場所 (`cap=above`)。書かなければ null で、今までどおり自動で胴の下に置く。 */
   readonly caption?: CaptionSpec | null;
   /** 胴を半穴ずらす向き (`shift=down`)。2 ピンの部品だけ。 */
@@ -426,8 +426,8 @@ export type PlacedPart = {
   readonly uses?: Readonly<Record<string, string>> | null;
   /** 描くオンボードの部品の名前。null なら表の物を全部 (裏の物は描かない)。 */
   readonly onboard?: readonly string[] | null;
-  /** 点いているオンボードの LED の番号。null なら全部消えた絵。 */
-  readonly lit?: readonly number[] | null;
+  /** オンボードの LED の状態。null なら状態を示さない絵。 */
+  readonly leds?: LedStates | null;
   /** 書いて決めた名札の置き場所。無ければ自動 (`render/captions.ts`)。 */
   readonly caption?: CaptionSpec | null;
   /** 胴を半穴ずらす向き (2 ピンだけ)。 */

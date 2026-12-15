@@ -753,7 +753,7 @@ function renderChip(
     names: (definition?.pins ?? []).map((pin) => pinLabel(pin, part.uses)),
     definition,
     // オンボードの部品 (`onboard=`)。書かなければ表の物を全部描く (52 の docs/170)。裏の物に添える語は図の言語。
-    onboard: part.onboard ?? null, lit: part.lit ?? null, lang,
+    onboard: part.onboard ?? null, leds: part.leds ?? null, lang,
   });
   const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   return drawn + partLabel(

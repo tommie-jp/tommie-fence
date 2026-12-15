@@ -5,6 +5,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- 部品の行の `led=0,4 blink=2,3` と `led=none` を読む `readLedStates` と、点滅 (点線の筋)・消灯 (暗い塗り) の絵
+
+### Changed
+
+- **`readLitLeds` を `readLedStates` に替えた。** `placeOnboard` と `boardChip` は `lit` でなく `leds` (`{ lit, blink }`) を受ける
+
 ## [0.60.0] - 2026-12-15
 
 ### Added
