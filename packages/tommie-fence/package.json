@@ -2,7 +2,7 @@
   "name": "tommie-fence",
   "displayName": "tommie-fence",
   "description": "%description%",
-  "version": "0.121.0",
+  "version": "0.122.0",
   "private": true,
   "type": "module",
   "publisher": "tommie",

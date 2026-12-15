@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.61.0] - 2026-12-16
+
 ### Added
 
 - 部品の行の `led=0,4 blink=2,3` と `led=none` を読む `readLedStates` と、点滅 (点線の筋)・消灯 (暗い塗り) の絵

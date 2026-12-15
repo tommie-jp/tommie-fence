@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.87.0] - 2026-12-16
+
 ### Added
 
 - 例 `examples/22-tang-nano-led.md`: Tang Nano 20K・9K のボードに載った LED を点ける (`led=`)、点滅させる (`blink=`)
