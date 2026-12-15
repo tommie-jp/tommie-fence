@@ -132,6 +132,7 @@ export function placeParts(specs: readonly PartSpec[], board: Board): Placement 
       ...(spec.socket === true ? { socket: true } : {}),
       ...(spec.uses === undefined ? {} : { uses: spec.uses }),
       ...(spec.onboard === undefined ? {} : { onboard: spec.onboard }),
+      ...(spec.lit === undefined ? {} : { lit: spec.lit }),
       line: spec.line,
       pins: pins.map((address) => ({ address, strip: holeStrip(address) })),
     });

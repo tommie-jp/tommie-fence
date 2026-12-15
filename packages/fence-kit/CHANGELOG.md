@@ -10,6 +10,7 @@
 - ボードに載った LED の並びに、形の中へ番号を刷る (既定は 0 から。Tang Nano 20K は USB-C の側から `0`〜`5`)。
   部品カードの `onboard:` の `first:` で最初の番号を変え、`first: none` で出さない。
   Tang Nano 9K は並びの向きを確かめていないので `none`
+- 部品の行の `led=0,2,3` を読む `readLitLeds` と、点いた LED の後光の絵。`placeOnboard` と `boardChip` が点いている番号 (`lit`) を受ける
 
 ### Fixed
 

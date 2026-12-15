@@ -321,7 +321,7 @@ function placeOnTier(spec: PartSpec, board: Board): Result<PlacedPart> {
     shift: spec.shift ?? null,
     ratings: spec.ratings ?? null,
     uses: spec.uses ?? null,
-    onboard: spec.onboard ?? null,
+    onboard: spec.onboard ?? null, lit: spec.lit ?? null,
     line: spec.line,
   };
   // **名札の置き場所は 2 ピン・3 ピン・1 列の部品だけ。** ほかの部品は胴の中か決まった所に字を置くので、

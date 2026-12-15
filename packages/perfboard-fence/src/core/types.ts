@@ -140,6 +140,9 @@ export type PartSpec = {
   /** 描くオンボードの部品 (`onboard=S1,TF`。fence-kit の `readOnboardChoice` で読んだ名前)。書いた綴りは `onboardWritten`。 */
   readonly onboard?: readonly string[];
   readonly onboardWritten?: string;
+  /** 点いているオンボードの LED の番号 (`led=0,2,3`。fence-kit の `readLitLeds`)。書いた綴りは `litWritten`。 */
+  readonly lit?: readonly number[];
+  readonly litWritten?: string;
   readonly line: number | null;
 };
 
@@ -160,6 +163,8 @@ export type PlacedPart = {
   readonly uses?: Readonly<Record<string, string>>;
   /** 描くオンボードの部品の名前。無ければ表の物を全部 (裏の物は描かない)。 */
   readonly onboard?: readonly string[];
+  /** 点いているオンボードの LED の番号。無ければ全部消えた絵。 */
+  readonly lit?: readonly number[];
   readonly line: number | null;
   readonly pins: readonly { readonly address: Address; readonly strip: StripId }[];
 };

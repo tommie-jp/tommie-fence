@@ -80,4 +80,25 @@ describe('onboard parts of a board', () => {
     const part = parseFence(fence('parts:', '  U1: tang-nano-9k @ b5 onboard=TF')).doc.parts[0];
     expect(part === undefined ? null : spellPart(part)).toBe('U1: tang-nano-9k @ b5 onboard=TF');
   });
+
+  test('lights the LEDs named in led=, whatever the order of the tags', () => {
+    const lamps = (line: string): number => renderBreadboard(fence('parts:', `  U1: ${line}`)).svg.split('fill="#ffb000"').length - 1;
+    expect(lamps('tang-nano-20k @ b5')).toBe(0);
+    expect(lamps('tang-nano-20k @ b5 led=0,2,3')).toBe(3);
+    expect(lamps('tang-nano-20k @ b5 led=5 onboard=LED')).toBe(1);
+  });
+
+  test('refuses led= it cannot draw: unknown numbers, bits, hidden LEDs, unnumbered boards, written twice', () => {
+    const errorOf = (line: string): string => messages(renderBreadboard(fence('parts:', `  U1: ${line}`)).errors);
+    expect(errorOf('tang-nano-20k @ b5 led=6')).toContain('0 1 2 3 4 5');
+    expect(errorOf('tang-nano-20k @ b5 led=101100')).toContain('led=0,2,3');
+    expect(errorOf('tang-nano-20k @ b5 led=0 onboard=TF')).toContain('onboard=');
+    expect(errorOf('tang-nano-9k @ b5 led=0')).toContain('番号の付いた LED がありません');
+    expect(errorOf('tang-nano-20k @ b5 led=0 led=1')).toContain('2 回');
+  });
+
+  test('keeps led= when the part line is written back', () => {
+    const part = parseFence(fence('parts:', '  U1: tang-nano-20k @ b5 led=0,2')).doc.parts[0];
+    expect(part === undefined ? null : spellPart(part)).toBe('U1: tang-nano-20k @ b5 led=0,2');
+  });
 });

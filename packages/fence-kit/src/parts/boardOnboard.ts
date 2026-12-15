@@ -1,6 +1,7 @@
 import type { Lang } from '../lang.ts';
 import { element } from '../markup.ts';
 import { num, svgText } from '../svg.ts';
+import { drawHalo, LIT, LIT_REACH } from './boardLit.ts';
 import { lookupBoardPart } from './boards.ts';
 import type { BoardOnboard, BoardPart, OnboardKind } from './boards.ts';
 import { boardFrame, round2 } from './boardPads.ts';
@@ -30,14 +31,18 @@ export type PlacedOnboard = {
   readonly size?: readonly [number, number];
   /** 並びの最初の番号。あれば形の中に刷る。 */
   readonly first?: number;
+  /** 点いている LED の番号 (`led=0,2,3`)。無ければ全部消えた絵。 */
+  readonly lit?: readonly number[];
 };
 
 /**
  * 描く部品を選んで置く。`shown` が null (部品の行に `onboard=` が無い) なら表の物を全部、裏の物は描かない。
  * 並びがあれば、その名前の物だけ (表でも裏でも)。並びの順ではなくカードの順で返す。
+ * `lit` は点いている LED の番号 (`readLitLeds` で読んだ物)。
  */
 export function placeOnboard(
   points: readonly ChipPoint[], pinOne: number, definition: BoardPart | null, pitch: number, shown: readonly string[] | null,
+  lit: readonly number[] | null = null,
 ): readonly PlacedOnboard[] {
   const frame = boardFrame(points, pinOne);
   const parts = definition?.onboard ?? [];
@@ -58,6 +63,7 @@ export function placeOnboard(
         name: part.name, kind: part.kind, side: part.side, centre: { x: round2(centre.x), y: round2(centre.y) }, cells,
         toward, sideward: frame.side, across: part.across, run: part.run, ...(part.size === undefined ? {} : { size: part.size }),
         ...(part.first === undefined ? {} : { first: part.first }),
+        ...(part.kind !== 'led' || part.first === undefined || lit === null ? {} : { lit }),
       };
     });
 }
@@ -88,6 +94,10 @@ function extent(part: PlacedOnboard, along: number, across: number): { readonly 
 const rect = (centre: ChipPoint, width: number, height: number, attrs: Readonly<Record<string, string | number>>): string =>
   element('rect', { x: num(centre.x - width / 2), y: num(centre.y - height / 2), width: num(width), height: num(height), ...attrs });
 
+/** 並びの中の `index` 番目の LED が点いているか。 */
+const isLit = (part: PlacedOnboard, index: number): boolean =>
+  part.first !== undefined && (part.lit?.includes(part.first + index) ?? false);
+
 function drawShape(part: PlacedOnboard, pitch: number): string {
   if (part.kind === 'slot') {
     const [along, across] = cellSize(part);
@@ -99,8 +109,16 @@ function drawShape(part: PlacedOnboard, pitch: number): string {
   // LED は並ぶ向きに細く描く。
   const [along, across] = cellSize(part);
   const { width, height } = extent(part, along * pitch, across * pitch);
-  return part.cells.map((cell) => {
-    if (part.kind === 'led') return rect(cell, width, height, { rx: 0.8, fill: LOOK.resin, stroke: LOOK.edge, 'stroke-width': 0.6 });
+  // 後光は並びの全部の形より下 (隣の消えた LED に光をかぶせない)。
+  const run = part.run === 'along' ? part.toward : part.sideward;
+  const pins = part.run === 'along' && part.across !== 0
+    ? { x: part.sideward.x * Math.sign(part.across), y: part.sideward.y * Math.sign(part.across) } : null;
+  const halos = part.cells.map((centre, index) => (isLit(part, index) ? drawHalo({ centre, width, height, run, pins, pitch }) : '')).join('');
+  return halos + part.cells.map((cell, index) => {
+    if (part.kind === 'led') {
+      const look = isLit(part, index) ? { fill: LIT.lamp, stroke: LIT.rim, 'stroke-width': 1 } : { fill: LOOK.resin, stroke: LOOK.edge, 'stroke-width': 0.6 };
+      return rect(cell, width, height, { rx: 0.8, ...look });
+    }
     const body = rect(cell, width, height, {
       rx: 1.5, fill: part.kind === 'button' ? LOOK.metal : LOOK.resin, stroke: LOOK.edge, 'stroke-width': 0.6,
     });
@@ -118,14 +136,15 @@ function cellSize(part: PlacedOnboard): readonly [number, number] {
   return part.kind === 'led' && part.run === 'across' ? [across, along] : [along, across];
 }
 
-/** 並び全体の大きさの半分 (px。列に沿う向き, またぐ向き)。 */
+/** 並び全体の大きさの半分 (px。列に沿う向き, またぐ向き)。点いた LED があれば後光まで入れる (名前を外へ逃がす)。 */
 function halfSpan(part: PlacedOnboard, pitch: number): readonly [number, number] {
   const [along, across] = cellSize(part);
   const [a, b] = part.cells;
   const spread = a === undefined || b === undefined ? 0 : ((part.cells.length - 1) / 2) * Math.hypot(b.x - a.x, b.y - a.y);
+  const halo = part.cells.some((_, index) => isLit(part, index)) ? LIT_REACH : 0;
   return part.run === 'along'
-    ? [(along / 2) * pitch + spread, (across / 2) * pitch]
-    : [(along / 2) * pitch, (across / 2) * pitch + spread];
+    ? [(along / 2) * pitch + spread, (across / 2 + halo) * pitch]
+    : [(along / 2 + halo) * pitch, (across / 2) * pitch + spread];
 }
 
 /**

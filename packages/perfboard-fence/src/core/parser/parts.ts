@@ -1,4 +1,4 @@
-import { readOnboardChoice, readRating, readPinUses } from 'fence-kit';
+import { readLitLeds, readOnboardChoice, readRating, readPinUses } from 'fence-kit';
 import type { PartRatings } from 'fence-kit';
 import { fenceError, safeToken } from '../errors.ts';
 import { LIMITS, isReferenceable } from '../limits.ts';
@@ -23,6 +23,9 @@ const fail = (message: string, token?: string): Parsed<never> =>
  * YAML の節点を見ている呼ぶ側なので、あちらが足す。
  */
 export type WrittenPart = Omit<PartSpec, 'line'>;
+
+/** `led=0,2,3` — 点いているオンボードの LED の番号 (breadboard と同じ。fence-kit の `readLitLeds`)。 */
+const LED_PREFIX = 'led=';
 
 /** 番地らしさを見る基板の大きさ (穴の数)。 */
 export type BoardExtent = Spelling & { readonly cols: number };
@@ -142,7 +145,14 @@ export function parsePartLine(id: string, line: string, board: BoardExtent = ANY
   let usesOf: { uses?: Readonly<Record<string, string>>; usesWritten?: string } = {};
   // 描くオンボードの部品 (`onboard=S1,TF`)。書かなければ表の物を全部 (breadboard と同じ。fence-kit の readOnboardChoice)。
   let onboardOf: { onboard?: readonly string[]; onboardWritten?: string } = {};
+  // 点いているオンボードの LED (`led=0,2,3`)。`onboard=` と順を問わないので、読むのは全部の語を見てから。
+  let ledToken: string | null = null;
   for (const token of after) {
+    if (token.startsWith(LED_PREFIX)) {
+      if (ledToken !== null) return fail(`${safeToken(written)}: led= が 2 回書かれています`, token);
+      ledToken = token;
+      continue;
+    }
     const onboard = /^onboard=(.*)$/.exec(token);
     if (onboard) {
       if (onboardOf.onboard !== undefined) return fail(`${safeToken(written)}: onboard= が 2 回書かれています`, token);
@@ -179,6 +189,14 @@ export function parsePartLine(id: string, line: string, board: BoardExtent = ANY
       continue;
     }
     tail.push(token);
+  }
+
+  let litOf: { lit?: readonly number[]; litWritten?: string } = {};
+  if (ledToken !== null) {
+    const litWritten = ledToken.slice(LED_PREFIX.length);
+    const read = readLitLeds(type, litWritten, onboardOf.onboard ?? null);
+    if (!read.ok) return fail(`${safeToken(written)}: ${read.message}`, read.token || ledToken);
+    litOf = { lit: read.lit, litWritten };
   }
 
   // **書けない形に向きを書いたら断る。** ピンを並べて書く部品の向きは穴の順
@@ -225,6 +243,7 @@ export function parsePartLine(id: string, line: string, board: BoardExtent = ANY
       ...(Object.keys(ratings).length === 0 ? {} : { ratings }),
       ...usesOf,
       ...onboardOf,
+      ...litOf,
     },
   };
 }

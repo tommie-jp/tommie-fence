@@ -1,5 +1,5 @@
 import type { PartRatings } from 'fence-kit';
-import { partValueProblem, readOnboardChoice, readPlateColor, readRating, readPinUses } from 'fence-kit';
+import { partValueProblem, readLitLeds, readOnboardChoice, readPlateColor, readRating, readPinUses } from 'fence-kit';
 import { fail, ok, safeToken } from '../errors.ts';
 import { LIMITS, clampText } from '../limits.ts';
 import { parseAddress } from '../model/address.ts';
@@ -37,6 +37,8 @@ const SHIFT_TAG = /^shift=(.*)$/;
 const USE_TAG = /^use=(.*)$/;
 /** `onboard=S1,TF` — 描くオンボードの部品 (fence-kit の `readOnboardChoice`)。書かなければ表の物を全部。 */
 const ONBOARD_TAG = /^onboard=(.*)$/;
+/** `led=0,2,3` — 点いているオンボードの LED の番号 (fence-kit の `readLitLeds`)。書かなければ全部消えた絵。 */
+const LED_TAG = /^led=(.*)$/;
 const SHIFT_WORDS: readonly BodyShift[] = ['up', 'down', 'left', 'right'];
 /** ずらせる量の上限 (穴の数)。これより遠いと、どの部品の名札か分からなくなる。 */
 const CAPTION_REACH = 10;
@@ -130,7 +132,16 @@ export function parseCompactPart(
       if (!read.ok) return fail(`部品 ${safeToken(id)}: ${read.message}`, line, read.token);
       onboardOf = { onboard: read.names, onboardWritten };
     }
-    const taken = (token: string): boolean => USE_TAG.test(token) || ONBOARD_TAG.test(token);
+    const ledTags = turned.value.rest.filter((token) => LED_TAG.test(token));
+    if (ledTags.length > 1) return fail(`部品 ${safeToken(id)}: led= が 2 回書かれています`, line, ledTags[1]);
+    let litOf: { lit?: readonly number[]; litWritten?: string } = {};
+    if (ledTags[0] !== undefined) {
+      const litWritten = LED_TAG.exec(ledTags[0])?.[1] ?? '';
+      const read = readLitLeds(type, litWritten, onboardOf.onboard ?? null);
+      if (!read.ok) return fail(`部品 ${safeToken(id)}: ${read.message}`, line, read.token || ledTags[0]);
+      litOf = { lit: read.lit, litWritten };
+    }
+    const taken = (token: string): boolean => [USE_TAG, ONBOARD_TAG, LED_TAG].some((tag) => tag.test(token));
     const turn = { ...turned, value: { ...turned.value, rest: turned.value.rest.filter((token) => !taken(token)) } };
 
     // 名札と胴の置き場所は、@ で置く部品 (DIP・ボードなど) には効かない。ラベルに飲み込まない。
@@ -160,10 +171,10 @@ export function parseCompactPart(
     const written = tag?.[1] ?? joined;
     const label = written ? clampText(written, LIMITS.labelLength) : null;
     const labelTagged = tag !== null;
-    if (target === 'top' || target === 'bottom' || target === 'left' || target === 'right') return ok({ ...base, at: target, label, anchored: true, labelTagged, ...captionOf, ...colorOf, ...usesOf, ...onboardOf });
+    if (target === 'top' || target === 'bottom' || target === 'left' || target === 'right') return ok({ ...base, at: target, label, anchored: true, labelTagged, ...captionOf, ...colorOf, ...usesOf, ...onboardOf, ...litOf });
     return ok({
       ...base, holes: [{ addr: target, tag: '1', tagged: false, written: target }],
-      turn: turn.value.turn, label, anchored: true, labelTagged, ...captionOf, ...colorOf, ...usesOf, ...onboardOf,
+      turn: turn.value.turn, label, anchored: true, labelTagged, ...captionOf, ...colorOf, ...usesOf, ...onboardOf, ...litOf,
     });
   }
 
