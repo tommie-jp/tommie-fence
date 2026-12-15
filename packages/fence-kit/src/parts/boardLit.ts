@@ -12,8 +12,8 @@ import type { ChipPoint } from './chips.ts';
 /** 点灯の色。Tang Nano 20K の実物の LED はアンバー。 */
 export const LIT = { lamp: '#ffb000', rim: '#fff2c2', ray: '#ffd24a' } as const;
 
-/** 光の筋の始まりと終わり (形の端から。ピッチ。`near` はピンの名前の側の終わり — 長いと名前に触れる)、根元と先の開き (形の真ん中から。ピッチ)。 */
-const RAY = { from: 0.1, to: 0.36, near: 0.2, root: 0.1, tip: 0.22, width: 0.055 } as const;
+/** 光の筋の始まりと終わり (形の端から。ピッチ。**上下で対称**。これより長いとピンの名前に触れる)、根元と先の開き (形の真ん中から。ピッチ)。 */
+const RAY = { from: 0.09, to: 0.26, root: 0.1, tip: 0.2, width: 0.055 } as const;
 /** にじみを形より広げる量 (ピッチ) と濃さ。外ほど薄い。隣の LED の間 (0.28) の半分までなら隣に届かない。 */
 const GLOW = [{ grow: 0.13, opacity: 0.3 }, { grow: 0.07, opacity: 0.55 }] as const;
 
@@ -26,14 +26,12 @@ export type LitCell = {
   readonly height: number;
   /** 並ぶ向きの単位ベクトル。筋は隣の LED を避けて、これと直角に出す。 */
   readonly run: ChipPoint;
-  /** ピンの名前の側への単位ベクトル。こちらへ出す筋は短くする。両側とも空いていれば null。 */
-  readonly pins: ChipPoint | null;
   readonly pitch: number;
 };
 
 /** 点いた LED 1 つの後光。**形より先に描く** (形と番号はこの上に載る)。 */
 export function drawHalo(cell: LitCell): string {
-  const { centre, width, height, run, pins, pitch } = cell;
+  const { centre, width, height, run, pitch } = cell;
   const glow = GLOW.map(({ grow, opacity }) => element('rect', {
     x: num(centre.x - width / 2 - grow * pitch), y: num(centre.y - height / 2 - grow * pitch),
     width: num(width + 2 * grow * pitch), height: num(height + 2 * grow * pitch),
@@ -43,12 +41,8 @@ export function drawHalo(cell: LitCell): string {
   const half = (Math.abs(out.x) > 0.5 ? width : height) / 2;
   const at = (spread: number, far: number): string =>
     `${num(centre.x + run.x * spread * pitch + out.x * far)} ${num(centre.y + run.y * spread * pitch + out.y * far)}`;
-  const rays = [-1, 1].flatMap((side) => {
-    const isPinSide = pins !== null && (out.x * pins.x + out.y * pins.y) * side > 0.5;
-    const end = isPinSide ? RAY.near : RAY.to;
-    const tip = RAY.root + (RAY.tip - RAY.root) * ((end - RAY.from) / (RAY.to - RAY.from));
-    return [-1, 0, 1].map((fan) => `M${at(fan * RAY.root, side * (half + RAY.from * pitch))}L${at(fan * tip, side * (half + end * pitch))}`);
-  }).join('');
+  const rays = [-1, 1].flatMap((side) => [-1, 0, 1].map((fan) =>
+    `M${at(fan * RAY.root, side * (half + RAY.from * pitch))}L${at(fan * RAY.tip, side * (half + RAY.to * pitch))}`)).join('');
   return glow + element('path', { d: rays, fill: 'none', stroke: LIT.ray, 'stroke-width': num(RAY.width * pitch), 'stroke-linecap': 'round' });
 }
 

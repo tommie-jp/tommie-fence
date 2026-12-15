@@ -111,9 +111,7 @@ function drawShape(part: PlacedOnboard, pitch: number): string {
   const { width, height } = extent(part, along * pitch, across * pitch);
   // 後光は並びの全部の形より下 (隣の消えた LED に光をかぶせない)。
   const run = part.run === 'along' ? part.toward : part.sideward;
-  const pins = part.run === 'along' && part.across !== 0
-    ? { x: part.sideward.x * Math.sign(part.across), y: part.sideward.y * Math.sign(part.across) } : null;
-  const halos = part.cells.map((centre, index) => (isLit(part, index) ? drawHalo({ centre, width, height, run, pins, pitch }) : '')).join('');
+  const halos = part.cells.map((centre, index) => (isLit(part, index) ? drawHalo({ centre, width, height, run, pitch }) : '')).join('');
   return halos + part.cells.map((cell, index) => {
     if (part.kind === 'led') {
       const look = isLit(part, index) ? { fill: LIT.lamp, stroke: LIT.rim, 'stroke-width': 1 } : { fill: LOOK.resin, stroke: LOOK.edge, 'stroke-width': 0.6 };

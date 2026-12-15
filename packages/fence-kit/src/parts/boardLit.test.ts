@@ -59,13 +59,13 @@ describe('lit LEDs', () => {
     expect(count(svg, '<text')).toBe(7);
   });
 
-  test('keep the rays on the side of the pin names short, so they do not touch the names', () => {
+  test('have rays of the same length on both sides, short enough not to touch the pin names', () => {
     const [cell] = placeOnboard(POINTS, 0, TN20K, PITCH, ['LED'])[0]?.cells ?? [];
     const ys = [...(/<path d="([^"]+)"/.exec(draw([0]))?.[1] ?? '').matchAll(/[ML][\d.]+ ([\d.]+)/g)].map((hit) => Number(hit[1]));
     const up = (cell?.y ?? 0) - Math.min(...ys);
     const down = Math.max(...ys) - (cell?.y ?? 0);
-    expect(down).toBeLessThan(up);
-    expect(down).toBeLessThanOrEqual((0.275 + 0.2) * PITCH + 0.1);
+    expect(down).toBeCloseTo(up, 1);
+    expect(down).toBeLessThanOrEqual((0.275 + 0.3) * PITCH);
   });
 
   test('leave the drawing as it was when nothing is lit', () => {
