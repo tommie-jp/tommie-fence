@@ -169,7 +169,7 @@ notes:
 | --- | --- | --- | --- |
 | 横軸 | **周波数** (`sweep:` / `center:` + `span:`) | 時間 (`time: 1ms/div`) | 周波数 (`sweep: 1M-300M 101`) |
 | 書くもの | 信号 (`signal:`) と計器の設定 | 発生器の波 + 操作 (`ch1 \| rc 1ms`) | 被測定物の模型 (`dut:`) |
-| `device:` | **必須** | 無い | 任意 (既定 `h4`) |
+| `device:` | **必須** | 無い | 任意 (既定 `litevna64`) |
 | 縦軸 | dBm / dBV (電力のスペクトル) | V (電圧の時間波形) | dB・Ω・SWR (S パラメータ) |
 | `data:` | tinySA / WaveForms の 2 列の CSV | WaveForms の Scope の CSV | Touchstone (`.s2p`) |
 

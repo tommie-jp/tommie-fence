@@ -245,7 +245,7 @@ measure: [avg]
 | 横軸 | **時間** (`time: 1ms/div`) | 周波数 (`sweep: 0-960M 450`) | 周波数 (`sweep: 1M-300M 101`) |
 | 書くもの | 発生器の波 + 操作 (`ch1 \| rc 1ms`) | 信号 (`signal:`、操作は書けない) | 被測定物の模型 (`dut:`) |
 | 振幅 | peak (`1V` `2Vpp` `-10dBm`) | 同じ綴り (`-10dBm` は正弦の電力) | — (S パラメータ) |
-| `device:` | 無い | **必須** | 任意 (既定 `h4`) |
+| `device:` | 無い | **必須** | 任意 (既定 `litevna64`) |
 | `data:` | WaveForms の Scope の CSV | tinySA / WaveForms の 2 列の CSV | Touchstone (`.s2p`) |
 
 **加工した波 (RC・整流・クリッパ) は scope。** 同じ波の高調波の高さは spectrum、

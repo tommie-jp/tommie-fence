@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- 早見表の「違い」の表で、vna の `device:` の既定を `h4` と書いていたのを `litevna64` に直した (vna-fence の実装と文書は `litevna64`)
+
 ## [0.12.0] - 2026-12-14
 
 ### Changed
