@@ -183,6 +183,8 @@ function main() {
   mkdirSync(join(out, 'server'), { recursive: true });
 
   for (const file of SERVER_FILES) cpSync(join(dist, file), join(out, 'server', file));
+  // フォントの設定 (manifest.json の FONTCONFIG_FILE が指す)。
+  cpSync(join(pkgDir, 'mcpb', 'fonts.conf'), join(out, 'server', 'fonts.conf'));
   cpSync(join(pkgDir, 'LICENSE'), join(out, 'LICENSE'));
   // 絵は VS Code の拡張と同じ 1 枚を使う (2 か所に持たない)。
   cpSync(join(pkgDir, '..', 'tommie-fence', 'icon.png'), join(out, 'icon.png'));

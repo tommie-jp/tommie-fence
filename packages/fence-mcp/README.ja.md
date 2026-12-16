@@ -265,12 +265,12 @@ npx @anthropic-ai/mcpb pack .build/mcpb/tommie-fence tommie-fence.mcpb   # zip �
 書かれた版を取り、書かれたハッシュと同じであることを確かめてから**入れる。版 (`version`) と動く OS
 (`compatibility.platforms`) は、揃えるときに `package.json` と `--targets` から入れる。
 
-できる物は約 40 MB (開くと約 100 MB)。入れるときに聞かれるのは言葉 (`ja` か `en`) だけ。
+できる物は約 40 MB (開くと約 100 MB)。入れるときに聞かれるのは、言葉 (`ja` か `en`) と、読んでよいフォルダの 2 つ。
 
-**確かめてあるのは Linux まで。** この機械の分だけを揃えて (`--targets host`)、揃えた物だけで回路図が
-PNG になることを試験で見ている。公式の道具 (`mcpb validate`・`mcpb pack`) も通る。
-**macOS と Windows の Claude Desktop では、まだ動かしていない** (詰めた `sharp` の実装がそこで読まれるか、
-PNG の字がどのフォントで出るかは、下の「PNG の字」と同じく未確認)。
+macOS (arm64・x64) と Windows (x64) では、CI ([mcpb.yml](../../.github/workflows/mcpb.yml)) が同じ `.mcpb` を開き、
+中身だけで起きること・回路図と基板図が PNG になること・回路図の字が Linux の見本と同じことを見ている
+([scripts/mcpb-smoke.mjs](scripts/mcpb-smoke.mjs))。できた `.mcpb` は、その実行の成果物 (`tommie-fence-mcpb`) から取れる。
+**Claude Desktop に入れて動かすことは、まだ確かめていない。**
 
 ## 渡し方
 
@@ -316,8 +316,10 @@ PNG は sharp で焼く。回路図の字は TeX のフォント (`node-tikzjax`
 起動のときに fontconfig の設定を一時フォルダへ書く。日本語の字は、その機械にあるフォントで出る
 (Noto Sans CJK JP があればそれ)。`FONTCONFIG_FILE` を自分で決めてあれば、それをそのまま使う。
 
-**Linux でしか確かめていない。** macOS と Windows では、回路図の PNG の字が既定のフォントに
-落ちるかもしれない (図の形とネットリストは変わらない)。
+**Windows では、起動した後に決めた `FONTCONFIG_FILE` が効かない。** 回路図の記号が化ける (`330 Ω` が `330¬` になる) ので、
+起こす側が環境変数で渡す。デスクトップ拡張は自分で渡している ([mcpb/fonts.conf](mcpb/fonts.conf))。リポジトリから直に
+起こすときは、MCP のクライアントの設定の `env` に、TeX のフォント (`node_modules/node-tikzjax/css/bakoma/ttf`) を
+指す設定ファイルを `FONTCONFIG_FILE` で書く。SVG で受け取る分には関係ない。
 
 ## 作り
 

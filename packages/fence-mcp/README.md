@@ -292,13 +292,14 @@ this machine is fetched **at the version written in `package-lock.json`, and onl
 hash matches the one written there**. The version (`version`) and the supported systems
 (`compatibility.platforms`) are filled in while staging, from `package.json` and `--targets`.
 
-The result is about 40 MB (about 100 MB unpacked). Installing asks only for the language (`ja` or `en`).
+The result is about 40 MB (about 100 MB unpacked). Installing asks for two
+things: the language (`ja` or `en`) and the folder that may be read.
 
-**Verified on Linux only.** A test stages this machine's build alone (`--targets host`) and draws
-a schematic to PNG from the staged files only. The official tool (`mcpb validate`, `mcpb pack`)
-accepts it. **It has not been run in Claude Desktop on macOS or Windows yet** (whether the packed
-`sharp` build loads there, and which font PNG text comes out in, is unverified, as in "Text in
-PNGs" below).
+On macOS (arm64, x64) and Windows (x64), CI ([mcpb.yml](../../.github/workflows/mcpb.yml)) unpacks
+that same `.mcpb` and checks that it starts from its own contents, draws a schematic and a board to
+PNG, and that the schematic text matches a sample drawn on Linux
+([scripts/mcpb-smoke.mjs](scripts/mcpb-smoke.mjs)). The `.mcpb` can be downloaded from the run's
+artifacts (`tommie-fence-mcpb`). **Installing it in Claude Desktop has not been verified yet.**
 
 ## Input
 
@@ -347,8 +348,11 @@ PNGs are baked with sharp. So that schematic text comes out in the TeX fonts (sh
 text uses whatever font the machine has (Noto Sans CJK JP if present). If `FONTCONFIG_FILE` is
 already set, it is used as is.
 
-**Verified on Linux only.** On macOS and Windows the text of a schematic PNG may fall back to a
-default font (the shapes and the netlist do not change).
+**On Windows, a `FONTCONFIG_FILE` set after start-up has no effect.** Schematic symbols then come out
+wrong (`330 Ω` becomes `330¬`), so whoever starts the server has to pass it. The desktop extension
+does this itself ([mcpb/fonts.conf](mcpb/fonts.conf)). When starting from the repository, set
+`FONTCONFIG_FILE` in the `env` of the MCP client to a configuration that lists the TeX fonts
+(`node_modules/node-tikzjax/css/bakoma/ttf`). SVG output is not affected.
 
 ## Layout
 

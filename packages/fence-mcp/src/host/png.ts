@@ -17,6 +17,10 @@ import { VERSION } from '../core/version.ts';
  * - circuit の字は TeX のフォント (`cmr10` など)。node-tikzjax に同梱の TTF の置き場を足す
  * - `sans-serif` の系統は Noto Sans CJK JP に寄せる (`scripts/fonts.conf` と同じ。無ければ既定の字に落ちる)
  *
+ * macOS の描画は既定では fontconfig を見ないので、見るほうへ切り替える (`PANGOCAIRO_BACKEND`)。
+ * **Windows は、ここで決めても間に合わない** (起動のときの環境変数しか見ない)。デスクトップ拡張は manifest.json で渡す
+ * (`mcpb/fonts.conf`)。TeX のフォントが見つからないと、回路図の記号が化ける (Ω が ¬ になる)。
+ *
  * `FONTCONFIG_FILE` が既に置かれていれば、それを尊重して触らない (`scripts/png-fonts.mjs` と同じ)。
  */
 
@@ -78,6 +82,7 @@ export function prepareFonts(env: NodeJS.ProcessEnv = process.env): void {
     const path = join(home, 'fonts.conf');
     writeFileSync(path, fontsConf([...systemFontDirs(), ...(tex === null ? [] : [tex])], join(home, 'cache')));
     env['FONTCONFIG_FILE'] = path;
+    if (process.platform === 'darwin') env['PANGOCAIRO_BACKEND'] ??= 'fontconfig';
   } catch {
     // 一時フォルダに書けない環境。PNG は焼けるので止めない。
   }

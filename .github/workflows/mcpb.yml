@@ -1,0 +1,90 @@
+name: mcpb
+
+# デスクトップ拡張 (.mcpb) を、それが動く OS の上で確かめる。組み立てるのは 1 回 (Linux) で、
+# **できた同じファイル**を macOS (arm64・x64) と Windows (x64) で開いて動かす (packages/fence-mcp の
+# scripts/mcpb-smoke.mjs)。OS ごとの sharp が読めるか、PNG が焼けるかは、その OS でしか見えない。
+# Claude Desktop に入れる操作と画面は、ここでは見られない (手で見る)。
+on:
+  push:
+    branches: [main]
+    # コアの変更では回さない (中身は ci.yml が見る)。ここは詰め方と依存が変わったときだけ。
+    paths:
+      - 'packages/fence-mcp/**'
+      - 'package-lock.json'
+      - '.github/workflows/mcpb.yml'
+  pull_request:
+    paths:
+      - 'packages/fence-mcp/**'
+      - 'package-lock.json'
+      - '.github/workflows/mcpb.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run build --workspace=fence-mcp -- --production
+      - run: npm run mcpb --workspace=fence-mcp
+      - run: npx -y @anthropic-ai/mcpb@2.1.2 validate .build/mcpb/tommie-fence/manifest.json
+      - run: npx -y @anthropic-ai/mcpb@2.1.2 pack .build/mcpb/tommie-fence tommie-fence.mcpb
+      # 字の見本。同じ図を Linux で焼いておき、各 OS の図と見比べる (記号が化けていないか)。
+      - run: npm run mcpb --workspace=fence-mcp -- --targets host --out "$RUNNER_TEMP/host"
+      - run: node packages/fence-mcp/scripts/mcpb-smoke.mjs "$RUNNER_TEMP/host" sample
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sample
+          path: sample
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tommie-fence-mcpb
+          path: tommie-fence.mcpb
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+
+  smoke:
+    needs: pack
+    name: smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-15 は arm64、macos-15-intel は x64。
+        os: [macos-15, macos-15-intel, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          name: tommie-fence-mcpb
+      - uses: actions/download-artifact@v8
+        with:
+          name: sample
+          path: sample
+      # npm ci はしない。開いた中身だけで動くことを見る (リポジトリの外に開く)。
+      - run: npx -y @anthropic-ai/mcpb@2.1.2 unpack tommie-fence.mcpb "$RUNNER_TEMP/opened"
+      - run: node packages/fence-mcp/scripts/mcpb-smoke.mjs "$RUNNER_TEMP/opened" png sample/circuit-linux-x64.png
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: png-${{ matrix.os }}
+          path: png
+          retention-days: 14

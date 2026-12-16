@@ -252,7 +252,7 @@ describe('デスクトップ拡張 (.mcpb) の中身', () => {
     expect(manifest.compatibility.platforms).toEqual([process.platform]);
     expect(existsSync(join(stage, manifest.icon))).toBe(true);
     // 公開版の入口と .map は入れない。
-    expect(readdirSync(join(stage, 'server')).sort()).toEqual(['figure-view.html', 'library.json', 'server.cjs']);
+    expect(readdirSync(join(stage, 'server')).sort()).toEqual(['figure-view.html', 'fonts.conf', 'library.json', 'server.cjs']);
 
     const packed = new Client({ name: 'fence-mcp-test', version: '0' });
     await packed.connect(new StdioClientTransport({ command: process.execPath, args: [join(stage, manifest.server.entry_point)], cwd: scratch, stderr: 'pipe' }));
