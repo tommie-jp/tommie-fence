@@ -8,6 +8,8 @@ import type { ServerLang } from '../words/index.ts';
  * | --- | --- | --- |
  * | `FENCE_MCP_LANG` | AI が読む言葉 (道具の説明)。`ja` か `en` | `ja` |
  * | `FENCE_MCP_VIEW` | 会話の中に図を出す画面を出すか。`1` か `0` | `1` |
+ *
+ * 手元版 (stdio) だけが読む `FENCE_MCP_ROOT` は、`path` で読める範囲 (そのフォルダの下だけ)。無ければ絞らない。
  */
 
 export class ConfigError extends Error {}
@@ -30,3 +32,6 @@ export function serverLangOf(env: Env): ServerLang {
 }
 
 export const viewWanted = (env: Env): boolean => flag('FENCE_MCP_VIEW', env['FENCE_MCP_VIEW'] ?? '', true);
+
+/** `path` で読める範囲のフォルダ。書いていなければ null (絞らない)。 */
+export const rootOf = (env: Env): string | null => (env['FENCE_MCP_ROOT'] ?? '').trim() || null;

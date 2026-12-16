@@ -38,6 +38,11 @@ export type Host = {
    * 束ねたときに作って隣に置き、入口が読んで渡す。
    */
   readonly view?: string;
+  /**
+   * 思わぬ失敗を受け取る口。渡すと、**相手には例外の文面を返さない** (サーバーの中のパスなどが混ざりうる)。
+   * 公開版だけが渡す。手元版は文面をそのまま見せる (直す人が自分なので)。
+   */
+  readonly onFailure?: (error: unknown) => void;
 };
 
 export type ToolResult = {
@@ -63,6 +68,7 @@ const failure = (message: string): ToolResult => ({ content: [{ type: 'text', te
 function guarded<Shape extends z.ZodRawShape>(
   shape: Shape,
   body: (args: z.infer<z.ZodObject<Shape>>) => ToolResult | Promise<ToolResult>,
+  onFailure: Host['onFailure'],
 ): Tool['run'] {
   const schema = z.object(shape);
   return async (raw) => {
@@ -72,6 +78,10 @@ function guarded<Shape extends z.ZodRawShape>(
       return await body(parsed.data);
     } catch (error) {
       if (error instanceof InputError) return failure(error.message);
+      if (onFailure !== undefined) {
+        onFailure(error);
+        return failure('道具の中で失敗しました');
+      }
       return failure(`道具の中で失敗しました: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
@@ -163,6 +173,8 @@ const layoutOutput = z.object({
     grade: z.string(),
     nets: z.string().optional(),
   })),
+  total: z.number(),
+  unseen: z.number(),
   skipped: z.number(),
 });
 
@@ -235,6 +247,7 @@ const renderOutput = {
 
 export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
   const words = wordsOf(lang);
+  const guard = <Shape extends z.ZodRawShape>(shape: Shape, body: Parameters<typeof guarded<Shape>>[1]): Tool['run'] => guarded(shape, body, host.onFailure);
   const guideShape = guideShapeOf(words);
   const examplesShape = examplesShapeOf(words);
   const partsShape = partsShapeOf(words);
@@ -266,14 +279,14 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
       title: words.guide.title,
       description: words.guide.description,
       inputSchema: guideShape,
-      run: guarded(guideShape, (args) => text(guide(host.library, args))),
+      run: guard(guideShape, (args) => text(guide(host.library, args))),
     },
     {
       name: 'fence_examples',
       title: words.examples.title,
       description: words.examples.description,
       inputSchema: examplesShape,
-      run: guarded(examplesShape, (args) => text(examples(host.library, args))),
+      run: guard(examplesShape, (args) => text(examples(host.library, args))),
     },
     {
       name: 'fence_check',
@@ -281,7 +294,7 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
       description: words.check.description,
       inputSchema: checkShape,
       outputSchema: checkOutput,
-      run: guarded(checkShape, (args) => {
+      run: guard(checkShape, (args) => {
         const { doc, context } = documentOf(args, host, lang);
         const { text: said, report } = checkDocument(doc, context, { layout: args.layout });
         return { content: [{ type: 'text', text: said }], structuredContent: report };
@@ -293,7 +306,7 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
       description: words.compare.description,
       inputSchema: compareShape,
       outputSchema: compareOutput,
-      run: guarded(compareShape, (args) => {
+      run: guard(compareShape, (args) => {
         const { doc, context } = documentOf(args, host, lang);
         const { text: said, report } = compareDocument(doc, context, { figures: args.figures, base: args.base, same: args.same });
         return { content: [{ type: 'text', text: said }], structuredContent: report };
@@ -305,7 +318,7 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
       description: words.parts.description,
       inputSchema: partsShape,
       outputSchema: partsOutput,
-      run: guarded(partsShape, (args) => {
+      run: guard(partsShape, (args) => {
         const cards = args.cards === undefined ? null : cardsOf(args.cards);
         const { text: said, report } = parts({ query: args.query }, cards?.table);
         return { content: [{ type: 'text', text: [...(cards?.notes ?? []), said].join('\n') }], structuredContent: report };
@@ -317,7 +330,7 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
       description: words.render.description,
       inputSchema: renderShape,
       outputSchema: renderOutput,
-      run: guarded(renderShape, async (args) => {
+      run: guard(renderShape, async (args) => {
         const { doc, context } = documentOf(args, host, lang);
         const { content, report } = await renderDocument(doc, context, {
           ...(args.figure === undefined ? {} : { figure: args.figure }),

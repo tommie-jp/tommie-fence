@@ -22,6 +22,8 @@ const ENTRIES = [
   // TeX を描くスレッド (公開版が使う)。`worker_threads` は入口をパスで受け取るので、別のファイルとして出す
   // (tommie-fence の esbuild.mjs と同じ)。
   { entry: '../circuit-fence/src/host/texWorker.ts', outfile: 'dist/tex-worker.cjs', bin: false },
+  // 道具を動かすスレッド (公開版が使う)。
+  { entry: 'src/toolWorker.ts', outfile: 'dist/tool-worker.cjs', bin: false },
 ];
 
 for (const { entry, outfile, bin } of ENTRIES) {

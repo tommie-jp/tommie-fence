@@ -25,7 +25,8 @@
       "command": "node",
       "args": ["${__dirname}/server/server.cjs"],
       "env": {
-        "FENCE_MCP_LANG": "${user_config.lang}"
+        "FENCE_MCP_LANG": "${user_config.lang}",
+        "FENCE_MCP_ROOT": "${user_config.root}"
       }
     }
   },
@@ -49,6 +50,13 @@
       "description": "ja (Japanese) or en (English). This is the language Claude reads the tool descriptions in. Results of a check stay in Japanese.",
       "default": "ja",
       "required": false
+    },
+    "root": {
+      "type": "directory",
+      "title": "Folder Claude may read files from",
+      "description": "The tools can read .md and .yaml files by path, but only inside this folder.",
+      "default": "${HOME}/Documents",
+      "required": true
     }
   }
 }

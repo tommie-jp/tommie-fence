@@ -118,3 +118,21 @@ describe('道具の表', () => {
     expect((await tool(local, 'fence_check').run({ path: `${root}/package.json` })).isError).toBe(true);
   });
 });
+
+describe('思わぬ失敗', () => {
+  const broken: Host = Object.defineProperty({ ...host }, 'library', { get: () => { throw new Error('/srv/secret/path'); } });
+
+  it('手元版は文面を見せ、公開版 (onFailure を渡す) は文面を相手に返さない', async () => {
+    const shown = await tool(toolsOf(broken), 'fence_guide').run({ kind: 'vna' });
+    expect(said(shown)).toContain('/srv/secret/path');
+
+    const failures: unknown[] = [];
+    const hidden = toolsOf(Object.defineProperty({ ...host, onFailure: (error: unknown) => failures.push(error) }, 'library', {
+      get: () => { throw new Error('/srv/secret/path'); },
+    }));
+    const result = await tool(hidden, 'fence_guide').run({ kind: 'vna' });
+    expect(result.isError).toBe(true);
+    expect(said(result)).toBe('道具の中で失敗しました');
+    expect(failures).toHaveLength(1);
+  });
+});

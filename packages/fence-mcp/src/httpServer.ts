@@ -3,7 +3,9 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { VERSION } from './core/version.ts';
 import { HTTP_LIMITS } from './host/config.ts';
 import type { HttpConfig } from './host/config.ts';
-import { createRateLimiter } from './host/rate.ts';
+import { clientKey, createRateLimiter } from './host/rate.ts';
+import type { ToolRunner } from './host/toolThread.ts';
+import { whereOf } from './host/where.ts';
 import { createServer } from './server.ts';
 import { toolsOf } from './tools.ts';
 import type { Host } from './tools.ts';
@@ -44,8 +46,15 @@ export type HttpOptions = {
   readonly config: Pick<HttpConfig, 'allowedHosts' | 'trustProxy' | 'ratePerMinute'> & Partial<Pick<HttpConfig, 'lang'>>;
   readonly log?: (entry: AccessEntry) => void;
   readonly now?: () => number;
-  /** 本文の大きさと、同時に抱える要求の数 (省けば `HTTP_LIMITS`)。 */
-  readonly limits?: { readonly bodyBytes: number; readonly inFlight: number };
+  /** 道具を動かす口 (別のスレッド)。省けば受け口と同じスレッドで動かす。 */
+  readonly run?: ToolRunner;
+  /** 本文の大きさと、同時に受け取る・抱える要求の数 (省けば `HTTP_LIMITS`)。 */
+  readonly limits?: {
+    readonly bodyBytes: number;
+    readonly inFlight: number;
+    readonly receiving?: number;
+    readonly receivingPerClient?: number;
+  };
 };
 
 const HTTP_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
@@ -139,49 +148,75 @@ function describeRpc(parsed: unknown, toolNames: ReadonlySet<string>): Rpc {
   return { rpc, count: 1, ...(tool === undefined ? {} : { tool }) };
 }
 
-/** 例外の種類と、起きた場所。文面 (`message`) は相手の字を含みうるので落とす。 */
-function whereOf(error: unknown): string {
-  if (!(error instanceof Error)) return 'unknown';
-  const frames = (error.stack ?? '').split('\n').filter((line) => line.trimStart().startsWith('at ')).slice(0, 3).map((line) => line.trim());
-  return [error.name, ...frames].join(' ');
-}
-
 const hostnameOf = (header: string | undefined): string => (header ?? '').trim().toLowerCase().replace(/:\d+$/, '');
 
 type Entry = { bytesIn: number; rpc?: string; tool?: string; error?: string };
 
-export function createListener({ host, config, log = () => undefined, now = Date.now, limits = HTTP_LIMITS }: HttpOptions): RequestListener {
+export function createListener({ host, config, log = () => undefined, now = Date.now, run, limits = HTTP_LIMITS }: HttpOptions): RequestListener {
   const limiter = createRateLimiter({ perMinute: config.ratePerMinute, now });
   const toolNames = new Set(toolsOf(host).map(({ name }) => name));
   const about = `tommie-fence の MCP サーバー (fence-mcp ${VERSION})。MCP の入口は /mcp です (Streamable HTTP、認証なし)。\n`;
+  const maxReceiving = limits.receiving ?? HTTP_LIMITS.receiving;
+  const maxPerClient = limits.receivingPerClient ?? HTTP_LIMITS.receivingPerClient;
   let inFlight = 0;
+  /** 本文を受け取っている途中の要求の数 (相手ごと)。 */
+  const receiving = new Map<string, number>();
+  let receivingAll = 0;
+
+  const busy = (res: ServerResponse): void => {
+    rpcError(res, 503, '混んでいます。少し置いてからもう一度呼んでください', { 'retry-after': '1', connection: 'close' });
+  };
+
+  /**
+   * 本文を受け取る。**受け取っているあいだは、道具を動かす枠 (`inFlight`) を使わない** — 使うと、ゆっくり送る
+   * 相手 1 人が枠を埋めて、ほかの人が全員断られる。受け取り中の数には、相手ごとの上限を別に置く。
+   */
+  async function receive(req: IncomingMessage, who: string): Promise<Body | null> {
+    const mine = receiving.get(who) ?? 0;
+    if (mine >= maxPerClient || receivingAll >= maxReceiving) return null;
+    receiving.set(who, mine + 1);
+    receivingAll += 1;
+    try {
+      return await readBody(req, limits.bodyBytes);
+    } finally {
+      receivingAll -= 1;
+      const left = (receiving.get(who) ?? 1) - 1;
+      if (left === 0) receiving.delete(who);
+      else receiving.set(who, left);
+    }
+  }
 
   const tooMany = (res: ServerResponse, seconds: number): void => {
     rpcError(res, 429, `呼び出しが多すぎます。${seconds} 秒ほど置いてからもう一度呼んでください`, { 'retry-after': String(seconds) });
   };
 
   async function mcp(req: IncomingMessage, res: ServerResponse, entry: Entry, lang: ServerLang): Promise<void> {
-    const who = clientOf(req, config.trustProxy);
+    const who = clientKey(clientOf(req, config.trustProxy));
     const first = limiter(who);
     if (!first.ok) {
       tooMany(res, first.retryAfterSeconds);
       return;
     }
-    if (inFlight >= limits.inFlight) {
-      rpcError(res, 503, '混んでいます。少し置いてからもう一度呼んでください', { 'retry-after': '1' });
+    const body = await receive(req, who);
+    if (body === null) {
+      busy(res);
       return;
     }
-    inFlight += 1;
-    res.once('close', () => {
-      inFlight -= 1;
-    });
-
-    const body = await readBody(req, limits.bodyBytes);
     if (!body.ok) {
       rpcError(res, 413, `要求が大きすぎます (${limits.bodyBytes} バイトまで)`, { connection: 'close' });
       return;
     }
     entry.bytesIn = body.bytes;
+    if (inFlight >= limits.inFlight) {
+      busy(res);
+      return;
+    }
+    // 受け取り終えた相手がもう切れていれば、枠を取らない (`close` はもう来ない)。
+    if (res.destroyed) return;
+    inFlight += 1;
+    res.once('close', () => {
+      inFlight -= 1;
+    });
     let parsed: unknown;
     try {
       parsed = JSON.parse(body.text);
@@ -202,7 +237,7 @@ export function createListener({ host, config, log = () => undefined, now = Date
     }
 
     // 状態を持たない: 要求 1 つごとにサーバーを作り、返し終えたら捨てる (SDK の伝え方も使い回せない)。
-    const server = createServer(host, lang);
+    const server = createServer(host, lang, run);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.once('close', () => {
       void server.close();

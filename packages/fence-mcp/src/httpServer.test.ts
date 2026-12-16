@@ -1,4 +1,4 @@
-import { createServer as createHttpServer } from 'node:http';
+import { createServer as createHttpServer, request } from 'node:http';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
@@ -245,5 +245,58 @@ describe('公開版の受け口 (Streamable HTTP)', () => {
     expect(written).not.toContain('203.0.113.7');
     expect(written).not.toContain('127.0.0.1');
     expect(written).not.toContain('resistor');
+  });
+});
+
+/** 本文を送りかけたまま止める相手。 */
+function stall(url: string, from: string): { readonly status: Promise<number>; readonly stop: () => void } {
+  const req = request(`${url}/mcp`, { method: 'POST', headers: { ...HEADERS, 'content-length': '1000', 'x-forwarded-for': from } });
+  const status = new Promise<number>((resolve) => {
+    req.on('response', (res) => {
+      res.resume();
+      resolve(res.statusCode ?? 0);
+    });
+    req.on('error', () => resolve(0));
+  });
+  req.write('{');
+  return { status, stop: () => req.destroy() };
+}
+
+describe('ゆっくり送る相手と、中の失敗', () => {
+  it('受け取り中の要求は、道具を動かす枠を使わない。相手 1 人の数には上限がある', async () => {
+    const { url } = await open({ trustProxy: true, limits: { bodyBytes: 10_000, inFlight: 1, receiving: 10, receivingPerClient: 2 } });
+    const slow = [stall(url, '192.0.2.1'), stall(url, '192.0.2.1')];
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    // 同じ相手の 3 本めは断り、ほかの相手はふつうに使える。
+    expect(await stall(url, '192.0.2.1').status).toBe(503);
+    const other = await post(url, callTool('fence_check', { markdown: PERF }), { 'x-forwarded-for': '192.0.2.2' });
+    expect(other.status).toBe(200);
+
+    for (const { stop } of slow) stop();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const again = await post(url, callTool('fence_check', { markdown: PERF }), { 'x-forwarded-for': '192.0.2.1' });
+    expect(again.status).toBe(200);
+  });
+
+  it('道具を動かす口を渡すと、そこで動かす (道具の名前・引数・言葉を渡す)', async () => {
+    const calls: unknown[] = [];
+    const server = createHttpServer(createListener({
+      host,
+      config: { allowedHosts: [], trustProxy: false, ratePerMinute: 1000 },
+      run: (name, args, lang) => {
+        calls.push([name, args, lang]);
+        return Promise.resolve({ content: [{ type: 'text', text: '別の所' }] });
+      },
+    }));
+    opened.push(server);
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp?lang=en`, {
+      method: 'POST', headers: HEADERS, body: JSON.stringify(callTool('fence_guide', { kind: 'vna' })),
+    });
+    expect(await res.text()).toContain('別の所');
+    expect(calls).toEqual([['fence_guide', { kind: 'vna' }, 'en']]);
   });
 });

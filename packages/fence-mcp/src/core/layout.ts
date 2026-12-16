@@ -2,9 +2,10 @@ import { scenesOfBreadboard } from 'breadboard-fence/src/core';
 import { scenesOfCircuit } from 'circuit-fence/src/core';
 import { scenesOfPerfboard } from 'perfboard-fence/src/core';
 import { checkFence, formatRow, rowsOf } from 'fence-check';
-import type { FindingRow, SceneMakers } from 'fence-check';
+import type { FigureResult, FindingRow, SceneMakers } from 'fence-check';
 import type { CardTable, SceneFence } from 'fence-kit';
 import type { Figure } from './check.ts';
+import { LIMITS } from './limits.ts';
 
 /**
  * `fence_check` の `layout`。図の**崩れ** (部品の重なり・線が部品を横切る・線どうしの十字・名札の衝突など) を
@@ -31,7 +32,12 @@ const makersOf = (cards: CardTable | undefined): SceneMakers => (cards === undef
 export type LayoutReport = {
   /** 崩れを見た図の枚数 (`sheets:` の図は枚ごと)。 */
   readonly checked: number;
+  /** 見つけた崩れ (先頭の `LIMITS.layoutFindings` 件まで)。 */
   readonly findings: readonly FindingRow[];
+  /** 見た図にあった崩れの、省く前の件数。 */
+  readonly total: number;
+  /** 件数が上限に届いたので、見ずに残した図の枚数。 */
+  readonly unseen: number;
   /** 位置が分からず見なかった線の本数 (回路図の多端子部品のピンへ行く線)。 */
   readonly skipped: number;
 };
@@ -41,9 +47,20 @@ export const LAYOUT_HEADING = '崩れの検査 (読みやすさ。重なり・�
 /** 読めた図の崩れを数える。`name` は 1 行の頭に出す文書の名前。 */
 export function layoutOf(name: string, figures: readonly Figure[], cards?: CardTable): { readonly lines: readonly string[]; readonly report: LayoutReport } {
   const makers = makersOf(cards);
-  const results = figures.flatMap(({ kind, source, line, ran }) =>
-    (isSceneFence(kind) && ran.failed === 0 ? checkFence(name, { fence: kind, source, line }, makers) : []));
-  const findings = rowsOf(results);
+  const readable = figures.flatMap(({ kind, source, line, ran }) => (isSceneFence(kind) && ran.failed === 0 ? [{ fence: kind, source, line }] : []));
+  const results: FigureResult[] = [];
+  let total = 0;
+  let seen = 0;
+  // 件数が上限に届いたら、残りの図は見ない (1 枚ずつ件数が 2 乗で増えるので、全部見ると時間も結果も膨らむ)。
+  for (const fence of readable) {
+    if (total >= LIMITS.layoutFindings) break;
+    const found = checkFence(name, fence, makers);
+    results.push(...found);
+    total += rowsOf(found).length;
+    seen += 1;
+  }
+  const findings = rowsOf(results).slice(0, LIMITS.layoutFindings);
+  const unseen = readable.length - seen;
   const skipped = results.reduce((sum, result) => sum + result.skipped, 0);
   const failures = results.filter(({ failure }) => failure !== null);
   const checked = results.length - failures.length;
@@ -53,8 +70,10 @@ export function layoutOf(name: string, figures: readonly Figure[], cards?: CardT
     ...failures.map(({ line, fence, failure }) => `  ${name}:${line} ${fence} 崩れを見られませんでした: ${failure}`),
     checked === 0
       ? '  崩れを見られる図 (circuit / breadboard / perfboard で、読めた図) がありません'
-      : `  図 ${checked} 枚を見ました。${findings.length === 0 ? '崩れは見つかりませんでした' : `崩れが ${findings.length} 件あります (図が読みにくくなる所で、誤りではありません。末尾の ? は近似)`}`,
+      : `  図 ${checked} 枚を見ました。${total === 0 ? '崩れは見つかりませんでした' : `崩れが ${total} 件あります (図が読みにくくなる所で、誤りではありません。末尾の ? は近似)`}`,
+    ...(total > findings.length ? [`  崩れが多いので、先頭の ${findings.length} 件だけを返しています`] : []),
+    ...(unseen > 0 ? [`  残りの図 ${unseen} 枚は見ていません。先に上の崩れを直すか、文書を分けて確かめてください`] : []),
     ...(skipped > 0 ? [`  回路図の多端子部品のピンへ行く線 ${skipped} 本は、位置が分からないので見ていません`] : []),
   ];
-  return { lines, report: { checked, findings, skipped } };
+  return { lines, report: { checked, findings, total, unseen, skipped } };
 }

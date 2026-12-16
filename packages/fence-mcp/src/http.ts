@@ -7,9 +7,12 @@ import { ConfigError, HTTP_LIMITS, configOf } from './host/config.ts';
 import type { HttpConfig } from './host/config.ts';
 import { libraryNear } from './host/library.ts';
 import { bakePng } from './host/png.ts';
+import type { PngBaker } from './host/png.ts';
 import { createTexQueue } from './host/tex.ts';
 import { createTimedRenderer } from './host/texWorker.ts';
+import { createToolThread, spawnToolThread } from './host/toolThread.ts';
 import { viewNear } from './host/view.ts';
+import { whereOf } from './host/where.ts';
 import { createListener } from './httpServer.ts';
 
 /**
@@ -43,16 +46,44 @@ const tex = existsSync(workerPath)
   ? createTimedRenderer({ workerPath, fallback: renderTex, timeoutMs: HTTP_LIMITS.texTimeoutMs })
   : renderTex;
 
+/** PNG を焼く。失敗の文面はサーバーの中の話なので、相手に返さず、種類と場所だけを標準エラーに書く。 */
+const png: PngBaker = async (svg, options) => {
+  try {
+    return await bakePng(svg, options);
+  } catch (error) {
+    console.error(`fence-mcp: PNG に焼けませんでした: ${whereOf(error)}`);
+    throw new Error('画像にする所で失敗しました');
+  }
+};
+const drawers = { tex: createTexQueue(tex, { maxWaiting: HTTP_LIMITS.texWaiting }), png };
+
+// 道具も別のスレッドで動かす。重い図が来ても受け口は答え続け、返事が途絶えたらスレッドごと止める。
+const toolPath = join(here, 'tool-worker.cjs');
+const run = existsSync(toolPath)
+  ? createToolThread({
+    spawn: () => spawnToolThread(toolPath),
+    drawers,
+    stallMs: HTTP_LIMITS.toolStallMs,
+    maxWaiting: HTTP_LIMITS.toolWaiting,
+    report: (message) => console.error(`fence-mcp: ${message}`),
+  })
+  : undefined;
+for (const path of [workerPath, toolPath]) {
+  if (!existsSync(path)) console.error(`fence-mcp: ${path} がありません。重い図を打ち切れないまま動きます (npm run build で作ります)`);
+}
+
 /** 会話の中に図を出す画面 (束ねたときに隣に出る)。 */
 const view = viewNear(here);
 
 const server = createHttpServer(createListener({
   host: {
     library: libraryNear(here),
-    drawers: { tex: createTexQueue(tex, { maxWaiting: HTTP_LIMITS.texWaiting }), png: bakePng },
+    drawers,
+    onFailure: (error) => console.error(`fence-mcp: 道具の中で失敗しました: ${whereOf(error)}`),
     ...(settings.view && view !== undefined ? { view } : {}),
   },
   config: settings,
+  ...(run === undefined ? {} : { run }),
   log: (entry) => {
     process.stdout.write(`${JSON.stringify(entry)}\n`);
   },

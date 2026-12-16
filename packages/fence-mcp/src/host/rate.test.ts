@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { createRateLimiter } from './rate.ts';
+import { clientKey, createRateLimiter } from './rate.ts';
 
 const clock = (): { now: number } => ({ now: 1_000_000 });
 
@@ -64,5 +64,19 @@ describe('createRateLimiter', () => {
     limit('d');
     expect(limit('c').ok).toBe(false);
     expect(limit('d').ok).toBe(false);
+  });
+});
+
+describe('数える鍵にする住所', () => {
+  test('IPv6 は /64 に丸める。IPv4 はそのまま、IPv4 を包んだ形は IPv4 に戻す', () => {
+    expect(clientKey('2001:db8:1:2:aaaa::1')).toBe(clientKey('2001:0db8:0001:0002:bbbb:cccc:dddd:eeee'));
+    expect(clientKey('2001:db8:1:2::1')).not.toBe(clientKey('2001:db8:1:3::1'));
+    expect(clientKey('2001:db8::1')).toBe('2001:db8:0:0::/64');
+    expect(clientKey('::1')).toBe('0:0:0:0::/64');
+    expect(clientKey('fe80::1%eth0')).toBe('fe80:0:0:0::/64');
+    expect(clientKey('192.0.2.7')).toBe('192.0.2.7');
+    expect(clientKey('::ffff:192.0.2.7')).toBe('192.0.2.7');
+    expect(clientKey('::ffff:c000:207')).toBe('192.0.2.7');
+    expect(clientKey('unknown')).toBe('unknown');
   });
 });

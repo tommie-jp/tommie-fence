@@ -40,6 +40,8 @@ export const LIMITS = {
    */
   listEntries: 60,
   figureChars: 30_000,
+  /** 崩れの検査で返す件数。崩れは線の本数の 2 乗で増えるので、届いたら残りの図は見ない (時間の上限も兼ねる)。 */
+  layoutFindings: 200,
   resultChars: 120_000,
   /** 手引きの 1 回ぶんの字数。越える節は目次を返す。 */
   guideChars: 24_000,

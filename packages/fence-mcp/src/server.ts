@@ -4,6 +4,7 @@ import { VIEW_META, VIEW_MIME, VIEW_TOOL, VIEW_TOOL_META, VIEW_URI } from './cor
 import { VERSION } from './core/version.ts';
 import { toolsOf } from './tools.ts';
 import type { Host } from './tools.ts';
+import type { ToolRunner } from './host/toolThread.ts';
 import { wordsOf } from './words/index.ts';
 import type { ServerLang } from './words/index.ts';
 
@@ -15,8 +16,11 @@ import type { ServerLang } from './words/index.ts';
 /** どの道具も読むだけ。同じ入力には同じ結果を返し、外の世界に手を出さない。 */
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 
-/** `lang` は AI が読む言葉 (道具の題と説明・サーバーの案内)。道具の名前と結果は変わらない。 */
-export function createServer(host: Host, lang: ServerLang = 'ja'): McpServer {
+/**
+ * `lang` は AI が読む言葉 (道具の題と説明・サーバーの案内)。道具の名前と結果は変わらない。
+ * `run` を渡すと、道具をその口で動かす (公開版は別のスレッドへ渡す)。省けばここで動かす。
+ */
+export function createServer(host: Host, lang: ServerLang = 'ja', run?: ToolRunner): McpServer {
   const words = wordsOf(lang);
   const server = new McpServer({ name: 'tommie-fence', title: 'tommie-fence', version: VERSION }, { instructions: words.instructions });
   for (const tool of toolsOf(host, lang)) {
@@ -29,7 +33,7 @@ export function createServer(host: Host, lang: ServerLang = 'ja'): McpServer {
       // 画面を持っていれば、図を描く道具に「結果はこの画面で見せる」と書き添える (画面を知らない相手は読み飛ばす)。
       ...(host.view !== undefined && tool.name === VIEW_TOOL ? { _meta: VIEW_TOOL_META } : {}),
     }, async (args: unknown) => {
-      const { content, structuredContent, isError } = await tool.run(args);
+      const { content, structuredContent, isError } = await (run === undefined ? tool.run(args) : run(tool.name, args, lang));
       return {
         content: content.map((part) => ({ ...part })),
         ...(structuredContent === undefined ? {} : { structuredContent: { ...structuredContent } }),

@@ -1,5 +1,5 @@
-import { readFileSync, statSync } from 'node:fs';
-import { basename, dirname, extname, resolve } from 'node:path';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { dataFrom as graphData } from 'graph-fence/data';
 import { cardIssueLines, findCardDir, loadCardDir } from 'part-card/node';
 import { dataFrom as scopeData } from 'scope-fence/data';
@@ -34,16 +34,35 @@ function dataFor(home: string): (kind: Kind) => DataSource | undefined {
   return (kind) => sources[kind];
 }
 
+/** `file` が `root` の下にあるか。**どちらもシンボリックリンクを辿った先を渡す** (リンクで外へ出させない)。 */
+function isUnder(root: string, file: string): boolean {
+  const way = relative(root, file);
+  return way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way);
+}
+
 export type LocalRead = { readonly doc: Doc; readonly context: Context };
 
-export function readLocal(path: string, kind: Kind | null): LocalRead {
-  const full = resolve(path);
+/** `root` を渡すと、そのフォルダの下のファイルだけを読む (`FENCE_MCP_ROOT`)。 */
+export function readLocal(path: string, kind: Kind | null, root: string | null = null): LocalRead {
+  let full = resolve(path);
   const extension = extname(full).toLowerCase();
   const whole = YAML.includes(extension);
   if (!whole && !MARKDOWN.includes(extension)) {
     throw new InputError(`${basename(full)}: 読めるのは .md .markdown .yaml .yml です`);
   }
   if (whole && kind === null) throw new InputError(`${basename(full)}: .yaml は丸ごと 1 枚の図として読むので、kind も書きます`);
+
+  // 範囲を絞るときは、隣のファイルと部品カードも辿った先から探す (どちらも範囲の外へ出さない)。
+  let limit: string | undefined;
+  if (root !== null) {
+    try {
+      limit = realpathSync(root);
+      full = realpathSync(full);
+    } catch (error) {
+      throw new InputError(`ファイルを扱えませんでした: ${reason(error)}`);
+    }
+  }
+  if (limit !== undefined && !isUnder(limit, full)) throw new InputError(`${basename(full)}: 読めるのは ${root} の下のファイルだけです (FENCE_MCP_ROOT で決めています)`);
 
   let text: string;
   try {
@@ -58,7 +77,7 @@ export function readLocal(path: string, kind: Kind | null): LocalRead {
   const name = basename(full, extname(full));
   const doc: Doc = whole && kind !== null ? { whole: true, name, kind, source: text } : { whole: false, name, markdown: text };
 
-  const cardDir = findCardDir(full);
+  const cardDir = findCardDir(full, limit);
   const cards = cardDir === null ? null : loadCardDir(cardDir);
   return {
     doc,

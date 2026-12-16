@@ -99,6 +99,20 @@ The public version can also choose by address. A client that registers
 `https://<your public name>/mcp?lang=en` gets English (`?lang=` in the address wins, then
 `FENCE_MCP_LANG`, then Japanese).
 
+## Which files can be read (local version)
+
+The local version reads the `.md`, `.markdown`, `.yaml` and `.yml` files it is given as `path`. By
+default the location is not restricted: it reads whatever the user who started it can read. To
+restrict it, set `FENCE_MCP_ROOT` to one folder. Only files inside it are read, and symbolic links
+that lead outside are refused.
+
+```sh
+claude mcp add tommie-fence -e FENCE_MCP_ROOT="$PWD" -- node /path/to/tommie-fence/packages/fence-mcp/dist/server.cjs
+```
+
+The desktop extension asks for the folder when it is installed (the Documents folder by default).
+The public version does not accept `path`.
+
 ## The in-conversation figure view
 
 A view that shows the figures `fence_render` drew right inside the conversation (MCP Apps; one
@@ -181,7 +195,13 @@ unchanged.
 
 - 4 MiB per request body (413 beyond that)
 - 120 calls per minute per client (429 with `retry-after`). A batch counts once per entry
-- 16 requests in flight (503 beyond that)
+- 16 requests in flight (503 beyond that), counted once the body has arrived. Requests still being
+  received are counted separately: 64 in total, 16 per client (so a slow sender cannot take the slots
+  of everyone else)
+- Clients are told apart by address. For IPv6 the first 64 bits count as one client
+- The tools run on a thread of their own. If it goes silent for 20 seconds, the thread is stopped, the
+  call answers "cut off", and the next call starts a new one (`/healthz` keeps answering meanwhile). Up to 32 calls may wait; beyond that a call
+  answers "busy"
 - Schematics (TeX) are drawn **one at a time**. Up to 8 may wait; a figure beyond that answers
   "busy" (the request itself still returns 200, and a figure drawn before is served from the cache
   even when busy)
@@ -315,6 +335,8 @@ The amount one call can hold is capped ([src/core/limits.ts](src/core/limits.ts)
   ERC, readings), 30,000 characters per figure and 120,000 characters overall. When it is cut, it
   says so and gives the original count (an input repeating one mistake over tens of thousands of
   lines produces a result many times its own size). The summary line keeps the real counts
+- The layout check (`layout`) returns up to 200 findings. Once it reaches that, it does not look at the
+  remaining figures and says how many are left (findings grow with the square of the number of wires)
 
 A schematic (circuit) runs TeX, which takes 2–3 seconds per figure. The same TeX is cached and reused.
 
@@ -338,6 +360,7 @@ src/server.ts registers the table with the MCP SDK
 src/stdio.ts the local entry point
 src/http.ts  the public entry point (reads the settings and starts listening, nothing more)
 src/httpServer.ts the public listener (routes, limits, rate, log)
+src/toolWorker.ts the thread the tools run on in the public version (src/host/toolThread.ts starts and stops it)
 src/words/   what the AI reads (tool and argument descriptions), in Japanese and English
 src/view/    the in-conversation figure view (bundled into one HTML page; only main.ts touches the DOM)
 plugin/      the plugin (connection to the public version and the workflow skill)

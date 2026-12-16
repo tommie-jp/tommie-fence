@@ -82,3 +82,35 @@ describe('結果の長さの上限', () => {
     expect(said(result).length).toBeLessThan(LIMITS.figureChars + 1000);
   });
 });
+
+/** 線が盤面を何度も横切る、読める基板図。崩れの件数は線の本数の 2 乗で増える。 */
+const tangled = (count: number): string => {
+  const holes = Array.from({ length: count }, (_, i) => `  - ${'abcdefghijklm'[i % 13]}${1 + (i % 39)} -- ${'nopqrstuvwxyz'[(i * 5) % 13]}${1 + ((i * 17) % 39)}`);
+  return ['```perf', 'board:', '  size: 40x26', 'wires:', ...holes, '```'].join('\n');
+};
+
+describe('崩れの検査の上限', () => {
+  type Layout = { readonly checked: number; readonly findings: readonly unknown[]; readonly total: number; readonly unseen: number };
+  const layoutOf = (result: ToolResult): Layout => (result.structuredContent as { readonly layout: Layout }).layout;
+
+  it('件数は上限まで。届いたら残りの図は見ずに、省いた数と見ていない枚数を言う', async () => {
+    const result = await run('fence_check', { markdown: Array(10).fill(tangled(120)).join('\n\n'), layout: true });
+    const layout = layoutOf(result);
+
+    expect(layout.findings).toHaveLength(LIMITS.layoutFindings);
+    expect(layout.total).toBeGreaterThan(LIMITS.layoutFindings);
+    expect(layout.checked + layout.unseen).toBe(10);
+    expect(layout.unseen).toBeGreaterThan(0);
+    expect(said(result)).toContain(`残りの図 ${layout.unseen} 枚は見ていません`);
+    expect(said(result)).toContain(`先頭の ${LIMITS.layoutFindings} 件だけ`);
+  });
+
+  it('上限に届かなければ、全部の図を見て、何も省かない', async () => {
+    const result = await run('fence_check', { markdown: tangled(5), layout: true });
+    const layout = layoutOf(result);
+
+    expect(layout.unseen).toBe(0);
+    expect(layout.findings).toHaveLength(layout.total);
+    expect(said(result)).not.toContain('見ていません');
+  });
+});

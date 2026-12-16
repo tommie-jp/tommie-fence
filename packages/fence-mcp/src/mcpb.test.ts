@@ -30,7 +30,9 @@ describe('デスクトップ拡張の定義', () => {
     const bin = (JSON.parse(read('../package.json')) as { bin: Record<string, string> }).bin['fence-mcp'];
     expect(`server/${bin?.split('/').pop()}`).toBe(manifest.server.entry_point);
     expect(manifest.server.mcp_config.args).toEqual([`\${__dirname}/${manifest.server.entry_point}`]);
-    expect(manifest.server.mcp_config.env).toEqual({ FENCE_MCP_LANG: '${user_config.lang}' });
+    expect(manifest.server.mcp_config.env).toEqual({ FENCE_MCP_LANG: '${user_config.lang}', FENCE_MCP_ROOT: '${user_config.root}' });
+    // ほかにファイルを読む道具が無い所で動くので、読める範囲を必ず絞る。
+    expect(manifest.user_config['root']).toMatchObject({ type: 'directory', required: true });
     // 既定は書かなくても動く値 (空のままだと、サーバーは日本語で始まる)。
     expect(manifest.user_config['lang']).toMatchObject({ type: 'string', default: 'ja', required: false });
   });
