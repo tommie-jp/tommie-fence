@@ -1,0 +1,17 @@
+{
+  "name": "tommie-fence",
+  "description": "tommie-fence: electronics figures (schematics, breadboard and board layouts, instrument screens) written as YAML in Markdown code fences",
+  "owner": {
+    "name": "tommie",
+    "url": "https://github.com/tommie-jp/tommie-fence"
+  },
+  "plugins": [
+    {
+      "name": "tommie-fence",
+      "source": "./packages/fence-mcp/plugin",
+      "description": "Write, check and draw tommie-fence electronics figures through the tommie-fence MCP server",
+      "category": "electronics",
+      "tags": ["electronics", "schematic", "breadboard", "perfboard", "mcp"]
+    }
+  ]
+}

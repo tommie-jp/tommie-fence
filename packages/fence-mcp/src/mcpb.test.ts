@@ -1,0 +1,42 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { toolsOf } from './tools.ts';
+import type { Host } from './tools.ts';
+
+/**
+ * デスクトップ拡張の定義 (`mcpb/manifest.json`) が、サーバーとずれていないこと。
+ * 定義は手で書く 1 枚なので、道具を足したのに定義を直し忘れる、が起きる。揃えて動かす試験は `e2e.test.ts`。
+ */
+type Manifest = {
+  readonly version?: string;
+  readonly server: { readonly entry_point: string; readonly mcp_config: { readonly args: readonly string[]; readonly env: Record<string, string> } };
+  readonly tools: readonly { readonly name: string; readonly description: string }[];
+  readonly user_config: Record<string, { readonly type: string; readonly default?: unknown; readonly required?: boolean }>;
+  readonly compatibility: { readonly platforms?: readonly string[] };
+};
+
+const read = (path: string): string => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
+const manifest = JSON.parse(read('../mcpb/manifest.json')) as Manifest;
+
+describe('デスクトップ拡張の定義', () => {
+  it('並べた道具は、サーバーの道具と同じ', () => {
+    const host = { library: {}, drawers: {} } as unknown as Host;
+    expect(manifest.tools.map(({ name }) => name).sort()).toEqual(toolsOf(host, 'en').map(({ name }) => name).sort());
+    for (const { description } of manifest.tools) expect(description).toMatch(/^[\x20-\x7e]+$/);
+  });
+
+  it('起こすのは束ねた手元版で、言葉の設定は環境変数で渡す', () => {
+    const bin = (JSON.parse(read('../package.json')) as { bin: Record<string, string> }).bin['fence-mcp'];
+    expect(`server/${bin?.split('/').pop()}`).toBe(manifest.server.entry_point);
+    expect(manifest.server.mcp_config.args).toEqual([`\${__dirname}/${manifest.server.entry_point}`]);
+    expect(manifest.server.mcp_config.env).toEqual({ FENCE_MCP_LANG: '${user_config.lang}' });
+    // 既定は書かなくても動く値 (空のままだと、サーバーは日本語で始まる)。
+    expect(manifest.user_config['lang']).toMatchObject({ type: 'string', default: 'ja', required: false });
+  });
+
+  it('版と動く OS は書かない (揃えるときに package.json と --targets から入れる)', () => {
+    expect(manifest.version).toBeUndefined();
+    expect(manifest.compatibility.platforms).toBeUndefined();
+  });
+});

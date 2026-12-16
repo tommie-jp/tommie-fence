@@ -20,6 +20,7 @@
   "scripts": {
     "build": "node esbuild.mjs",
     "start:http": "node dist/http.cjs",
+    "mcpb": "node scripts/mcpb.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.view.json",
     "test": "vitest run",
     "coverage": "vitest run --coverage",

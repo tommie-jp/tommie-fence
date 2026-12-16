@@ -1,0 +1,21 @@
+{
+  "name": "tommie-fence",
+  "displayName": "tommie-fence",
+  "description": "Write, check and draw tommie-fence electronics figures (schematics, breadboard and board layouts, instrument screens) through the tommie-fence MCP server",
+  "author": {
+    "name": "tommie",
+    "url": "https://github.com/tommie-jp/tommie-fence"
+  },
+  "homepage": "https://github.com/tommie-jp/tommie-fence/tree/main/packages/fence-mcp",
+  "repository": "https://github.com/tommie-jp/tommie-fence",
+  "license": "MIT",
+  "keywords": ["electronics", "schematic", "breadboard", "perfboard", "markdown", "mcp"],
+  "userConfig": {
+    "server_url": {
+      "type": "string",
+      "title": "tommie-fence MCP server address",
+      "description": "Address of a tommie-fence MCP server (public version), ending in /mcp. Add ?lang=en for English tool descriptions. Example for a server on this machine: http://127.0.0.1:8787/mcp",
+      "required": true
+    }
+  }
+}

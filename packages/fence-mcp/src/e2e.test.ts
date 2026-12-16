@@ -1,5 +1,8 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -215,5 +218,70 @@ describe('束ねたサーバー (公開版・Streamable HTTP)', () => {
     const entries = lines.map((line) => JSON.parse(line) as { path: string; rpc?: string; tool?: string });
     expect(entries.some(({ rpc, tool }) => rpc === 'tools/call' && tool === 'fence_render')).toBe(true);
     for (const word of ['vsource', 'resistor', 'green', '127.0.0.1']) expect(webOut.join('')).not.toContain(word);
+  });
+});
+
+/**
+ * デスクトップ拡張 (.mcpb) に詰める中身を揃えて、**揃えた物だけで**動かす。置き場所はリポジトリの外の一時フォルダなので、
+ * 依存を入れ忘れていれば、リポジトリの node_modules に助けられずに落ちる。
+ * OS ごとの実装は、この機械の分だけ (`--targets host`。取りに行かない)。
+ */
+describe('デスクトップ拡張 (.mcpb) の中身', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'fence-mcpb-test-'));
+  const stage = join(scratch, 'stage');
+  const pack = (...args: string[]): { readonly status: number | null; readonly stderr: string } => {
+    const done = spawnSync(process.execPath, ['scripts/mcpb.mjs', ...args], { cwd: home, encoding: 'utf8' });
+    return { status: done.status, stderr: done.stderr };
+  };
+
+  afterAll(() => {
+    rmSync(scratch, { recursive: true, force: true });
+  });
+
+  it('揃えた物だけで起きて、回路図を本物の TeX と PNG で返す', async () => {
+    expect(pack('--targets', 'host', '--out', stage)).toEqual({ status: 0, stderr: '' });
+
+    const manifest = JSON.parse(readFileSync(join(stage, 'manifest.json'), 'utf8')) as {
+      version: string;
+      icon: string;
+      server: { entry_point: string };
+      tools: { name: string }[];
+      compatibility: { platforms: string[] };
+    };
+    expect(manifest.version).toBe((JSON.parse(readFileSync(join(home, 'package.json'), 'utf8')) as { version: string }).version);
+    expect(manifest.compatibility.platforms).toEqual([process.platform]);
+    expect(existsSync(join(stage, manifest.icon))).toBe(true);
+    // 公開版の入口と .map は入れない。
+    expect(readdirSync(join(stage, 'server')).sort()).toEqual(['figure-view.html', 'library.json', 'server.cjs']);
+
+    const packed = new Client({ name: 'fence-mcp-test', version: '0' });
+    await packed.connect(new StdioClientTransport({ command: process.execPath, args: [join(stage, manifest.server.entry_point)], cwd: scratch, stderr: 'pipe' }));
+    try {
+      const { tools } = await packed.listTools();
+      expect(tools.map(({ name }) => name).sort()).toEqual(manifest.tools.map(({ name }) => name).sort());
+      const result = (await packed.callTool({ name: 'fence_render', arguments: { kind: 'circuit', source: CIRCUIT } })) as Result;
+      expect(textOf(result)).toMatch(/図 1: PNG \d+×\d+/);
+      expect(pngSize(result.content.find(({ type }) => type === 'image')?.data ?? '').width).toBeGreaterThan(100);
+      const { contents } = await packed.readResource({ uri: 'ui://tommie-fence/figure.html' });
+      expect(contents[0]?.mimeType).toBe('text/html;profile=mcp-app');
+    } finally {
+      await packed.close();
+    }
+  });
+
+  it('知らない OS と、よその物が入ったフォルダは、何も消さずに断る', () => {
+    const foreign = join(scratch, 'foreign');
+    mkdirSync(foreign);
+    writeFileSync(join(foreign, 'keep.txt'), 'x');
+    const refused = pack('--targets', 'host', '--out', foreign);
+    expect(refused.status).toBe(2);
+    expect(refused.stderr).toContain('消さずに止めます');
+    expect(readdirSync(foreign)).toEqual(['keep.txt']);
+
+    // 綴りの誤りは、揃えてあった物に触る前に言う (取りにも行かない)。
+    const unknown = pack('--targets', 'mars-x64', '--out', stage);
+    expect(unknown.status).toBe(2);
+    expect(unknown.stderr).toContain('@img/sharp-mars-x64');
+    expect(existsSync(join(stage, 'manifest.json'))).toBe(true);
   });
 });

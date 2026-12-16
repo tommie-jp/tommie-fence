@@ -1,0 +1,54 @@
+{
+  "manifest_version": "0.3",
+  "name": "tommie-fence",
+  "display_name": "tommie-fence",
+  "description": "Write electronics figures as text in Markdown, then look up the syntax, check, compare and draw them: schematics, breadboard and board layouts, instrument screens.",
+  "long_description": "tommie-fence is a set of nine Markdown code fences for electronics: circuit, breadboard, perfboard, copper, vna, scope, spectrum, graph and logic. This extension runs the tommie-fence MCP server on your computer. It gives Claude six tools: read the guide for a fence, find examples, look up a part, check a document, compare a schematic with its board layout, and draw the figures as PNG or SVG. Nothing is sent to a server: checking and drawing happen on this machine. The results of a check are in Japanese, the same text the fence-check command line prints.",
+  "author": {
+    "name": "tommie",
+    "url": "https://github.com/tommie-jp/tommie-fence"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tommie-jp/tommie-fence"
+  },
+  "homepage": "https://github.com/tommie-jp/tommie-fence",
+  "documentation": "https://github.com/tommie-jp/tommie-fence/blob/main/packages/fence-mcp/README.md",
+  "support": "https://github.com/tommie-jp/tommie-fence/issues",
+  "icon": "icon.png",
+  "license": "MIT",
+  "keywords": ["electronics", "schematic", "breadboard", "perfboard", "markdown"],
+  "server": {
+    "type": "node",
+    "entry_point": "server/server.cjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/server.cjs"],
+      "env": {
+        "FENCE_MCP_LANG": "${user_config.lang}"
+      }
+    }
+  },
+  "tools": [
+    { "name": "fence_guide", "description": "Read the guide for a fence (syntax, parts, rules)" },
+    { "name": "fence_examples", "description": "Find example fences and read one" },
+    { "name": "fence_parts", "description": "Look up parts and their pin names" },
+    { "name": "fence_check", "description": "Check fences and report what could not be read, notices and inspection results" },
+    { "name": "fence_compare", "description": "Compare the nets of two or more figures, such as a schematic and its board layout" },
+    { "name": "fence_render", "description": "Draw fences as PNG or SVG" }
+  ],
+  "compatibility": {
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  },
+  "user_config": {
+    "lang": {
+      "type": "string",
+      "title": "Language of the tool descriptions",
+      "description": "ja (Japanese) or en (English). This is the language Claude reads the tool descriptions in. Results of a check stay in Japanese.",
+      "default": "ja",
+      "required": false
+    }
+  }
+}
