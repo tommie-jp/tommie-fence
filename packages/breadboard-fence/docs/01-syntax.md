@@ -1029,6 +1029,8 @@ parts:
 - 絵は動かない。点滅の周期は題か本文に書き、波形や順番は `logic`・`scope` フェンスの画面で見せる
 - 同じ番号を `led=` と `blink=` の両方に書くと断る。`led=none` は `blink=` と並べられない
 - 無い番号・2 回書いた番号は断る。`onboard=` で `LED` を外したときと、LED に番号の無いボード (Pico など) に書いたときも断る
+- `led=` か `blink=` を書いた図には、**凡例が自動で付く** (`LED の表示 点滅 消灯`。`lang: en` では英語)。部品リストのすぐ上 (`parts-list: none` の図でも残る)に 1 行で、
+  その図で使った状態だけを並べる
 - 図だけの話で、ネットリストと部品表には出ない
 - 例は [examples/22-tang-nano-led.md](../examples/22-tang-nano-led.md) (20K と 9K。点ける Verilog とピンの制約つき)
 

@@ -18,6 +18,7 @@ import { renderTitle } from './render/title.ts';
 import { NOTE_SIDE_PAD, noteBands, noteOverhang, renderNotes } from './render/notes.ts';
 import { hatchDefs } from './render/hatch.ts';
 import { legendColors, legendSize, paintedColors, renderLegend } from './render/legend.ts';
+import { ledLegendBandSize, renderLedLegend } from './render/ledLegend.ts';
 import { boardRow, partsIcons, partsListSize, partsListing, renderPartsList } from './render/partsList.ts';
 import { renderSourceListing, sourceBandSize, sourceListing } from './render/sourceListing.ts';
 import { backSideLayout, renderBackSide } from './render/backSide.ts';
@@ -305,6 +306,7 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
     source: listing.length > 0 ? sourceBandSize(listing, THEME) : null,
     list: listed.length > 0 ? partsListSize(listed, THEME, listIcons) : null,
     legend: painted.length > 0 ? legendSize(painted, THEME, bare.board.width, lang) : null,
+    ledLegend: ledLegendBandSize(placement.parts, THEME, lang),
     back: back === null ? null : { height: back.height },
     labelRight: style.labels.sides.includes('right'),
     labelBottom: style.labels.sides.includes('bottom'),
@@ -535,6 +537,7 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
       + (layout.legendBand === null
         ? ''
         : renderLegend(painted, layout.legendBand, THEME, bare.board.width, lang))
+      + (layout.ledLegendBand === null ? '' : renderLedLegend(placement.parts, layout.ledLegendBand, THEME, lang))
       + (layout.listBand === null
         ? ''
         : renderPartsList(listed, layout.listBand, THEME, listNotes[0]?.color ?? null, listIcons, lang))

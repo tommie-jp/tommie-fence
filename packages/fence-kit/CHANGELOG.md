@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- LED の点灯・点滅・消灯の凡例: 図で使った状態を選ぶ `ledLegendStates`、大きさの `ledLegendSize`、絵の `drawLedLegend`
+
 ## [0.61.0] - 2026-12-16
 
 ### Added

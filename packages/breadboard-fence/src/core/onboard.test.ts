@@ -9,6 +9,8 @@ import { spellPart } from './write/spellPart.ts';
  */
 const fence = (...lines: string[]): string => ['board: full', ...lines, ''].join('\n');
 const messages = (errors: readonly { readonly message: string }[]): string => errors.map((error) => error.message).join('\n');
+/** 凡例の見本を除いた図 (ボードの LED だけを数える)。 */
+const withoutLegend = (svg: string): string => svg.replace(/<g class="led-legend">.*?<\/g>/s, '');
 
 describe('onboard parts of a board', () => {
   test('draws the front parts by default and leaves the back slot out', () => {
@@ -82,7 +84,7 @@ describe('onboard parts of a board', () => {
   });
 
   test('lights the LEDs named in led=, whatever the order of the tags', () => {
-    const lamps = (line: string): number => renderBreadboard(fence('parts:', `  U1: ${line}`)).svg.split('fill="#ffb000"').length - 1;
+    const lamps = (line: string): number => withoutLegend(renderBreadboard(fence('parts:', `  U1: ${line}`)).svg).split('fill="#ffb000"').length - 1;
     expect(lamps('tang-nano-20k @ b5')).toBe(0);
     expect(lamps('tang-nano-20k @ b5 led=0,2,3')).toBe(3);
     expect(lamps('tang-nano-20k @ b5 led=5 onboard=LED')).toBe(1);
@@ -99,7 +101,7 @@ describe('onboard parts of a board', () => {
 
   test('draws blink= and led=none, and refuses a number in both or a second blink=', () => {
     const draw = (line: string) => renderBreadboard(fence('parts:', `  U1: ${line}`));
-    const off = (line: string): number => draw(line).svg.split('fill="#3d444d"').length - 1;
+    const off = (line: string): number => withoutLegend(draw(line).svg).split('fill="#3d444d"').length - 1;
     expect(off('tang-nano-20k @ b5 blink=2,3 led=0')).toBe(3);
     expect(off('tang-nano-20k @ b5 led=none')).toBe(6);
     expect(off('tang-nano-20k @ b5')).toBe(0);
@@ -118,5 +120,32 @@ describe('onboard parts of a board', () => {
   test('keeps led= when the part line is written back', () => {
     const part = parseFence(fence('parts:', '  U1: tang-nano-20k @ b5 led=0,2')).doc.parts[0];
     expect(part === undefined ? null : spellPart(part)).toBe('U1: tang-nano-20k @ b5 led=0,2');
+  });
+});
+
+describe('legend of the LED states', () => {
+  const draw = (part: string, ...rest: string[]) => renderBreadboard(fence('parts:', `  U1: ${part}`, ...rest));
+  const yOf = (svg: string, text: string): number => Number(new RegExp(`y="([\\d.]+)"[^>]*>${text}<`).exec(svg)?.[1]);
+  const heightOf = (svg: string): number => Number(/height="([\d.]+)"/.exec(svg)?.[1]);
+
+  test('appears only when led= or blink= is written, with the states in use', () => {
+    expect(draw('tang-nano-20k @ b5').svg).not.toContain('LED の表示');
+    const { svg, errors } = draw('tang-nano-20k @ b5 blink=0');
+    expect(errors).toEqual([]);
+    expect(svg).toContain('>点滅<');
+    expect(svg).toContain('>消灯<');
+    expect(svg).not.toContain('>点灯<');
+    expect(draw('tang-nano-20k @ b5 blink=0', 'lang: en').svg).toContain('>blinking<');
+  });
+
+  test('sits between the figure and the parts list, and makes the canvas taller', () => {
+    const listed = draw('tang-nano-20k @ b5 blink=0').svg;
+    expect(yOf(listed, 'LED の表示')).toBeLessThan(yOf(listed, '部品'));
+    // 部品欄を消しても凡例は残る。
+    const alone = draw('tang-nano-20k @ b5 blink=0', 'parts-list: none').svg;
+    expect(alone).toContain('>LED の表示<');
+    expect(alone).not.toContain('>部品<');
+    const plain = heightOf(draw('tang-nano-20k @ b5').svg);
+    expect(heightOf(draw('tang-nano-20k @ b5 blink=0').svg)).toBeGreaterThanOrEqual(plain + 40);
   });
 });

@@ -69,10 +69,12 @@ export function placeOnboard(
     });
 }
 
+/** LED 1 つの形。凡例の見本も同じ形で描く。 */
+export const LED_SHAPE = [0.32, 0.55] as const;
 /** 形の大きさ (ピッチ数。列に沿う向き × またぐ向き)。LED は並ぶ向きに細い。 */
 const SHAPE: Readonly<Record<Exclude<OnboardKind, 'slot'>, readonly [number, number]>> = {
   button: [1.0, 1.0],
-  led: [0.32, 0.55],
+  led: LED_SHAPE,
   'rgb-led': [0.8, 0.8],
 };
 /** 部品の色。**ボードの地 (暗い) の上で読める明るい色**にする (実物も金物と白い樹脂)。 */
@@ -106,7 +108,7 @@ function ledState({ first, leds }: PlacedOnboard, index: number): LedState {
 }
 
 /** LED 1 つの形 (番号と後光は別に描く)。 */
-function drawLed(centre: ChipPoint, width: number, height: number, state: LedState): string {
+export function drawLed(centre: ChipPoint, width: number, height: number, state: LedState): string {
   const shape = (attrs: Readonly<Record<string, string | number>>): string => rect(centre, width, height, { rx: 0.8, ...attrs });
   switch (state) {
     case 'lit': return shape({ fill: LIT.lamp, stroke: LIT.rim, 'stroke-width': 1 });

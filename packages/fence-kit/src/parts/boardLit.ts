@@ -1,6 +1,7 @@
 import { element } from '../markup.ts';
 import { num } from '../svg.ts';
 import { lookupBoardPart } from './boards.ts';
+import type { BoardOnboard } from './boards.ts';
 import type { ChipPoint } from './chips.ts';
 
 /*
@@ -119,6 +120,18 @@ function readNumbers(tag: LedTag, written: string, known: readonly number[]):
   return { ok: true, numbers: items.map(Number) };
 }
 
+/** 番号の付いた LED の並びと、そのうち図に描く物 (`onboard=` を書いていなければ表の物)。 */
+function ledRows(type: string, shown: readonly string[] | null): { readonly rows: readonly BoardOnboard[]; readonly visible: readonly BoardOnboard[] } {
+  const rows = (lookupBoardPart(type)?.onboard ?? []).filter((part) => part.kind === 'led' && part.first !== undefined);
+  return { rows, visible: rows.filter((row) => (shown === null ? row.side === 'front' : shown.includes(row.name))) };
+}
+
+const numbersOf = (rows: readonly BoardOnboard[]): readonly number[] =>
+  rows.flatMap((row) => Array.from({ length: row.count }, (_, index) => (row.first ?? 0) + index));
+
+/** 図に描く LED の番号。 */
+export const visibleLedNumbers = (type: string, shown: readonly string[] | null): readonly number[] => numbersOf(ledRows(type, shown).visible);
+
 /**
  * 部品の行の `led=0,4` と `blink=2,3` を読む。書くのは**点いている・点滅する LED の番号** (図の形の中に刷る番号) で、
  * 書かなかった番号は消灯。全部消えた絵は `led=none`。
@@ -129,15 +142,14 @@ export function readLedStates(type: string, written: LedWritten, shown: readonly
   const { led, blink } = written;
   const tag: LedTag = led === undefined ? 'blink' : 'led';
   const refuse = (message: string, token = led ?? blink ?? ''): LedChoice => ({ ok: false, message, token });
-  const rows = (lookupBoardPart(type)?.onboard ?? []).filter((part) => part.kind === 'led' && part.first !== undefined);
+  const { rows, visible } = ledRows(type, shown);
   if (rows.length === 0) {
     return refuse(`${type} には番号の付いた LED がありません (${tag}= を書けるのは、図の LED に番号を刷るボードです。例: tang-nano-9k、tang-nano-20k)`);
   }
-  const visible = rows.filter((row) => shown === null ? row.side === 'front' : shown.includes(row.name));
   if (visible.length === 0) {
     return refuse(`${tag}= に書く LED が onboard= に入っていません (onboard= に ${rows.map((row) => row.name).join(' ')} を足します)`);
   }
-  const known = visible.flatMap((row) => Array.from({ length: row.count }, (_, index) => (row.first ?? 0) + index));
+  const known = numbersOf(visible);
   const allOff = led !== undefined && isNone(led);
   if (allOff && blink !== undefined) return refuse('led=none は blink= と並べられません (点滅だけなら blink= だけを書きます)');
   const lit = led === undefined || allOff ? { ok: true, numbers: [] } as const : readNumbers('led', led, known);

@@ -48,6 +48,8 @@ export type LayoutOptions = {
   readonly list?: { readonly width: number; readonly height: number } | null;
   /** 色の凡例が要る大きさ (白黒の図だけ)。基板のすぐ下に置く。 */
   readonly legend?: { readonly width: number; readonly height: number } | null;
+  /** LED の状態の凡例が要る大きさ (`led=` か `blink=` を書いた図だけ)。色の凡例の下、部品表の上に置く。 */
+  readonly ledLegend?: { readonly width: number; readonly height: number } | null;
   /**
    * 穴の名前を右と下にも出すか。**出す辺には余白が要る** — 基板の寸法だけで
    * 画布を決めると、右と下の名前が画布の外へ出て黙って切れる。
@@ -98,6 +100,8 @@ export type Layout = {
   readonly deviceBands: { readonly top: Band | null; readonly bottom: Band | null };
   /** 色の凡例を出す帯。凡例が無ければ null。 */
   readonly legendBand: Band | null;
+  /** LED の状態の凡例を出す帯。無ければ null。 */
+  readonly ledLegendBand: Band | null;
   /** 部品表を出す帯。部品表が無ければ null。 */
   readonly listBand: Band | null;
   /** フェンスの中身を書き出す帯。書き出しが無ければ null。 */
@@ -127,6 +131,7 @@ export function createLayout(board: Board, options: LayoutOptions = {}): Layout 
   const source = options.source ?? null;
   const list = options.list ?? null;
   const legend = options.legend ?? null;
+  const ledLegend = options.ledLegend ?? null;
   const back = options.back ?? null;
   const deviceAbove = Math.max(0, options.deviceAbove ?? 0);
   const deviceBelow = Math.max(0, options.deviceBelow ?? 0);
@@ -160,9 +165,9 @@ export function createLayout(board: Board, options: LayoutOptions = {}): Layout 
   const labelRight = options.labelRight === true ? LABEL_GUTTER : 0;
   const labelBottom = options.labelBottom === true ? LABEL_GUTTER : 0;
   const bandWidth = Math.max(
-    boardWidth + Math.max(labelRight, partsRight), source?.width ?? 0, list?.width ?? 0, legend?.width ?? 0,
+    boardWidth + Math.max(labelRight, partsRight), source?.width ?? 0, list?.width ?? 0, legend?.width ?? 0, ledLegend?.width ?? 0,
   );
-  // 縦の積み方: 題 → 上の機器 → 基板 → 下の機器 → 半田面 → 凡例 → 部品表 → 書き出し。
+  // 縦の積み方: 題 → 上の機器 → 基板 → 下の機器 → 半田面 → 色の凡例 → LED の凡例 → 部品表 → 書き出し。
   // **凡例は図のすぐ下。** 線の型を引き当てるための表なので、図から目を離す
   // 距離が短いほどよい (部品表と書き出しは図を見終わってから読むもの)。
   // **基板 2 枚を続けて置く** — 間に写しが挟まると、表と裏が別の図に見える。
@@ -173,14 +178,16 @@ export function createLayout(board: Board, options: LayoutOptions = {}): Layout 
   const belowBoard = boardY + boardHeight + labelBottom + bottomBand + deviceBelow + marginBottom + backBand;
   const legendTop = belowBoard + SOURCE_GAP;
   const legendBand = legend === null ? 0 : SOURCE_GAP + legend.height;
-  const listTop = belowBoard + legendBand + SOURCE_GAP;
+  const ledLegendTop = belowBoard + legendBand + SOURCE_GAP;
+  const ledLegendBand = ledLegend === null ? 0 : SOURCE_GAP + ledLegend.height;
+  const listTop = belowBoard + legendBand + ledLegendBand + SOURCE_GAP;
   const listBand = list === null ? 0 : SOURCE_GAP + list.height;
-  const sourceTop = belowBoard + legendBand + listBand + SOURCE_GAP;
+  const sourceTop = belowBoard + legendBand + ledLegendBand + listBand + SOURCE_GAP;
 
   return {
     pitch: PITCH,
     width: boardX + bandWidth + OUTER_MARGIN,
-    height: belowBoard + legendBand + listBand
+    height: belowBoard + legendBand + ledLegendBand + listBand
       + (source === null ? 0 : SOURCE_GAP + source.height) + OUTER_MARGIN,
     board: { x: boardX, y: boardY, width: boardWidth, height: boardHeight },
     titleBaseline: OUTER_MARGIN + titleBand - 6,
@@ -195,6 +202,9 @@ export function createLayout(board: Board, options: LayoutOptions = {}): Layout 
     legendBand: legend === null
       ? null
       : { x: boardX, y: legendTop, width: bandWidth, height: legend.height },
+    ledLegendBand: ledLegend === null
+      ? null
+      : { x: boardX, y: ledLegendTop, width: bandWidth, height: ledLegend.height },
     listBand: list === null
       ? null
       : { x: boardX, y: listTop, width: bandWidth, height: list.height },

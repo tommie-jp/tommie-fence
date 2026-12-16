@@ -10,6 +10,7 @@ import type { ResolvedNote } from './notes.ts';
 import { renderHits } from './hits.ts';
 import { renderPart } from './parts.ts';
 import { CAPTION_CLASS, uprightBodyRectOf } from './partCommon.ts';
+import { ledLegendHeight, renderLedLegend } from './ledLegend.ts';
 import { partsListHeight, partsListLine, renderPartsList } from './partsList.ts';
 import type { RenderTheme } from './theme.ts';
 import { sheetCaptionText } from './sheetPartsList.ts';
@@ -127,8 +128,11 @@ function renderPlates(plates: readonly ListPlate[], x: number, top: number, widt
 export function renderDocument(input: DocumentInput): string {
   const { layout, style } = input;
   const { theme } = style;
+  const lang = input.lang ?? 'ja';
   const plates = listPlates(input, layout);
-  const list = plates.reduce((sum, plate) => sum + plate.height, 0);
+  // LED の状態の凡例は部品表のすぐ上。**部品表を出さない図でも残す** (絵の読み方で、揃える物の表ではない)。
+  const legend = ledLegendHeight(input.parts, theme, lang);
+  const list = legend + plates.reduce((sum, plate) => sum + plate.height, 0);
   const head = titleHeight(input.title, theme);
   // 注釈の字は基板の下へはみ出すことがある (`- source` はフェンス全体を書き出す)。
   // 切らずに画布のほうを伸ばす。横は基板の幅で `…` に切る (render/notes.ts)。
@@ -183,7 +187,7 @@ export function renderDocument(input: DocumentInput): string {
     .filter((band): band is Rect => band !== null);
   const onBoard = input.parts
     .filter((part) => part.kind !== 'device')
-    .map((part) => marked(renderPart(part, layout, theme, drops, input.lang ?? 'ja'), { class: 'cf-chip', 'data-part': part.id }));
+    .map((part) => marked(renderPart(part, layout, theme, drops, lang), { class: 'cf-chip', 'data-part': part.id }));
   // 掴むための図では名札を部品の包みから出さない (名札を掴んで部品を動かせるように)。
   const lifted = edit === null ? liftCaptions(onBoard) : { bodies: onBoard, captions: [] };
   // 配線は細くて掴めないので、見える線に**太い透明な線**を重ねる (circuit と同じ手)。
@@ -220,7 +224,8 @@ export function renderDocument(input: DocumentInput): string {
       }),
     // 注釈は基板・部品・配線の上に重ねる。回路の一員ではないので最後に置く。
     renderNotes(input.notes, layout, theme, input.sourceLines, edit !== null),
-    renderPlates(plates, layout.board.x, figure, layout.board.width, theme, input.lang ?? 'ja'),
+    renderLedLegend(input.parts, layout.board.x, figure, layout.board.width, theme, lang),
+    renderPlates(plates, layout.board.x, figure + legend, layout.board.width, theme, lang),
     renderOutsideNotes(input.notes, layout.board.x, figure + list, layout.board.width, theme, input.sourceLines),
     // 掴む層は**いちばん上**。下に敷くと、部品や配線が押しを先に取ってしまう。
     edit === null ? '' : renderHits(input.board, layout, edit.used, edit.names),

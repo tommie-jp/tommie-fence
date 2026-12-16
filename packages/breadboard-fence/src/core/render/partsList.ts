@@ -16,7 +16,7 @@ import { isLight, textScale } from './theme.ts';
 const GAP = 12;
 /** 行の高さと基板の内側の余白。字の大きさに対する比で持つ (テーマごとに字が違うため)。 */
 const LINE_RATIO = 1.5;
-const PAD_RATIO = 0.9;
+export const PAD_RATIO = 0.9;
 /** 字の上端からベースラインまで。基板の中で行を上下に振り分けるのに使う。 */
 const CAP_RATIO = 0.8;
 /** 列と列の間。字の大きさの何倍か。 */
@@ -225,6 +225,9 @@ export function partsListLine(parts: readonly PlacedPart[], theme: RenderTheme, 
 const iconGroup = (icon: PartsIcon, left: number, top: number): string =>
   element('g', { class: 'bf-parts-icon', transform: `translate(${num(left)} ${num(top)})` }, icon.svg);
 
+/** 図の下の帯に書く字の色。地の明るさで決める。 */
+export const plateInk = (theme: RenderTheme): string => (isLight(theme.palette.plate) ? '#000000' : '#ffffff');
+
 /**
  * 図の下に貼る部品リスト。ID・種類・値を書いた順に 1 行ずつ並べる。
  * 同じ値でまとめたりはしない。図の中の `R1` と 1 対 1 で突き合わせるための表なので、
@@ -364,7 +367,7 @@ export function renderPartsList(
   // 縁取りは図のキャプションと同じものを敷く。`style` の `text-color` は基板ではなく
   // この縁取りとの対比で読ませる指定なので、外すとリストだけが地に沈む。
   // リストは基板の上の字ではなく読む表なので、透かさず地に対して一番濃い色 (黒か白) で書く。
-  const ink = isLight(palette.plate) ? '#000000' : '#ffffff';
+  const ink = plateInk(theme);
   const cell = (cellX: number, baseline: number, text: string, fill: string): string =>
     svgText(cellX, baseline, text, {
       'font-size': num(textSize),
