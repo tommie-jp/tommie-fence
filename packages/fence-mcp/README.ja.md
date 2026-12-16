@@ -226,7 +226,7 @@ docker run -d --name fence-mcp --restart unless-stopped --memory=1536m \
 | --- | --- | --- |
 | 公開版のアドレス | アドレス 1 つを登録する | 上の「公開版」 |
 | プラグイン | プラグイン 1 つを入れる | 公開版のアドレスと、使い方のスキル |
-| デスクトップ拡張 (.mcpb) | ファイル 1 つを開く | 手元版と、その依存の全部 |
+| デスクトップ拡張 (.mcpb) | Claude Desktop の設定から、ファイル 1 つを入れる | 手元版と、その依存の全部 |
 
 ### プラグイン
 
@@ -253,6 +253,29 @@ Claude Desktop に、ファイル 1 つで手元版を入れるための束。�
 ([mcpb/manifest.json](mcpb/manifest.json)) と `server/server.cjs` と、束に入らない依存
 (`node-tikzjax` と `sharp`、その先の依存) の全部。図は相手の機械の中で描き、外へは何も送らない。
 
+#### 入れ方
+
+**Claude Desktop (macOS・Windows のアプリ) の設定から入れる** ([公式の説明](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop))。
+画面の名前は、アプリの版と言語で少し違うことがある。
+
+1. `tommie-fence.mcpb` を、手元の分かりやすい場所 (「ダウンロード」など) に置く。
+   WSL の中で作ったときは、エクスプローラーで `\\wsl$` を開いて Windows の側へコピーする
+2. Claude Desktop で **設定 (Settings) → デスクトップアプリ (Desktop app)** を開き、
+   **拡張機能 (Extensions)** の横の **管理 (Manage)** を押す。古い画面では **設定 → 拡張機能**
+3. **詳細設定 (Advanced settings)** を押し、**Extension Developer** の欄の **Install Extension…** を押す
+4. `tommie-fence.mcpb` を選ぶ
+5. 説明の言葉 (`ja` か `en`) と、読んでよいフォルダ (既定は書類のフォルダ) を決める
+
+**「プラグイン」の画面には入らない。** 下の画面は Skills とプラグインを入れる所で、`.mcpb` を置くと
+「.zip、.plugin、.skill、.md ファイルのみ使用できます。」と断られる。
+
+![間違えやすい画面: 「プラグイン」のアップロード画面に .mcpb を置いて断られた所](docs/images/claude-plugin-upload.png)
+
+設定に「デスクトップアプリ」も「拡張機能」も無いときは、ブラウザ版の claude.ai を開いていないか、アプリが古くないかを見る。
+Team と Enterprise では、管理者が拡張機能を止めていることがある。
+
+#### 作り方
+
 ```sh
 npm ci
 npm run build --workspace=fence-mcp -- --production
@@ -265,7 +288,7 @@ npx @anthropic-ai/mcpb pack .build/mcpb/tommie-fence tommie-fence.mcpb   # zip �
 書かれた版を取り、書かれたハッシュと同じであることを確かめてから**入れる。版 (`version`) と動く OS
 (`compatibility.platforms`) は、揃えるときに `package.json` と `--targets` から入れる。
 
-できる物は約 40 MB (開くと約 100 MB)。入れるときに聞かれるのは、言葉 (`ja` か `en`) と、読んでよいフォルダの 2 つ。
+できる物は約 40 MB (開くと約 100 MB)。
 
 macOS (arm64・x64) と Windows (x64) では、CI ([mcpb.yml](../../.github/workflows/mcpb.yml)) が同じ `.mcpb` を開き、
 中身だけで起きること・回路図と基板図が PNG になること・回路図の字が Linux の見本と同じことを見ている

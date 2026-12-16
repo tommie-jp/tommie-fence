@@ -250,7 +250,7 @@ Three ways to let someone try it.
 | --- | --- | --- |
 | The public address | Register one address | "Public version" above |
 | Plugin | Install one plugin | The public address and a skill that explains the workflow |
-| Desktop extension (.mcpb) | Open one file | The local version and all of its dependencies |
+| Desktop extension (.mcpb) | Install one file from the settings of Claude Desktop | The local version and all of its dependencies |
 
 ### Plugin
 
@@ -279,6 +279,33 @@ A bundle that installs the local version into Claude Desktop from one file. It h
 that is not bundled (`node-tikzjax`, `sharp` and their own dependencies). Figures are drawn on the
 user's machine; nothing is sent out.
 
+#### Installing it
+
+**Install it from the settings of Claude Desktop (the macOS or Windows app)**
+([official instructions](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop)).
+The names on screen can differ slightly with the version and language of the app.
+
+1. Put `tommie-fence.mcpb` somewhere easy to find, such as Downloads. If you built it inside WSL,
+   open `\\wsl$` in Explorer and copy it to the Windows side
+2. In Claude Desktop, open **Settings → Desktop app** and press **Manage** next to **Extensions**.
+   In the older layout this is **Settings → Extensions**
+3. Press **Advanced settings**, find the **Extension Developer** section and press
+   **Install Extension…**
+4. Select `tommie-fence.mcpb`
+5. Choose the language of the tool descriptions (`ja` or `en`) and the folder that may be read (the
+   Documents folder by default)
+
+**The "Plugins" screen does not take it.** The screen below is for Skills and plugins. It refuses a
+`.mcpb`, saying that only `.zip`, `.plugin`, `.skill` and `.md` files can be used.
+
+![The screen that is easy to mistake: the plugin upload screen (in Japanese) refusing a .mcpb](docs/images/claude-plugin-upload.png)
+
+If the settings show neither "Desktop app" nor "Extensions", check that you are not in claude.ai in a
+browser and that the app is up to date. On Team and Enterprise plans an administrator may have turned
+extensions off.
+
+#### Building it
+
 ```sh
 npm ci
 npm run build --workspace=fence-mcp -- --production
@@ -292,8 +319,7 @@ this machine is fetched **at the version written in `package-lock.json`, and onl
 hash matches the one written there**. The version (`version`) and the supported systems
 (`compatibility.platforms`) are filled in while staging, from `package.json` and `--targets`.
 
-The result is about 40 MB (about 100 MB unpacked). Installing asks for two
-things: the language (`ja` or `en`) and the folder that may be read.
+The result is about 40 MB (about 100 MB unpacked).
 
 On macOS (arm64, x64) and Windows (x64), CI ([mcpb.yml](../../.github/workflows/mcpb.yml)) unpacks
 that same `.mcpb` and checks that it starts from its own contents, draws a schematic and a board to
