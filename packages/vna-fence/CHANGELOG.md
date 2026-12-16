@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-17
+
 ### Added
 
 - **1 画面の早見表** [docs/02-cheatsheet.md](docs/02-cheatsheet.md) を足した (直下の CLAUDE.md の文法の方針 8)。
