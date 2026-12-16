@@ -73,7 +73,7 @@ and the content of the offending line.
 | **Drawing wires** (`- b7 -- c5 red`) | works |
 | **Deriving the netlist** | works |
 | **Naming holes** (`points:`) | works |
-| **ERC** (unwired pins, shorted parts, wires that connect nothing) | works |
+| **ERC** (unwired pins, shorted parts, wires that connect nothing, wires that stop at an empty hole) | works |
 | **Collision checks** (overlapping bodies) and lead spacing | works |
 | **Figure titles** (`title:`) | works |
 | **CLI** (`render` / `check`) | works |

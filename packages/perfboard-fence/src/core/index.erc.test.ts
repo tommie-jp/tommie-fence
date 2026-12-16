@@ -38,6 +38,19 @@ describe('renderPerfboard の erc', () => {
     expect(erc.some((one) => one.message.includes('重なって'))).toBe(false);
   });
 
+  // 機器の線は穴へ挿す。挿した穴に何も無ければ、そこで止まっている。
+  test('機器の線が何も無い穴で止まっていたら、その線を言う', () => {
+    const source = [
+      'board: 12x7', 'parts:', '  R1: resistor b2 b6 1k',
+      '  V1:', '    type: device', '    at: e-5', '    pins: "- +"',
+      'wires:', '  - V1.+ -- b2', '  - V1.- -- b7', '',
+    ].join('\n');
+    const dead = renderPerfboard(source).erc.filter((one) => one.message.includes('行き止まり'));
+
+    expect(dead.map((one) => one.message)).toEqual([expect.stringContaining('V1.- -- b7 は b7 で行き止まりです')]);
+    expect(dead[0]?.line).toBe(10);
+  });
+
   test('check: off の図では数えない', () => {
     const off = `${LOOSE}style:\n  check: off\n`;
 

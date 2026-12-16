@@ -133,6 +133,37 @@ describe('空中配線', () => {
   });
 });
 
+describe('行き止まりの配線', () => {
+  const dead = (found: ReturnType<typeof run>) => found.filter((e) => e.message.includes('行き止まり'));
+
+  test('names a wire that stops at a hole with no pin and no other wire', () => {
+    // R2 のピンは c7。線は 1 穴手前の c6 で止まっている。
+    const found = dead(run([part('R1', ['b3', 'b7']), part('R2', ['c3', 'c7'])], [['b3', 'c3'], ['b7', 'c6']]));
+
+    expect(found).toHaveLength(1);
+    expect(found[0]?.message).toContain('b7 -- c6 は c6 で行き止まりです');
+    expect(found[0]?.line).toBe(11);
+    expect(found[0]?.notice).toBe(true);
+  });
+
+  test('says nothing about a wire that is carried on by another wire', () => {
+    const found = run([part('R1', ['b3', 'b7']), part('R2', ['d3', 'd7'])], [['b7', 'c5'], ['c5', 'd7']]);
+
+    expect(dead(found)).toEqual([]);
+  });
+
+  test('says nothing about a wire that ends at a named hole', () => {
+    expect(dead(run([part('R1', ['b3', 'b7'])], [['b7', 'a1']], [['a1', 'VCC']]))).toEqual([]);
+  });
+
+  test('leaves a wire that reaches nothing at either end to the dangling-wire notice', () => {
+    const found = run([part('R1', ['b3', 'b7'])], [['d1', 'd4']]);
+
+    expect(dead(found)).toEqual([]);
+    expect(found.some((e) => e.message.includes('つないでいません'))).toBe(true);
+  });
+});
+
 describe('the findings themselves', () => {
   test('are notices: the fence was read and the drawing is faithful', () => {
     // 直さないと図が出ないものではなく、**図のとおりに組むと動かない**もの。

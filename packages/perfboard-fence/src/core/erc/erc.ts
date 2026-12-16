@@ -3,7 +3,8 @@ import { fenceError, notice, safeToken } from '../errors.ts';
 import { formatAddress } from '../model/address.ts';
 import { holeStrip } from '../model/board.ts';
 import { pinRef } from '../wiring/wiring.ts';
-import type { DeviceSpec, FenceError, PlacedPart, RoutedWire, Spelling, StripId, UnusedSpec } from '../types.ts';
+import type { DeviceWire } from '../wiring/wiring.ts';
+import type { Address, DeviceSpec, FenceError, PlacedPart, RoutedWire, Spelling, StripId, UnusedSpec } from '../types.ts';
 
 /**
  * ERC — 図のとおりに組んだら動かない、という指摘。
@@ -28,6 +29,8 @@ export type ErcInput = {
   readonly namedStrips: ReadonlySet<StripId>;
   /** 基板の外の機器。ピンは盤面に無いが、つなぎ忘れは部品と同じように沈黙する。 */
   readonly devices: readonly DeviceSpec[];
+  /** 機器のピンと穴を結ぶ配線。穴の側が行き止まりかを見る。書かなければ無いものとする。 */
+  readonly deviceWires?: readonly DeviceWire[];
   /** `unused:` に書いた、意図して使わないピン。「どこにもつながっていない」から外す。 */
   readonly unused: readonly UnusedSpec[];
   /** `shorted:` に書いた、意図して短絡した部品。短絡のお知らせから外す。 */
@@ -193,9 +196,65 @@ function danglingWires(input: ErcInput): FenceError[] {
 }
 
 /**
+ * 行き止まりの配線。**片方の端が、部品のピンも他の配線の端も無い穴で止まっている**配線。
+ *
+ * ピンの穴を 1 つ数え違えると、線は隣の空いた穴で止まる。線の反対側はピンに届いているので
+ * 空中配線 (上) には掛からず、届かなかった側のピンは「どこにもつながっていません」と言われるが、
+ * **その線がどれなのかは言われない**。ここで線のほうを名指す。
+ *
+ * `points:` で名前を付けた穴は見逃す (そこから外へ出る、という意思表示)。両端とも何にも
+ * 届いていない線は空中配線が言うので、ここでは言わない (同じ線を 2 回叱らない)。
+ */
+function deadEndWires(input: ErcInput): FenceError[] {
+  const live = new Set<StripId>();
+  for (const net of input.netlist) {
+    for (const strip of net.strips) live.add(strip);
+  }
+  const pinned = new Set<StripId>(input.parts.flatMap((part) => part.pins.map((pin) => holeStrip(pin.address))));
+  // 穴ごとの、配線の端の数。2 つ以上なら、そこで線が線に継がれている。
+  const ends = new Map<StripId, number>();
+  const count = (address: Address): void => {
+    const strip = holeStrip(address);
+    ends.set(strip, (ends.get(strip) ?? 0) + 1);
+  };
+  for (const wire of input.wires) {
+    count(wire.from);
+    count(wire.to);
+  }
+  const deviceWires = input.deviceWires ?? [];
+  for (const wire of deviceWires) count(wire.hole);
+
+  const dead = (address: Address): boolean => {
+    const strip = holeStrip(address);
+    return !pinned.has(strip) && !input.namedStrips.has(strip) && ends.get(strip) === 1;
+  };
+  const said = (written: string, end: Address, line: number | null): FenceError => notice(
+    `${written} は ${formatAddress(end, input.spelling)} で行き止まりです (その穴には部品のピンも他の配線の端もありません)。`
+    + '穴を数え違えていないか確かめます。基板の外へ出す線なら points: で穴に名前を付けます',
+    line,
+  );
+
+  const found: FenceError[] = [];
+  for (const wire of input.wires) {
+    // 両端とも何にも届いていない線は、空中配線が言う。
+    if (!live.has(holeStrip(wire.from)) && !live.has(holeStrip(wire.to))) continue;
+    const written = `${formatAddress(wire.from, input.spelling)} -- ${formatAddress(wire.to, input.spelling)}`;
+    for (const end of [wire.from, wire.to]) {
+      if (dead(end)) found.push(said(written, end, wire.line));
+    }
+  }
+  for (const wire of deviceWires) {
+    if (!dead(wire.hole)) continue;
+    const written = `${safeToken(wire.device)}.${safeToken(wire.pin)} -- ${formatAddress(wire.hole, input.spelling)}`;
+    found.push(said(written, wire.hole, wire.line));
+  }
+  return found;
+}
+
+/**
  * **お知らせとして返す。** フェンスは読めているし、図は書かれたとおりに
  * 描けている。直さないと図が出ないものと、図のとおりに組むと動かないものとでは、
  * 次にやることが違う。
  */
 export const checkErc = (input: ErcInput): FenceError[] =>
-  [...unwiredPins(input), ...shortedParts(input), ...danglingWires(input)];
+  [...unwiredPins(input), ...shortedParts(input), ...danglingWires(input), ...deadEndWires(input)];

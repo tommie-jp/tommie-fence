@@ -400,6 +400,7 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
       netlist,
       namedStrips: new Set(named.map(([address]) => holeStrip(address))),
       devices,
+      deviceWires: wiring.deviceWires,
       unused: parsed.doc.unused,
       shorted: parsed.doc.shorted,
       spelling: board,
