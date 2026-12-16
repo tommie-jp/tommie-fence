@@ -83,3 +83,34 @@ fence-check . --baseline fence-check.json --write      # after fixing figures: d
 
 - New findings marked `?` (estimated positions on schematics) are listed but never fail the run.
 - When a new kind of check is added, take the baseline again with `--json` (the only time it grows).
+
+## compare: do the figures draw the same circuit?
+
+A schematic, a breadboard figure and a perfboard figure of one circuit should have the same netlist.
+`compare` reads one Markdown file, takes the netlists the cores derive (`circuit` / `breadboard` /
+`perfboard` / `copper`), and says where they differ: a missing wire, a wire that goes to the wrong
+pin, two nets shorted together.
+
+```bash
+node packages/fence-check/dist/cli.cjs compare <markdown> [--figures <line,line,...>] [--base <line>]
+    [--same <base name=this figure's name>]... [--json]
+```
+
+- With no options, figures **with the same title** are paired (a leading `回路図03` / `図03` is dropped
+  before comparing), and the schematic is the base. Figures with different titles are never paired by
+  guessing — comparing two different circuits would report differences that are not faults.
+  Pick them with `--figures` (the line of each fence's opening mark) and `--base`.
+- Only pins present in both figures are compared. A part that exists in one figure only (a power
+  symbol, a label, an off-board supply) is listed, not counted as a mismatch.
+- A two-pin part drawn the other way round is recognised and reported as flipped. Pin names that differ
+  only by convention are read across (`+ -` and `1 2`, `A K` and `1 2`, transistor pin names and their
+  initials). Pins that connect to nothing in both figures agree.
+- A part with a different name in each figure (`U1` and `MCU`), or pins named differently (`Vout` and
+  `3`), are left out and named. Tell it they are the same with `--same U1=MCU` or
+  `--same U1.Vout=U1.3` (the base figure's name on the left).
+- It says "同じ回路です" (the same circuit) only when nothing was left out. Otherwise it says the compared
+  part agreed and lists what was not compared.
+
+Exit code: 0 when no pair has a mismatch, 1 when a pair has one or there is no pair at all,
+2 for bad arguments or an unreadable file. The messages are in Japanese, like the cores'.
+`--json` prints the pairs with the same fields.

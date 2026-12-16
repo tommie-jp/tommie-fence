@@ -15,3 +15,5 @@ export {
   diffBaseline, formatBaselineSummary, formatFindingsJson, keyOf, readAllowList, readBaselineRows, shrunkBaseline,
 } from './baseline.ts';
 export type { AllowEntry, BaselineDiff, ReadResult } from './baseline.ts';
+export { compareFigures, compareSummary, compareText, topicOf } from './compare.ts';
+export type { CompareRequest, DocumentComparison, FigurePair, NetFigure } from './compare.ts';

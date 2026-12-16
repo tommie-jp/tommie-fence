@@ -17,6 +17,7 @@ import type {
 } from '../core/index.ts';
 import type { Args } from './args.ts';
 import { USAGE, parseArgs } from './args.ts';
+import { compareMain } from '../compare/main.ts';
 
 const MAKERS: SceneMakers = {
   circuit: scenesOfCircuit,
@@ -146,6 +147,8 @@ function printFailures(figures: readonly FigureResult[]): void {
 const PROGRESS_EVERY = 50;
 
 async function main(argv: readonly string[]): Promise<number> {
+  // 1 語目が compare なら、崩れの検査ではなくネットリストの突き合わせ (`compare/main.ts`)。
+  if (argv[0] === 'compare') return compareMain(argv.slice(1));
   const parsed = parseArgs(argv);
   if (!parsed.ok) {
     console.error(`${parsed.message}\n\n${USAGE}`);
