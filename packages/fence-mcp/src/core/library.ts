@@ -2,6 +2,7 @@ import type { Kind } from './kinds.ts';
 
 /**
  * 手引きと例の置き場の形。**中身は各フェンスの `docs/` と `examples/` そのもの** — ここに写しを持たない。
+ * 描き方の流儀 (`drawing`) だけは、別のリポジトリのスキルの本文 (`host/drawing.ts`)。
  * 束ねるときに集めて `dist/library.json` に書き、起動のときに読む (`host/library.ts`)。
  */
 export type LibraryDoc = {

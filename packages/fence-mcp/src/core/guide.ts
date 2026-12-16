@@ -39,9 +39,10 @@ export function overview(library: Library): string {
     '進め方:',
     '1. fence_guide に kind を渡して、早見表 (cheatsheet) を読む。細かい所は doc: syntax。長い文書は目次が返るので、section で節を選ぶ',
     '2. fence_examples で近い例を探して、書き方を写す。型番とピンの名前は fence_parts で引く',
-    '3. フェンスを書いたら fence_check で確かめ、読めなかった所・お知らせ・検査 (ERC) を直す',
-    '4. 同じ回路を回路図・ブレッドボード図・基板図に描いたら、fence_compare でネットリストを突き合わせる (回路図が基準)',
-    '5. fence_render で図にして、目で確かめる',
+    '3. 人に見せる図は、配置を決める前に fence_guide の doc: drawing (描き方の流儀と点検表) を読む',
+    '4. フェンスを書いたら fence_check で確かめ、読めなかった所・お知らせ・検査 (ERC) を直す',
+    '5. 同じ回路を回路図・ブレッドボード図・基板図に描いたら、fence_compare でネットリストを突き合わせる (回路図が基準)',
+    '6. fence_render で図にして、drawing の点検表で確かめる',
   ].join('\n');
 }
 
@@ -107,7 +108,8 @@ export function guide(library: Library, args: GuideArgs): string {
 
   const doc = docOf(library, kind, args.doc);
   const others = library[kind].docs.filter(({ id }) => id !== doc.id).map(({ id }) => id);
-  const more = others.length === 0 ? '' : ` ほかの手引き (doc): ${others.join(' / ')}`;
+  const drawing = others.includes('drawing') ? '。図の描き方の流儀と点検表は doc: drawing' : '';
+  const more = others.length === 0 ? '' : ` ほかの手引き (doc): ${others.join(' / ')}${drawing}`;
   if (doc.text.length <= LIMITS.guideChars) return `[${kind} / ${doc.id}]${more}\n${doc.text}`;
   return [
     `[${kind} / ${doc.id}] ${doc.title} (${doc.text.length} 字)。長いので目次を返します。読みたい見出しを section に書いてください。${more}`,

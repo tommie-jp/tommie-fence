@@ -124,6 +124,10 @@ const { result: listed } = await ask('tools/list', {});
 assert.deepEqual(listed.tools.map(({ name }) => name).sort(), manifest.tools.map(({ name }) => name).sort());
 console.log(`  起動: ${process.platform} ${process.arch} Node ${process.version}、fence-mcp ${hello.serverInfo.version}、道具 ${listed.tools.length} 個`);
 
+// 描き方の流儀も束に入っているか (別のリポジトリから取り込む物なので、欠けても起動はする)。
+assert.match(said(await call('fence_guide', { kind: 'circuit', doc: 'drawing' })), /点検表/);
+console.log('  手引き: 描き方の流儀が入っている');
+
 const circuit = await draw('circuit', { kind: 'circuit', source: CIRCUIT });
 if (sampleArg !== undefined) await sameLetters(circuit, resolve(sampleArg));
 await draw('perf', { path: inside });

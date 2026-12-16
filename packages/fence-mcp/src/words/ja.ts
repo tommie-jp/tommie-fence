@@ -7,7 +7,8 @@ export const JA: Words = {
   instructions: [
     'tommie-fence は、Markdown のフェンスに YAML を書くと電子工作の図 (回路図・ブレッドボード図・ユニバーサル基板・銅張り基板・測定器の画面) になる道具です。',
     '文法は独自なので、書く前に fence_guide で手引きを読み、fence_examples で近い例を見ます。',
-    '書いたら fence_check で確かめ (ネットリスト・読めなかった所・検査)、fence_render で図にして目で確かめます。',
+    '人に見せる図は、配置を決める前に fence_guide の doc: drawing (描き方の流儀と点検表) も読みます。',
+    '書いたら fence_check で確かめ (ネットリスト・読めなかった所・検査)、fence_render で図にして drawing の点検表で確かめます。',
     'どの道具も読むだけで、何も書き換えません。',
   ].join(''),
   guide: {
@@ -15,10 +16,11 @@ export const JA: Words = {
     description: [
       'tommie-fence (Markdown のフェンスに YAML を書いて、回路図・ブレッドボード図・基板図・測定器の画面を描く道具) の書き方を返す。',
       'フェンスを書く前に必ず読む — 文法は独自で、推測では書けない。',
+      'doc: drawing は、人が読みやすい図にする描き方の流儀 (配置・線の色・部品の値など) と点検表。',
       'kind を省くと種類の一覧と進め方、kind を書くと早見表、長い手引きは目次を返すので section で節を選ぶ。',
     ].join(''),
     kind: '図の種類。省くと、種類の一覧と進め方を返す',
-    doc: '手引きの名前 (cheatsheet / syntax など)。省くと早見表 (無ければ syntax)',
+    doc: '手引きの名前 (cheatsheet / syntax / drawing など。drawing は描き方の流儀と点検表)。省くと早見表 (無ければ syntax)',
     section: '読みたい節の見出し (目次に出た字。一部でも探す)',
   },
   examples: {

@@ -33,7 +33,7 @@
     }
   },
   "tools": [
-    { "name": "fence_guide", "description": "Read the guide for a fence (syntax, parts, rules)" },
+    { "name": "fence_guide", "description": "Read the guide for a fence (syntax, parts, drawing conventions and checklist)" },
     { "name": "fence_examples", "description": "Find example fences and read one" },
     { "name": "fence_parts", "description": "Look up parts and their pin names" },
     { "name": "fence_check", "description": "Check fences and report what could not be read, notices and inspection results" },

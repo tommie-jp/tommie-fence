@@ -9,7 +9,7 @@ Every tool is read-only; none of them changes a file.
 
 | Tool | What it does |
 | --- | --- |
-| `fence_guide` | Returns the writing guide (cheat sheet, syntax reference) section by section |
+| `fence_guide` | Returns the writing guide (cheat sheet, syntax reference) and the drawing conventions with a checklist (`drawing`), section by section |
 | `fence_examples` | Looks up examples that are known to pass the checks, or searches them for a word |
 | `fence_check` | Returns the netlist, readings, lines that could not be read, notices and ERC findings |
 | `fence_compare` | Compares the netlists of figures that draw the same circuit (schematic, breadboard, perfboard) |
@@ -26,6 +26,28 @@ output, standard error and the exit status over all 107 examples and the error e
   from the figure, so they are not counted as notices — they are listed as a fact
 - **Layout faults, with `layout: true`.** Overlapping parts, wires through a part, wires crossing,
   colliding captions (the same checks as fence-check; circuit / breadboard / perfboard only)
+
+## Drawing conventions (`drawing` in `fence_guide`)
+
+Rules, and a checklist to go through while looking at the picture, that keep a figure readable even
+when its syntax and connections are right. Read them per kind with `doc: drawing`; no separate skill
+has to be installed. The text is Japanese.
+
+The originals are the skills in
+[electronics-drawing-skills](https://github.com/tommie-jp/electronics-drawing-skills), and no copy is
+kept here: the text is taken in while bundling, from a development dependency pinned to one commit in
+`package.json` ([src/host/drawing.ts](src/host/drawing.ts)). To move to a newer version, change that
+commit and run `npm install`. Only the measured spacing for the circuit fence comes from this
+repository's [readable-schematic](../../.claude/skills/readable-schematic/SKILL.md).
+
+| Kind | Skill |
+| --- | --- |
+| `circuit` | readable-schematic |
+| `breadboard` | breadboard-wiring |
+| `perfboard` | perfboard-wiring |
+| `copper` | copper-board |
+| `vna` `scope` `spectrum` `logic` | instrument-screen |
+| `graph` | readable-graph |
 
 ## Comparing figures (`fence_compare`)
 

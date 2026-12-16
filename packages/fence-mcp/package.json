@@ -38,6 +38,7 @@
     "breadboard-fence": "*",
     "circuit-fence": "*",
     "copper-fence": "*",
+    "electronics-drawing-skills": "https://codeload.github.com/tommie-jp/electronics-drawing-skills/tar.gz/25161597389e0e3187fa714924e1e7863f898bcf",
     "esbuild": "^0.28.2",
     "fence-check": "*",
     "fence-kit": "*",

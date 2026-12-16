@@ -498,7 +498,8 @@ circuit / breadboard / perfboard の `scenesOf*` が返す幾何を見て、図�
 
 - 確かめる文面は **CLI の `check` と同じ**。CLI の `main.ts` は外から呼べる形をしていないので、
   同じ並びをこちらで組み、例 107 本とエラー例の全部で CLI と突き合わせる試験を持つ
-- 手引きと例は、束ねるときに各フェンスの `docs/` と `examples/` から集めて 1 つの JSON にする
+- 手引きと例は、束ねるときに各フェンスの `docs/` と `examples/` から集めて 1 つの JSON にする。
+  描き方の流儀 (`drawing`) は別のリポジトリ electronics-drawing-skills の本文で、コミットを決めた開発用の依存から取る
 - 回路図は CLI と同じ `renderTex` で描く。PNG は sharp で焼く (TeX のフォントが見えるように、
   起動のときに fontconfig の設定を書く)
 - 突き合わせ (`fence_compare`) は fence-check の `compareFigures` を、図の崩れ (`fence_check` の `layout`) は

@@ -10,11 +10,13 @@ on:
     # コアの変更では回さない (中身は ci.yml が見る)。ここは詰め方と依存が変わったときだけ。
     paths:
       - 'packages/fence-mcp/**'
+      - '.claude/skills/readable-schematic/**'
       - 'package-lock.json'
       - '.github/workflows/mcpb.yml'
   pull_request:
     paths:
       - 'packages/fence-mcp/**'
+      - '.claude/skills/readable-schematic/**'
       - 'package-lock.json'
       - '.github/workflows/mcpb.yml'
   workflow_dispatch:

@@ -76,7 +76,8 @@
   綴りを変えたら表も直す**
 - `.claude/skills/readable-schematic` — 人が読む回路図を circuit フェンスで描くときの番地の間の
   目安 (実測)。**流儀そのものは [electronics-drawing-skills](https://github.com/tommie-jp/electronics-drawing-skills)
-  に置き、ここには写さない** (2 か所にあると片方だけ直る)。**記号や字の大きさ・置き方を変えたら目安を測り直す**
+  に置き、ここには写さない** (2 か所にあると片方だけ直る)。**記号や字の大きさ・置き方を変えたら目安を測り直す**。
+  「circuit フェンスでの目安」の節は fence-mcp が手引き `drawing` に取り込む (`packages/fence-mcp/src/host/drawing.ts`。見出しを変えると試験が落ちる)
 - `.claude/skills/part-dimensions` — 部品カードに寸法 (`reach:` `reach-far:` `row-span:` `outline:` など) を
   書くときの、資料を当たる順 (メーカーの寸法図 → フットプリントの F.Fab → 定規を当てた写真) と検算・出典の残し方。
   **端ごとに確かめ、両端を同じと決めつけない** (Tang Nano 9K の縁の出の直しから)

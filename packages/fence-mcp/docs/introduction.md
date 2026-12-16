@@ -14,7 +14,7 @@ It can fix its own mistakes before a person ever sees them.
 
 | What | Tool |
 | --- | --- |
-| Read the guide | `fence_guide` |
+| Read the guide, and the conventions that make a figure readable | `fence_guide` |
 | Find examples that are known to pass the checks | `fence_examples` |
 | Look up pin names from a part number | `fence_parts` |
 | Check what it wrote (netlist, unreadable lines, inspection) | `fence_check` |

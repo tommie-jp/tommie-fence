@@ -9,7 +9,7 @@ AI にフェンスを書かせると、文法を推測で書いてしまう。�
 
 | 道具 | すること |
 | --- | --- |
-| `fence_guide` | 書き方の手引き (早見表・文法リファレンス) を節ごとに返す |
+| `fence_guide` | 書き方の手引き (早見表・文法リファレンス) と、描き方の流儀・点検表 (`drawing`) を節ごとに返す |
 | `fence_examples` | 検査を通ることを確かめてある例を引く・語で探す |
 | `fence_check` | ネットリスト・読み取り値・読めなかった所・お知らせ・検査 (ERC) を返す |
 | `fence_compare` | 同じ回路を描いた図 (回路図・ブレッドボード図・基板図) のネットリストを突き合わせる |
@@ -25,6 +25,26 @@ AI にフェンスを書かせると、文法を推測で書いてしまう。�
   つなぎ忘れか、使わないピンかは図からは決まらないので、お知らせの数には入れず、事実として並べるだけ
 - **`layout: true` で、図の崩れ。** 部品の重なり・線が部品を横切る・線どうしの十字・名札の衝突を数える
   (fence-check と同じ検査。circuit / breadboard / perfboard だけ)
+
+## 描き方の流儀 (`fence_guide` の `drawing`)
+
+文法が正しく、つながりも合っているのに読みにくい図を避けるための決めごとと、図を見て確かめる点検表。
+種類ごとに `doc: drawing` で読める。別にスキルを入れなくてよい。
+
+原本は [electronics-drawing-skills](https://github.com/tommie-jp/electronics-drawing-skills) のスキルで、
+ここに写しは置かない。`package.json` にコミットを決めて書いた開発用の依存から、束ねるときに本文を取り込む
+([src/host/drawing.ts](src/host/drawing.ts))。新しい版にするときは、そのコミットを替えて `npm install` を回す。
+circuit フェンスの寸法の目安だけは、このリポジトリの
+[readable-schematic](../../.claude/skills/readable-schematic/SKILL.md) から取る。
+
+| 種類 | スキル |
+| --- | --- |
+| `circuit` | readable-schematic |
+| `breadboard` | breadboard-wiring |
+| `perfboard` | perfboard-wiring |
+| `copper` | copper-board |
+| `vna` `scope` `spectrum` `logic` | instrument-screen |
+| `graph` | readable-graph |
 
 ## 図どうしを突き合わせる (`fence_compare`)
 

@@ -6,10 +6,11 @@ import type { Kind } from '../core/kinds.ts';
 import { titleOf } from '../core/library.ts';
 import type { KindLibrary, Library, LibraryDoc, LibraryExample } from '../core/library.ts';
 import { LIMITS } from '../core/limits.ts';
+import { drawingDocOf } from './drawing.ts';
 
 /**
  * 手引きと例を集める。**出所は各フェンスの `docs/` と `examples/`** (1 段だけ見る — `out/` の図と、
- * わざと読めなく書いた `examples/errors/` は入れない)。
+ * わざと読めなく書いた `examples/errors/` は入れない)。描き方の流儀だけは別のリポジトリから来る (`drawing.ts`)。
  *
  * 束ねるとき (`esbuild.mjs`) に `collectLibrary` で集めて `dist/library.json` に書き、
  * 起動のときに `loadLibrary` で読む。試験はリポジトリから直に集める。
@@ -60,7 +61,8 @@ export function collectLibrary(root: string): Library {
   for (const kind of KINDS) {
     const home = join(root, 'packages', packageOf(kind));
     library[kind] = {
-      docs: docsOf(join(home, 'docs')),
+      // 描き方の流儀は最後 (節を探すときは、文法の手引きが先)。
+      docs: [...docsOf(join(home, 'docs')), drawingDocOf(root, kind)],
       examples: examplesOf(join(home, 'examples')),
       files: dataOf(join(home, 'examples')),
     };
