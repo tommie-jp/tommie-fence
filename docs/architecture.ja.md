@@ -509,6 +509,12 @@ circuit / breadboard / perfboard の `scenesOf*` が返す幾何を見て、図�
   知らない相手を前提に、要求の大きさ・1 分の回数・同時の数を受け口 (`src/httpServer.ts`) で切る。
   回路図は別のスレッドで同時に 1 枚だけ描き、長くかかったらスレッドごと止める。
   記録には図の中身・相手の住所・相手が書いた文字を出さない
+- AI が読む言葉 (道具と引数の説明) は `src/words/` の日本語と英語の 2 枚。確かめた結果の文面は、
+  どちらでも CLI と同じ日本語
+- 会話の中に図を出す画面 (MCP Apps、`src/view/`) は、束ねて HTML 1 枚にして `fence_render` に添える。
+  見るだけで、外から何も読み込まない。DOM に触るのは `main.ts` だけ (別の tsconfig で型を見る)
+- 配り方は、公開版のアドレスのほかに 2 つ: プラグイン (`plugin/`。棚は直下の `.claude-plugin/marketplace.json`) と、
+  手元版を依存ごと詰めたデスクトップ拡張 (`mcpb/manifest.json` と `scripts/mcpb.mjs`)
 
 ## 11. ビルドと配布
 

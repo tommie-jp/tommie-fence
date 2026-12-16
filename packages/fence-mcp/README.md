@@ -76,13 +76,55 @@ Claude Desktop (`claude_desktop_config.json`):
 ```
 
 `node-tikzjax` (TeX) and `sharp` (PNG) in `node_modules` are not bundled. Copying `dist/`
-alone somewhere else will not run, so point at it inside the repository.
+alone somewhere else will not run, so point at it inside the repository (for a single file with
+the dependencies inside, see "Desktop extension" below).
+
+## Language and view settings
+
+Two environment variables that work for both the local and the public version. If a value cannot
+be read, the server names the variable and does not start.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `FENCE_MCP_LANG` | `ja` | The language the AI reads (tool and argument descriptions). `ja` or `en` |
+| `FENCE_MCP_VIEW` | `1` | Whether to offer the in-conversation figure view. `0` turns it off (the tools work the same) |
+
+With `en`, **the text of a check result stays Japanese** (it is the same text the CLI `check`
+prints, returned as is). Tool names, argument names and the shape of the returned JSON do not
+change either. What changes is the language of the descriptions and the default language of the
+words inside a figure (without `lang`, figures are drawn in English: the parts list headings, for
+example). The guides and examples themselves stay Japanese.
+
+The public version can also choose by address. A client that registers
+`https://<your public name>/mcp?lang=en` gets English (`?lang=` in the address wins, then
+`FENCE_MCP_LANG`, then Japanese).
+
+## The in-conversation figure view
+
+A view that shows the figures `fence_render` drew right inside the conversation (MCP Apps; one
+HTML page, about 12 KB). A client that supports MCP Apps opens it together with the tool result.
+A client that does not ignores it and receives the PNG and the text as before.
+
+- **View only.** Zoom in, zoom out and fit; switch between figures when there are several. Lines
+  that could not be read, inspection results (ERC) and notices are listed under the figure
+- "Open in the playground" opens the same figure in the
+  [playground](https://tommie-jp.github.io/tommie-fence/) (if the client refuses to open it, the
+  address is shown as text). **Edit the figure there.** It cannot be edited inside the view
+- The view loads nothing from outside (script, text and pictures are all in the one page). Colours
+  and light or dark follow the client. The view speaks Japanese when the client's language is
+  Japanese, English otherwise
+- When the client does not pass images to the view, the view calls `fence_render` once more itself
+
+How the view talks to the client is tested against the official implementation (`AppBridge` in
+`@modelcontextprotocol/ext-apps`) and by running the bundled page in jsdom. **It has not been
+tried in a real Claude client yet.**
 
 ## Public version (Streamable HTTP)
 
 An entry point that serves the same six tools over HTTP. **No sign-in, nothing stored** (a server
-is created and thrown away per request; there are no sessions). It cannot read local files, so the
-tools have no `path` argument.
+is created and thrown away per request; there are no sessions; nothing is written to disk. Up to
+100 drawn schematics are remembered in memory, not who sent them). It cannot read local files, so
+the tools have no `path` argument.
 
 ```sh
 npm ci
@@ -105,6 +147,7 @@ Settings come from environment variables only.
 | `FENCE_MCP_ALLOWED_HOSTS` | (empty = accept any) | Accepted `Host` header names, comma separated. Others get 403 |
 | `FENCE_MCP_TRUST_PROXY` | `0` | With `1`, the client address is read from the rightmost `X-Forwarded-For` entry. Set it **only behind a reverse proxy** |
 | `FENCE_MCP_RATE_PER_MINUTE` | `120` | Calls one client may make per minute. Beyond that, 429 |
+| `FENCE_MCP_LANG`, `FENCE_MCP_VIEW` | `ja`, `1` | See "Language and view settings" above |
 
 **It does not speak HTTPS.** To expose it, put an HTTPS reverse proxy (Caddy, nginx) in front and
 forward to `127.0.0.1:8787`. With Caddy that is three lines (use your own name).
@@ -179,6 +222,64 @@ Memory was about 95 MB right after start, about 430 MB after the first schematic
 is loaded), about 760 MB after 120 different schematics in a row, and about 880 MB right after
 drawing every example (measured on x86-64 Linux). Use 1.5 GB as a guide for `--memory`.
 
+## Ways to hand it out
+
+Three ways to let someone try it.
+
+| Way | What they do | What it holds |
+| --- | --- | --- |
+| The public address | Register one address | "Public version" above |
+| Plugin | Install one plugin | The public address and a skill that explains the workflow |
+| Desktop extension (.mcpb) | Open one file | The local version and all of its dependencies |
+
+### Plugin
+
+[plugin/](plugin/) is a Claude plugin: how to connect to the public version (`.mcp.json`) and a
+short skill that teaches the workflow (`skills/tommie-fence/SKILL.md`). The
+`.claude-plugin/marketplace.json` at the root of the repository is the marketplace that offers it.
+
+```sh
+claude plugin marketplace add tommie-jp/tommie-fence
+claude plugin install tommie-fence@tommie-fence
+```
+
+Installing asks for the address of the public version. **Once the public address is decided**, add
+one `"default"` line to `server_url` in `plugin/.claude-plugin/plugin.json` and nobody is asked
+([plugin/README.md](plugin/README.md)).
+
+```sh
+claude plugin validate packages/fence-mcp/plugin   # validate the plugin
+claude plugin validate .                           # validate the marketplace
+```
+
+### Desktop extension (.mcpb)
+
+A bundle that installs the local version into Claude Desktop from one file. It holds
+`manifest.json` ([mcpb/manifest.json](mcpb/manifest.json)), `server/server.cjs` and everything
+that is not bundled (`node-tikzjax`, `sharp` and their own dependencies). Figures are drawn on the
+user's machine; nothing is sent out.
+
+```sh
+npm ci
+npm run build --workspace=fence-mcp -- --production
+npm run mcpb --workspace=fence-mcp                                      # stages the contents in .build/mcpb/tommie-fence
+npx @anthropic-ai/mcpb pack .build/mcpb/tommie-fence tommie-fence.mcpb   # zips it
+```
+
+`sharp` has a separate build per OS and CPU. [scripts/mcpb.mjs](scripts/mcpb.mjs) chooses them
+with `--targets` (default `darwin-arm64,darwin-x64,win32-x64`). A build that is not installed on
+this machine is fetched **at the version written in `package-lock.json`, and only used after its
+hash matches the one written there**. The version (`version`) and the supported systems
+(`compatibility.platforms`) are filled in while staging, from `package.json` and `--targets`.
+
+The result is about 40 MB (about 100 MB unpacked). Installing asks only for the language (`ja` or `en`).
+
+**Verified on Linux only.** A test stages this machine's build alone (`--targets host`) and draws
+a schematic to PNG from the staged files only. The official tool (`mcpb validate`, `mcpb pack`)
+accepts it. **It has not been run in Claude Desktop on macOS or Windows yet** (whether the packed
+`sharp` build loads there, and which font PNG text comes out in, is unverified, as in "Text in
+PNGs" below).
+
 ## Input
 
 `fence_check` and `fence_render` take the document in exactly one of these ways
@@ -237,6 +338,11 @@ src/server.ts registers the table with the MCP SDK
 src/stdio.ts the local entry point
 src/http.ts  the public entry point (reads the settings and starts listening, nothing more)
 src/httpServer.ts the public listener (routes, limits, rate, log)
+src/words/   what the AI reads (tool and argument descriptions), in Japanese and English
+src/view/    the in-conversation figure view (bundled into one HTML page; only main.ts touches the DOM)
+plugin/      the plugin (connection to the public version and the workflow skill)
+mcpb/        the desktop extension definition (manifest.json)
+scripts/mcpb.mjs stages the contents of the desktop extension
 ```
 
 An entry point passes a host to `createServer` and connects it to its transport. Without `local`,

@@ -70,12 +70,46 @@ Claude Desktop (`claude_desktop_config.json`):
 ```
 
 `node_modules` の `node-tikzjax` (TeX) と `sharp` (PNG) は束に入れていない。
-`dist/` だけを別の場所へ写すと動かないので、リポジトリの中のまま指す。
+`dist/` だけを別の場所へ写すと動かないので、リポジトリの中のまま指す
+(依存ごと 1 つにまとめた物が要るときは、下の「デスクトップ拡張」)。
+
+## 言葉と画面の設定
+
+手元版と公開版のどちらにも効く、環境変数 2 つ。読めない値が書いてあれば、どの変数かを言って始めない。
+
+| 環境変数 | 既定 | 意味 |
+| --- | --- | --- |
+| `FENCE_MCP_LANG` | `ja` | AI が読む言葉 (道具の説明・引数の説明)。`ja` か `en` |
+| `FENCE_MCP_VIEW` | `1` | 会話の中に図を出す画面を配るか。`0` で配らない (道具は同じに使える) |
+
+`en` にしても、**確かめた結果の文面は日本語のまま** (CLI の `check` と同じ文面をそのまま返すため)。
+道具の名前・引数の名前・返す JSON の形も変わらない。変わるのは説明の言葉と、図の中の言葉の既定
+(`lang` を書かなければ英語の図。部品表の見出しなど)。手引きと例の本文も日本語のまま。
+
+公開版は、アドレスでも選べる。`https://<公開する名前>/mcp?lang=en` と書いた相手にだけ英語で答える
+(アドレスの `?lang=` が先、無ければ `FENCE_MCP_LANG`、それも無ければ日本語)。
+
+## 会話の中に図を出す画面
+
+`fence_render` が描いた図を、会話の中にそのまま出す画面 (MCP Apps。HTML 1 枚、約 12 KB)。
+MCP Apps に対応したクライアントは、道具の返事と一緒にこの画面を開く。対応していないクライアントは
+画面を無視して、今までどおり PNG と文面を受け取る。
+
+- **見るだけ。** 図を大きくする・元に戻す、図が何枚もあれば切り替える。読めなかった所・検査 (ERC)・お知らせは図の下に並ぶ
+- 「プレイグラウンドで開く」で、同じ図を [playground](https://tommie-jp.github.io/tommie-fence/) で開く
+  (クライアントが開くのを断ったら、アドレスを字で出す)。**図を直すのはそちらで。** 画面の中では直せない
+- 画面は外から何も読み込まない (スクリプトも字も絵も 1 枚の中)。色と明暗はクライアントに合わせる。
+  画面の言葉は、クライアントの言葉が日本語なら日本語、それ以外は英語
+- クライアントが画像を画面へ渡さないときは、画面が自分で `fence_render` をもう一度呼んで図を受け取る
+
+画面とクライアントの話し方は、公式の実装 (`@modelcontextprotocol/ext-apps` の `AppBridge`) を相手にした試験と、
+束ねた画面を jsdom で動かす試験で確かめてある。**本物の Claude の画面では、まだ確かめていない。**
 
 ## 公開版 (Streamable HTTP)
 
 同じ 6 つの道具を、HTTP で待ち受ける入口。**サインインは無く、何も保存しない**
-(要求ごとにサーバーを作って捨てる。セッションを持たない)。手元のファイルは読めないので、`path` の引数は無い。
+(要求ごとにサーバーを作って捨てる。セッションを持たない。ディスクには書かない。
+描いた回路図を 100 枚までメモリーに覚えておくだけで、誰が渡した図かは覚えない)。手元のファイルは読めないので、`path` の引数は無い。
 
 ```sh
 npm ci
@@ -98,6 +132,7 @@ claude mcp add --transport http tommie-fence https://<公開する名前>/mcp
 | `FENCE_MCP_ALLOWED_HOSTS` | (空 = 何でも受ける) | 受け付ける `Host` ヘッダーの名前。カンマ区切り。外れたら 403 |
 | `FENCE_MCP_TRUST_PROXY` | `0` | `1` なら、相手の住所を `X-Forwarded-For` のいちばん右から読む。**手前に中継を置くときだけ** `1` にする |
 | `FENCE_MCP_RATE_PER_MINUTE` | `120` | 相手 1 人が 1 分に呼べる回数。越えたら 429 |
+| `FENCE_MCP_LANG`・`FENCE_MCP_VIEW` | `ja`・`1` | 上の「言葉と画面の設定」 |
 
 **HTTPS は持たない。** 外へ出すときは、手前に HTTPS の中継 (Caddy や nginx) を置いて、
 `127.0.0.1:8787` へ渡す。Caddy なら次の 3 行 (名前は自分の物に替える)。
@@ -167,6 +202,60 @@ docker run -d --name fence-mcp --restart unless-stopped --memory=1536m \
 違う回路図を 120 枚続けて描いて約 760 MB、例の全部を描いた直後に約 880 MB だった (x86-64 の Linux で測った)。
 `--memory` は 1.5 GB を目安にする。
 
+## 配り方
+
+相手に試してもらう道は 3 つ。
+
+| 道 | 相手がすること | 中身 |
+| --- | --- | --- |
+| 公開版のアドレス | アドレス 1 つを登録する | 上の「公開版」 |
+| プラグイン | プラグイン 1 つを入れる | 公開版のアドレスと、使い方のスキル |
+| デスクトップ拡張 (.mcpb) | ファイル 1 つを開く | 手元版と、その依存の全部 |
+
+### プラグイン
+
+[plugin/](plugin/) が、Claude のプラグイン。公開版へのつなぎ方 (`.mcp.json`) と、段取りを教える短いスキル
+(`skills/tommie-fence/SKILL.md`) の組。リポジトリの直下の `.claude-plugin/marketplace.json` が、これを配る棚。
+
+```sh
+claude plugin marketplace add tommie-jp/tommie-fence
+claude plugin install tommie-fence@tommie-fence
+```
+
+入れるときに、公開版のアドレスを聞かれる。**公開版のアドレスが決まったら**、
+`plugin/.claude-plugin/plugin.json` の `server_url` に `"default"` を 1 行足すと、聞かれずに済む
+([plugin/README.ja.md](plugin/README.ja.md))。
+
+```sh
+claude plugin validate packages/fence-mcp/plugin   # プラグインの検査
+claude plugin validate .                           # 棚の検査
+```
+
+### デスクトップ拡張 (.mcpb)
+
+Claude Desktop に、ファイル 1 つで手元版を入れるための束。中身は `manifest.json`
+([mcpb/manifest.json](mcpb/manifest.json)) と `server/server.cjs` と、束に入らない依存
+(`node-tikzjax` と `sharp`、その先の依存) の全部。図は相手の機械の中で描き、外へは何も送らない。
+
+```sh
+npm ci
+npm run build --workspace=fence-mcp -- --production
+npm run mcpb --workspace=fence-mcp                                      # .build/mcpb/tommie-fence に中身を揃える
+npx @anthropic-ai/mcpb pack .build/mcpb/tommie-fence tommie-fence.mcpb   # zip にする
+```
+
+`sharp` は OS と CPU ごとに別の実装を持つ。[scripts/mcpb.mjs](scripts/mcpb.mjs) は、入れる OS を `--targets` で選ぶ
+(既定は `darwin-arm64,darwin-x64,win32-x64`)。この機械に入っていない OS の分は、**`package-lock.json` に
+書かれた版を取り、書かれたハッシュと同じであることを確かめてから**入れる。版 (`version`) と動く OS
+(`compatibility.platforms`) は、揃えるときに `package.json` と `--targets` から入れる。
+
+できる物は約 40 MB (開くと約 100 MB)。入れるときに聞かれるのは言葉 (`ja` か `en`) だけ。
+
+**確かめてあるのは Linux まで。** この機械の分だけを揃えて (`--targets host`)、揃えた物だけで回路図が
+PNG になることを試験で見ている。公式の道具 (`mcpb validate`・`mcpb pack`) も通る。
+**macOS と Windows の Claude Desktop では、まだ動かしていない** (詰めた `sharp` の実装がそこで読まれるか、
+PNG の字がどのフォントで出るかは、下の「PNG の字」と同じく未確認)。
+
 ## 渡し方
 
 `fence_check` と `fence_render` は、次のどれか 1 つで文書を受ける
@@ -222,6 +311,11 @@ src/server.ts 表を MCP の SDK に登録する
 src/stdio.ts 手元版の入口
 src/http.ts  公開版の入口 (設定を読んで待ち受けを始めるだけ)
 src/httpServer.ts 公開版の受け口 (道・上限・回数・記録)
+src/words/   AI が読む言葉 (道具と引数の説明)。日本語と英語の 2 枚
+src/view/    会話の中に図を出す画面 (束ねて HTML 1 枚にする。main.ts だけが DOM に触る)
+plugin/      プラグイン (公開版へのつなぎ方と、使い方のスキル)
+mcpb/        デスクトップ拡張の定義 (manifest.json)
+scripts/mcpb.mjs デスクトップ拡張の中身を揃える
 ```
 
 入口は、`createServer` に宿主を渡して自分の伝え方につなぐ。

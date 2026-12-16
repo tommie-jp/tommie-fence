@@ -65,6 +65,9 @@
   CLI と突き合わせる — **CLI の文面を変えたら、ここの試験が落ちる**)。入口は 2 つ: 手元版 (stdio、
   `dist/server.cjs`) と公開版 (Streamable HTTP、`dist/http.cjs`)。公開版は**サインイン無し・保存無し**で、
   **記録に図の中身・相手の住所・相手が書いた文字を出さない** (`src/httpServer.test.ts` が見張る)。
+  AI が読む言葉は `src/words/` の日本語と英語 (**道具を足したら 2 枚とも直す** — `words.test.ts` が数を見張る)。
+  会話の中に図を出す画面は `src/view/` (DOM に触るのは `main.ts` だけ)。配る形はプラグイン (`plugin/`) と
+  デスクトップ拡張 (`mcpb/manifest.json` — **道具を足したらここにも足す**。`mcpb.test.ts` が見張る)。
   Release の対象ではない
 - `.claude/skills/tommie-fence` — Claude Code がフェンスを書くときに読む手引き
   (9 つの文法と早見表の所在、`check` → `render` → PNG で確かめる順、フェンスどうしで
