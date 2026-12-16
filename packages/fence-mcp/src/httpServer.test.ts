@@ -201,6 +201,27 @@ describe('公開版の受け口 (Streamable HTTP)', () => {
     expect((await post(local, callTool('fence_guide', {}))).status).toBe(200);
   });
 
+  it('AI が読む言葉は、アドレスの ?lang= が先、無ければ設定、それも無ければ日本語', async () => {
+    const titleAt = async (address: string): Promise<string | undefined> => {
+      const client = new Client({ name: 'fence-mcp-test', version: '0' });
+      await client.connect(new StreamableHTTPClientTransport(new URL(address)));
+      const { tools } = await client.listTools();
+      await client.close();
+      return tools[0]?.title;
+    };
+    const { url } = await open();
+    expect(await titleAt(`${url}/mcp`)).toBe('tommie-fence の書き方');
+    expect(await titleAt(`${url}/mcp?lang=en`)).toBe('How to write tommie-fence');
+    // 知らない言葉は無かったことにする (断らない — アドレスに余分な字が付いても動く)。
+    expect(await titleAt(`${url}/mcp?lang=fr`)).toBe('tommie-fence の書き方');
+
+    const { url: english, log } = await open({ lang: 'en' });
+    expect(await titleAt(`${english}/mcp`)).toBe('How to write tommie-fence');
+    expect(await titleAt(`${english}/mcp?lang=ja`)).toBe('tommie-fence の書き方');
+    // 記録の道には ?lang= を書かない (決まった語だけ)。
+    expect(new Set((await logged(log, 2)).map(({ path }) => path))).toEqual(new Set(['/mcp']));
+  });
+
   it('ログに残すのは決まった語と数だけ。図の中身も、要求の中の字も、相手の住所も書かない', async () => {
     const { url, log } = await open();
     const markdown = PERF.replace('R1: resistor c3 c7 330', `R1: resistor c3 c7 330 "${SECRET}"`);

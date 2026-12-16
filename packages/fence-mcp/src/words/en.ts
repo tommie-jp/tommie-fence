@@ -1,0 +1,101 @@
+import { LIMITS } from '../core/limits.ts';
+import type { Words } from './types.ts';
+
+const WORKFLOW = ' Workflow: fence_guide → (fence_examples, fence_parts) → write → fence_check → (fence_compare) → fence_render.';
+
+const JAPANESE = ' The guides and the check messages are written in Japanese (the same wording as the tommie-fence CLI); read them as they are and answer the user in the user\'s language.';
+
+export const EN: Words = {
+  instructions: [
+    'tommie-fence turns YAML written in Markdown code fences into electronics figures: schematics, breadboard layouts, perfboard layouts, copper-clad board drawings and instrument screens.',
+    ' The syntax is its own, so before writing a fence read the guide with fence_guide and look at a similar example with fence_examples.',
+    ' After writing, verify with fence_check (netlist, unreadable lines, electrical rule check), then draw with fence_render and look at the figure.',
+    ' Every tool is read-only and changes nothing.',
+    JAPANESE,
+  ].join(''),
+  guide: {
+    title: 'How to write tommie-fence',
+    description: [
+      'Returns how to write tommie-fence (YAML in Markdown code fences that draws schematics, breadboard layouts, board layouts and instrument screens).',
+      ' Always read this before writing a fence: the syntax is its own and cannot be guessed.',
+      ' Without kind it lists the figure kinds and the workflow; with kind it returns the cheat sheet; a long guide returns its table of contents, so pick a section with section.',
+      ' The guides are written in Japanese.',
+    ].join(''),
+    kind: 'Figure kind. Omit it to get the list of kinds and the workflow',
+    doc: 'Guide name (cheatsheet, syntax, ...). Omit it for the cheat sheet (syntax if there is none)',
+    section: 'Heading of the section to read, as shown in the table of contents (a part of it also matches)',
+  },
+  examples: {
+    title: 'tommie-fence examples',
+    description: [
+      'Looks up tommie-fence examples (every one is known to pass the check).',
+      ' Without kind it lists all kinds; kind lists that kind\'s examples; kind and name return one example; query searches for a word inside the examples.',
+      ' When unsure how to write something, copying a similar example is the reliable way.',
+    ].join(''),
+    kind: 'Figure kind. Omit it to list all kinds',
+    name: 'Example name as shown in the list (a number such as 05 also matches). Returns the example text',
+    query: 'Word to search for inside the examples (a part name, a key name, ...)',
+    file: 'Name of a neighbouring file an example reads (.csv, .s2p, ...). Returns its contents',
+  },
+  doc: {
+    markdown: `One Markdown document that contains fences (up to ${LIMITS.markdownChars} characters). Every fence in it is checked`,
+    kind: 'Figure kind, when passing source',
+    source: 'Body of one fence (YAML, without the ``` lines)',
+    name: 'Name used in the result headings (a file name, for example)',
+    files: `Neighbouring files that data: reads, as name → contents (up to ${LIMITS.files}). Used by vna / scope / spectrum / graph`,
+    cards: `Part cards, as name (74LS00.part.yaml) → contents (up to ${LIMITS.cards}). They give pin names to part numbers missing from the built-in table. Used by circuit / breadboard / perfboard`,
+    lang: 'Language of the words inside the figure (default: en on this server)',
+    path: 'Path of a local file (.md or .yaml). Neighbouring data: files and part cards (.tommie-fence/parts/) are read too. Use it instead of markdown / source',
+  },
+  check: {
+    title: 'Check fences',
+    description: [
+      'Checks tommie-fence fences and returns the netlist (which pins are connected), readings, unreadable lines, notices and the electrical rule check (ERC). It does not draw.',
+      ' Pass one Markdown document (markdown) or one fence (kind and source).',
+      ' The messages are the same as the tommie-fence CLI check command, in Japanese. Line numbers are lines of the document you passed.',
+      ' After writing a fence, always check it with this before showing it to a person.',
+      WORKFLOW,
+    ].join(''),
+    layout: 'true also counts layout problems (overlapping parts, wires crossing parts, wires crossing each other, colliding labels). circuit / breadboard / perfboard only',
+  },
+  compare: {
+    title: 'Compare figures of the same circuit',
+    description: [
+      'Compares the netlists of figures that draw the same circuit (schematic, breadboard layout, board layout) and returns the number of matching nets, the pin groups that do not match, parts found on one side only, and what was left out of the comparison.',
+      ' After writing a board layout, use this to confirm it is wired like the schematic (it finds missing wires, wrong destinations and shorts).',
+      ' Pass one Markdown document (markdown). By default figures with the same title (ignoring a leading "回路図03" / "図03") are paired and the schematic is the base. Choose figures with different titles using figures and base.',
+      ' When a part is named differently between figures (U1 vs MCU) or a pin is named differently (Vout vs 3), it is left out and listed by name; tell the tool they are the same with same and it compares them.',
+      ' Things that exist on one side only, such as power symbols and labels, are not compared. Say "the circuits are the same" only when nothing was left out.',
+    ].join(''),
+    figures: 'Which figures to compare, by position (1-based, the same numbers as index in fence_check). Omit it to pair figures with the same title',
+    base: 'Position of the base figure. Omit it for the schematic (or the first figure if there is none)',
+    same: 'Same things under different names. Parts as "U1=MCU", pins as "U1.Vout=U1.3" (the left side is the base figure\'s name)',
+  },
+  parts: {
+    title: 'Look up the parts table',
+    description: [
+      'Looks up, by part number or by word, the table of parts whose pins are named automatically when you write the part number (ICs, transistors, regulators, modules, microcontroller boards).',
+      ' Returns the part numbers and aliases you can write, the kind to write in a fence (dip8, transistor, pico, ...), the pin names in order, what the part does, notes and the source that was checked.',
+      ' Transistor pin order (E C B or E B C) and IC pin numbers differ by part number. Do not write them from memory; look them up here.',
+      ' Omit query to list the table. A part number missing from the table can be added with a part card (cards).',
+    ].join(''),
+    query: 'Part number or search words (NE555, 2SC1815, op-amp, NPN, pico). Words separated by spaces must all match. Omit it to list the table',
+  },
+  render: {
+    title: 'Draw fences',
+    description: [
+      'Checks tommie-fence fences and then draws them, returning PNG images (default) or SVG text. The check result (the same text as fence_check) is returned with it.',
+      ` At most ${LIMITS.images} figures are returned per call. For a document with many figures, draw one at a time with figure.`,
+      ' A schematic (circuit) runs TeX, so it takes a few seconds per figure.',
+      WORKFLOW,
+    ].join(''),
+    figure: `Which figure to draw (1-based). Omit it for the first ${LIMITS.images}`,
+    format: 'png (default, returned as images) or svg (returned as text)',
+    scale: `PNG scale factor (default ${LIMITS.scale.default}). The long side is capped at ${LIMITS.maxSide}px`,
+  },
+  guideResource: (reading, kind) => `Guide for ${kind} (${reading}), in Japanese`,
+  view: {
+    title: 'tommie-fence figure',
+    description: 'A view that shows the figures drawn by fence_render inside the conversation (view only; figures can be zoomed)',
+  },
+};

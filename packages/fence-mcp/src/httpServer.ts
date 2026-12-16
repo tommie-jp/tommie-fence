@@ -7,6 +7,8 @@ import { createRateLimiter } from './host/rate.ts';
 import { createServer } from './server.ts';
 import { toolsOf } from './tools.ts';
 import type { Host } from './tools.ts';
+import { isServerLang } from './words/index.ts';
+import type { ServerLang } from './words/index.ts';
 
 /**
  * 公開版の受け口 (Streamable HTTP)。`node:http` の受け手を 1 つ返す — 入口 (`http.ts`) がこれを待ち受けに差す。
@@ -39,7 +41,7 @@ export type AccessEntry = {
 
 export type HttpOptions = {
   readonly host: PublicHost;
-  readonly config: Pick<HttpConfig, 'allowedHosts' | 'trustProxy' | 'ratePerMinute'>;
+  readonly config: Pick<HttpConfig, 'allowedHosts' | 'trustProxy' | 'ratePerMinute'> & Partial<Pick<HttpConfig, 'lang'>>;
   readonly log?: (entry: AccessEntry) => void;
   readonly now?: () => number;
   /** 本文の大きさと、同時に抱える要求の数 (省けば `HTTP_LIMITS`)。 */
@@ -158,7 +160,7 @@ export function createListener({ host, config, log = () => undefined, now = Date
     rpcError(res, 429, `呼び出しが多すぎます。${seconds} 秒ほど置いてからもう一度呼んでください`, { 'retry-after': String(seconds) });
   };
 
-  async function mcp(req: IncomingMessage, res: ServerResponse, entry: Entry): Promise<void> {
+  async function mcp(req: IncomingMessage, res: ServerResponse, entry: Entry, lang: ServerLang): Promise<void> {
     const who = clientOf(req, config.trustProxy);
     const first = limiter(who);
     if (!first.ok) {
@@ -200,7 +202,7 @@ export function createListener({ host, config, log = () => undefined, now = Date
     }
 
     // 状態を持たない: 要求 1 つごとにサーバーを作り、返し終えたら捨てる (SDK の伝え方も使い回せない)。
-    const server = createServer(host);
+    const server = createServer(host, lang);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.once('close', () => {
       void server.close();
@@ -209,7 +211,7 @@ export function createListener({ host, config, log = () => undefined, now = Date
     await transport.handleRequest(req, res, parsed);
   }
 
-  async function serve(req: IncomingMessage, res: ServerResponse, path: string, entry: Entry): Promise<void> {
+  async function serve(req: IncomingMessage, res: ServerResponse, path: string, entry: Entry, lang: ServerLang): Promise<void> {
     res.setHeader('access-control-allow-origin', '*');
     if (req.method === 'OPTIONS') {
       res.writeHead(204, CORS_PREFLIGHT);
@@ -238,15 +240,19 @@ export function createListener({ host, config, log = () => undefined, now = Date
       rpcError(res, 405, 'POST だけを受け付けます', { allow: 'POST, OPTIONS' });
       return;
     }
-    await mcp(req, res, entry);
+    await mcp(req, res, entry, lang);
   }
 
   return (req, res) => {
     const started = now();
     let path = 'other';
+    // AI が読む言葉は、アドレスの `?lang=en` が先。無ければ設定 (`FENCE_MCP_LANG`)、それも無ければ日本語。
+    let lang: ServerLang = config.lang ?? 'ja';
     try {
-      const { pathname } = new URL(req.url ?? '/', 'http://localhost');
+      const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost');
       if (PATHS.has(pathname)) path = pathname;
+      const asked = searchParams.get('lang');
+      if (isServerLang(asked)) lang = asked;
     } catch {
       // 読めない道は other のまま 404 にする。
     }
@@ -261,7 +267,7 @@ export function createListener({ host, config, log = () => undefined, now = Date
         ...entry,
       });
     });
-    serve(req, res, path, entry).catch((error: unknown) => {
+    serve(req, res, path, entry, lang).catch((error: unknown) => {
       entry.error = whereOf(error);
       if (res.headersSent || res.destroyed) {
         res.destroy();

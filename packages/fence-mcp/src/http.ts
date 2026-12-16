@@ -9,6 +9,7 @@ import { libraryNear } from './host/library.ts';
 import { bakePng } from './host/png.ts';
 import { createTexQueue } from './host/tex.ts';
 import { createTimedRenderer } from './host/texWorker.ts';
+import { viewNear } from './host/view.ts';
 import { createListener } from './httpServer.ts';
 
 /**
@@ -42,10 +43,14 @@ const tex = existsSync(workerPath)
   ? createTimedRenderer({ workerPath, fallback: renderTex, timeoutMs: HTTP_LIMITS.texTimeoutMs })
   : renderTex;
 
+/** 会話の中に図を出す画面 (束ねたときに隣に出る)。 */
+const view = viewNear(here);
+
 const server = createHttpServer(createListener({
   host: {
     library: libraryNear(here),
     drawers: { tex: createTexQueue(tex, { maxWaiting: HTTP_LIMITS.texWaiting }), png: bakePng },
+    ...(settings.view && view !== undefined ? { view } : {}),
   },
   config: settings,
   log: (entry) => {

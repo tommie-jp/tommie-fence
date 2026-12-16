@@ -5,6 +5,11 @@
  * (Caddy や nginx) の仕事にする。コンテナの中では `0.0.0.0` にする (Dockerfile が決める)。
  */
 
+import { ConfigError, flag, serverLangOf, viewWanted } from './env.ts';
+import type { ServerLang } from '../words/index.ts';
+
+export { ConfigError } from './env.ts';
+
 export type HttpConfig = {
   readonly host: string;
   readonly port: number;
@@ -14,6 +19,10 @@ export type HttpConfig = {
   readonly trustProxy: boolean;
   /** 相手 1 人が 1 分に使える回数。 */
   readonly ratePerMinute: number;
+  /** AI が読む言葉の既定 (アドレスの `?lang=en` が先)。 */
+  readonly lang: ServerLang;
+  /** 会話の中に図を出す画面を出すか。 */
+  readonly view: boolean;
 };
 
 /**
@@ -37,21 +46,12 @@ export const HTTP_LIMITS = {
 export const DEFAULT_PORT = 8787;
 export const DEFAULT_RATE_PER_MINUTE = 120;
 
-export class ConfigError extends Error {}
-
 function wholeNumber(name: string, raw: string, min: number, max: number): number {
   const value = Number(raw);
   if (!/^\d+$/.test(raw.trim()) || !Number.isInteger(value) || value < min || value > max) {
     throw new ConfigError(`${name}: ${min} から ${max} の整数を書きます (書かれていたのは「${raw}」)`);
   }
   return value;
-}
-
-function flag(name: string, raw: string): boolean {
-  const value = raw.trim().toLowerCase();
-  if (['1', 'true', 'yes', 'on'].includes(value)) return true;
-  if (['', '0', 'false', 'no', 'off'].includes(value)) return false;
-  throw new ConfigError(`${name}: 1 か 0 を書きます (書かれていたのは「${raw}」)`);
 }
 
 export function configOf(env: Readonly<Record<string, string | undefined>>): HttpConfig {
@@ -64,5 +64,7 @@ export function configOf(env: Readonly<Record<string, string | undefined>>): Htt
     allowedHosts: (env['FENCE_MCP_ALLOWED_HOSTS'] ?? '').split(',').map((name) => name.trim().toLowerCase()).filter((name) => name !== ''),
     trustProxy: flag('FENCE_MCP_TRUST_PROXY', env['FENCE_MCP_TRUST_PROXY'] ?? ''),
     ratePerMinute: rate === undefined || rate.trim() === '' ? DEFAULT_RATE_PER_MINUTE : wholeNumber('FENCE_MCP_RATE_PER_MINUTE', rate, 1, 100_000),
+    lang: serverLangOf(env),
+    view: viewWanted(env),
   };
 }

@@ -1,33 +1,33 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { KINDS, KIND_READING } from './core/kinds.ts';
+import { VIEW_META, VIEW_MIME, VIEW_TOOL, VIEW_TOOL_META, VIEW_URI } from './core/view.ts';
 import { VERSION } from './core/version.ts';
 import { toolsOf } from './tools.ts';
 import type { Host } from './tools.ts';
+import { wordsOf } from './words/index.ts';
+import type { ServerLang } from './words/index.ts';
 
 /**
  * 道具の表を MCP のサーバーに登録する。**SDK を知っているのはここと入口だけ** — 入口
  * (stdio・後で HTTP) は、できたサーバーを自分の伝え方につなぐ。
  */
 
-const INSTRUCTIONS = [
-  'tommie-fence は、Markdown のフェンスに YAML を書くと電子工作の図 (回路図・ブレッドボード図・ユニバーサル基板・銅張り基板・測定器の画面) になる道具です。',
-  '文法は独自なので、書く前に fence_guide で手引きを読み、fence_examples で近い例を見ます。',
-  '書いたら fence_check で確かめ (ネットリスト・読めなかった所・検査)、fence_render で図にして目で確かめます。',
-  'どの道具も読むだけで、何も書き換えません。',
-].join('');
-
 /** どの道具も読むだけ。同じ入力には同じ結果を返し、外の世界に手を出さない。 */
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 
-export function createServer(host: Host): McpServer {
-  const server = new McpServer({ name: 'tommie-fence', title: 'tommie-fence', version: VERSION }, { instructions: INSTRUCTIONS });
-  for (const tool of toolsOf(host)) {
+/** `lang` は AI が読む言葉 (道具の題と説明・サーバーの案内)。道具の名前と結果は変わらない。 */
+export function createServer(host: Host, lang: ServerLang = 'ja'): McpServer {
+  const words = wordsOf(lang);
+  const server = new McpServer({ name: 'tommie-fence', title: 'tommie-fence', version: VERSION }, { instructions: words.instructions });
+  for (const tool of toolsOf(host, lang)) {
     server.registerTool(tool.name, {
       title: tool.title,
       description: tool.description,
       inputSchema: tool.inputSchema,
       ...(tool.outputSchema === undefined ? {} : { outputSchema: tool.outputSchema }),
       annotations: { title: tool.title, ...READ_ONLY },
+      // 画面を持っていれば、図を描く道具に「結果はこの画面で見せる」と書き添える (画面を知らない相手は読み飛ばす)。
+      ...(host.view !== undefined && tool.name === VIEW_TOOL ? { _meta: VIEW_TOOL_META } : {}),
     }, async (args: unknown) => {
       const { content, structuredContent, isError } = await tool.run(args);
       return {
@@ -43,10 +43,19 @@ export function createServer(host: Host): McpServer {
       const uri = `fence://${kind}/${doc.id}`;
       server.registerResource(`${kind}-${doc.id}`, uri, {
         title: `${kind}: ${doc.title}`,
-        description: `${KIND_READING[kind]} (${kind}) の手引き`,
+        description: words.guideResource(KIND_READING[kind], kind),
         mimeType: 'text/markdown',
       }, () => ({ contents: [{ uri, mimeType: 'text/markdown', text: doc.text }] }));
     }
+  }
+  const { view } = host;
+  if (view !== undefined) {
+    server.registerResource('figure-view', VIEW_URI, {
+      title: words.view.title,
+      description: words.view.description,
+      mimeType: VIEW_MIME,
+      _meta: VIEW_META,
+    }, () => ({ contents: [{ uri: VIEW_URI, mimeType: VIEW_MIME, text: view, _meta: VIEW_META }] }));
   }
   return server;
 }

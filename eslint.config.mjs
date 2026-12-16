@@ -37,4 +37,11 @@ export default tseslint.config(
       parserOptions: { projectService: false, project: ['packages/fence-kit/tsconfig.webview.json'], tsconfigRootDir: import.meta.dirname },
     },
   },
+  {
+    // MCP サーバーの「会話の中に図を出す画面」の入口も、DOM の型で読む別の tsconfig。
+    files: ['packages/fence-mcp/src/view/main.ts', 'packages/fence-mcp/src/view/main.dom.test.ts', 'packages/fence-mcp/src/view/jsdom.d.ts'],
+    languageOptions: {
+      parserOptions: { projectService: false, project: ['packages/fence-mcp/tsconfig.view.json'], tsconfigRootDir: import.meta.dirname },
+    },
+  },
 );

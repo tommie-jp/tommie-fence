@@ -1,0 +1,45 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, test } from 'vitest';
+import { ConfigError, flag, serverLangOf, viewWanted } from './env.ts';
+import { VIEW_FILE, viewNear } from './view.ts';
+
+describe('2 つの入口が共通で読む設定', () => {
+  test('AI が読む言葉は、書かなければ日本語。ja か en だけを受ける', () => {
+    expect(serverLangOf({})).toBe('ja');
+    expect(serverLangOf({ FENCE_MCP_LANG: '  ' })).toBe('ja');
+    expect(serverLangOf({ FENCE_MCP_LANG: ' EN ' })).toBe('en');
+    expect(serverLangOf({ FENCE_MCP_LANG: 'ja' })).toBe('ja');
+    expect(() => serverLangOf({ FENCE_MCP_LANG: 'english' })).toThrow(ConfigError);
+    expect(() => serverLangOf({ FENCE_MCP_LANG: 'english' })).toThrow('FENCE_MCP_LANG: ja か en を書きます (書かれていたのは「english」)');
+  });
+
+  test('会話の中に図を出す画面は、書かなければ出す。0 で止める', () => {
+    expect(viewWanted({})).toBe(true);
+    expect(viewWanted({ FENCE_MCP_VIEW: '0' })).toBe(false);
+    expect(viewWanted({ FENCE_MCP_VIEW: 'off' })).toBe(false);
+    expect(viewWanted({ FENCE_MCP_VIEW: 'yes' })).toBe(true);
+    expect(() => viewWanted({ FENCE_MCP_VIEW: '2' })).toThrow('FENCE_MCP_VIEW: 1 か 0 を書きます (書かれていたのは「2」)');
+  });
+
+  test('flag: 書かなければ既定の値', () => {
+    expect(flag('X', '')).toBe(false);
+    expect(flag('X', '', true)).toBe(true);
+    expect(flag('X', 'TRUE')).toBe(true);
+    expect(flag('X', 'No', true)).toBe(false);
+  });
+});
+
+describe('束ねた画面を読む', () => {
+  test('入口の隣に HTML があれば読み、無ければ画面なしで動く', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fence-mcp-view-'));
+    try {
+      expect(viewNear(dir)).toBeUndefined();
+      writeFileSync(join(dir, VIEW_FILE), '<!doctype html>図');
+      expect(viewNear(dir)).toBe('<!doctype html>図');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

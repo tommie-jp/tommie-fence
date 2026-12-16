@@ -1,0 +1,32 @@
+import { isServerLang } from '../words/index.ts';
+import type { ServerLang } from '../words/index.ts';
+
+/**
+ * 2 つの入口 (stdio と HTTP) が共通で読む環境変数。
+ *
+ * | 名前 | 意味 | 既定 |
+ * | --- | --- | --- |
+ * | `FENCE_MCP_LANG` | AI が読む言葉 (道具の説明)。`ja` か `en` | `ja` |
+ * | `FENCE_MCP_VIEW` | 会話の中に図を出す画面を出すか。`1` か `0` | `1` |
+ */
+
+export class ConfigError extends Error {}
+
+export function flag(name: string, raw: string, fallback = false): boolean {
+  const value = raw.trim().toLowerCase();
+  if (value === '') return fallback;
+  if (['1', 'true', 'yes', 'on'].includes(value)) return true;
+  if (['0', 'false', 'no', 'off'].includes(value)) return false;
+  throw new ConfigError(`${name}: 1 か 0 を書きます (書かれていたのは「${raw}」)`);
+}
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+export function serverLangOf(env: Env): ServerLang {
+  const raw = (env['FENCE_MCP_LANG'] ?? '').trim().toLowerCase();
+  if (raw === '') return 'ja';
+  if (!isServerLang(raw)) throw new ConfigError(`FENCE_MCP_LANG: ja か en を書きます (書かれていたのは「${raw}」)`);
+  return raw;
+}
+
+export const viewWanted = (env: Env): boolean => flag('FENCE_MCP_VIEW', env['FENCE_MCP_VIEW'] ?? '', true);

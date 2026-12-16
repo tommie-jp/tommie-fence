@@ -20,7 +20,7 @@
   "scripts": {
     "build": "node esbuild.mjs",
     "start:http": "node dist/http.cjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.view.json",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "check": "npm run typecheck && npm run test"
@@ -30,6 +30,7 @@
     "sharp": "^0.35.3"
   },
   "devDependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.7.5",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@types/node": "^24.10.1",
     "@vitest/coverage-v8": "^4.1.11",

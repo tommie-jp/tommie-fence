@@ -60,8 +60,33 @@ await esbuild.build({
 const { collectLibrary } = await import(pathToFileURL(collector).href);
 rmSync(collector);
 
+/**
+ * 会話の中に図を出す画面を 1 つの HTML にして、束の隣に置く。束ねる関数は TypeScript なので、手引きと同じく
+ * 一時のモジュールに束ねてから呼ぶ (esbuild そのものは束に入れない)。
+ */
+const viewBuilder = join(here, 'src', 'host', 'viewBuild.tmp.mjs');
+await esbuild.build({
+  entryPoints: ['src/host/viewBuild.ts'],
+  outfile: viewBuilder,
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  target: 'node20',
+  external: ['esbuild'],
+  logLevel: 'warning',
+});
+let viewHtml;
+try {
+  const { buildView } = await import(pathToFileURL(viewBuilder).href);
+  viewHtml = await buildView({ minify: true });
+} finally {
+  rmSync(viewBuilder);
+}
+
 const library = collectLibrary(join(here, '..', '..'));
 mkdirSync(join(here, 'dist'), { recursive: true });
 writeFileSync(join(here, 'dist', 'library.json'), JSON.stringify(library));
 const count = Object.values(library).reduce((sum, { docs, examples }) => sum + docs.length + examples.length, 0);
 console.log(`  dist/library.json  手引きと例 ${count} 本`);
+writeFileSync(join(here, 'dist', 'figure-view.html'), viewHtml);
+console.log(`  dist/figure-view.html  会話の中に図を出す画面 ${(Buffer.byteLength(viewHtml) / 1024).toFixed(1)} KB`);

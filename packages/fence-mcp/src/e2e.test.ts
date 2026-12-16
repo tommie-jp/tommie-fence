@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -92,6 +92,36 @@ describe('束ねたサーバー (stdio)', () => {
     expect(first !== undefined && 'text' in first ? first.text : '').toContain('# ');
   });
 
+  it('会話の中に図を出す画面が束に入っていて、図を描く道具がそれを指す', async () => {
+    const { tools } = await client.listTools();
+    expect(tools.find(({ name }) => name === 'fence_render')?._meta).toMatchObject({ ui: { resourceUri: 'ui://tommie-fence/figure.html' } });
+    const { contents } = await client.readResource({ uri: 'ui://tommie-fence/figure.html' });
+    const [page] = contents;
+    expect(page?.mimeType).toBe('text/html;profile=mcp-app');
+    const html = page !== undefined && 'text' in page ? page.text : '';
+    expect(html).toContain('<main id="app"></main>');
+    expect(html).toContain('ui/initialize');
+    expect(Buffer.byteLength(html)).toBeLessThan(40_000);
+  });
+
+  it('設定で、説明を英語にし、画面を止められる。読めない設定は、どの変数かを言って始めない', async () => {
+    const english = new Client({ name: 'fence-mcp-test', version: '0' });
+    await english.connect(new StdioClientTransport({
+      command: process.execPath, args: ['dist/server.cjs'], cwd: home, stderr: 'pipe',
+      env: { ...(process.env as Record<string, string>), FENCE_MCP_LANG: 'en', FENCE_MCP_VIEW: '0' },
+    }));
+    const { tools } = await english.listTools();
+    expect(tools.map(({ title }) => title)).toContain('Check fences');
+    expect(tools.every(({ _meta }) => _meta === undefined)).toBe(true);
+    const { resources } = await english.listResources();
+    expect(resources.some(({ uri }) => uri.startsWith('ui://'))).toBe(false);
+    await english.close();
+
+    const refused = spawnSync(process.execPath, ['dist/server.cjs'], { cwd: home, env: { ...process.env, FENCE_MCP_LANG: 'fr' }, encoding: 'utf8' });
+    expect(refused.status).toBe(2);
+    expect(refused.stderr).toContain('FENCE_MCP_LANG: ja か en を書きます');
+  });
+
   it('fence_check: 手元のファイルを path で確かめる', async () => {
     const result = await call('fence_check', { path: `${root}/packages/perfboard-fence/examples/00-led.md` });
     expect(result.isError).toBeFalsy();
@@ -144,6 +174,17 @@ describe('束ねたサーバー (公開版・Streamable HTTP)', () => {
     expect(tools).toHaveLength(6);
     for (const tool of tools) expect(Object.keys(tool.inputSchema.properties ?? {})).not.toContain('path');
     expect(textOf((await remote.callTool({ name: 'fence_guide', arguments: { kind: 'vna' } })) as unknown as Result)).toContain('[vna / cheatsheet]');
+  });
+
+  it('公開版も画面を配り、アドレスに ?lang=en を付けると説明が英語になる', async () => {
+    const { contents } = await remote.readResource({ uri: 'ui://tommie-fence/figure.html' });
+    expect(contents[0]?.mimeType).toBe('text/html;profile=mcp-app');
+    const english = new Client({ name: 'fence-mcp-test', version: '0' });
+    await english.connect(new StreamableHTTPClientTransport(new URL(`${webUrl}/mcp?lang=en`)));
+    const { tools } = await english.listTools();
+    expect(tools.map(({ title }) => title)).toContain('Draw fences');
+    expect(tools.find(({ name }) => name === 'fence_render')?._meta).toMatchObject({ ui: { resourceUri: 'ui://tommie-fence/figure.html' } });
+    await english.close();
   });
 
   it('回路図を別のスレッドの本物の TeX で描く。描いているあいだも、ほかの要求に答える', async () => {

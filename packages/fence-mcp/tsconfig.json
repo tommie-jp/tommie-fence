@@ -18,5 +18,8 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["src", "esbuild.mjs", "vitest.config.ts"]
+  "include": ["src", "esbuild.mjs", "vitest.config.ts"],
+  // DOM を知るのは、会話の中に図を出す画面の入口だけ (下の tsconfig.view.json が見る)。
+  // 同じ `src/view` の下でも、決まり・中身・見た目 (`link.ts` `model.ts` `markup.ts` など) は DOM を知らないので、こちらで見張る。
+  "exclude": ["src/view/main.ts", "src/view/main.dom.test.ts", "src/view/jsdom.d.ts"]
 }

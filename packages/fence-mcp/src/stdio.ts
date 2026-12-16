@@ -2,11 +2,14 @@ import { realpathSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { renderTex } from 'circuit-fence/tex';
+import { ConfigError, serverLangOf, viewWanted } from './host/env.ts';
 import { libraryNear } from './host/library.ts';
 import { readLocal } from './host/local.ts';
 import { bakePng } from './host/png.ts';
 import { createTexQueue } from './host/tex.ts';
+import { viewNear } from './host/view.ts';
 import { createServer } from './server.ts';
+import type { ServerLang } from './words/index.ts';
 
 /**
  * 手元版の入口 (stdio)。Claude Code や Claude Desktop が、このプロセスを起こして標準入出力で話す。
@@ -21,11 +24,26 @@ console.log = (...args: unknown[]): void => {
 /** この入口が置いてある場所 (束ねた後は `dist/`、ソースのままなら `src/`)。 */
 const here = dirname(realpathSync(process.argv[1] ?? '.'));
 
+/** 言葉と画面の設定 (`host/env.ts`)。読めなければ、理由を標準エラーに書いて終わる。 */
+function settings(): { readonly lang: ServerLang; readonly view: boolean } {
+  try {
+    return { lang: serverLangOf(process.env), view: viewWanted(process.env) };
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error;
+    console.error(`fence-mcp: 設定を読めませんでした。${error.message}`);
+    process.exit(2);
+  }
+}
+
+const { lang, view: wanted } = settings();
+const view = wanted ? viewNear(here) : undefined;
+
 const server = createServer({
   library: libraryNear(here),
   drawers: { tex: createTexQueue(renderTex), png: bakePng },
   local: readLocal,
-});
+  ...(view === undefined ? {} : { view }),
+}, lang);
 
 // CommonJS で束ねるので、最上段では待てない。つなげなかったら、理由を標準エラーに書いて終わる。
 server.connect(new StdioServerTransport()).catch((error: unknown) => {

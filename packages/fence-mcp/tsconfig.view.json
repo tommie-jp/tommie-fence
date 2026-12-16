@@ -1,0 +1,11 @@
+{
+  // 会話の中に図を出す画面の入口 (ブラウザーの中で動く) だけの設定。**ここだけが DOM を知る。**
+  // 本体の tsconfig に DOM を足すと、サーバーの側が DOM を触っても型で気づけなくなる。
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+  },
+  "include": ["src/view/main.ts", "src/view/main.dom.test.ts", "src/view/jsdom.d.ts"],
+  // 本体の設定の exclude を打ち消す。
+  "exclude": []
+}
