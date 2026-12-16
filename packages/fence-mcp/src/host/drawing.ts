@@ -38,7 +38,7 @@ const bodyOf = (path: string): string => read(path).replace(FRONT_MATTER, '');
 
 /**
  * 原本の circuit フェンスの補足を、このリポジトリの目安 (`.claude/skills/readable-schematic`) に差し替える。
- * 原本の補足は旧い番地 (`a14`) で書いてあり、そのまま渡すと AI が `check` の断る綴りを覚える。
+ * 番地や記号の大きさはこのリポジトリと一緒に変わるので、目安も同じ版の物を渡す (原本の補足は後から追いつく)。
  */
 export function withFenceNotes(original: string, local: string): string {
   const old = sectionsOf(original).find(({ title }) => title.startsWith(CIRCUIT_NOTES));
@@ -59,15 +59,21 @@ const preface = (skill: string, version: string): string => [
   '> 図を画像にして見る所は、fence_render を使います。',
 ].join('\n');
 
+/** npm は依存を直下に巻き上げることも、このパッケージの中に置くこともある (入れた順で変わる)。 */
+function sourceHome(root: string): string {
+  const nested = join(root, 'packages', 'fence-mcp', 'node_modules', SOURCE);
+  return existsSync(nested) ? nested : join(root, 'node_modules', SOURCE);
+}
+
 /** `root` はリポジトリの根。 */
 export function drawingDocOf(root: string, kind: Kind): LibraryDoc {
   const skill = SKILL_OF[kind];
-  const home = join(root, 'node_modules', SOURCE, 'plugins', skill);
+  const home = join(sourceHome(root), 'plugins', skill);
   const original = bodyOf(join(home, 'skills', skill, 'SKILL.md'));
   const { version } = JSON.parse(read(join(home, '.claude-plugin', 'plugin.json'))) as { version: string };
   const body = kind === 'circuit'
     ? withFenceNotes(original, bodyOf(join(root, '.claude', 'skills', skill, 'SKILL.md')))
     : original;
   const [heading = '', ...rest] = body.split('\n');
-  return { id: 'drawing', title: titleOf(body), text: [heading, '', preface(skill, version), ...rest].join('\n') };
+  return { id: 'drawing', title: titleOf(body), text: [heading, '', preface(skill, version), ...rest].join('\n'), source: `${skill} ${version}` };
 }

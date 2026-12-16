@@ -10,6 +10,8 @@ export type LibraryDoc = {
   readonly id: string;
   readonly title: string;
   readonly text: string;
+  /** 別のリポジトリから来た文書の、名前と版 (`readable-schematic 0.8.1`)。ここの文書には無い。 */
+  readonly source?: string;
 };
 
 export type LibraryExample = {

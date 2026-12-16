@@ -2,6 +2,7 @@ import { realpathSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { renderTex } from 'circuit-fence/tex';
+import { bannerOf } from './core/banner.ts';
 import { ConfigError, rootOf, serverLangOf, viewWanted } from './host/env.ts';
 import { libraryNear } from './host/library.ts';
 import { readLocal } from './host/local.ts';
@@ -38,9 +39,12 @@ function settings(): { readonly lang: ServerLang; readonly view: boolean } {
 const { lang, view: wanted } = settings();
 const root = rootOf(process.env);
 const view = wanted ? viewNear(here) : undefined;
+const library = libraryNear(here);
+
+console.error(bannerOf(library, `Node ${process.version}, ${process.platform} ${process.arch}, lang ${lang}`));
 
 const server = createServer({
-  library: libraryNear(here),
+  library,
   drawers: { tex: createTexQueue(renderTex), png: bakePng },
   local: (path, kind) => readLocal(path, kind, root),
   ...(view === undefined ? {} : { view }),

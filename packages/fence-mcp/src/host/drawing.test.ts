@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,6 +58,22 @@ describe('描き方の流儀 (drawing)', () => {
       expect(() => drawingDocOf(empty, 'circuit')).toThrow(/npm ci/);
     } finally {
       rmSync(empty, { recursive: true });
+    }
+  });
+
+  it.each(['node_modules', 'packages/fence-mcp/node_modules'])('依存が %s のどちらに入っても読む', (modules) => {
+    const fake = mkdtempSync(join(tmpdir(), 'fence-drawing-'));
+    const plugin = join(fake, modules, 'electronics-drawing-skills', 'plugins', 'readable-graph');
+    try {
+      mkdirSync(join(plugin, '.claude-plugin'), { recursive: true });
+      mkdirSync(join(plugin, 'skills', 'readable-graph'), { recursive: true });
+      writeFileSync(join(plugin, '.claude-plugin', 'plugin.json'), '{"version":"9.9.9"}');
+      writeFileSync(join(plugin, 'skills', 'readable-graph', 'SKILL.md'), '---\nname: x\n---\n\n# 題\n\n本文\n');
+      const doc = drawingDocOf(fake, 'graph');
+      expect(doc.title).toBe('題');
+      expect(doc.text).toContain('readable-graph 9.9.9');
+    } finally {
+      rmSync(fake, { recursive: true });
     }
   });
 

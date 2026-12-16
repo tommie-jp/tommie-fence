@@ -1,7 +1,7 @@
 {
   "name": "fence-mcp",
   "description": "tommie-fence の MCP サーバー。9 つのフェンスの書き方を引く・例を引く・確かめる・図にする、を AI から呼べるようにする",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -38,7 +38,7 @@
     "breadboard-fence": "*",
     "circuit-fence": "*",
     "copper-fence": "*",
-    "electronics-drawing-skills": "https://codeload.github.com/tommie-jp/electronics-drawing-skills/tar.gz/25161597389e0e3187fa714924e1e7863f898bcf",
+    "electronics-drawing-skills": "https://codeload.github.com/tommie-jp/electronics-drawing-skills/tar.gz/2f66a3b7d1ece14262ff4689f730b11778724ec7",
     "esbuild": "^0.28.2",
     "fence-check": "*",
     "fence-kit": "*",

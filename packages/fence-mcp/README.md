@@ -152,8 +152,8 @@ A client that does not ignores it and receives the PNG and the text as before.
 - When the client does not pass images to the view, the view calls `fence_render` once more itself
 
 How the view talks to the client is tested against the official implementation (`AppBridge` in
-`@modelcontextprotocol/ext-apps`) and by running the bundled page in jsdom. **It has not been
-tried in a real Claude client yet.**
+`@modelcontextprotocol/ext-apps`) and by running the bundled page in jsdom. The view is verified in
+Claude Desktop on Windows (2026-12-17).
 
 ## Public version (Streamable HTTP)
 
@@ -311,11 +311,28 @@ The names on screen can differ slightly with the version and language of the app
    open `\\wsl$` in Explorer and copy it to the Windows side
 2. In Claude Desktop, open **Settings → Desktop app** and press **Manage** next to **Extensions**.
    In the older layout this is **Settings → Extensions**
-3. Press **Advanced settings**, find the **Extension Developer** section and press
-   **Install Extension…**
-4. Select `tommie-fence.mcpb`
-5. Choose the language of the tool descriptions (`ja` or `en`) and the folder that may be read (the
+3. Drag `tommie-fence.mcpb` onto that screen. Or press **Advanced settings**, find the
+   **Extension Developer** section, press **Install Extension…** and select the file
+4. Choose the language of the tool descriptions (`ja` or `en`) and the folder that may be read (the
    Documents folder by default)
+
+![The Extensions screen (in Japanese): tommie-fence installed, and the hint to drag a .mcpb here](docs/images/claude-desktop-extensions.png)
+
+#### Checking which version is running
+
+Lower on the same screen, under the local MCP servers, select `tommie-fence` and open its log. Every
+start writes two lines: the running version, and the versions of the drawing skills inside (from 0.2.0
+on; if they are missing, an older version is running).
+
+```text
+fence-mcp 0.2.0 (Node v24.14.0, win32 x64, lang ja)
+fence-mcp drawing skills: readable-schematic 0.8.1, breadboard-wiring 0.11.0, …
+```
+
+Asking in a conversation for the beginning of `fence_guide` with kind `circuit` and doc `drawing` also
+shows the name and version of the skill.
+
+#### The screen that is easy to mistake
 
 **The "Plugins" screen does not take it.** The screen below is for Skills and plugins. It refuses a
 `.mcpb`, saying that only `.zip`, `.plugin`, `.skill` and `.md` files can be used.
@@ -347,7 +364,9 @@ On macOS (arm64, x64) and Windows (x64), CI ([mcpb.yml](../../.github/workflows/
 that same `.mcpb` and checks that it starts from its own contents, draws a schematic and a board to
 PNG, and that the schematic text matches a sample drawn on Linux
 ([scripts/mcpb-smoke.mjs](scripts/mcpb-smoke.mjs)). The `.mcpb` can be downloaded from the run's
-artifacts (`tommie-fence-mcpb`). **Installing it in Claude Desktop has not been verified yet.**
+artifacts (`tommie-fence-mcpb`). Installed in Claude Desktop on Windows, it drew
+a schematic, a breadboard layout, a perfboard layout and a Smith chart (2026-12-17). **Claude Desktop on
+macOS has not been verified yet.**
 
 ## Input
 

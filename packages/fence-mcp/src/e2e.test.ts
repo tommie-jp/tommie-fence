@@ -255,7 +255,12 @@ describe('デスクトップ拡張 (.mcpb) の中身', () => {
     expect(readdirSync(join(stage, 'server')).sort()).toEqual(['figure-view.html', 'fonts.conf', 'library.json', 'server.cjs']);
 
     const packed = new Client({ name: 'fence-mcp-test', version: '0' });
-    await packed.connect(new StdioClientTransport({ command: process.execPath, args: [join(stage, manifest.server.entry_point)], cwd: scratch, stderr: 'pipe' }));
+    const transport = new StdioClientTransport({ command: process.execPath, args: [join(stage, manifest.server.entry_point)], cwd: scratch, stderr: 'pipe' });
+    const logged: string[] = [];
+    transport.stderr?.on('data', (chunk: Buffer) => {
+      logged.push(chunk.toString('utf8'));
+    });
+    await packed.connect(transport);
     try {
       const { tools } = await packed.listTools();
       expect(tools.map(({ name }) => name).sort()).toEqual(manifest.tools.map(({ name }) => name).sort());
@@ -264,6 +269,9 @@ describe('デスクトップ拡張 (.mcpb) の中身', () => {
       expect(pngSize(result.content.find(({ type }) => type === 'image')?.data ?? '').width).toBeGreaterThan(100);
       const { contents } = await packed.readResource({ uri: 'ui://tommie-fence/figure.html' });
       expect(contents[0]?.mimeType).toBe('text/html;profile=mcp-app');
+      // Claude Desktop のログに残る字。版と、入っているスキルが分かる。
+      expect(logged.join('')).toContain(`fence-mcp ${manifest.version} (`);
+      expect(logged.join('')).toMatch(/drawing skills: .*readable-schematic \d/);
     } finally {
       await packed.close();
     }

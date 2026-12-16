@@ -135,7 +135,8 @@ MCP Apps に対応したクライアントは、道具の返事と一緒にこ�
 - クライアントが画像を画面へ渡さないときは、画面が自分で `fence_render` をもう一度呼んで図を受け取る
 
 画面とクライアントの話し方は、公式の実装 (`@modelcontextprotocol/ext-apps` の `AppBridge`) を相手にした試験と、
-束ねた画面を jsdom で動かす試験で確かめてある。**本物の Claude の画面では、まだ確かめていない。**
+束ねた画面を jsdom で動かす試験で確かめてある。Windows の Claude Desktop では、会話の中に
+この画面が出ることを確かめた (2026-12-17)。
 
 ## 公開版 (Streamable HTTP)
 
@@ -282,9 +283,25 @@ Claude Desktop に、ファイル 1 つで手元版を入れるための束。�
    WSL の中で作ったときは、エクスプローラーで `\\wsl$` を開いて Windows の側へコピーする
 2. Claude Desktop で **設定 (Settings) → デスクトップアプリ (Desktop app)** を開き、
    **拡張機能 (Extensions)** の横の **管理 (Manage)** を押す。古い画面では **設定 → 拡張機能**
-3. **詳細設定 (Advanced settings)** を押し、**Extension Developer** の欄の **Install Extension…** を押す
-4. `tommie-fence.mcpb` を選ぶ
-5. 説明の言葉 (`ja` か `en`) と、読んでよいフォルダ (既定は書類のフォルダ) を決める
+3. この画面に `tommie-fence.mcpb` をドラッグする。または **詳細設定 (Advanced settings)** を押し、
+   **Extension Developer** の欄の **Install Extension…** からファイルを選ぶ
+4. 説明の言葉 (`ja` か `en`) と、読んでよいフォルダ (既定は書類のフォルダ) を決める
+
+![拡張機能の画面: 入れた後の tommie-fence と、.mcpb をドラッグして入れる案内](docs/images/claude-desktop-extensions.png)
+
+#### 入った版を確かめる
+
+同じ画面の下の **ローカル MCP サーバー** で `tommie-fence` を選び、**ログを表示** を押す。起きるたびに、
+動いている版と、入っている描き方のスキルの版が 2 行出る (0.2.0 から。出なければ古い版が動いている)。
+
+```text
+fence-mcp 0.2.0 (Node v24.14.0, win32 x64, lang ja)
+fence-mcp drawing skills: readable-schematic 0.8.1, breadboard-wiring 0.11.0, …
+```
+
+会話の中で「fence_guide の kind: circuit、doc: drawing の冒頭を見せて」と頼んでも、スキルの名前と版が分かる。
+
+#### 間違えやすい画面
 
 **「プラグイン」の画面には入らない。** 下の画面は Skills とプラグインを入れる所で、`.mcpb` を置くと
 「.zip、.plugin、.skill、.md ファイルのみ使用できます。」と断られる。
@@ -313,7 +330,8 @@ npx @anthropic-ai/mcpb pack .build/mcpb/tommie-fence tommie-fence.mcpb   # zip �
 macOS (arm64・x64) と Windows (x64) では、CI ([mcpb.yml](../../.github/workflows/mcpb.yml)) が同じ `.mcpb` を開き、
 中身だけで起きること・回路図と基板図が PNG になること・回路図の字が Linux の見本と同じことを見ている
 ([scripts/mcpb-smoke.mjs](scripts/mcpb-smoke.mjs))。できた `.mcpb` は、その実行の成果物 (`tommie-fence-mcpb`) から取れる。
-**Claude Desktop に入れて動かすことは、まだ確かめていない。**
+Windows の Claude Desktop に入れて、回路図・ブレッドボード図・ユニバーサル基板図・スミスチャートが描けることを
+確かめた (2026-12-17)。**macOS の Claude Desktop では、まだ確かめていない。**
 
 ## 渡し方
 
