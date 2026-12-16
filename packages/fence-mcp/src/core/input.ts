@@ -1,0 +1,85 @@
+import { isLang } from 'fence-kit';
+import type { Lang } from 'fence-kit';
+import type { Context } from './check.ts';
+import type { Doc } from './document.ts';
+import { KIND_SPELLINGS, toKind } from './kinds.ts';
+import type { Kind } from './kinds.ts';
+import { LIMITS } from './limits.ts';
+
+/**
+ * 道具の引数を、確かめる文書に直す。**外から来た字はここで確かめる。**
+ */
+
+/** 引数の誤り。道具はこれを「読めなかった」という結果にして返す (例外のまま出さない)。 */
+export class InputError extends Error {}
+
+/** `fence_check` と `fence_render` が共通で受ける引数。 */
+export type DocArgs = {
+  readonly markdown?: string | undefined;
+  readonly kind?: string | undefined;
+  readonly source?: string | undefined;
+  readonly name?: string | undefined;
+  readonly files?: Readonly<Record<string, string>> | undefined;
+  readonly lang?: string | undefined;
+  readonly path?: string | undefined;
+};
+
+export const DEFAULT_NAME = '入力';
+
+/** 見出しに使う名前。改行を落として、長さを切る (見出しは 1 行)。 */
+export const nameOf = (name: string | undefined): string => {
+  const flat = (name ?? '').replace(/\s+/g, ' ').trim();
+  return flat === '' ? DEFAULT_NAME : flat.slice(0, LIMITS.nameChars);
+};
+
+export function kindOf(kind: string | undefined): Kind | null {
+  if (kind === undefined) return null;
+  const known = toKind(kind);
+  if (known === null) throw new InputError(`知らない種類です: ${kind.slice(0, 20)} (書けるのは ${KIND_SPELLINGS.join(' / ')})`);
+  return known;
+}
+
+export function langOf(lang: string | undefined): Lang | undefined {
+  if (lang === undefined) return undefined;
+  if (!isLang(lang)) throw new InputError('lang は ja か en です');
+  return lang;
+}
+
+/** `files` (名前 → 中身) を `data:` の読み口にする。名前の形はコアが絞る。 */
+function dataOf(files: Readonly<Record<string, string>> | undefined): Context['dataFor'] {
+  if (files === undefined) return undefined;
+  const names = Object.keys(files);
+  if (names.length > LIMITS.files) throw new InputError(`files は ${LIMITS.files} 個までです (${names.length} 個あります)`);
+  for (const name of names) {
+    if (Buffer.byteLength(files[name] ?? '', 'utf8') > LIMITS.fileBytes) {
+      throw new InputError(`files の ${name.slice(0, 40)} が大きすぎます (${LIMITS.fileBytes} バイトまで)`);
+    }
+  }
+  const source = (name: string): string | null => (Object.hasOwn(files, name) ? files[name] ?? null : null);
+  return () => source;
+}
+
+/** `markdown` か、`kind` と `source` の組から文書を作る (`path` は宿主が読む)。 */
+export function docOfArgs(args: DocArgs): { readonly doc: Doc; readonly context: Context } {
+  const lang = langOf(args.lang);
+  const dataFor = dataOf(args.files);
+  const context: Context = { ...(lang === undefined ? {} : { lang }), ...(dataFor === undefined ? {} : { dataFor }) };
+  const name = nameOf(args.name);
+
+  if (args.markdown !== undefined && args.source !== undefined) {
+    throw new InputError('markdown と source は一緒に書けません (Markdown 1 本か、フェンス 1 枚か)');
+  }
+  if (args.markdown !== undefined) {
+    if (args.markdown.length > LIMITS.markdownChars) {
+      throw new InputError(`markdown が長すぎます (${LIMITS.markdownChars} 字まで)。文書を分けて渡してください`);
+    }
+    return { doc: { whole: false, name, markdown: args.markdown }, context };
+  }
+  if (args.source !== undefined) {
+    const kind = kindOf(args.kind);
+    if (kind === null) throw new InputError(`source を渡すときは kind も書きます (${KIND_SPELLINGS.join(' / ')})`);
+    if (args.source.length > LIMITS.sourceChars) throw new InputError(`source が長すぎます (${LIMITS.sourceChars} 字まで)`);
+    return { doc: { whole: true, name, kind, source: args.source }, context };
+  }
+  throw new InputError('markdown (Markdown 1 本) か、kind と source (フェンス 1 枚の中身) を渡してください');
+}

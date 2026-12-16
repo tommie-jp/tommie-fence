@@ -58,6 +58,11 @@
 - `packages/fence-check` — circuit / breadboard / perfboard の図の崩れ (胴の重なり・線が胴を
   通る・線の十字と 4 方向の交点・名札の衝突) を数える CLI (52 の docs/148)。**自分では描かない** —
   各コアの `scenesOf*` が返す幾何 (fence-kit の `Scene`) を見るだけ。Release の対象ではない
+- `packages/fence-mcp` — 9 つのフェンスを MCP のサーバーとして AI に渡す。道具は 4 つ
+  (`fence_guide`・`fence_examples`・`fence_check`・`fence_render`) で、**どれも読むだけ**。
+  `fence_check` の文面は CLI の `check` と同じに保つ (`src/host/parity.test.ts` が例の全部で
+  CLI と突き合わせる — **CLI の文面を変えたら、ここの試験が落ちる**)。入口は今は stdio だけ。
+  Release の対象ではない
 - `.claude/skills/tommie-fence` — Claude Code がフェンスを書くときに読む手引き
   (9 つの文法と早見表の所在、`check` → `render` → PNG で確かめる順、フェンスどうしで
   取り違えやすい書き方)。**文法は写さず所在を指す**。取り違えやすい書き方の表は

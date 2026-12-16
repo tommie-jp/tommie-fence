@@ -75,6 +75,14 @@ jobs:
             build: true
             docs: false
             generated: ""
+          # MCP のサーバー。9 つのコアを全部呼ぶ。試験は束ねたサーバーを起こして話し、
+          # 各コアの CLI と 1 字ずつ突き合わせる (本物の TeX と PNG もここで通る)。
+          - pkg: fence-mcp
+            pack: false
+            packed: ""
+            build: true
+            docs: false
+            generated: ""
           # 生成物のうち、どの環境でも同じバイト列になるものだけ差分を見る。
           # circuit-fence: SVG は node-tikzjax の版で、PNG はフォント環境で変わる。
           # breadboard-fence: SVG は決まるが、PNG はフォントの描画で変わる。

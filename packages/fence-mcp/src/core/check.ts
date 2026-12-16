@@ -1,0 +1,139 @@
+import type { CardTable, Lang } from 'fence-kit';
+import { CORE_VERSIONS, runFigure } from './cores.ts';
+import { jobsOf } from './document.ts';
+import type { Doc, Job } from './document.ts';
+import { KIND_SPELLINGS, packageOf } from './kinds.ts';
+import type { Kind } from './kinds.ts';
+import { LIMITS } from './limits.ts';
+import type { DataSource, NetRow, Ran } from './ran.ts';
+import { VERSION } from './version.ts';
+
+/**
+ * `fence_check` の中身。**SDK を知らない純関数** — 入口 (stdio・後で HTTP) が変わっても同じものを呼ぶ。
+ */
+
+/** 文書の周りにあるもの。宿主 (入口) が用意して渡す。 */
+export type Context = {
+  readonly lang?: Lang;
+  /** `data:` の読み口。種類ごとに名前の形と上限が違うので、種類を受けて返す。 */
+  readonly dataFor?: (kind: Kind) => DataSource | undefined;
+  /** 手元の部品カードの表。 */
+  readonly cards?: CardTable;
+  /** 文書を読むときに分かったこと (部品カードの置き場の誤りなど)。結果の頭に添える。 */
+  readonly notes?: readonly string[];
+};
+
+export type Figure = Job & { readonly ran: Ran };
+
+/** 文書の図を全部確かめる (circuit は TeX まで。図は描かない)。 */
+export function runDocument(doc: Doc, context: Context = {}): { readonly figures: readonly Figure[]; readonly dropped: number } {
+  const { jobs, dropped } = jobsOf(doc);
+  const figures = jobs.map((job) => {
+    const data = context.dataFor?.(job.kind);
+    return {
+      ...job,
+      ran: runFigure(job.kind, job.source, {
+        label: job.label,
+        offset: job.line,
+        ...(context.lang === undefined ? {} : { lang: context.lang }),
+        ...(data === undefined ? {} : { data }),
+        ...(context.cards === undefined ? {} : { cards: context.cards }),
+      }),
+    };
+  });
+  return { figures, dropped };
+}
+
+/** 1 枚ぶんの字。**CLI を `2>&1` で見たときと同じ並び** (見出し・ネットリスト → 言うこと)。 */
+export const figureText = (ran: Ran): string => [...ran.stdout, ...ran.stderr].join('\n');
+
+export type FigureReport = {
+  readonly index: number;
+  readonly kind: Kind;
+  /** フェンスの開き記号の行 (丸ごと 1 枚の図は 0)。 */
+  readonly line: number;
+  readonly label: string;
+  /** 読めなかった所が無い。 */
+  readonly ok: boolean;
+  readonly netlist: readonly NetRow[];
+  readonly readings: readonly string[];
+  readonly errors: readonly string[];
+  readonly notices: readonly string[];
+  readonly erc: readonly string[];
+};
+
+export type Versions = Readonly<Record<string, string>>;
+
+export type CheckReport = {
+  /** 図が 1 枚以上あり、どれにも読めなかった所が無い。 */
+  readonly ok: boolean;
+  /** 文書を読むときに分かったこと (部品カードの置き場の誤り・読み切れなかった図)。 */
+  readonly notes: readonly string[];
+  readonly figures: readonly FigureReport[];
+  readonly versions: Versions;
+};
+
+/** 構造化した結果に載せる 1 件。CLI の字下げを落とす (文面は同じ)。 */
+const plain = (entry: string): string => entry.split('\n').map((line) => line.replace(/^ {2}/, '')).join('\n');
+
+export const figureReport = ({ index, kind, line, label, ran }: Figure): FigureReport => ({
+  index,
+  kind,
+  line,
+  label,
+  ok: ran.failed === 0,
+  netlist: ran.netlist.map(({ name, refs }) => ({ name, refs: [...refs] })),
+  readings: [...ran.readings],
+  errors: ran.errors.map(plain),
+  notices: ran.notices.map(plain),
+  erc: ran.erc.map(plain),
+});
+
+/** 使ったコアの版。**結果に必ず添える** — どの版の文法で確かめたかが残らないと、後で食い違いを追えない。 */
+export function versionsOf(kinds: readonly Kind[]): Versions {
+  const versions: Record<string, string> = { 'fence-mcp': VERSION };
+  for (const kind of new Set(kinds)) versions[packageOf(kind)] = CORE_VERSIONS[kind];
+  return versions;
+}
+
+export const versionsLine = (versions: Versions): string =>
+  `版: ${Object.entries(versions).map(([name, version]) => `${name} ${version}`).join(' / ')}`;
+
+/** フェンスが 1 つも無かったときに言うこと。 */
+export const NO_FENCE = `図のフェンスが見つかりません。フェンスの綴りは ${KIND_SPELLINGS.join(' / ')} です (\`\`\`perf のように書きます)。`;
+
+/** 文書の頭に添える行 (読むときに分かったこと・読み切れなかった図)。 */
+export function headLines(context: Context, dropped: number): string[] {
+  const lines = [...(context.notes ?? [])];
+  if (dropped > 0) lines.push(`図が多いので、先頭の ${LIMITS.figures} 枚だけを読みました (残り ${dropped} 枚)。文書を分けて渡してください。`);
+  return lines;
+}
+
+/** まとめの 1 行。**読めなかった所があるのに「通った」と読めない**ように、数を先に言う。 */
+export function summaryLine(figures: readonly Figure[]): string {
+  const failed = figures.reduce((sum, { ran }) => sum + ran.failed, 0);
+  const said = figures.reduce((sum, { ran }) => sum + ran.notices.length + ran.erc.length, 0);
+  const unread = failed === 0 ? '読めなかった所はありません' : `読めなかった所が ${failed} 件あります`;
+  const extra = said === 0 ? '' : ` お知らせ・検査が ${said} 件あります。`;
+  return `図 ${figures.length} 枚を確かめました。${unread}。${extra}`.trimEnd();
+}
+
+export type CheckResult = { readonly text: string; readonly report: CheckReport };
+
+export function checkDocument(doc: Doc, context: Context = {}): CheckResult {
+  const { figures, dropped } = runDocument(doc, context);
+  const versions = versionsOf(figures.map(({ kind }) => kind));
+  const head = headLines(context, dropped);
+  const body = figures.length === 0
+    ? [NO_FENCE]
+    : [...figures.map(({ ran }) => figureText(ran)), '', summaryLine(figures)];
+  return {
+    text: [...head, ...body, versionsLine(versions)].join('\n'),
+    report: {
+      ok: figures.length > 0 && figures.every(({ ran }) => ran.failed === 0),
+      notes: head,
+      figures: figures.map(figureReport),
+      versions,
+    },
+  };
+}

@@ -87,6 +87,7 @@ tommie-fence
 ├── packages/graph-fence       ライブラリ + CLI
 ├── packages/logic-fence       ライブラリ + CLI
 ├── packages/tommie-fence      VS Code 拡張。9 つを 1 つに畳んだもの
+├── packages/fence-mcp         MCP サーバー。9 つを AI から呼ぶ (手引き・例・確かめる・図にする)
 └── packages/playground        9 つをブラウザで試す 1 枚の頁 (拡張ではない)
 ```
 

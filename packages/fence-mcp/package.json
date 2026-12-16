@@ -1,0 +1,51 @@
+{
+  "name": "fence-mcp",
+  "description": "tommie-fence の MCP サーバー。9 つのフェンスの書き方を引く・例を引く・確かめる・図にする、を AI から呼べるようにする",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "fence-mcp": "./dist/server.cjs"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "README.ja.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "check": "npm run typecheck && npm run test"
+  },
+  "dependencies": {
+    "node-tikzjax": "^1.0.5",
+    "sharp": "^0.35.3"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@types/node": "^24.10.1",
+    "@vitest/coverage-v8": "^4.1.11",
+    "breadboard-fence": "*",
+    "circuit-fence": "*",
+    "copper-fence": "*",
+    "esbuild": "^0.28.2",
+    "fence-kit": "*",
+    "graph-fence": "*",
+    "logic-fence": "*",
+    "part-card": "*",
+    "perfboard-fence": "*",
+    "scope-fence": "*",
+    "spectrum-fence": "*",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.11",
+    "vna-fence": "*",
+    "zod": "^4.6.7"
+  }
+}
