@@ -12,7 +12,7 @@ import type { LineResult } from './result.ts';
  * 書き方は入れ子 — ピンの名前の並びを持つので 1 行に畳めない。perfboard との違いは
  * 位置: 基板に格子が無いので `at:` は **mm の点で、箱の中心**。
  */
-const KEYS = ['type', 'at', 'label', 'pins', 'face'] as const;
+export const KEYS = ['type', 'at', 'label', 'pins', 'face'] as const;
 const FACES: readonly Side[] = ['left', 'right', 'top', 'bottom'];
 
 /** `pins: + -` と書ける (YAML の並びの `- ` が箱の始まりに読まれる罠を避ける)。 */

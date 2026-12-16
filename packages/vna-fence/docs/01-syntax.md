@@ -4,7 +4,8 @@ Markdown の ` ```vna ` フェンスに YAML を書くと、Markdown プレビ�
 **VNA (NanoVNA) の画面**になる — S21 / S11 の Log Mag、Smith チャート、SWR、
 位相、群遅延、インピーダンス、TDR。**理想の模型** (`dut:`) を書けば測る前の
 「見るべき値」が実線で描け、**測った Touchstone** (`data:`) を書けば実線で重なり、理想のほうは破線に変わる。
-ここは文法の全部。形ごとの例は [examples/](../examples/README.md) にある。
+ここは文法の全部。1 画面にまとめた物は [02-cheatsheet.md](02-cheatsheet.md)、
+形ごとの例は [examples/](../examples/README.md) にある。
 
 `dut:` のある図の後には、その模型の**等価回路**を ` ```circuit ` フェンスで添えてある
 (描き方は [理想の模型](#理想の模型-dut) の終わり)。

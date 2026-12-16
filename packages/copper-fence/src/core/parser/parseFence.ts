@@ -26,7 +26,7 @@ import { parseWireLine } from './wires.ts';
 const MAX_YAML_MESSAGE = 120;
 
 /** `board:` をマップで書いたときに置ける項目。 */
-const BOARD_KEYS = ['size', 'h', 'er', 'ground', 'cut'] as const;
+export const BOARD_KEYS = ['size', 'h', 'er', 'ground', 'cut'] as const;
 
 /**
  * 読んだ結果。**`doc` は必ずある** — YAML が転んでも、`board:` が書かれて

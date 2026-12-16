@@ -58,8 +58,9 @@ Markdown line and its text, and the same scale (2.54 mm = 20 px).
 
 ## Usage
 
-The whole syntax is in [docs/01-syntax.md](docs/01-syntax.md) (Japanese), with one
-fixture per file under [examples/](examples/README.md).
+The whole syntax is in [docs/01-syntax.md](docs/01-syntax.md), a one-screen cheatsheet
+in [docs/02-cheatsheet.md](docs/02-cheatsheet.md) (both Japanese), and one fixture per
+file under [examples/](examples/README.md).
 
 ```bash
 npx copper-fence check  doc.md             # did it read, what connects (netlist and ERC)

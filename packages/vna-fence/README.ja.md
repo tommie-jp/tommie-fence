@@ -53,7 +53,8 @@ markers:
 
 ## 使い方
 
-文法の全部は [docs/01-syntax.md](docs/01-syntax.md)、例は [examples/](examples/README.md)。
+文法の全部は [docs/01-syntax.md](docs/01-syntax.md)、1 画面の早見表は
+[docs/02-cheatsheet.md](docs/02-cheatsheet.md)、例は [examples/](examples/README.md)。
 
 ```bash
 npx vna-fence check  doc.md             # 読めたか、マーカーの読み値

@@ -51,7 +51,8 @@ parts:
 
 ## 使い方
 
-文法の全部は [docs/01-syntax.md](docs/01-syntax.md)、治具 1 つずつの例は
+文法の全部は [docs/01-syntax.md](docs/01-syntax.md)、1 画面の早見表は
+[docs/02-cheatsheet.md](docs/02-cheatsheet.md)、治具 1 つずつの例は
 [examples/](examples/README.md)。
 
 ```bash

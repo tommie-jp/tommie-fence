@@ -13,9 +13,9 @@ description: Markdown の ```circuit / ```bread / ```perf / ```copper / ```vna /
 | --- | --- | --- | --- |
 | 回路図 | ` ```circuit ` | `packages/circuit-fence/docs/02-cheatsheet.md` → `01-syntax.md` | `packages/circuit-fence/examples/*.md` |
 | ブレッドボードの実体配線図 | ` ```bread ` | `packages/breadboard-fence/docs/02-cheatsheet.md` → `01-syntax.md` | `packages/breadboard-fence/examples/*.md` |
-| ユニバーサル基板の実体配線図 | ` ```perf ` | `packages/perfboard-fence/docs/01-syntax.md` (早見表は無い。目次から要る節だけ) | `packages/perfboard-fence/examples/*.md` |
-| 銅張り基板 (マイクロストリップ・CPW・Manhattan の島) の寸法図 | ` ```copper ` | `packages/copper-fence/docs/01-syntax.md` (早見表は無い) | `packages/copper-fence/examples/*.md` |
-| VNA (NanoVNA) の画面 (S21 / S11 の Log Mag・Smith・SWR・TDR) | ` ```vna ` | `packages/vna-fence/docs/01-syntax.md` (早見表は無い) | `packages/vna-fence/examples/*.md` |
+| ユニバーサル基板の実体配線図 | ` ```perf ` | `packages/perfboard-fence/docs/02-cheatsheet.md` → `01-syntax.md` | `packages/perfboard-fence/examples/*.md` |
+| 銅張り基板 (マイクロストリップ・CPW・Manhattan の島) の寸法図 | ` ```copper ` | `packages/copper-fence/docs/02-cheatsheet.md` → `01-syntax.md` | `packages/copper-fence/examples/*.md` |
+| VNA (NanoVNA) の画面 (S21 / S11 の Log Mag・Smith・SWR・TDR) | ` ```vna ` | `packages/vna-fence/docs/02-cheatsheet.md` → `01-syntax.md` | `packages/vna-fence/examples/*.md` |
 | オシロスコープの画面 (時間波形・トリガ・カーソル・Measurements) | ` ```scope ` | `packages/scope-fence/docs/02-cheatsheet.md` → `01-syntax.md` | `packages/scope-fence/examples/*.md` |
 | スペクトラムアナライザの画面 (tinySA の掃引型・Analog Discovery の FFT 型) | ` ```spectrum ` | `packages/spectrum-fence/docs/02-cheatsheet.md` → `01-syntax.md` | `packages/spectrum-fence/examples/*.md` |
 | 教科書の x-y グラフ (共振曲線・ボード線図・I-V などの特性曲線。**計器の画面ではない**) | ` ```graph ` | `packages/graph-fence/docs/02-cheatsheet.md` → `01-syntax.md` | `packages/graph-fence/examples/*.md` |

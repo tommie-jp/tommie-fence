@@ -24,9 +24,14 @@ describe('fence_guide', () => {
     expect(text.length).toBeLessThan(LIMITS.guideChars * 2);
   });
 
-  it('早見表のある種類は早見表、無い種類は文法リファレンスを返す', () => {
-    expect(guide(library, { kind: 'circuit' })).toContain('[circuit / cheatsheet]');
-    expect(guide(library, { kind: 'perf' })).toContain('[perfboard / syntax]');
+  it.each(KINDS)('%s: 既定の手引きは早見表', (kind) => {
+    expect(guide(library, { kind })).toContain(' / cheatsheet]');
+  });
+
+  it('早見表の無い種類は、文法リファレンスを返す', () => {
+    const docs = library.logic.docs.filter(({ id }) => id !== 'cheatsheet');
+    const one = { ...library, logic: { ...library.logic, docs } };
+    expect(guide(one, { kind: 'logic' })).toContain('[logic / syntax]');
   });
 
   it('長い手引きは目次を返し、見出しで節を読める', () => {

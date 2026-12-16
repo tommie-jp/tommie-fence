@@ -132,8 +132,9 @@ one click away in the **[parts gallery](examples/parts-gallery.md)** (breadboard
 | --- | --- | --- | --- |
 | circuit-fence | [docs/01-syntax.md](packages/circuit-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/circuit-fence/docs/02-cheatsheet.md) | [examples/](packages/circuit-fence/examples/) — 15 circuits, 5 error cases |
 | breadboard-fence | [docs/01-syntax.md](packages/breadboard-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/breadboard-fence/docs/02-cheatsheet.md) | [examples/](packages/breadboard-fence/examples/) — 13 circuits, 2 error cases |
-| copper-fence | [docs/01-syntax.md](packages/copper-fence/docs/01-syntax.md) | — | [examples/](packages/copper-fence/examples/) — 9 fixtures, 1 error case |
-| vna-fence | [docs/01-syntax.md](packages/vna-fence/docs/01-syntax.md) | — | [examples/](packages/vna-fence/examples/) — 5 measurements, 1 error case |
+| perfboard-fence | [docs/01-syntax.md](packages/perfboard-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/perfboard-fence/docs/02-cheatsheet.md) | [examples/](packages/perfboard-fence/examples/) — 17 examples, 1 error case |
+| copper-fence | [docs/01-syntax.md](packages/copper-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/copper-fence/docs/02-cheatsheet.md) | [examples/](packages/copper-fence/examples/) — 9 fixtures, 1 error case |
+| vna-fence | [docs/01-syntax.md](packages/vna-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/vna-fence/docs/02-cheatsheet.md) | [examples/](packages/vna-fence/examples/) — 5 measurements, 1 error case |
 | scope-fence | [docs/01-syntax.md](packages/scope-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/scope-fence/docs/02-cheatsheet.md) | [examples/](packages/scope-fence/examples/) — 5 screens, 1 error case |
 | spectrum-fence | [docs/01-syntax.md](packages/spectrum-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/spectrum-fence/docs/02-cheatsheet.md) | [examples/](packages/spectrum-fence/examples/) — 6 screens, 1 error case |
 | graph-fence | [docs/01-syntax.md](packages/graph-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/graph-fence/docs/02-cheatsheet.md) | [examples/](packages/graph-fence/examples/) — 5 graphs, 1 error case |

@@ -9,7 +9,7 @@ import { parseNumber } from './values.ts';
 export const DEFAULT_VF = 0.66;
 
 /** 尺度の書き方 (形式ごとの単位と例)。実機の SCALE と同じ 1 目盛あたりの量。 */
-const SCALE_FORMS: Readonly<Partial<Record<TraceFormat, { readonly example: string; readonly pattern: RegExp }>>> = {
+export const SCALE_FORMS: Readonly<Partial<Record<TraceFormat, { readonly example: string; readonly pattern: RegExp }>>> = {
   logmag: { example: 'S21 logmag 1dB', pattern: /^(\d+(?:\.\d+)?|\.\d+)dB$/i },
   phase: { example: 'S21 phase 5deg', pattern: /^(\d+(?:\.\d+)?|\.\d+)(?:deg|°)$/i },
   delay: { example: 'S21 delay 1ns', pattern: /^(\d+(?:\.\d+)?|\.\d+)(ps|ns|us|µs|μs)$/i },

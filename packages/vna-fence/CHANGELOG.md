@@ -5,6 +5,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- **1 画面の早見表** [docs/02-cheatsheet.md](docs/02-cheatsheet.md) を足した (直下の CLAUDE.md の文法の方針 8)。
+  全形式・取り違えやすい書き方・上限を 1 枚にまとめた、LLM のプロンプトにそのまま貼る前提の物。
+  載せた例は CLI の `check` で読めることを確かめてある
+- 早見表が実装から遅れないよう見張る試験 (`src/core/cheatsheet.test.ts`)。最上位のキー・機種と範囲・
+  `dut:` の語と寄生分・トレースの形式と尺度の例・注釈の形と色・`style:` の項目・上限の数を実装の定数と突き合わせ、
+  例がエラーを出さず、お知らせも (`data:` をここでは読めない旨と `expect:` で承知した物のほかは) 出さないことを見る。そのために `PARASITES` (`parser/dut.ts`) と
+  `SCALE_FORMS` (`parser/traces.ts`) を export にした (中身は変えていない)
+
 ## [0.14.0] - 2026-12-14
 
 ### Changed

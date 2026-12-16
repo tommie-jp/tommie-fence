@@ -57,7 +57,8 @@ Markdown line and its text. There is no netlist, ERC or drag-to-edit map here.
 
 ## Usage
 
-The whole syntax is in [docs/01-syntax.md](docs/01-syntax.md) (Japanese), with
+The whole syntax is in [docs/01-syntax.md](docs/01-syntax.md) (Japanese), a one-screen
+cheatsheet in [docs/02-cheatsheet.md](docs/02-cheatsheet.md) (Japanese), with
 examples under [examples/](examples/README.md).
 
 ```bash

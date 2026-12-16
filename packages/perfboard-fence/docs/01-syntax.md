@@ -5,6 +5,7 @@ Markdown の ` ```perf ` フェンスに YAML を書くと、Markdown プレビ�
 長い綴り ` ```perfboard ` も別名として**今後も動く** (短い綴りを読むのは 0.11.0 から)。
 報告の名札はどちらで書いても `perf:`。
 回路 1 つずつの例は [examples/](../examples/README.md) にある。
+1 画面に収めた早見表は [02-cheatsheet.md](02-cheatsheet.md)。
 
 **一通り書ける。** 2 ピン・3 ピン・DIP・SIP の部品、基板の外の機器 (`device`)、
 注釈 (`notes:`)、テーマと幅 (`style:`) まで。

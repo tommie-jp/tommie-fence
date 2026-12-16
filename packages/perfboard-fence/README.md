@@ -103,8 +103,9 @@ nearest board it knows, not a guess.
 
 ## How to write it
 
-The grammar is in [docs/01-syntax.md](docs/01-syntax.md) (Japanese), and the
-worked circuits are in [examples/](examples/README.md).
+The grammar is in [docs/01-syntax.md](docs/01-syntax.md) (Japanese),
+[docs/02-cheatsheet.md](docs/02-cheatsheet.md) is a one-screen cheatsheet
+(Japanese), and the worked circuits are in [examples/](examples/README.md).
 
 ## Grabbing the drawing
 

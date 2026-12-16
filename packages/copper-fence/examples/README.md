@@ -2,6 +2,7 @@
 
 [docs/01-syntax.md](../docs/01-syntax.md) に出てくる項目を、治具 1 つずつの形で
 見せたもの。プレビュー (`Ctrl+Shift+V`) で開くとフェンスがそのまま図になる。
+1 画面の早見表は [docs/02-cheatsheet.md](../docs/02-cheatsheet.md)。
 
 どのフェンスの直後にも、**そのフェンスを描いた図** ([out/](out/)) を貼ってある。
 

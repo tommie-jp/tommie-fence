@@ -19,7 +19,7 @@ const LEADED = new Set([
 ]);
 
 /** ピンのある部品の姿。**perfboard と同じ表** (描き分けは fence-kit の胴が持つ)。 */
-const LEADED_LOOKS: Readonly<Record<string, readonly string[]>> = {
+export const LEADED_LOOKS: Readonly<Record<string, readonly string[]>> = {
   capacitor: ['ceramic', 'film', 'electrolytic', 'tantalum'],
   resistor: ['quarter', 'half'],
   diode: ['do35', 'do41'],
@@ -68,7 +68,7 @@ export const multiPins = (type: string): readonly string[] => MULTI[type]?.pins 
 export const multiLooks = (type: string): readonly string[] => MULTI[type]?.looks ?? [];
 
 /** 略記。**perfboard と同じ** (畳んだ先の正式名しか出口には出ない)。 */
-const ALIASES: Readonly<Record<string, string>> = {
+export const ALIASES: Readonly<Record<string, string>> = {
   r: 'resistor',
   c: 'capacitor',
   l: 'inductor',

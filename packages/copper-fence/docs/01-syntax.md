@@ -3,6 +3,7 @@
 Markdown の ` ```copper ` フェンスに YAML を書くと、Markdown プレビューで
 **銅張り基板の寸法図**になる — マイクロストリップ・コプレーナ・Manhattan の島を、
 手で切る・剥がす・貼るための図。ここは文法の全部。
+1 画面にまとめた早見表は [02-cheatsheet.md](02-cheatsheet.md)、
 治具 1 つずつの例は [examples/](../examples/README.md) にある。
 
 ## 目次

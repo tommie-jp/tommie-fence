@@ -24,7 +24,7 @@ const RANGES = {
   C: { min: 1e-18, max: 1, say: '1aF〜1F' },
 } as const;
 
-const PARASITES = ['esr', 'esl', 'cp', 'rp'] as const;
+export const PARASITES = ['esr', 'esl', 'cp', 'rp'] as const;
 
 /** `rp` の範囲。0 Ω は本体を短絡するので断る (並列に 0 Ω を書く意味が無い)。 */
 const RP_MAX = 1e9;
