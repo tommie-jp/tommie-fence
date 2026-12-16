@@ -37,12 +37,11 @@ export function overview(library: Library): string {
     ...kinds,
     '',
     '進め方:',
-    '1. fence_guide に kind を渡して、早見表 (cheatsheet。無い種類は syntax) を読む。長い文書は目次が返るので、section で節を選ぶ',
-    '2. fence_examples で近い例を探して、書き方を写す',
+    '1. fence_guide に kind を渡して、早見表 (cheatsheet) を読む。細かい所は doc: syntax。長い文書は目次が返るので、section で節を選ぶ',
+    '2. fence_examples で近い例を探して、書き方を写す。型番とピンの名前は fence_parts で引く',
     '3. フェンスを書いたら fence_check で確かめ、読めなかった所・お知らせ・検査 (ERC) を直す',
-    '4. fence_render で図にして、目で確かめる',
-    '',
-    '同じ回路を回路図・ブレッドボード図・基板図に描くときは、fence_check が返すネットリストを突き合わせます (回路図が基準)。',
+    '4. 同じ回路を回路図・ブレッドボード図・基板図に描いたら、fence_compare でネットリストを突き合わせる (回路図が基準)',
+    '5. fence_render で図にして、目で確かめる',
   ].join('\n');
 }
 

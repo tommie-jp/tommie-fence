@@ -1,6 +1,8 @@
 import type { CardTable, Lang } from 'fence-kit';
 import { CORE_VERSIONS, runFigure } from './cores.ts';
 import { jobsOf } from './document.ts';
+import { layoutOf } from './layout.ts';
+import type { LayoutReport } from './layout.ts';
 import type { Doc, Job } from './document.ts';
 import { KIND_SPELLINGS, packageOf } from './kinds.ts';
 import type { Kind } from './kinds.ts';
@@ -44,8 +46,35 @@ export function runDocument(doc: Doc, context: Context = {}): { readonly figures
   return { figures, dropped };
 }
 
-/** 1 枚ぶんの字。**CLI を `2>&1` で見たときと同じ並び** (見出し・ネットリスト → 言うこと)。 */
-export const figureText = (ran: Ran): string => [...ran.stdout, ...ran.stderr].join('\n');
+/**
+ * ブレッドボード図の、**どこにもつながっていないピン** — そのピンのネットに、同じ部品のピンしかいない
+ * (挿した列に、ほかの部品も線も来ていない)。
+ *
+ * 基板図 (perf) はコアの ERC が同じことを言う。ブレッドボードのコアは言わない — 文法の説明や部品の見本では
+ * 部品を挿しただけの図が普通で、言うと正しい図の大半が叱られる (リポジトリのブレッドボード図 125 枚のうち
+ * 114 枚に当たる)。AI が自分の書いた配線を確かめるときには要るので、**ここで、お知らせではなく
+ * 事実として**並べる (`ok` もまとめの件数も変えない)。読めなかった所がある図では言わない (落ちた線を
+ * 勘定に入れないまま「つながっていない」と言うことになる)。
+ */
+export function lonePinsOf({ kind, ran }: Pick<Figure, 'kind' | 'ran'>): string[] {
+  if (kind !== 'breadboard' || ran.failed > 0) return [];
+  const owner = (ref: string): string => ref.slice(0, ref.indexOf('.'));
+  return ran.netlist
+    .filter(({ refs }) => refs.every((ref) => ref.includes('.')) && new Set(refs.map(owner)).size === 1)
+    .flatMap(({ refs }) => [...refs]);
+}
+
+const LONE_SHOWN = 12;
+
+const loneLines = (lone: readonly string[]): string[] => (lone.length === 0 ? [] : [
+  `  どこにもつながっていないピンが ${lone.length} 本あります (その列に、ほかの部品も線も来ていない): `
+  + `${lone.slice(0, LONE_SHOWN).join(', ')}${lone.length > LONE_SHOWN ? ` ほか ${lone.length - LONE_SHOWN} 本` : ''}`,
+  '    つなぐつもりのピンなら、穴の列を確かめます。使わないピンなら、このままで構いません',
+]);
+
+/** 1 枚ぶんの字。**CLI を `2>&1` で見たときと同じ並び** (見出し・ネットリスト → 言うこと)。その後に、ここで足す行。 */
+export const figureText = (figure: Pick<Figure, 'kind' | 'ran'>): string =>
+  [...figure.ran.stdout, ...figure.ran.stderr, ...loneLines(lonePinsOf(figure))].join('\n');
 
 export type FigureReport = {
   readonly index: number;
@@ -60,6 +89,8 @@ export type FigureReport = {
   readonly errors: readonly string[];
   readonly notices: readonly string[];
   readonly erc: readonly string[];
+  /** ブレッドボード図の、どこにもつながっていないピン (`lonePinsOf`)。ほかの図は空。 */
+  readonly lone: readonly string[];
 };
 
 export type Versions = Readonly<Record<string, string>>;
@@ -70,24 +101,30 @@ export type CheckReport = {
   /** 文書を読むときに分かったこと (部品カードの置き場の誤り・読み切れなかった図)。 */
   readonly notes: readonly string[];
   readonly figures: readonly FigureReport[];
+  /** 崩れの検査 (`layout` を頼んだときだけ)。 */
+  readonly layout?: LayoutReport;
   readonly versions: Versions;
 };
 
 /** 構造化した結果に載せる 1 件。CLI の字下げを落とす (文面は同じ)。 */
 const plain = (entry: string): string => entry.split('\n').map((line) => line.replace(/^ {2}/, '')).join('\n');
 
-export const figureReport = ({ index, kind, line, label, ran }: Figure): FigureReport => ({
-  index,
-  kind,
-  line,
-  label,
-  ok: ran.failed === 0,
-  netlist: ran.netlist.map(({ name, refs }) => ({ name, refs: [...refs] })),
-  readings: [...ran.readings],
-  errors: ran.errors.map(plain),
-  notices: ran.notices.map(plain),
-  erc: ran.erc.map(plain),
-});
+export const figureReport = (figure: Figure): FigureReport => {
+  const { index, kind, line, label, ran } = figure;
+  return {
+    index,
+    kind,
+    line,
+    label,
+    ok: ran.failed === 0,
+    netlist: ran.netlist.map(({ name, refs }) => ({ name, refs: [...refs] })),
+    readings: [...ran.readings],
+    errors: ran.errors.map(plain),
+    notices: ran.notices.map(plain),
+    erc: ran.erc.map(plain),
+    lone: lonePinsOf(figure),
+  };
+};
 
 /** 使ったコアの版。**結果に必ず添える** — どの版の文法で確かめたかが残らないと、後で食い違いを追えない。 */
 export function versionsOf(kinds: readonly Kind[]): Versions {
@@ -120,19 +157,26 @@ export function summaryLine(figures: readonly Figure[]): string {
 
 export type CheckResult = { readonly text: string; readonly report: CheckReport };
 
-export function checkDocument(doc: Doc, context: Context = {}): CheckResult {
+export type CheckOptions = {
+  /** 図の崩れ (重なり・横切りなど) も数えるか。既定は数えない (`layout.ts`)。 */
+  readonly layout?: boolean | undefined;
+};
+
+export function checkDocument(doc: Doc, context: Context = {}, options: CheckOptions = {}): CheckResult {
   const { figures, dropped } = runDocument(doc, context);
   const versions = versionsOf(figures.map(({ kind }) => kind));
   const head = headLines(context, dropped);
+  const layout = options.layout === true && figures.length > 0 ? layoutOf(doc.name, figures, context.cards) : null;
   const body = figures.length === 0
     ? [NO_FENCE]
-    : [...figures.map(({ ran }) => figureText(ran)), '', summaryLine(figures)];
+    : [...figures.map(figureText), ...(layout === null ? [] : ['', ...layout.lines]), '', summaryLine(figures)];
   return {
     text: [...head, ...body, versionsLine(versions)].join('\n'),
     report: {
       ok: figures.length > 0 && figures.every(({ ran }) => ran.failed === 0),
       notes: head,
       figures: figures.map(figureReport),
+      ...(layout === null ? {} : { layout: layout.report }),
       versions,
     },
   };

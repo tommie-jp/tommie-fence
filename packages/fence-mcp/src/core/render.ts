@@ -84,7 +84,7 @@ type Drawn = { readonly figure: RenderedFigure; readonly lines: readonly string[
 
 async function drawFigure(figure: Figure, request: RenderRequest, drawers: Drawers): Promise<Drawn> {
   const report = figureReport(figure);
-  const lines = [figureText(figure.ran)];
+  const lines = [figureText(figure)];
   const link = shareLink(figure.kind, figure.source);
   const linked = link === null ? {} : { link };
   const { svg, said } = await svgOf(figure, drawers);

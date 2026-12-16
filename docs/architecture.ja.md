@@ -488,17 +488,21 @@ circuit-fence render <ファイルかディレクトリ...> --out <出力先>   
 
 circuit / breadboard / perfboard の `scenesOf*` が返す幾何を見て、図の崩れを数える。
 自分では描かない。部品カードを検査する `part-card` コマンドも持つ。
+`compare` は、同じ回路を描いた図 (回路図・ブレッドボード図・基板図) のネットリストを突き合わせる。
+比べる関数は fence-kit の `compareNetlists` で、題が同じ図を組にするのはここの `compareFigures`。
 
 ### fence-mcp (packages/fence-mcp)
 
-9 つのコアを MCP (Model Context Protocol) の道具として AI に渡す。道具は 4 つ
-(`fence_guide`・`fence_examples`・`fence_check`・`fence_render`) で、どれも読むだけ。
+9 つのコアを MCP (Model Context Protocol) の道具として AI に渡す。道具は 6 つ
+(`fence_guide`・`fence_examples`・`fence_check`・`fence_compare`・`fence_parts`・`fence_render`) で、どれも読むだけ。
 
 - 確かめる文面は **CLI の `check` と同じ**。CLI の `main.ts` は外から呼べる形をしていないので、
   同じ並びをこちらで組み、例 107 本とエラー例の全部で CLI と突き合わせる試験を持つ
 - 手引きと例は、束ねるときに各フェンスの `docs/` と `examples/` から集めて 1 つの JSON にする
 - 回路図は CLI と同じ `renderTex` で描く。PNG は sharp で焼く (TeX のフォントが見えるように、
   起動のときに fontconfig の設定を書く)
+- 突き合わせ (`fence_compare`) は fence-check の `compareFigures` を、図の崩れ (`fence_check` の `layout`) は
+  fence-check の検査を、そのまま呼ぶ。部品の表 (`fence_parts`) は part-card の表を引く
 - 道具の表 (`src/tools.ts`) と純関数 (`src/core/`) は SDK を知らない。入口は今は stdio だけ
 
 ## 11. ビルドと配布

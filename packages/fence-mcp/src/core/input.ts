@@ -1,5 +1,6 @@
 import { isLang } from 'fence-kit';
 import type { Lang } from 'fence-kit';
+import { cardsOf } from './cards.ts';
 import type { Context } from './check.ts';
 import type { Doc } from './document.ts';
 import { KIND_SPELLINGS, toKind } from './kinds.ts';
@@ -20,6 +21,7 @@ export type DocArgs = {
   readonly source?: string | undefined;
   readonly name?: string | undefined;
   readonly files?: Readonly<Record<string, string>> | undefined;
+  readonly cards?: Readonly<Record<string, string>> | undefined;
   readonly lang?: string | undefined;
   readonly path?: string | undefined;
 };
@@ -63,7 +65,12 @@ function dataOf(files: Readonly<Record<string, string>> | undefined): Context['d
 export function docOfArgs(args: DocArgs): { readonly doc: Doc; readonly context: Context } {
   const lang = langOf(args.lang);
   const dataFor = dataOf(args.files);
-  const context: Context = { ...(lang === undefined ? {} : { lang }), ...(dataFor === undefined ? {} : { dataFor }) };
+  const cards = args.cards === undefined ? null : cardsOf(args.cards);
+  const context: Context = {
+    ...(lang === undefined ? {} : { lang }),
+    ...(dataFor === undefined ? {} : { dataFor }),
+    ...(cards === null ? {} : { cards: cards.table, notes: cards.notes }),
+  };
   const name = nameOf(args.name);
 
   if (args.markdown !== undefined && args.source !== undefined) {

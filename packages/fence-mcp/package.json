@@ -36,6 +36,7 @@
     "circuit-fence": "*",
     "copper-fence": "*",
     "esbuild": "^0.28.2",
+    "fence-check": "*",
     "fence-kit": "*",
     "graph-fence": "*",
     "logic-fence": "*",

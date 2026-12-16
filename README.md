@@ -104,7 +104,7 @@ tommie-fence
 ├── packages/graph-fence       library + CLI
 ├── packages/logic-fence       library + CLI
 ├── packages/tommie-fence      the VS Code extension: all nine folded into one
-├── packages/fence-mcp         MCP server: the nine for an AI (guide, examples, check, render)
+├── packages/fence-mcp         MCP server: the nine for an AI (guide, examples, check, compare, parts, render)
 └── packages/playground        one page that runs all nine in a browser
 ```
 

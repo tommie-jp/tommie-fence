@@ -33,20 +33,38 @@ const PERF = ['```perf', 'board:', '  size: 12x6', 'parts:', '  R1: resistor c3 
 describe('MCP のサーバー', () => {
   it('道具は読むだけと名乗り、引数と結果の形を言う。手元の口が無ければ path は無い', async () => {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(4);
+    expect(tools).toHaveLength(6);
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false, openWorldHint: false });
       expect(tool.description?.length).toBeGreaterThan(20);
     }
     const check = tools.find(({ name }) => name === 'fence_check');
-    expect(Object.keys(check?.inputSchema.properties ?? {})).toEqual(['markdown', 'kind', 'source', 'name', 'files', 'lang']);
-    expect(Object.keys(check?.outputSchema?.properties ?? {})).toEqual(['ok', 'notes', 'figures', 'versions']);
+    expect(Object.keys(check?.inputSchema.properties ?? {})).toEqual(['markdown', 'kind', 'source', 'name', 'files', 'cards', 'lang', 'layout']);
+    const compare = tools.find(({ name }) => name === 'fence_compare');
+    expect(Object.keys(compare?.inputSchema.properties ?? {})).toEqual(['markdown', 'name', 'cards', 'figures', 'base', 'same']);
+    expect(Object.keys(check?.outputSchema?.properties ?? {})).toEqual(['ok', 'notes', 'figures', 'layout', 'versions']);
   });
 
   it('fence_check の構造化した結果は、名乗った形に合う (SDK が確かめる)', async () => {
     const result = await client.callTool({ name: 'fence_check', arguments: { markdown: PERF } });
     expect(result.isError).toBeFalsy();
     expect(result.structuredContent).toMatchObject({ ok: true, notes: [], figures: [{ index: 1, kind: 'perfboard' }] });
+  });
+
+  it('足した道具と引数の構造化した結果も、名乗った形に合う (SDK が確かめる)', async () => {
+    const board = ['```perf', 'board:', '  size: 16x6', 'parts:', '  R1: resistor c3 c7 330', '  R2: resistor c9 c13 1k', 'wires:', '  - c7 -- c9', '```'].join('\n');
+    const twice = `${board}\n\n${board}`;
+    const compared = await client.callTool({ name: 'fence_compare', arguments: { markdown: twice, figures: [1, 2] } });
+    expect(compared.isError).toBeFalsy();
+    expect(compared.structuredContent).toMatchObject({ ok: true, pairs: [{ base: 1, here: 2, complete: true, mismatches: [] }] });
+
+    const found = await client.callTool({ name: 'fence_parts', arguments: { query: '2SC1815' } });
+    expect(found.isError).toBeFalsy();
+    expect(found.structuredContent).toMatchObject({ parts: [{ table: 'discrete', local: false }] });
+
+    const laid = await client.callTool({ name: 'fence_check', arguments: { markdown: PERF, layout: true } });
+    expect(laid.isError).toBeFalsy();
+    expect(laid.structuredContent).toMatchObject({ layout: { checked: 1 } });
   });
 
   it('fence_render は文面・画像・構造化した結果を返す', async () => {

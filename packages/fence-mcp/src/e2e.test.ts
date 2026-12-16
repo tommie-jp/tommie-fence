@@ -41,9 +41,9 @@ function pngSize(data: string): { readonly width: number; readonly height: numbe
 }
 
 describe('束ねたサーバー (stdio)', () => {
-  it('道具が 4 つ並び、どれも読むだけと名乗る', async () => {
+  it('道具が 6 つ並び、どれも読むだけと名乗る', async () => {
     const { tools } = await client.listTools();
-    expect(tools.map(({ name }) => name)).toEqual(['fence_guide', 'fence_examples', 'fence_check', 'fence_render']);
+    expect(tools.map(({ name }) => name)).toEqual(['fence_guide', 'fence_examples', 'fence_check', 'fence_compare', 'fence_parts', 'fence_render']);
     for (const tool of tools) expect(tool.annotations?.readOnlyHint).toBe(true);
     // 手元版は path を受ける。
     expect(Object.keys(tools[2]?.inputSchema.properties ?? {})).toContain('path');
@@ -67,6 +67,16 @@ describe('束ねたサーバー (stdio)', () => {
     expect(result.isError).toBeFalsy();
     expect(textOf(result)).toContain('ネットリスト:');
     expect((result.structuredContent as { ok: boolean }).ok).toBe(true);
+  });
+
+  it('fence_compare と fence_parts: 束ねた姿でも、突き合わせと部品の表が返る (手元の部品カードも読む)', async () => {
+    const compared = await call('fence_compare', { path: `${root}/packages/perfboard-fence/examples/00-led.md` });
+    expect(compared.isError).toBeFalsy();
+    expect(textOf(compared)).toContain('同じ回路です');
+    expect((compared.structuredContent as { ok: boolean }).ok).toBe(true);
+
+    const found = await call('fence_parts', { query: 'NE555' });
+    expect(textOf(found)).toContain('TRIG');
   });
 
   it('fence_render: 基板図を本物の PNG で返す (長い辺は上限まで)', async () => {

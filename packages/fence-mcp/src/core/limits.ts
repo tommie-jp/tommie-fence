@@ -15,6 +15,16 @@ export const LIMITS = {
   /** `files` (`data:` が読む隣のファイル) の数と、1 つの大きさ。大きさは各コアの上限と同じ。 */
   files: 8,
   fileBytes: 1_000_000,
+  /** `cards` (引数で渡す部品カード) の枚数。1 枚の大きさは part-card が決める (64 KB)。 */
+  cards: 50,
+  /** `fence_compare` の `same` の数と、1 つの字数。 */
+  same: 50,
+  sameChars: 80,
+  /** `fence_parts` が 1 回に全部の欄を返す部品の数と、名前だけ並べる数。 */
+  parts: 8,
+  partNames: 60,
+  /** `fence_parts` の探す言葉の字数。 */
+  queryChars: 80,
   /** 手元のファイルを `path` で読むときの大きさ。 */
   pathBytes: 2_000_000,
   /** 1 回の呼び出しで返す図の枚数。 */

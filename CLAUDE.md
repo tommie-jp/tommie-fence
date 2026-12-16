@@ -57,9 +57,10 @@
   約束は [packages/playground/CLAUDE.md](packages/playground/CLAUDE.md)
 - `packages/fence-check` — circuit / breadboard / perfboard の図の崩れ (胴の重なり・線が胴を
   通る・線の十字と 4 方向の交点・名札の衝突) を数える CLI (52 の docs/148)。**自分では描かない** —
-  各コアの `scenesOf*` が返す幾何 (fence-kit の `Scene`) を見るだけ。Release の対象ではない
-- `packages/fence-mcp` — 9 つのフェンスを MCP のサーバーとして AI に渡す。道具は 4 つ
-  (`fence_guide`・`fence_examples`・`fence_check`・`fence_render`) で、**どれも読むだけ**。
+  各コアの `scenesOf*` が返す幾何 (fence-kit の `Scene`) を見るだけ。`compare` は、同じ回路を描いた図の
+  ネットリストを突き合わせる (比べる関数は fence-kit の `compareNetlists`)。Release の対象ではない
+- `packages/fence-mcp` — 9 つのフェンスを MCP のサーバーとして AI に渡す。道具は 6 つ
+  (`fence_guide`・`fence_examples`・`fence_check`・`fence_compare`・`fence_parts`・`fence_render`) で、**どれも読むだけ**。
   `fence_check` の文面は CLI の `check` と同じに保つ (`src/host/parity.test.ts` が例の全部で
   CLI と突き合わせる — **CLI の文面を変えたら、ここの試験が落ちる**)。入口は今は stdio だけ。
   Release の対象ではない
