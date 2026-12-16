@@ -5,7 +5,7 @@
 A Claude plugin that pairs the **tommie-fence MCP server (public version)** with a short skill that tells
 Claude how to use it: read the guide, look at an example, look up parts, write, check, compare, draw.
 
-- `.mcp.json` — connects to the server address you enter when you enable the plugin
+- `.mcp.json` — connects to the public version (`https://fence-mcp.tommie.jp/mcp`). The `server_url` setting changes the address
 - `skills/tommie-fence/SKILL.md` — the workflow (written in Japanese; Claude answers in your language)
 
 ## Install (Claude Code)
@@ -15,14 +15,16 @@ claude plugin marketplace add tommie-jp/tommie-fence
 claude plugin install tommie-fence@tommie-fence
 ```
 
-You are asked for the server address (it ends in `/mcp`). Add `?lang=en` to get English tool descriptions.
-To try it against a server on your own machine, see "Public version" in [../README.md](../README.md) and
-enter `http://127.0.0.1:8787/mcp`.
+There is no address to type (the notice `userConfig option not yet set` can be ignored; the public version is used).
+To use another one, install with `--config server_url=<address>`.
+
+- English tool descriptions: `https://fence-mcp.tommie.jp/mcp?lang=en`
+- A server on your own machine: start it as in "Public version" of [../README.md](../README.md) and use
+  `http://127.0.0.1:8787/mcp`
 
 ## For the maintainer
 
-**Once the public address is decided**, add one line, `"default": "https://…/mcp"`, to `server_url` in
-`.claude-plugin/plugin.json`. Nobody has to type the address then (one plugin is enough to try it).
+To change the public address, edit `default` of `server_url` in `.claude-plugin/plugin.json`.
 
 `version` is left out on purpose. With a version written, people who installed the plugin stay on it until
 the version changes. Without one, every commit of the repository is offered as a new version.

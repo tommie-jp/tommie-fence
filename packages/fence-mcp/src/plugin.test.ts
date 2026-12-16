@@ -24,10 +24,12 @@ describe('プラグイン', () => {
     expect(existsSync(pathOf(`../../../${entry?.source}/.claude-plugin/plugin.json`))).toBe(true);
   });
 
-  it('つなぐ先は、入れる人が決めるアドレス 1 つ (公開版)', () => {
+  it('つなぐ先は公開版で、入れる人がアドレスを替えられる', () => {
     const servers = json<Mcp>('../plugin/.mcp.json').mcpServers;
     expect(servers).toEqual({ 'tommie-fence': { type: 'http', url: '${user_config.server_url}' } });
-    expect(plugin.userConfig['server_url']).toMatchObject({ type: 'string', required: true });
+    expect(plugin.userConfig['server_url']).toMatchObject({ type: 'string', default: 'https://fence-mcp.tommie.jp/mcp' });
+    // 必須にすると、既定があっても「必須の設定が未設定」と言われる。
+    expect(plugin.userConfig['server_url']?.required).toBeUndefined();
     // 版は書かない (書くと、変えるまで入れた人の手元が更新されない)。
     expect(plugin.version).toBeUndefined();
   });

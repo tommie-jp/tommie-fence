@@ -157,7 +157,16 @@ Claude Desktop on Windows (2026-12-17).
 
 ## Public version (Streamable HTTP)
 
-An entry point that serves the same six tools over HTTP. **No sign-in, nothing stored** (a server
+**Running at `https://fence-mcp.tommie.jp/mcp`.** Anyone can use it by registering the address. For Claude Code:
+
+```sh
+claude mcp add --transport http tommie-fence https://fence-mcp.tommie.jp/mcp
+```
+
+For English tool descriptions, register `https://fence-mcp.tommie.jp/mcp?lang=en`. The figures you pass are
+sent to this server (they are not stored). Use the local version for figures you do not want to send out.
+
+It is an entry point that serves the same six tools over HTTP. **No sign-in, nothing stored** (a server
 is created and thrown away per request; there are no sessions; nothing is written to disk. Up to
 100 drawn schematics are remembered in memory, not who sent them). It cannot read local files, so
 the tools have no `path` argument.
@@ -168,11 +177,7 @@ npm run build --workspace=fence-mcp
 node packages/fence-mcp/dist/http.cjs      # listens on http://127.0.0.1:8787/mcp
 ```
 
-Register `https://<your public name>/mcp` with an MCP client. For Claude Code:
-
-```sh
-claude mcp add --transport http tommie-fence https://<your public name>/mcp
-```
+If you host it yourself, register `https://<your public name>/mcp` with the MCP client.
 
 Settings come from environment variables only.
 
@@ -285,9 +290,8 @@ claude plugin marketplace add tommie-jp/tommie-fence
 claude plugin install tommie-fence@tommie-fence
 ```
 
-Installing asks for the address of the public version. **Once the public address is decided**, add
-one `"default"` line to `server_url` in `plugin/.claude-plugin/plugin.json` and nobody is asked
-([plugin/README.md](plugin/README.md)).
+It connects to the public version (`https://fence-mcp.tommie.jp/mcp`) by default. Change `server_url` only to
+use another server ([plugin/README.md](plugin/README.md)).
 
 ```sh
 claude plugin validate packages/fence-mcp/plugin   # validate the plugin

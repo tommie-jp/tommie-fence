@@ -140,7 +140,16 @@ MCP Apps に対応したクライアントは、道具の返事と一緒にこ�
 
 ## 公開版 (Streamable HTTP)
 
-同じ 6 つの道具を、HTTP で待ち受ける入口。**サインインは無く、何も保存しない**
+**`https://fence-mcp.tommie.jp/mcp` で動いている。** 誰でも、登録するだけで使える。Claude Code なら次のとおり。
+
+```sh
+claude mcp add --transport http tommie-fence https://fence-mcp.tommie.jp/mcp
+```
+
+道具の説明を英語にするなら、アドレスを `https://fence-mcp.tommie.jp/mcp?lang=en` にする。渡した図はこのサーバーへ送られる
+(保存はしない)。外へ送りたくない図は、手元版で描く。
+
+中身は、同じ 6 つの道具を、HTTP で待ち受ける入口。**サインインは無く、何も保存しない**
 (要求ごとにサーバーを作って捨てる。セッションを持たない。ディスクには書かない。
 描いた回路図を 100 枚までメモリーに覚えておくだけで、誰が渡した図かは覚えない)。手元のファイルは読めないので、`path` の引数は無い。
 
@@ -150,11 +159,7 @@ npm run build --workspace=fence-mcp
 node packages/fence-mcp/dist/http.cjs      # http://127.0.0.1:8787/mcp で待つ
 ```
 
-MCP のクライアントには `https://<公開する名前>/mcp` を登録する。Claude Code なら次のとおり。
-
-```sh
-claude mcp add --transport http tommie-fence https://<公開する名前>/mcp
-```
+自分で公開するときは、MCP のクライアントに `https://<公開する名前>/mcp` を登録する。
 
 設定は環境変数だけで渡す。
 
@@ -259,8 +264,7 @@ claude plugin marketplace add tommie-jp/tommie-fence
 claude plugin install tommie-fence@tommie-fence
 ```
 
-入れるときに、公開版のアドレスを聞かれる。**公開版のアドレスが決まったら**、
-`plugin/.claude-plugin/plugin.json` の `server_url` に `"default"` を 1 行足すと、聞かれずに済む
+つなぐ先の既定は、公開版 (`https://fence-mcp.tommie.jp/mcp`)。ほかのサーバーにつなぐときだけ、`server_url` を替える
 ([plugin/README.ja.md](plugin/README.ja.md))。
 
 ```sh
