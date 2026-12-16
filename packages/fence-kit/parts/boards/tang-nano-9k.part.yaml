@@ -43,7 +43,7 @@ source: Sipeed の wiki のピン配置図と寸法図 (列の間 22.8169 mm = 9
 #   線の名前 (PIN3_IOT2A_BUTTON_S1_1V8・PIN4_IOL5A_JTAG_SEL_S2_1V8) は古い名前のままで逆に見えるので、名前から読まない。
 #   改版の記録に「6202 2022/10/23 S1 と S2 のシルク印刷を直した」とあり、それより前のボードは印字が逆かもしれない。
 #   実機の報告: https://github.com/fabricgate/nanopynq/issues/59 (S1 と印字のボタンが 4 番)。
-#   S1・S2 の絵の側は wiki の写真から読んだ物で、写真が直す前の版かどうかは確かめていない。
+#   S1・S2 の絵の側は実物で確かめた (2026-12-15。USB-C を上にして左 = 1〜24 番の列の側が S2、右 = 25〜48 番の列の側が S1)。
 # LED は 10・11・13・14・15・16 (Sipeed の TangNano-9K-example の led の .cst)。ボタンは押すと 0 (1.8 V へ 10 kΩ で吊ってある)。
 onboard:
   - { name: S1, kind: button, along: 23.4, across: 2.2, pins: [IO4] }
