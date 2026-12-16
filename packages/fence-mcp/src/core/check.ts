@@ -72,9 +72,36 @@ const loneLines = (lone: readonly string[]): string[] => (lone.length === 0 ? []
   '    つなぐつもりのピンなら、穴の列を確かめます。使わないピンなら、このままで構いません',
 ]);
 
-/** 1 枚ぶんの字。**CLI を `2>&1` で見たときと同じ並び** (見出し・ネットリスト → 言うこと)。その後に、ここで足す行。 */
+/**
+ * 長い文面を行の切れ目で切る。**切ったことと、元の長さを必ず言う** (黙って切ると、全部読めたと思われる)。
+ * 短ければそのまま返す。
+ */
+export function clipText(text: string, limit: number, note: (length: number) => string): string {
+  if (text.length <= limit) return text;
+  const cut = text.lastIndexOf('\n', limit);
+  return `${text.slice(0, cut > 0 ? cut : limit)}\n${note(text.length)}`;
+}
+
+/** 件数の多い指摘を先頭の `LIMITS.listEntries` 件に切る。切ったら、最後の 1 件で残りの数を言う。 */
+function capped(entries: readonly string[]): string[] {
+  if (entries.length <= LIMITS.listEntries) return [...entries];
+  return [
+    ...entries.slice(0, LIMITS.listEntries),
+    `…ほか ${entries.length - LIMITS.listEntries} 件は省きました (全部で ${entries.length} 件。先頭の ${LIMITS.listEntries} 件だけを返しています)`,
+  ];
+}
+
+/**
+ * 1 枚ぶんの字。**CLI を `2>&1` で見たときと同じ並び** (見出し・ネットリスト → 言うこと)。その後に、ここで足す行。
+ * 長すぎる文面は `LIMITS.figureChars` 字で切る (CLI は切らない。ここは AI が 1 回で読める量にする)。
+ */
 export const figureText = (figure: Pick<Figure, 'kind' | 'ran'>): string =>
-  [...figure.ran.stdout, ...figure.ran.stderr, ...loneLines(lonePinsOf(figure))].join('\n');
+  clipText(
+    [...figure.ran.stdout, ...figure.ran.stderr, ...loneLines(lonePinsOf(figure))].join('\n'),
+    LIMITS.figureChars,
+    (length) => `  …この図の結果は長いので、ここで切りました (${length} 字のうち、先頭の約 ${LIMITS.figureChars} 字)。`
+      + `${figure.ran.failed > 0 ? `読めなかった所は全部で ${figure.ran.failed} 件あります。先頭から直して、もう一度確かめてください` : '残りは省いています'}`,
+  );
 
 export type FigureReport = {
   readonly index: number;
@@ -118,10 +145,10 @@ export const figureReport = (figure: Figure): FigureReport => {
     label,
     ok: ran.failed === 0,
     netlist: ran.netlist.map(({ name, refs }) => ({ name, refs: [...refs] })),
-    readings: [...ran.readings],
-    errors: ran.errors.map(plain),
-    notices: ran.notices.map(plain),
-    erc: ran.erc.map(plain),
+    readings: capped(ran.readings),
+    errors: capped(ran.errors.map(plain)),
+    notices: capped(ran.notices.map(plain)),
+    erc: capped(ran.erc.map(plain)),
     lone: lonePinsOf(figure),
   };
 };
@@ -167,11 +194,14 @@ export function checkDocument(doc: Doc, context: Context = {}, options: CheckOpt
   const versions = versionsOf(figures.map(({ kind }) => kind));
   const head = headLines(context, dropped);
   const layout = options.layout === true && figures.length > 0 ? layoutOf(doc.name, figures, context.cards) : null;
-  const body = figures.length === 0
-    ? [NO_FENCE]
-    : [...figures.map(figureText), ...(layout === null ? [] : ['', ...layout.lines]), '', summaryLine(figures)];
+  // まとめの 1 行と版は、文面を切っても必ず最後に付ける。
+  const said = clipText(
+    [...head, ...(figures.length === 0 ? [NO_FENCE] : [...figures.map(figureText), ...(layout === null ? [] : ['', ...layout.lines])])].join('\n'),
+    LIMITS.resultChars,
+    (length) => `…結果が長いので、ここで切りました (${length} 字のうち、先頭の約 ${LIMITS.resultChars} 字)。文書を分けて確かめてください`,
+  );
   return {
-    text: [...head, ...body, versionsLine(versions)].join('\n'),
+    text: [said, ...(figures.length === 0 ? [] : ['', summaryLine(figures)]), versionsLine(versions)].join('\n'),
     report: {
       ok: figures.length > 0 && figures.every(({ ran }) => ran.failed === 0),
       notes: head,

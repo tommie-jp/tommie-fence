@@ -109,6 +109,10 @@ The amount one call can hold is capped ([src/core/limits.ts](src/core/limits.ts)
 - At most 4 figures returned per call. Draw a long document one figure at a time with `figure`
 - PNGs are baked at a scale that keeps the longer side within 1568 px. SVG as text up to 120,000 characters
 - A long guide returns its table of contents. Pick a section with `section`
+- A check result is cut at 60 entries per kind of finding per figure (unreadable places, notices,
+  ERC, readings), 30,000 characters per figure and 120,000 characters overall. When it is cut, it
+  says so and gives the original count (an input repeating one mistake over tens of thousands of
+  lines produces a result many times its own size). The summary line keeps the real counts
 
 A schematic (circuit) runs TeX, which takes 2–3 seconds per figure. The same TeX is cached and reused.
 
