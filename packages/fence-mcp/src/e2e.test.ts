@@ -1,12 +1,14 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LIMITS } from './core/limits.ts';
 
 /**
- * 束ねたサーバー (`dist/server.cjs`) を実際に起こして、MCP のクライアントから話す。
+ * 束ねたサーバー (手元版の `dist/server.cjs` と公開版の `dist/http.cjs`) を実際に起こして、MCP のクライアントから話す。
  * **本物の TeX と本物の PNG を通すのはここだけ。** 束ね方の誤り (束に入れてはいけない物・
  * 標準出力に混ざる字) は、束ねた物を動かさないと見つからない。
  */
@@ -18,14 +20,42 @@ type Result = { readonly content: readonly Part[]; readonly structuredContent?: 
 
 let client: Client;
 
+/** 公開版のプロセスと、その出力 (標準出力は要求ごとの記録、標準エラーは始まりの知らせ)。 */
+let web: ChildProcess;
+let webUrl = '';
+let remote: Client;
+const webOut: string[] = [];
+
+/** 公開版を空いているポートで起こし、「待っています」の行からアドレスを読む。 */
+function startWeb(): Promise<string> {
+  web = spawn(process.execPath, ['dist/http.cjs'], { cwd: home, env: { ...process.env, FENCE_MCP_PORT: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  web.stdout?.on('data', (chunk: Buffer) => webOut.push(chunk.toString('utf8')));
+  return new Promise((resolve, reject) => {
+    let said = '';
+    web.stderr?.on('data', (chunk: Buffer) => {
+      said += chunk.toString('utf8');
+      const found = /(http:\/\/127\.0\.0\.1:\d+)\/mcp/.exec(said);
+      if (found?.[1] !== undefined) resolve(found[1]);
+    });
+    web.once('exit', (code) => {
+      reject(new Error(`公開版が始まらずに終わりました (${code}): ${said}`));
+    });
+  });
+}
+
 beforeAll(async () => {
   execFileSync(process.execPath, ['esbuild.mjs'], { cwd: home, stdio: 'pipe' });
   client = new Client({ name: 'fence-mcp-test', version: '0' });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/server.cjs'], cwd: home, stderr: 'pipe' }));
+  webUrl = await startWeb();
+  remote = new Client({ name: 'fence-mcp-test', version: '0' });
+  await remote.connect(new StreamableHTTPClientTransport(new URL(`${webUrl}/mcp`)));
 });
 
 afterAll(async () => {
   await client.close();
+  await remote.close();
+  web.kill();
 });
 
 const call = async (name: string, args: Record<string, unknown>): Promise<Result> =>
@@ -103,5 +133,46 @@ describe('束ねたサーバー (stdio)', () => {
     const result = await call('fence_check', {});
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain('markdown');
+  });
+});
+
+const CIRCUIT = ['parts:', '  V1: vsource 1,1 1,3 5', '  R1: resistor 1,1 3,1 470', '  D1: led 3,1 3,3 green', '  G1: ground 1,3', 'wires:', '  - 1,3 -- 3,3'].join('\n');
+
+describe('束ねたサーバー (公開版・Streamable HTTP)', () => {
+  it('道具が 6 つ並ぶ。path は受けない', async () => {
+    const { tools } = await remote.listTools();
+    expect(tools).toHaveLength(6);
+    for (const tool of tools) expect(Object.keys(tool.inputSchema.properties ?? {})).not.toContain('path');
+    expect(textOf((await remote.callTool({ name: 'fence_guide', arguments: { kind: 'vna' } })) as unknown as Result)).toContain('[vna / cheatsheet]');
+  });
+
+  it('回路図を別のスレッドの本物の TeX で描く。描いているあいだも、ほかの要求に答える', async () => {
+    let healthAt = 0;
+    let drawnAt = 0;
+    const drawing = remote.callTool({ name: 'fence_render', arguments: { kind: 'circuit', source: CIRCUIT } }).then((result) => {
+      drawnAt = performance.now();
+      return result as unknown as Result;
+    });
+    // 図の要求が届いて TeX が回り始めるのを少し待ってから、生きているかを聞く。
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const health = await fetch(`${webUrl}/healthz`);
+    healthAt = performance.now();
+    const result = await drawing;
+
+    expect(health.status).toBe(200);
+    expect(healthAt).toBeLessThan(drawnAt);
+    expect(textOf(result)).toMatch(/図 1: PNG \d+×\d+/);
+    const { width, height } = pngSize(result.content.find(({ type }) => type === 'image')?.data ?? '');
+    expect(width).toBeGreaterThan(100);
+    expect(height).toBeGreaterThan(50);
+  });
+
+  it('要求ごとの記録は 1 行の JSON で、図の中身を含まない', async () => {
+    await remote.callTool({ name: 'fence_check', arguments: { kind: 'circuit', source: CIRCUIT } });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const lines = webOut.join('').trim().split('\n');
+    const entries = lines.map((line) => JSON.parse(line) as { path: string; rpc?: string; tool?: string });
+    expect(entries.some(({ rpc, tool }) => rpc === 'tools/call' && tool === 'fence_render')).toBe(true);
+    for (const word of ['vsource', 'resistor', 'green', '127.0.0.1']) expect(webOut.join('')).not.toContain(word);
   });
 });

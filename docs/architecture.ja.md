@@ -503,7 +503,12 @@ circuit / breadboard / perfboard の `scenesOf*` が返す幾何を見て、図�
   起動のときに fontconfig の設定を書く)
 - 突き合わせ (`fence_compare`) は fence-check の `compareFigures` を、図の崩れ (`fence_check` の `layout`) は
   fence-check の検査を、そのまま呼ぶ。部品の表 (`fence_parts`) は part-card の表を引く
-- 道具の表 (`src/tools.ts`) と純関数 (`src/core/`) は SDK を知らない。入口は今は stdio だけ
+- 道具の表 (`src/tools.ts`) と純関数 (`src/core/`) は SDK を知らない。入口は 2 つで、
+  手元版 (stdio) と公開版 (Streamable HTTP)
+- 公開版は状態を持たない。要求ごとにサーバーを作って捨て、サインインもセッションも無い。
+  知らない相手を前提に、要求の大きさ・1 分の回数・同時の数を受け口 (`src/httpServer.ts`) で切る。
+  回路図は別のスレッドで同時に 1 枚だけ描き、長くかかったらスレッドごと止める。
+  記録には図の中身・相手の住所・相手が書いた文字を出さない
 
 ## 11. ビルドと配布
 

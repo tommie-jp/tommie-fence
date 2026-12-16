@@ -78,6 +78,107 @@ Claude Desktop (`claude_desktop_config.json`):
 `node-tikzjax` (TeX) and `sharp` (PNG) in `node_modules` are not bundled. Copying `dist/`
 alone somewhere else will not run, so point at it inside the repository.
 
+## Public version (Streamable HTTP)
+
+An entry point that serves the same six tools over HTTP. **No sign-in, nothing stored** (a server
+is created and thrown away per request; there are no sessions). It cannot read local files, so the
+tools have no `path` argument.
+
+```sh
+npm ci
+npm run build --workspace=fence-mcp
+node packages/fence-mcp/dist/http.cjs      # listens on http://127.0.0.1:8787/mcp
+```
+
+Register `https://<your public name>/mcp` with an MCP client. For Claude Code:
+
+```sh
+claude mcp add --transport http tommie-fence https://<your public name>/mcp
+```
+
+Settings come from environment variables only.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `FENCE_MCP_HOST` | `127.0.0.1` | Address to listen on. By default only the same machine can reach it |
+| `FENCE_MCP_PORT` (or `PORT`) | `8787` | Port to listen on |
+| `FENCE_MCP_ALLOWED_HOSTS` | (empty = accept any) | Accepted `Host` header names, comma separated. Others get 403 |
+| `FENCE_MCP_TRUST_PROXY` | `0` | With `1`, the client address is read from the rightmost `X-Forwarded-For` entry. Set it **only behind a reverse proxy** |
+| `FENCE_MCP_RATE_PER_MINUTE` | `120` | Calls one client may make per minute. Beyond that, 429 |
+
+**It does not speak HTTPS.** To expose it, put an HTTPS reverse proxy (Caddy, nginx) in front and
+forward to `127.0.0.1:8787`. With Caddy that is three lines (use your own name).
+
+```text
+fence-mcp.example.com {
+    reverse_proxy 127.0.0.1:8787
+}
+```
+
+Pass `FENCE_MCP_TRUST_PROXY=1` and `FENCE_MCP_ALLOWED_HOSTS=fence-mcp.example.com` in that setup
+(otherwise the rate limit applies to the proxy as a single client).
+
+### Routes
+
+| Route | Returns |
+| --- | --- |
+| `POST /mcp` | MCP (JSON-RPC). The answer is one JSON body |
+| `GET /healthz` | `ok` (liveness; the `Host` check is skipped) |
+| `GET /` | One line saying what this server is |
+| Anything else | `GET` and `DELETE` on `/mcp` get 405, other paths 404 |
+
+Every response carries `access-control-allow-origin: *` so that in-browser clients can call it
+(there is no sign-in and no cookie, so restricting origins would protect nothing).
+
+### Limits of the public version
+
+Set on the assumption that unknown callers send as much as they like
+([src/host/config.ts](src/host/config.ts)). The tool-argument limits (see "Limits" below) apply
+unchanged.
+
+- 4 MiB per request body (413 beyond that)
+- 120 calls per minute per client (429 with `retry-after`). A batch counts once per entry
+- 16 requests in flight (503 beyond that)
+- Schematics (TeX) are drawn **one at a time**. Up to 8 may wait; a figure beyond that answers
+  "busy" (the request itself still returns 200, and a figure drawn before is served from the cache
+  even when busy)
+- 60 seconds per schematic. Beyond that the TeX thread is stopped and only that figure answers
+  "cut off"
+- 30 seconds to receive a whole request, 10 seconds for its headers (cuts off slow senders)
+
+### What is logged
+
+One JSON line per request on standard output. **Never the figure content, the client address, or
+any text the client wrote.**
+
+```json
+{"time":"2026-12-16T16:53:18.497Z","method":"POST","path":"/mcp","status":200,"ms":819,"bytesIn":246,"rpc":"tools/call","tool":"fence_render"}
+```
+
+`path` is one of `/mcp`, `/healthz`, `/`, `other`; `rpc` is one of a fixed list (anything else is
+`other`); `tool` is only ever one of this server's tool names. On an unexpected failure the error
+type and up to three stack frames are added (not the message, which may contain input). Start and
+stop notices go to standard error.
+
+### Container
+
+Build the [Dockerfile](Dockerfile) from the repository root.
+
+```sh
+docker build -f packages/fence-mcp/Dockerfile -t fence-mcp .
+docker run -d --name fence-mcp --restart unless-stopped --memory=1536m \
+  -p 127.0.0.1:8787:8787 \
+  -e FENCE_MCP_TRUST_PROXY=1 -e FENCE_MCP_ALLOWED_HOSTS=fence-mcp.example.com \
+  fence-mcp
+```
+
+It runs as the unprivileged `node` user and writes nothing except a fontconfig file and cache in a
+temporary folder. Noto Sans CJK is installed for Japanese text.
+
+Memory was about 95 MB right after start, about 430 MB after the first schematic (the TeX engine
+is loaded), about 760 MB after 120 different schematics in a row, and about 880 MB right after
+drawing every example (measured on x86-64 Linux). Use 1.5 GB as a guide for `--memory`.
+
 ## Input
 
 `fence_check` and `fence_render` take the document in exactly one of these ways
@@ -134,10 +235,12 @@ src/host/    the parts that touch files, TeX and PNG
 src/tools.ts the tool table (names, arguments, descriptions)
 src/server.ts registers the table with the MCP SDK
 src/stdio.ts the local entry point
+src/http.ts  the public entry point (reads the settings and starts listening, nothing more)
+src/httpServer.ts the public listener (routes, limits, rate, log)
 ```
 
-To add an entry point (HTTP, for instance), pass a host to `createServer` and connect it to your
-transport. Without `local`, the tools have no `path` argument.
+An entry point passes a host to `createServer` and connects it to its transport. Without `local`,
+the tools have no `path` argument (the public version passes none).
 
 ```sh
 npm run check --workspace=fence-mcp   # typecheck and tests (including one that starts the bundled server and talks to it)

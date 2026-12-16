@@ -70,3 +70,12 @@ export function collectLibrary(root: string): Library {
 
 /** 束ねたときに書いた `library.json` を読む。 */
 export const loadLibrary = (path: string): Library => JSON.parse(readFileSync(path, 'utf8')) as Library;
+
+/**
+ * 入口が置いてある場所 (`here`) から、手引きと例を読む。束ねたときに書いた `library.json` が隣にあればそれ、
+ * 無ければ (ソースのまま動かしているとき) リポジトリから集める。
+ */
+export function libraryNear(here: string): Library {
+  const packed = join(here, 'library.json');
+  return existsSync(packed) ? loadLibrary(packed) : collectLibrary(join(here, '..', '..', '..'));
+}

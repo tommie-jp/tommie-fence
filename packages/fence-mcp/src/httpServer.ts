@@ -1,0 +1,273 @@
+import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { VERSION } from './core/version.ts';
+import { HTTP_LIMITS } from './host/config.ts';
+import type { HttpConfig } from './host/config.ts';
+import { createRateLimiter } from './host/rate.ts';
+import { createServer } from './server.ts';
+import { toolsOf } from './tools.ts';
+import type { Host } from './tools.ts';
+
+/**
+ * 公開版の受け口 (Streamable HTTP)。`node:http` の受け手を 1 つ返す — 入口 (`http.ts`) がこれを待ち受けに差す。
+ *
+ * - **状態を持たない。** 要求 1 つごとに MCP のサーバーを作って捨てる。セッションは無く、図面はどこにも残さない
+ * - **認証なし。** 道具は読むだけで、サーバーの上のファイルも開かない (`path` は現れない)。守るのは上限のほう
+ * - **ログに図の中身を書かない。** 残すのは、決まった語 (道 / JSON-RPC のメソッド / 道具の名前) と数だけ。
+ *   相手の住所も、要求の中の字も、失敗の文面も書かない (どれも相手が自由に決められる字で、中身が混ざりうる)
+ *
+ * 道は 3 つ: `/mcp` (POST だけ)、`/healthz` (生きているか)、`/` (何のサーバーかを 1 行で)。
+ */
+
+/** サーバーの上のファイルを読む口 (`local`) は、型の上でも渡せない。 */
+export type PublicHost = Omit<Host, 'local'>;
+
+export type AccessEntry = {
+  readonly time: string;
+  readonly method: string;
+  readonly path: string;
+  readonly status: number;
+  readonly ms: number;
+  readonly bytesIn: number;
+  /** JSON-RPC のメソッド (知っている名前だけ。ほかは `other`、まとめて送られたら `batch`)。 */
+  readonly rpc?: string;
+  /** `tools/call` が呼んだ道具 (このサーバーの道具の名前だけ)。 */
+  readonly tool?: string;
+  /** 思わぬ失敗の、例外の種類と場所。**文面は書かない。** */
+  readonly error?: string;
+};
+
+export type HttpOptions = {
+  readonly host: PublicHost;
+  readonly config: Pick<HttpConfig, 'allowedHosts' | 'trustProxy' | 'ratePerMinute'>;
+  readonly log?: (entry: AccessEntry) => void;
+  readonly now?: () => number;
+  /** 本文の大きさと、同時に抱える要求の数 (省けば `HTTP_LIMITS`)。 */
+  readonly limits?: { readonly bodyBytes: number; readonly inFlight: number };
+};
+
+const HTTP_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
+const PATHS = new Set(['/mcp', '/healthz', '/']);
+const RPC_METHODS = new Set([
+  'initialize', 'ping', 'tools/list', 'tools/call', 'resources/list', 'resources/read', 'resources/templates/list',
+  'prompts/list', 'notifications/initialized', 'notifications/cancelled',
+]);
+
+const JSON_TYPE = 'application/json; charset=utf-8';
+const TEXT_TYPE = 'text/plain; charset=utf-8';
+
+/** ブラウザーの中で動く MCP のクライアントからも呼べるようにする。認証もクッキーも無いので、誰に開けても渡る物は同じ。 */
+const CORS_PREFLIGHT = {
+  'access-control-allow-methods': 'POST, GET, OPTIONS',
+  'access-control-allow-headers': 'content-type, accept, mcp-protocol-version, mcp-session-id, last-event-id',
+  'access-control-max-age': '86400',
+} as const;
+
+type Headers = Readonly<Record<string, string>>;
+
+function rpcError(res: ServerResponse, status: number, message: string, headers: Headers = {}, code = -32000): void {
+  res.writeHead(status, { 'content-type': JSON_TYPE, ...headers });
+  res.end(JSON.stringify({ jsonrpc: '2.0', error: { code, message }, id: null }));
+}
+
+function plain(res: ServerResponse, status: number, text: string, headers: Headers = {}): void {
+  res.writeHead(status, { 'content-type': TEXT_TYPE, ...headers });
+  res.end(text);
+}
+
+/** 相手の住所。回数を数える鍵にだけ使い、ログには書かない。 */
+function clientOf(req: IncomingMessage, trustProxy: boolean): string {
+  if (trustProxy) {
+    // 手前の中継が最後に足した 1 つだけを信じる (その左は相手が自由に書ける)。
+    const forwarded = req.headers['x-forwarded-for'];
+    const last = (Array.isArray(forwarded) ? forwarded[forwarded.length - 1] : forwarded)?.split(',').pop()?.trim();
+    if (last !== undefined && last !== '') return last;
+  }
+  return req.socket.remoteAddress ?? 'unknown';
+}
+
+type Body = { readonly ok: true; readonly text: string; readonly bytes: number } | { readonly ok: false };
+
+/** 本文を上限まで読む。越えると分かった所で読むのをやめる。 */
+function readBody(req: IncomingMessage, maxBytes: number): Promise<Body> {
+  const declared = Number(req.headers['content-length']);
+  if (Number.isFinite(declared) && declared > maxBytes) return Promise.resolve({ ok: false });
+  return new Promise<Body>((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    const done = (): void => {
+      req.off('data', onData).off('end', onEnd).off('error', onError).off('close', onClose);
+    };
+    const onData = (chunk: Buffer): void => {
+      size += chunk.length;
+      if (size <= maxBytes) {
+        chunks.push(chunk);
+        return;
+      }
+      done();
+      // 残りは読み捨てる (受け取りきるまでの時間は、待ち受けの側が切る)。
+      req.resume();
+      resolve({ ok: false });
+    };
+    const onEnd = (): void => {
+      done();
+      resolve({ ok: true, text: Buffer.concat(chunks).toString('utf8'), bytes: size });
+    };
+    const onError = (error: Error): void => {
+      done();
+      reject(error);
+    };
+    const onClose = (): void => {
+      done();
+      reject(new Error('aborted'));
+    };
+    req.on('data', onData).on('end', onEnd).on('error', onError).on('close', onClose);
+  });
+}
+
+type Rpc = { readonly rpc: string; readonly tool?: string; readonly count: number };
+
+/** ログに書く語を、決まった名前の中から選ぶ (要求の中の字をそのまま書かない)。 */
+function describeRpc(parsed: unknown, toolNames: ReadonlySet<string>): Rpc {
+  if (Array.isArray(parsed)) return { rpc: 'batch', count: parsed.length };
+  const message = (typeof parsed === 'object' && parsed !== null ? parsed : {}) as { readonly method?: unknown; readonly params?: unknown };
+  const rpc = typeof message.method === 'string' && RPC_METHODS.has(message.method) ? message.method : 'other';
+  const params = (typeof message.params === 'object' && message.params !== null ? message.params : {}) as { readonly name?: unknown };
+  const tool = rpc === 'tools/call' && typeof params.name === 'string' && toolNames.has(params.name) ? params.name : undefined;
+  return { rpc, count: 1, ...(tool === undefined ? {} : { tool }) };
+}
+
+/** 例外の種類と、起きた場所。文面 (`message`) は相手の字を含みうるので落とす。 */
+function whereOf(error: unknown): string {
+  if (!(error instanceof Error)) return 'unknown';
+  const frames = (error.stack ?? '').split('\n').filter((line) => line.trimStart().startsWith('at ')).slice(0, 3).map((line) => line.trim());
+  return [error.name, ...frames].join(' ');
+}
+
+const hostnameOf = (header: string | undefined): string => (header ?? '').trim().toLowerCase().replace(/:\d+$/, '');
+
+type Entry = { bytesIn: number; rpc?: string; tool?: string; error?: string };
+
+export function createListener({ host, config, log = () => undefined, now = Date.now, limits = HTTP_LIMITS }: HttpOptions): RequestListener {
+  const limiter = createRateLimiter({ perMinute: config.ratePerMinute, now });
+  const toolNames = new Set(toolsOf(host).map(({ name }) => name));
+  const about = `tommie-fence の MCP サーバー (fence-mcp ${VERSION})。MCP の入口は /mcp です (Streamable HTTP、認証なし)。\n`;
+  let inFlight = 0;
+
+  const tooMany = (res: ServerResponse, seconds: number): void => {
+    rpcError(res, 429, `呼び出しが多すぎます。${seconds} 秒ほど置いてからもう一度呼んでください`, { 'retry-after': String(seconds) });
+  };
+
+  async function mcp(req: IncomingMessage, res: ServerResponse, entry: Entry): Promise<void> {
+    const who = clientOf(req, config.trustProxy);
+    const first = limiter(who);
+    if (!first.ok) {
+      tooMany(res, first.retryAfterSeconds);
+      return;
+    }
+    if (inFlight >= limits.inFlight) {
+      rpcError(res, 503, '混んでいます。少し置いてからもう一度呼んでください', { 'retry-after': '1' });
+      return;
+    }
+    inFlight += 1;
+    res.once('close', () => {
+      inFlight -= 1;
+    });
+
+    const body = await readBody(req, limits.bodyBytes);
+    if (!body.ok) {
+      rpcError(res, 413, `要求が大きすぎます (${limits.bodyBytes} バイトまで)`, { connection: 'close' });
+      return;
+    }
+    entry.bytesIn = body.bytes;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(body.text);
+    } catch {
+      rpcError(res, 400, 'JSON として読めませんでした', {}, -32700);
+      return;
+    }
+    const { rpc, tool, count } = describeRpc(parsed, toolNames);
+    entry.rpc = rpc;
+    if (tool !== undefined) entry.tool = tool;
+    // まとめて送られた要求は、入っている数だけ数える (1 つの要求に詰めて回数の上限を抜けさせない)。
+    if (count > 1) {
+      const rest = limiter(who, count - 1);
+      if (!rest.ok) {
+        tooMany(res, rest.retryAfterSeconds);
+        return;
+      }
+    }
+
+    // 状態を持たない: 要求 1 つごとにサーバーを作り、返し終えたら捨てる (SDK の伝え方も使い回せない)。
+    const server = createServer(host);
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+    res.once('close', () => {
+      void server.close();
+    });
+    await server.connect(transport);
+    await transport.handleRequest(req, res, parsed);
+  }
+
+  async function serve(req: IncomingMessage, res: ServerResponse, path: string, entry: Entry): Promise<void> {
+    res.setHeader('access-control-allow-origin', '*');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, CORS_PREFLIGHT);
+      res.end();
+      return;
+    }
+    if (path === '/healthz') {
+      plain(res, 200, 'ok\n');
+      return;
+    }
+    // DNS の付け替えで、別の名前からこのサーバーへ向けさせる手を断つ (名前を決めてあるときだけ見る)。
+    if (config.allowedHosts.length > 0 && !config.allowedHosts.includes(hostnameOf(req.headers.host))) {
+      rpcError(res, 403, 'この名前では受け付けていません');
+      return;
+    }
+    if (path === '/') {
+      plain(res, 200, about);
+      return;
+    }
+    if (path !== '/mcp') {
+      plain(res, 404, '見つかりません。MCP の入口は /mcp です。\n');
+      return;
+    }
+    if (req.method !== 'POST') {
+      // 状態を持たないので、サーバーから送り続ける口 (GET) も、セッションを閉じる口 (DELETE) も無い。
+      rpcError(res, 405, 'POST だけを受け付けます', { allow: 'POST, OPTIONS' });
+      return;
+    }
+    await mcp(req, res, entry);
+  }
+
+  return (req, res) => {
+    const started = now();
+    let path = 'other';
+    try {
+      const { pathname } = new URL(req.url ?? '/', 'http://localhost');
+      if (PATHS.has(pathname)) path = pathname;
+    } catch {
+      // 読めない道は other のまま 404 にする。
+    }
+    const entry: Entry = { bytesIn: 0 };
+    res.once('close', () => {
+      log({
+        time: new Date(started).toISOString(),
+        method: HTTP_METHODS.has(req.method ?? '') ? (req.method ?? 'other') : 'other',
+        path,
+        status: res.statusCode,
+        ms: now() - started,
+        ...entry,
+      });
+    });
+    serve(req, res, path, entry).catch((error: unknown) => {
+      entry.error = whereOf(error);
+      if (res.headersSent || res.destroyed) {
+        res.destroy();
+        return;
+      }
+      rpcError(res, 500, 'サーバーの中で失敗しました', {}, -32603);
+    });
+  };
+}

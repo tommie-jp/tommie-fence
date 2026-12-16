@@ -9,7 +9,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       // 入口は薄い包みで、実質は core と host の試験で覆う。
-      exclude: ['src/**/*.test.ts', 'src/stdio.ts'],
+      exclude: ['src/**/*.test.ts', 'src/stdio.ts', 'src/http.ts'],
       thresholds: { lines: 80, functions: 80, branches: 70, statements: 80 },
     },
   },

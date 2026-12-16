@@ -1,0 +1,56 @@
+# syntax=docker/dockerfile:1
+#
+# fence-mcp の公開版 (Streamable HTTP) のイメージ。
+#
+# リポジトリの直下で作る (束にする材料が packages/ の各コアと examples にまたがるため):
+#
+#   docker build -f packages/fence-mcp/Dockerfile -t fence-mcp .
+#   docker run --rm -p 127.0.0.1:8787:8787 --memory=1536m fence-mcp
+#
+# 外へ出すのは、手前に置く HTTPS の中継 (Caddy や nginx) の仕事にする。README.ja.md の「公開版」を参照。
+
+# ---- 束ねる ----
+FROM node:22-bookworm-slim AS build
+WORKDIR /repo
+
+# 依存は package-lock.json に書かれた版のまま入れる (npm ci)。入れるのは fence-mcp が束ねる分だけ。
+COPY . .
+RUN npm ci --workspace fence-mcp --include-workspace-root=false \
+ && npm run build --workspace fence-mcp -- --production
+
+# 走らせるのに要る依存だけに入れ直す (束に入らない node-tikzjax と sharp。版は同じ package-lock.json)。
+# npm は各コアへのリンクと空のフォルダを残すので、それは消す (次の段へは node_modules だけを運ぶ)。
+RUN npm ci --omit=dev --workspace fence-mcp --include-workspace-root=false \
+ && find node_modules -maxdepth 1 -type l -delete \
+ && find node_modules -mindepth 1 -maxdepth 2 -type d -empty -delete
+
+# ---- 走らせる ----
+FROM node:22-bookworm-slim
+
+# 図の中の日本語の字 (PNG に焼くとき fontconfig が探す)。回路図の字は node-tikzjax に同梱の TeX のフォント。
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends fontconfig fonts-noto-cjk \
+ && rm -rf /var/lib/apt/lists/* \
+ && fc-cache -f
+
+# 置き方はリポジトリと同じにする (dist/http.cjs が node-tikzjax と sharp を上の node_modules から探す)。
+WORKDIR /app
+COPY --from=build /repo/node_modules ./node_modules
+COPY --from=build /repo/packages/fence-mcp/package.json /repo/packages/fence-mcp/LICENSE ./packages/fence-mcp/
+COPY --from=build /repo/packages/fence-mcp/dist ./packages/fence-mcp/dist
+
+# コンテナの中では全部の口で待つ (外から届くかは `docker run -p` と手前の中継が決める)。
+# MALLOC_ARENA_MAX は glibc が確保するメモリの置き場を絞る (測った所、常駐が約 50 MB 減った)。
+ENV NODE_ENV=production \
+    FENCE_MCP_HOST=0.0.0.0 \
+    FENCE_MCP_PORT=8787 \
+    MALLOC_ARENA_MAX=2
+
+# root では走らせない (node:* のイメージに入っている一般ユーザー)。
+USER node
+EXPOSE 8787
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.FENCE_MCP_PORT || 8787) + '/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
+CMD ["node", "packages/fence-mcp/dist/http.cjs"]

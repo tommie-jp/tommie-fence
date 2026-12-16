@@ -1,0 +1,228 @@
+import { createServer as createHttpServer } from 'node:http';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { fileURLToPath } from 'node:url';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { afterAll, describe, expect, it } from 'vitest';
+import { collectLibrary } from './host/library.ts';
+import { createListener } from './httpServer.ts';
+import type { AccessEntry, HttpOptions } from './httpServer.ts';
+
+/**
+ * 公開版の受け口を、同じプロセスの中で本物の HTTP に載せて呼ぶ (TeX と PNG は偽物)。
+ * 束ねた物を起こして本物の TeX を通すのは `e2e.test.ts`。
+ */
+const library = collectLibrary(fileURLToPath(new URL('../../..', import.meta.url)));
+const host: HttpOptions['host'] = {
+  library,
+  drawers: {
+    tex: () => Promise.resolve({ ok: true, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>' }),
+    png: () => Promise.resolve({ data: Buffer.from('png'), width: 1, height: 1 }),
+  },
+};
+
+const opened: Server[] = [];
+
+type Opened = { readonly url: string; readonly log: AccessEntry[]; readonly clock: { now: number } };
+
+/** 受け口を空いているポートで開く。時計は試験が進める (回数の上限は 1 分の窓で数える)。 */
+async function open(over: Partial<Pick<HttpOptions, 'limits'>> & Partial<HttpOptions['config']> = {}): Promise<Opened> {
+  const log: AccessEntry[] = [];
+  const clock = { now: Date.parse('2026-12-16T00:00:00Z') };
+  const { limits, ...config } = over;
+  const server = createHttpServer(createListener({
+    host,
+    config: { allowedHosts: [], trustProxy: false, ratePerMinute: 1000, ...config },
+    log: (entry) => log.push(entry),
+    now: () => clock.now,
+    ...(limits === undefined ? {} : { limits }),
+  }));
+  opened.push(server);
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, log, clock };
+}
+
+afterAll(async () => {
+  await Promise.all(opened.map((server) => new Promise((resolve) => {
+    server.close(resolve);
+    server.closeAllConnections();
+  })));
+});
+
+const HEADERS = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
+
+const post = (url: string, body: unknown, headers: Record<string, string> = {}): Promise<Response> =>
+  fetch(`${url}/mcp`, { method: 'POST', headers: { ...HEADERS, ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+
+const callTool = (name: string, args: Record<string, unknown>, id = 1): unknown => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });
+
+/** ログは応答を返し終えた後に書かれる。書かれるまで少し待つ。 */
+async function logged(log: readonly AccessEntry[], count: number): Promise<readonly AccessEntry[]> {
+  for (let tries = 0; tries < 100 && log.length < count; tries += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+  return log;
+}
+
+const PERF = ['```perf', 'board:', '  size: 12x6', 'parts:', '  R1: resistor c3 c7 330', '```'].join('\n');
+/** ログに出てはいけない字。図の中身に 1 つだけ入れる。 */
+const SECRET = 'HIMITSU1234';
+
+describe('公開版の受け口 (Streamable HTTP)', () => {
+  it('MCP のクライアントからつながる。道具は 6 つで、path は現れない', async () => {
+    const { url } = await open();
+    const client = new Client({ name: 'fence-mcp-test', version: '0' });
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${url}/mcp`)));
+
+    const { tools } = await client.listTools();
+    expect(tools.map(({ name }) => name)).toEqual(['fence_guide', 'fence_examples', 'fence_check', 'fence_compare', 'fence_parts', 'fence_render']);
+    for (const tool of tools) expect(Object.keys(tool.inputSchema.properties ?? {})).not.toContain('path');
+
+    const result = await client.callTool({ name: 'fence_check', arguments: { markdown: PERF } });
+    expect(result.isError).toBeFalsy();
+    expect((result.structuredContent as { ok: boolean }).ok).toBe(true);
+    // 状態を持たない: セッションの番号を配らない。
+    expect(client.transport?.sessionId).toBeUndefined();
+    await client.close();
+  });
+
+  it('握手なしの 1 回きりの要求にも答える (状態を持たない)', async () => {
+    const { url } = await open();
+    const response = await post(url, callTool('fence_guide', {}));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('application/json');
+    expect(response.headers.get('mcp-session-id')).toBeNull();
+    const { result } = (await response.json()) as { result: { content: { text: string }[] } };
+    expect(result.content[0]?.text).toContain('circuit');
+  });
+
+  it('path を書いても読まない (サーバーの上のファイルを開く口が無い)', async () => {
+    const { url } = await open();
+    const response = await post(url, callTool('fence_check', { path: '/etc/passwd' }));
+    const { result } = (await response.json()) as { result: { isError?: boolean; content: { text: string }[] } };
+    expect(result.isError).toBe(true);
+    expect(result.content[0]?.text).not.toContain('root:');
+  });
+
+  it('POST のほかは受け付けない (送り続ける口も、セッションを閉じる口も無い)', async () => {
+    const { url } = await open();
+    for (const method of ['GET', 'DELETE']) {
+      const response = await fetch(`${url}/mcp`, { method, headers: { accept: 'text/event-stream' } });
+      expect(response.status).toBe(405);
+      expect(response.headers.get('allow')).toBe('POST, OPTIONS');
+    }
+  });
+
+  it('生きているかを答える道と、何のサーバーかを言う道がある。ほかの道は無い', async () => {
+    const { url } = await open();
+    const health = await fetch(`${url}/healthz`);
+    expect([health.status, await health.text()]).toEqual([200, 'ok\n']);
+    expect(await (await fetch(url)).text()).toContain('/mcp');
+    expect((await fetch(`${url}/admin`)).status).toBe(404);
+  });
+
+  it('ブラウザーの中のクライアントからも呼べる (CORS)', async () => {
+    const { url } = await open();
+    const preflight = await fetch(`${url}/mcp`, { method: 'OPTIONS', headers: { origin: 'https://example.com', 'access-control-request-method': 'POST' } });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get('access-control-allow-origin')).toBe('*');
+    expect(preflight.headers.get('access-control-allow-headers')).toContain('mcp-protocol-version');
+    const response = await post(url, callTool('fence_guide', {}), { origin: 'https://example.com' });
+    expect(response.headers.get('access-control-allow-origin')).toBe('*');
+  });
+
+  it('大きすぎる要求は 413 で断る (長さを名乗った要求も、名乗らずに送り続ける要求も)', async () => {
+    const { url, log } = await open({ limits: { bodyBytes: 1000, inFlight: 16 } });
+    const big = callTool('fence_check', { markdown: 'x'.repeat(2000) });
+    expect((await post(url, big)).status).toBe(413);
+
+    const chunks = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let index = 0; index < 4; index += 1) controller.enqueue(new TextEncoder().encode('y'.repeat(500)));
+        controller.close();
+      },
+    });
+    const streamed = await fetch(`${url}/mcp`, { method: 'POST', headers: HEADERS, body: chunks, duplex: 'half' } as RequestInit);
+    expect(streamed.status).toBe(413);
+    expect((await logged(log, 2)).map(({ status }) => status)).toEqual([413, 413]);
+  });
+
+  it('JSON でない本文は 400 で断る', async () => {
+    const { url } = await open();
+    const response = await post(url, '{"jsonrpc": ');
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { error: { code: number } }).error.code).toBe(-32700);
+  });
+
+  it('回数の上限: 1 分の数を越えたら 429 で断り、1 分たてばまた受ける', async () => {
+    const { url, clock } = await open({ ratePerMinute: 3 });
+    const statuses: number[] = [];
+    for (let index = 0; index < 4; index += 1) statuses.push((await post(url, callTool('fence_guide', {}))).status);
+    expect(statuses).toEqual([200, 200, 200, 429]);
+
+    const refused = await post(url, callTool('fence_guide', {}));
+    expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0);
+    // 生きているかの道は数えない。
+    expect((await fetch(`${url}/healthz`)).status).toBe(200);
+
+    clock.now += 60_000;
+    expect((await post(url, callTool('fence_guide', {}))).status).toBe(200);
+  });
+
+  it('回数の上限: まとめて送られた要求は、入っている数だけ数える', async () => {
+    const { url } = await open({ ratePerMinute: 3 });
+    const batch = [1, 2, 3, 4].map((id) => callTool('fence_guide', {}, id));
+    expect((await post(url, batch)).status).toBe(429);
+  });
+
+  it('回数の上限: 手前に中継がいるときは、中継が教える住所ごとに数える', async () => {
+    const { url } = await open({ ratePerMinute: 1, trustProxy: true });
+    const from = (address: string): Promise<Response> => post(url, callTool('fence_guide', {}), { 'x-forwarded-for': `203.0.113.99, ${address}` });
+    expect((await from('198.51.100.1')).status).toBe(200);
+    expect((await from('198.51.100.1')).status).toBe(429);
+    // 左側は相手が自由に書ける。右端 (中継が足した 1 つ) が違えば別の相手。
+    expect((await from('198.51.100.2')).status).toBe(200);
+  });
+
+  it('同時に抱える数の上限を越えたら 503 で断る', async () => {
+    const { url } = await open({ limits: { bodyBytes: 1_000_000, inFlight: 0 } });
+    const response = await post(url, callTool('fence_guide', {}));
+    expect(response.status).toBe(503);
+    expect(response.headers.get('retry-after')).toBe('1');
+  });
+
+  it('名前を決めてあるときは、ほかの名前 (Host) で来た要求を断る。生きているかの道は断らない', async () => {
+    const { url } = await open({ allowedHosts: ['mcp.example.com'] });
+    expect((await post(url, callTool('fence_guide', {}))).status).toBe(403);
+    expect((await fetch(`${url}/healthz`)).status).toBe(200);
+
+    const { url: local } = await open({ allowedHosts: ['127.0.0.1'] });
+    expect((await post(local, callTool('fence_guide', {}))).status).toBe(200);
+  });
+
+  it('ログに残すのは決まった語と数だけ。図の中身も、要求の中の字も、相手の住所も書かない', async () => {
+    const { url, log } = await open();
+    const markdown = PERF.replace('R1: resistor c3 c7 330', `R1: resistor c3 c7 330 "${SECRET}"`);
+    await post(url, callTool('fence_check', { markdown, name: SECRET }), { 'x-forwarded-for': '203.0.113.7' });
+    await post(url, callTool(SECRET, {}));
+    await post(url, { jsonrpc: '2.0', id: 1, method: SECRET });
+    await post(url, `{"${SECRET}": `);
+    await fetch(`${url}/${SECRET}?q=${SECRET}`, { method: 'PUT' });
+
+    const entries = await logged(log, 5);
+    expect(entries.map(({ method, path, status, rpc, tool }) => ({ method, path, status, rpc, tool }))).toEqual([
+      { method: 'POST', path: '/mcp', status: 200, rpc: 'tools/call', tool: 'fence_check' },
+      { method: 'POST', path: '/mcp', status: 200, rpc: 'tools/call', tool: undefined },
+      { method: 'POST', path: '/mcp', status: 200, rpc: 'other', tool: undefined },
+      { method: 'POST', path: '/mcp', status: 400, rpc: undefined, tool: undefined },
+      { method: 'PUT', path: 'other', status: 404, rpc: undefined, tool: undefined },
+    ]);
+    expect(entries[0]?.bytesIn).toBeGreaterThan(markdown.length);
+    const written = JSON.stringify(entries);
+    expect(written).not.toContain(SECRET);
+    expect(written).not.toContain('203.0.113.7');
+    expect(written).not.toContain('127.0.0.1');
+    expect(written).not.toContain('resistor');
+  });
+});

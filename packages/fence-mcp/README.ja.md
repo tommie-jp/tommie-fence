@@ -72,6 +72,101 @@ Claude Desktop (`claude_desktop_config.json`):
 `node_modules` の `node-tikzjax` (TeX) と `sharp` (PNG) は束に入れていない。
 `dist/` だけを別の場所へ写すと動かないので、リポジトリの中のまま指す。
 
+## 公開版 (Streamable HTTP)
+
+同じ 6 つの道具を、HTTP で待ち受ける入口。**サインインは無く、何も保存しない**
+(要求ごとにサーバーを作って捨てる。セッションを持たない)。手元のファイルは読めないので、`path` の引数は無い。
+
+```sh
+npm ci
+npm run build --workspace=fence-mcp
+node packages/fence-mcp/dist/http.cjs      # http://127.0.0.1:8787/mcp で待つ
+```
+
+MCP のクライアントには `https://<公開する名前>/mcp` を登録する。Claude Code なら次のとおり。
+
+```sh
+claude mcp add --transport http tommie-fence https://<公開する名前>/mcp
+```
+
+設定は環境変数だけで渡す。
+
+| 環境変数 | 既定 | 意味 |
+| --- | --- | --- |
+| `FENCE_MCP_HOST` | `127.0.0.1` | 待ち受ける住所。既定は同じ機械の中からだけ届く |
+| `FENCE_MCP_PORT` (無ければ `PORT`) | `8787` | 待ち受けるポート |
+| `FENCE_MCP_ALLOWED_HOSTS` | (空 = 何でも受ける) | 受け付ける `Host` ヘッダーの名前。カンマ区切り。外れたら 403 |
+| `FENCE_MCP_TRUST_PROXY` | `0` | `1` なら、相手の住所を `X-Forwarded-For` のいちばん右から読む。**手前に中継を置くときだけ** `1` にする |
+| `FENCE_MCP_RATE_PER_MINUTE` | `120` | 相手 1 人が 1 分に呼べる回数。越えたら 429 |
+
+**HTTPS は持たない。** 外へ出すときは、手前に HTTPS の中継 (Caddy や nginx) を置いて、
+`127.0.0.1:8787` へ渡す。Caddy なら次の 3 行 (名前は自分の物に替える)。
+
+```text
+fence-mcp.example.com {
+    reverse_proxy 127.0.0.1:8787
+}
+```
+
+このとき `FENCE_MCP_TRUST_PROXY=1` と `FENCE_MCP_ALLOWED_HOSTS=fence-mcp.example.com` を渡す
+(渡さないと、回数の上限が中継 1 台ぶんにまとめて掛かる)。
+
+### 口
+
+| 口 | 返す物 |
+| --- | --- |
+| `POST /mcp` | MCP (JSON-RPC)。返事は JSON 1 つ |
+| `GET /healthz` | `ok` (生きているかを見る口。`Host` の検査をしない) |
+| `GET /` | 何のサーバーかを 1 行 |
+| それ以外 | `/mcp` に `GET` と `DELETE` は 405、ほかの道は 404 |
+
+ブラウザーの中のクライアントから呼べるように、どの返事にも `access-control-allow-origin: *` を付ける
+(サインインもクッキーも無いので、呼ぶ元を絞っても守る物が無い)。
+
+### 公開版の上限
+
+知らない相手から、いくらでも来る前提で切ってある ([src/host/config.ts](src/host/config.ts))。
+道具の引数の上限 (下の「上限」) は、手元版と同じ物がそのまま掛かる。
+
+- 要求 1 つの本文は 4 MiB まで (越えたら 413)
+- 相手 1 人は 1 分に 120 回まで (越えたら 429 と `retry-after`)。まとめて送る要求 (バッチ) は、中の数だけ数える
+- 同時に抱える要求は 16 個まで (越えたら 503)
+- 回路図 (TeX) は**同時に 1 枚**。順番を待てるのは 8 枚までで、越えた図は「混んでいます」と返す
+  (要求そのものは 200 で返る。描いたことのある図は、混んでいても覚えから返す)
+- 回路図 1 枚に 60 秒。越えたら TeX のスレッドごと止めて、その図だけ「打ち切りました」と返す
+- 要求を受け取りきるまで 30 秒、ヘッダーまで 10 秒 (ゆっくり送り続ける相手を切る)
+
+### 記録に書く物
+
+標準出力に、要求 1 つにつき 1 行の JSON を書く。**図の中身・相手の住所・相手が書いた文字は書かない。**
+
+```json
+{"time":"2026-12-16T16:53:18.497Z","method":"POST","path":"/mcp","status":200,"ms":819,"bytesIn":246,"rpc":"tools/call","tool":"fence_render"}
+```
+
+`path` は `/mcp` `/healthz` `/` `other` のどれか、`rpc` は決まった名前のどれか (それ以外は `other`)、
+`tool` はこのサーバーの道具の名前だけ。思いがけず落ちたときは、エラーの種類と落ちた場所 (3 行まで) を足す
+(エラーの文面は書かない — 入力が混じるため)。始まりと終わりの知らせは標準エラーに出す。
+
+### コンテナ
+
+[Dockerfile](Dockerfile) は、リポジトリの直下で作る。
+
+```sh
+docker build -f packages/fence-mcp/Dockerfile -t fence-mcp .
+docker run -d --name fence-mcp --restart unless-stopped --memory=1536m \
+  -p 127.0.0.1:8787:8787 \
+  -e FENCE_MCP_TRUST_PROXY=1 -e FENCE_MCP_ALLOWED_HOSTS=fence-mcp.example.com \
+  fence-mcp
+```
+
+中では一般ユーザー (`node`) で走り、何も書き込まない (書くのは一時フォルダの fontconfig の設定と覚えだけ)。
+日本語の字のために Noto Sans CJK を入れてある。
+
+メモリは、起きた直後に約 95 MB、回路図を 1 枚描くと約 430 MB (TeX のエンジンを読み込むため)、
+違う回路図を 120 枚続けて描いて約 760 MB、例の全部を描いた直後に約 880 MB だった (x86-64 の Linux で測った)。
+`--memory` は 1.5 GB を目安にする。
+
 ## 渡し方
 
 `fence_check` と `fence_render` は、次のどれか 1 つで文書を受ける
@@ -125,10 +220,12 @@ src/host/    ファイル・TeX・PNG に触る所
 src/tools.ts 道具の表 (名前・引数・説明)
 src/server.ts 表を MCP の SDK に登録する
 src/stdio.ts 手元版の入口
+src/http.ts  公開版の入口 (設定を読んで待ち受けを始めるだけ)
+src/httpServer.ts 公開版の受け口 (道・上限・回数・記録)
 ```
 
-入口を足すとき (HTTP など) は、`createServer` に宿主を渡して自分の伝え方につなぐ。
-`local` を渡さなければ、道具の引数に `path` は現れない。
+入口は、`createServer` に宿主を渡して自分の伝え方につなぐ。
+`local` を渡さなければ、道具の引数に `path` は現れない (公開版は渡さない)。
 
 ```sh
 npm run check --workspace=fence-mcp   # 型チェックと試験 (束ねたサーバーを起こして話す試験を含む)

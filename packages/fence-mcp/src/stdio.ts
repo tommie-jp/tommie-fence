@@ -1,8 +1,8 @@
-import { existsSync, realpathSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { realpathSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { renderTex } from 'circuit-fence/tex';
-import { collectLibrary, loadLibrary } from './host/library.ts';
+import { libraryNear } from './host/library.ts';
 import { readLocal } from './host/local.ts';
 import { bakePng } from './host/png.ts';
 import { createTexQueue } from './host/tex.ts';
@@ -21,14 +21,8 @@ console.log = (...args: unknown[]): void => {
 /** この入口が置いてある場所 (束ねた後は `dist/`、ソースのままなら `src/`)。 */
 const here = dirname(realpathSync(process.argv[1] ?? '.'));
 
-/** 手引きと例。束ねたときに書いた `library.json` があればそれ、無ければリポジトリから集める。 */
-function library(): ReturnType<typeof loadLibrary> {
-  const packed = join(here, 'library.json');
-  return existsSync(packed) ? loadLibrary(packed) : collectLibrary(join(here, '..', '..', '..'));
-}
-
 const server = createServer({
-  library: library(),
+  library: libraryNear(here),
   drawers: { tex: createTexQueue(renderTex), png: bakePng },
   local: readLocal,
 });

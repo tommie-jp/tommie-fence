@@ -1,0 +1,18 @@
+# packages/fence-mcp/Dockerfile が読む材料から外す物 (この Dockerfile だけに効く)。
+.git
+.github
+**/node_modules
+**/dist
+**/dist-test
+**/coverage
+**/.vscode-test
+**/.vscode-test-web
+.build
+_del
+out
+**/*.vsix
+**/*.tgz
+**/*.tsbuildinfo
+.env
+.env.*
+.claude/settings.local.json

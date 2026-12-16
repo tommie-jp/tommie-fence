@@ -1,0 +1,68 @@
+/**
+ * 公開版 (HTTP) の設定。**環境変数だけ**から読む (設定ファイルは持たない — コンテナに渡しやすい)。
+ *
+ * 既定は「同じ機械の中からだけ届く」(`127.0.0.1`)。外へ出すのは、手前に置く HTTPS の中継
+ * (Caddy や nginx) の仕事にする。コンテナの中では `0.0.0.0` にする (Dockerfile が決める)。
+ */
+
+export type HttpConfig = {
+  readonly host: string;
+  readonly port: number;
+  /** 受け付ける `Host` ヘッダーの名前 (ポートは見ない)。空なら何でも受ける。 */
+  readonly allowedHosts: readonly string[];
+  /** 手前に中継がいて、相手の住所を `X-Forwarded-For` で教えてくれる。 */
+  readonly trustProxy: boolean;
+  /** 相手 1 人が 1 分に使える回数。 */
+  readonly ratePerMinute: number;
+};
+
+/**
+ * 公開版の上限。**道具の引数の上限 (`core/limits.ts`) の手前で、要求そのものを切る。**
+ * どれも「知らない相手から、いくらでも来る」前提の数。
+ */
+export const HTTP_LIMITS = {
+  /** 要求 1 つの本文の大きさ (4 MiB)。 */
+  bodyBytes: 4 * 1024 * 1024,
+  /** 同時に抱える要求の数。越えたら 503 で断る。 */
+  inFlight: 16,
+  /** 回路図 (TeX) の順番を待てる枚数。越えたら、その図だけ「混んでいます」と返す。 */
+  texWaiting: 8,
+  /** 回路図 1 枚に待つ時間。越えたら TeX のスレッドごと止める。 */
+  texTimeoutMs: 60_000,
+  /** 要求を受け取りきるまでの時間と、ヘッダーを受け取りきるまでの時間 (ゆっくり送り続ける相手を切る)。 */
+  requestTimeoutMs: 30_000,
+  headersTimeoutMs: 10_000,
+} as const;
+
+export const DEFAULT_PORT = 8787;
+export const DEFAULT_RATE_PER_MINUTE = 120;
+
+export class ConfigError extends Error {}
+
+function wholeNumber(name: string, raw: string, min: number, max: number): number {
+  const value = Number(raw);
+  if (!/^\d+$/.test(raw.trim()) || !Number.isInteger(value) || value < min || value > max) {
+    throw new ConfigError(`${name}: ${min} から ${max} の整数を書きます (書かれていたのは「${raw}」)`);
+  }
+  return value;
+}
+
+function flag(name: string, raw: string): boolean {
+  const value = raw.trim().toLowerCase();
+  if (['1', 'true', 'yes', 'on'].includes(value)) return true;
+  if (['', '0', 'false', 'no', 'off'].includes(value)) return false;
+  throw new ConfigError(`${name}: 1 か 0 を書きます (書かれていたのは「${raw}」)`);
+}
+
+export function configOf(env: Readonly<Record<string, string | undefined>>): HttpConfig {
+  // コンテナの置き場がよく使う PORT も読む (FENCE_MCP_PORT が先)。
+  const port = env['FENCE_MCP_PORT'] ?? env['PORT'];
+  const rate = env['FENCE_MCP_RATE_PER_MINUTE'];
+  return {
+    host: env['FENCE_MCP_HOST']?.trim() || '127.0.0.1',
+    port: port === undefined || port.trim() === '' ? DEFAULT_PORT : wholeNumber('FENCE_MCP_PORT', port, 0, 65_535),
+    allowedHosts: (env['FENCE_MCP_ALLOWED_HOSTS'] ?? '').split(',').map((name) => name.trim().toLowerCase()).filter((name) => name !== ''),
+    trustProxy: flag('FENCE_MCP_TRUST_PROXY', env['FENCE_MCP_TRUST_PROXY'] ?? ''),
+    ratePerMinute: rate === undefined || rate.trim() === '' ? DEFAULT_RATE_PER_MINUTE : wholeNumber('FENCE_MCP_RATE_PER_MINUTE', rate, 1, 100_000),
+  };
+}

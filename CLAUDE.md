@@ -62,7 +62,9 @@
 - `packages/fence-mcp` — 9 つのフェンスを MCP のサーバーとして AI に渡す。道具は 6 つ
   (`fence_guide`・`fence_examples`・`fence_check`・`fence_compare`・`fence_parts`・`fence_render`) で、**どれも読むだけ**。
   `fence_check` の文面は CLI の `check` と同じに保つ (`src/host/parity.test.ts` が例の全部で
-  CLI と突き合わせる — **CLI の文面を変えたら、ここの試験が落ちる**)。入口は今は stdio だけ。
+  CLI と突き合わせる — **CLI の文面を変えたら、ここの試験が落ちる**)。入口は 2 つ: 手元版 (stdio、
+  `dist/server.cjs`) と公開版 (Streamable HTTP、`dist/http.cjs`)。公開版は**サインイン無し・保存無し**で、
+  **記録に図の中身・相手の住所・相手が書いた文字を出さない** (`src/httpServer.test.ts` が見張る)。
   Release の対象ではない
 - `.claude/skills/tommie-fence` — Claude Code がフェンスを書くときに読む手引き
   (9 つの文法と早見表の所在、`check` → `render` → PNG で確かめる順、フェンスどうしで

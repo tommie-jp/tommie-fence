@@ -13,24 +13,34 @@ const here = dirname(fileURLToPath(import.meta.url));
 const NATIVE = ['node-tikzjax', 'sharp'];
 
 /**
- * 手元版の入口 (stdio)。CommonJS で出すのは、依存の yaml が CJS 実装を持ち込むため
- * (circuit-fence の esbuild.mjs と同じ事情)。package.json は "type": "module" なので拡張子は .cjs。
+ * 入口は 2 つ。手元版 (stdio) と公開版 (Streamable HTTP)。CommonJS で出すのは、依存の yaml が CJS 実装を
+ * 持ち込むため (circuit-fence の esbuild.mjs と同じ事情)。package.json は "type": "module" なので拡張子は .cjs。
  */
-await esbuild.build({
-  entryPoints: ['src/stdio.ts'],
-  outfile: 'dist/server.cjs',
-  bundle: true,
-  format: 'cjs',
-  platform: 'node',
-  target: 'node20',
-  external: NATIVE,
-  banner: { js: '#!/usr/bin/env node' },
-  // CommonJS には import.meta が無い (circuit-fence の texFonts.ts は require があればそちらを使う)。
-  define: { 'import.meta.url': 'undefined' },
-  sourcemap: !production,
-  minify: production,
-  logLevel: 'info',
-});
+const ENTRIES = [
+  { entry: 'src/stdio.ts', outfile: 'dist/server.cjs', bin: true },
+  { entry: 'src/http.ts', outfile: 'dist/http.cjs', bin: true },
+  // TeX を描くスレッド (公開版が使う)。`worker_threads` は入口をパスで受け取るので、別のファイルとして出す
+  // (tommie-fence の esbuild.mjs と同じ)。
+  { entry: '../circuit-fence/src/host/texWorker.ts', outfile: 'dist/tex-worker.cjs', bin: false },
+];
+
+for (const { entry, outfile, bin } of ENTRIES) {
+  await esbuild.build({
+    entryPoints: [entry],
+    outfile,
+    bundle: true,
+    format: 'cjs',
+    platform: 'node',
+    target: 'node20',
+    external: NATIVE,
+    ...(bin ? { banner: { js: '#!/usr/bin/env node' } } : {}),
+    // CommonJS には import.meta が無い (circuit-fence の texFonts.ts は require があればそちらを使う)。
+    define: { 'import.meta.url': 'undefined' },
+    sourcemap: !production,
+    minify: production,
+    logLevel: 'info',
+  });
+}
 
 /**
  * 手引きと例を 1 つの JSON にして、束の隣に置く。集める関数は TypeScript なので、

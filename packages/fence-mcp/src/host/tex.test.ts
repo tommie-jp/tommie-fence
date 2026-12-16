@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { RenderOutcome } from 'circuit-fence/queue';
-import { createTexQueue } from './tex.ts';
+import { BUSY_MESSAGE, createTexQueue } from './tex.ts';
 
 const drawn = (svg: string): RenderOutcome => ({ ok: true, svg });
 
@@ -57,7 +57,7 @@ describe('createTexQueue', () => {
     const queue = createTexQueue(async (tex) => {
       calls += 1;
       return drawn(tex);
-    }, 2);
+    }, { limit: 2 });
 
     await queue('a');
     await queue('b');
@@ -65,5 +65,84 @@ describe('createTexQueue', () => {
     await queue('a');
 
     expect(calls).toBe(4);
+  });
+});
+
+describe('createTexQueue: 順番待ちの上限 (公開版)', () => {
+  /** 好きなときに描き終える描き手。 */
+  const slow = () => {
+    const finish: (() => void)[] = [];
+    const started: string[] = [];
+    const render = (tex: string): Promise<RenderOutcome> => new Promise((resolve) => {
+      started.push(tex);
+      finish.push(() => {
+        resolve(drawn(tex));
+      });
+    });
+    return { render, started, finish };
+  };
+
+  test('待てる枚数を越えた図は、待たせずに「混んでいます」と断る', async () => {
+    const { render, finish } = slow();
+    const queue = createTexQueue(render, { maxWaiting: 1 });
+
+    const first = queue('a');
+    const second = queue('b');
+    // a を描いていて、b が待っている。c はもう待てない。
+    expect(await queue('c')).toEqual({ ok: false, kind: 'message', message: BUSY_MESSAGE });
+
+    await Promise.resolve();
+    finish[0]?.();
+    await first;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    finish[1]?.();
+    expect((await second).ok).toBe(true);
+  });
+
+  test('空けばまた受ける。断った図は覚えていないので、次は描く', async () => {
+    const { render, started, finish } = slow();
+    const queue = createTexQueue(render, { maxWaiting: 0 });
+
+    const first = queue('a');
+    expect((await queue('b')).ok).toBe(false);
+    await Promise.resolve();
+    finish[0]?.();
+    await first;
+
+    const again = queue('b');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    finish[1]?.();
+    expect(await again).toEqual(drawn('b'));
+    expect(started).toEqual(['a', 'b']);
+  });
+
+  test('覚えている図は、混んでいても返す', async () => {
+    const { render, finish } = slow();
+    const queue = createTexQueue(render, { maxWaiting: 0 });
+
+    const first = queue('a');
+    await Promise.resolve();
+    finish[0]?.();
+    await first;
+
+    const busy = queue('遅い図');
+    expect(await queue('a')).toEqual(drawn('a'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    finish[1]?.();
+    await busy;
+  });
+
+  test('待っているあいだに同じ図が描けていたら、もう一度は描かない', async () => {
+    const { render, started, finish } = slow();
+    const queue = createTexQueue(render);
+
+    const first = queue('a');
+    const second = queue('a');
+    await Promise.resolve();
+    finish[0]?.();
+
+    expect(await first).toEqual(drawn('a'));
+    expect(await second).toEqual(drawn('a'));
+    expect(started).toEqual(['a']);
   });
 });
