@@ -3,7 +3,7 @@
 //
 //   npm run build --workspace fence-mcp -- --production
 //   npm run mcpb --workspace fence-mcp
-//   npx @anthropic-ai/mcpb pack .build/mcpb/tommie-fence tommie-fence.mcpb
+//   npx @anthropic-ai/mcpb pack .build/mcpb/tommie-fence tommie-fence-<版>.mcpb   (最後に言う 1 行をそのまま回す)
 //
 // .mcpb は「manifest.json と、サーバーと、その依存を全部」入れた zip。Claude Desktop がそれを開いて、
 // 中の `server/server.cjs` (手元版 = stdio) を自分の Node で起こす。だから**依存を束の中に全部持つ**。
@@ -234,7 +234,7 @@ function main() {
   const near = relative(process.cwd(), out);
   const shown = near === '' ? '.' : near.startsWith('..') ? out : near;
   console.log(`  ${shown}  依存 ${copied} 個、${megabytes} MB、動く OS: ${platforms.join(' ')}`);
-  console.log(`  .mcpb にする: npx @anthropic-ai/mcpb pack ${shown} tommie-fence.mcpb`);
+  console.log(`  .mcpb にする: npx @anthropic-ai/mcpb pack ${shown} tommie-fence-${staged.version}.mcpb`);
 }
 
 try {

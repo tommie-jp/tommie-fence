@@ -65,7 +65,7 @@ public version). The result text, the guides and the examples stay Japanese.
 | --- | --- |
 | The public address | Register `https://<your public name>/mcp` with an MCP client |
 | Plugin | `claude plugin marketplace add tommie-jp/tommie-fence`, then `claude plugin install tommie-fence@tommie-fence` |
-| Desktop extension | Install `tommie-fence.mcpb` from the settings of Claude Desktop ([how](../README.md#desktop-extension-mcpb); figures are drawn on your own machine) |
+| Desktop extension | Install `tommie-fence-<version>.mcpb` from the settings of Claude Desktop ([how](../README.md#desktop-extension-mcpb); figures are drawn on your own machine) |
 | From the repository | "Local use" in [README.md](../README.md) |
 
 Replace `<your public name>` with the real name once the public version is up.

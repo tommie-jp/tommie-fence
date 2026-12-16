@@ -307,11 +307,11 @@ user's machine; nothing is sent out.
 ([official instructions](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop)).
 The names on screen can differ slightly with the version and language of the app.
 
-1. Put `tommie-fence.mcpb` somewhere easy to find, such as Downloads. If you built it inside WSL,
+1. Put `tommie-fence-<version>.mcpb` somewhere easy to find, such as Downloads. If you built it inside WSL,
    open `\\wsl$` in Explorer and copy it to the Windows side
 2. In Claude Desktop, open **Settings → Desktop app** and press **Manage** next to **Extensions**.
    In the older layout this is **Settings → Extensions**
-3. Drag `tommie-fence.mcpb` onto that screen. Or press **Advanced settings**, find the
+3. Drag `tommie-fence-<version>.mcpb` onto that screen. Or press **Advanced settings**, find the
    **Extension Developer** section, press **Install Extension…** and select the file
 4. Choose the language of the tool descriptions (`ja` or `en`) and the folder that may be read (the
    Documents folder by default)
@@ -349,7 +349,7 @@ extensions off.
 npm ci
 npm run build --workspace=fence-mcp -- --production
 npm run mcpb --workspace=fence-mcp                                      # stages the contents in .build/mcpb/tommie-fence
-npx @anthropic-ai/mcpb pack .build/mcpb/tommie-fence tommie-fence.mcpb   # zips it
+npx @anthropic-ai/mcpb pack .build/mcpb/tommie-fence "tommie-fence-<version>.mcpb"   # zips it (npm run mcpb prints this line with the version filled in)
 ```
 
 `sharp` has a separate build per OS and CPU. [scripts/mcpb.mjs](scripts/mcpb.mjs) chooses them

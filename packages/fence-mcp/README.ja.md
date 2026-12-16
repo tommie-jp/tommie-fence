@@ -279,11 +279,11 @@ Claude Desktop に、ファイル 1 つで手元版を入れるための束。�
 **Claude Desktop (macOS・Windows のアプリ) の設定から入れる** ([公式の説明](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop))。
 画面の名前は、アプリの版と言語で少し違うことがある。
 
-1. `tommie-fence.mcpb` を、手元の分かりやすい場所 (「ダウンロード」など) に置く。
+1. `tommie-fence-<版>.mcpb` を、手元の分かりやすい場所 (「ダウンロード」など) に置く。
    WSL の中で作ったときは、エクスプローラーで `\\wsl$` を開いて Windows の側へコピーする
 2. Claude Desktop で **設定 (Settings) → デスクトップアプリ (Desktop app)** を開き、
    **拡張機能 (Extensions)** の横の **管理 (Manage)** を押す。古い画面では **設定 → 拡張機能**
-3. この画面に `tommie-fence.mcpb` をドラッグする。または **詳細設定 (Advanced settings)** を押し、
+3. この画面に `tommie-fence-<版>.mcpb` をドラッグする。または **詳細設定 (Advanced settings)** を押し、
    **Extension Developer** の欄の **Install Extension…** からファイルを選ぶ
 4. 説明の言葉 (`ja` か `en`) と、読んでよいフォルダ (既定は書類のフォルダ) を決める
 
@@ -317,7 +317,7 @@ Team と Enterprise では、管理者が拡張機能を止めていることが
 npm ci
 npm run build --workspace=fence-mcp -- --production
 npm run mcpb --workspace=fence-mcp                                      # .build/mcpb/tommie-fence に中身を揃える
-npx @anthropic-ai/mcpb pack .build/mcpb/tommie-fence tommie-fence.mcpb   # zip にする
+npx @anthropic-ai/mcpb pack .build/mcpb/tommie-fence "tommie-fence-<版>.mcpb"   # zip にする (版を入れた 1 行は、上の npm run mcpb が最後に出す)
 ```
 
 `sharp` は OS と CPU ごとに別の実装を持つ。[scripts/mcpb.mjs](scripts/mcpb.mjs) は、入れる OS を `--targets` で選ぶ

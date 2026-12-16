@@ -39,7 +39,10 @@ jobs:
       - run: npm run build --workspace=fence-mcp -- --production
       - run: npm run mcpb --workspace=fence-mcp
       - run: npx -y @anthropic-ai/mcpb@2.1.2 validate .build/mcpb/tommie-fence/manifest.json
-      - run: npx -y @anthropic-ai/mcpb@2.1.2 pack .build/mcpb/tommie-fence tommie-fence.mcpb
+      # ファイル名に版を入れる。同じ名前だと、どの版を入れたのか見分けられない。
+      - run: |
+          version="$(node -p "require('./.build/mcpb/tommie-fence/manifest.json').version")"
+          npx -y @anthropic-ai/mcpb@2.1.2 pack .build/mcpb/tommie-fence "tommie-fence-$version.mcpb"
       # 字の見本。同じ図を Linux で焼いておき、各 OS の図と見比べる (記号が化けていないか)。
       - run: npm run mcpb --workspace=fence-mcp -- --targets host --out "$RUNNER_TEMP/host"
       - run: node packages/fence-mcp/scripts/mcpb-smoke.mjs "$RUNNER_TEMP/host" sample
@@ -51,7 +54,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: tommie-fence-mcpb
-          path: tommie-fence.mcpb
+          path: tommie-fence-*.mcpb
           compression-level: 0
           if-no-files-found: error
           retention-days: 14
@@ -82,7 +85,7 @@ jobs:
           name: sample
           path: sample
       # npm ci はしない。開いた中身だけで動くことを見る (リポジトリの外に開く)。
-      - run: npx -y @anthropic-ai/mcpb@2.1.2 unpack tommie-fence.mcpb "$RUNNER_TEMP/opened"
+      - run: npx -y @anthropic-ai/mcpb@2.1.2 unpack tommie-fence-*.mcpb "$RUNNER_TEMP/opened"
       - run: node packages/fence-mcp/scripts/mcpb-smoke.mjs "$RUNNER_TEMP/opened" png sample/circuit-linux-x64.png
       - uses: actions/upload-artifact@v7
         if: always()
