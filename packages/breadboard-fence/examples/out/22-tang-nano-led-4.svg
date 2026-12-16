@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="962.63" height="592.25" viewBox="0 0 962.63 592.25" data-breadboard-fence="0.89.0" role="img">
 <rect x="0" y="0" width="962.63" height="592.25" fill="#ffffff"/>
-<g><text x="312.63" y="23.5" text-anchor="start" font-family="&apos;Segoe UI&apos;, &apos;Helvetica Neue&apos;, Arial, &apos;Noto Sans&apos;, &apos;Hiragino Sans&apos;, &apos;Yu Gothic UI&apos;, &apos;Noto Sans CJK JP&apos;, sans-serif" font-size="17.5" font-weight="700" fill="#3f4650">図04 Tang Nano 9K の LED 0・4 を点け、2・3 を 1 Hz で点滅させる</text></g>
+<g><text x="312.63" y="23.5" text-anchor="start" font-family="&apos;Segoe UI&apos;, &apos;Helvetica Neue&apos;, Arial, &apos;Noto Sans&apos;, &apos;Hiragino Sans&apos;, &apos;Yu Gothic UI&apos;, &apos;Noto Sans CJK JP&apos;, sans-serif" font-size="17.5" font-weight="700" fill="#3f4650">図04 Tang Nano 9K の LED 0・4 を点灯、2・3 を 1 Hz で点滅させる</text></g>
 <g transform="translate(0 31.5)"><rect x="312.63" y="14" width="636" height="360" rx="7" fill="#f2efe6" stroke="#d8d2c2"/>
 <rect x="312.63" y="188" width="636" height="12" fill="#e6e2d4"/>
 <line x1="330.63" y1="20" x2="930.63" y2="20" stroke="#d33a2f" stroke-width="1.6"/>

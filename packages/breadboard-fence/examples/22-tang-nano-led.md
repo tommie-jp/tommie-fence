@@ -105,7 +105,7 @@ Sipeed の回路図の名前は LED1〜LED6 で、図の番号より 1 つ大き
 
 ```bread
 # ブレッドボードの実体配線図 (tommie-fence の bread フェンス)
-title: 図03 Tang Nano 20K の LED 0・4 を点け、2・3 を 1 Hz で点滅させる
+title: 図03 Tang Nano 20K の LED 0・4 を点灯、2・3 を 1 Hz で点滅させる
 board: half
 parts:
   U1: tang-nano-20k @ b5 led=0,4 blink=2,3
@@ -114,13 +114,13 @@ parts:
     from: U1.USB
 ```
 
-![図03 Tang Nano 20K の LED 0・4 を点け、2・3 を 1 Hz で点滅させる](out/22-tang-nano-led-3.svg)
+![図03 Tang Nano 20K の LED 0・4 を点灯、2・3 を 1 Hz で点滅させる](out/22-tang-nano-led-3.svg)
 
 9K でも書き方は同じ。
 
 ```bread
 # ブレッドボードの実体配線図 (tommie-fence の bread フェンス)
-title: 図04 Tang Nano 9K の LED 0・4 を点け、2・3 を 1 Hz で点滅させる
+title: 図04 Tang Nano 9K の LED 0・4 を点灯、2・3 を 1 Hz で点滅させる
 board: half
 parts:
   U1: tang-nano-9k @ b2 led=0,4 blink=2,3
@@ -129,7 +129,7 @@ parts:
     from: U1.USB
 ```
 
-![図04 Tang Nano 9K の LED 0・4 を点け、2・3 を 1 Hz で点滅させる](out/22-tang-nano-led-4.svg)
+![図04 Tang Nano 9K の LED 0・4 を点灯、2・3 を 1 Hz で点滅させる](out/22-tang-nano-led-4.svg)
 
 点滅の周期は絵に出ないので、題か本文に書く。波形は [logic-fence](../../logic-fence/) か
 [scope-fence](../../scope-fence/) の画面で見せる。
