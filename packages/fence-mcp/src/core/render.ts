@@ -19,6 +19,8 @@ export type PngOptions = {
   readonly scale: number;
   /** 長い辺の上限 (px)。越えるときは倍率を下げる。 */
   readonly maxSide: number;
+  /** 1 枚のトークンの上限 (28 px 四方が 1 トークン)。越えるときも倍率を下げる。省けば見ない。 */
+  readonly maxTokens?: number;
 };
 export type Png = { readonly data: Buffer; readonly width: number; readonly height: number };
 
@@ -131,7 +133,7 @@ async function drawFigure(figure: Figure, request: RenderRequest, drawers: Drawe
 
   try {
     const painted = figure.ran.circuit === null ? svg : paintCircuit(figure.ran.circuit, svg);
-    const png = await drawers.png(painted, { scale: request.scale, maxSide: LIMITS.maxSide });
+    const png = await drawers.png(painted, { scale: request.scale, maxSide: LIMITS.maxSide, maxTokens: LIMITS.maxTokens });
     lines.push(`  図 ${figure.index}: PNG ${png.width}×${png.height}`);
     return done(true, [{ type: 'image', data: png.data.toString('base64'), mimeType: 'image/png' }], { width: png.width, height: png.height });
   } catch (error) {

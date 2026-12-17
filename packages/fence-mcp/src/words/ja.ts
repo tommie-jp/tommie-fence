@@ -89,7 +89,7 @@ export const JA: Words = {
     ].join(''),
     figure: `何枚目を描くか (1 始まり)。省くと先頭から ${LIMITS.images} 枚`,
     format: 'png (既定。画像で返す) か svg (文字で返す)',
-    scale: `PNG の倍率 (既定 ${LIMITS.scale.default})。長い辺は ${LIMITS.maxSide}px まで`,
+    scale: `PNG の倍率 (既定 ${LIMITS.scale.default})。長い辺は ${LIMITS.maxSide}px まで、1 枚は ${LIMITS.maxTokens} トークンまでに収める`,
     standalone: 'format: svg のとき、単体で見られる SVG にする (下地を敷き、TeX のフォントを埋める)。字数が何倍にもなるので、ファイルに残すときだけ使う',
   },
   guideResource: (reading, kind) => `${reading} (${kind}) の手引き`,

@@ -16,6 +16,13 @@ describe('PNG に焼く', () => {
     expect([png.width, png.height]).toEqual([300, 150]);
   });
 
+  it('トークンの上限を越えるときも、収まる倍率に下げる', async () => {
+    const png = await bakePng(SVG, { scale: 4, maxSide: 800, maxTokens: 100 });
+    expect(Math.ceil(png.width / 28) * Math.ceil(png.height / 28)).toBeLessThanOrEqual(100);
+    expect(png.width).toBeGreaterThan(300);
+    expect(png.width).toBeLessThan(800);
+  });
+
   it('SVG でない物は、焼けなかったと言う (例外)', async () => {
     await expect(bakePng('これは SVG ではない', { scale: 1, maxSide: 100 })).rejects.toThrow();
   });

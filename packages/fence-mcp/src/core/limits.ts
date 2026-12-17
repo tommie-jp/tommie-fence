@@ -29,9 +29,14 @@ export const LIMITS = {
   pathBytes: 2_000_000,
   /** 1 回の呼び出しで返す図の枚数。 */
   images: 4,
-  /** PNG の倍率 (SVG の 1px を何 px にするか) と、長い辺の上限 (Claude が読む画像の上限に合わせた)。 */
+  /**
+   * PNG の倍率 (SVG の 1px を何 px にするか) と、長い辺の上限・1 枚のトークンの上限。上限は Claude が縮めずに
+   * 読める大きさ (Claude 4.7 より後のモデル。それより前のモデルは 1568 px・1568 トークンで、越えた分は API が縮める)。
+   * https://platform.claude.com/docs/en/build-with-claude/vision
+   */
   scale: { min: 0.5, max: 4, default: 2 },
-  maxSide: 1568,
+  maxSide: 2576,
+  maxTokens: 4784,
   /** 文字で返す SVG の字数。 */
   svgChars: 120_000,
   /** 単体で見られる SVG (`standalone`) の字数。TeX のフォントを埋めるので、1 つで数万字ずつ増える。 */

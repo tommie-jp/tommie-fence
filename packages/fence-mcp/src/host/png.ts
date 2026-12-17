@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fitScale } from '../core/fit.ts';
 import type { Drawers } from '../core/render.ts';
 import { VERSION } from '../core/version.ts';
 
@@ -105,13 +106,12 @@ function sharpOf(): Promise<Sharp> {
 }
 
 /** SVG を PNG に焼く。地は白で埋める (透けたままだと、暗い画面で黒い字が読めない)。 */
-export const bakePng: PngBaker = async (svg, { scale, maxSide }) => {
+export const bakePng: PngBaker = async (svg, options) => {
   const sharp = await sharpOf();
   const input = Buffer.from(svg);
   const natural = await sharp(input, { density: BASE_DENSITY }).metadata();
-  const longest = Math.max(natural.width ?? 0, natural.height ?? 0);
   // 大きく焼いてから縮めるのではなく、初めから収まる倍率で焼く (字の縁がきれいに出る)。
-  const fitted = longest > 0 ? Math.min(scale, maxSide / longest) : scale;
+  const fitted = fitScale(natural.width ?? 0, natural.height ?? 0, options);
   const { data, info } = await sharp(input, { density: BASE_DENSITY * fitted })
     .flatten({ background: '#ffffff' })
     .png({ compressionLevel: 9 })

@@ -433,7 +433,8 @@ The amount one call can hold is capped ([src/core/limits.ts](src/core/limits.ts)
 - 8 `files` (1 MB each), 50 `cards`, 50 `same` entries
 - `fence_parts` returns every column for up to 8 parts. With more hits it lists names only, up to 60
 - At most 4 figures returned per call. Draw a long document one figure at a time with `figure`
-- PNGs are baked at a scale that keeps the longer side within 1568 px. SVG as text up to 120,000 characters
+- PNGs are baked at a scale that keeps the longer side within 2576 px and one image within 4784 tokens
+  (a 28 px square is one token), the size Claude reads without downscaling. SVG as text up to 120,000 characters
   (600,000 with `standalone`, which adds a backdrop and embeds the TeX fonts so the SVG can be viewed on its own).
   The in-conversation view shows the PNG first and then swaps in the standalone SVG, so zooming stays sharp
 - A long guide returns its table of contents. Pick a section with `section`
