@@ -8,6 +8,15 @@ const production = process.argv.includes('--production');
 const here = dirname(fileURLToPath(import.meta.url));
 
 /**
+ * 手元のビルド (--production でないもの) は、始めに fence-mcp の版の末尾 (patch) を +1 する。
+ * 公開版の Docker ビルド (--production) は上げない (52 の deploy/fence-mcp/doDeploy.sh が先に上げて積む)。
+ * 上げたくないとき (bench など) は FENCE_MCP_NO_BUMP=1。
+ */
+if (!production && !process.env.FENCE_MCP_NO_BUMP) {
+  execFileSync(join(here, '..', '..', 'doVersion.sh'), ['fence-mcp'], { stdio: ['ignore', 'ignore', 'inherit'] });
+}
+
+/**
  * 束に刻む git ハッシュ。Docker のように .git が無い所では環境変数 FENCE_MCP_GIT_HASH で受ける。
  * 取れなければ 'unknown'。作業ツリーに未コミットの変更があれば末尾に '-dirty'。
  */
