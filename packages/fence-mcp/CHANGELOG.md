@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
 ### Changed
 
 - **回路図 (circuit) の部品の値・`l=` `i=` `v=`・`device` の `label:` に、日本語が書ける。** 束ねる circuit-fence を
