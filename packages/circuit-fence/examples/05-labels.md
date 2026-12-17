@@ -17,12 +17,12 @@ parts:
   C1:    capacitor 5,3 6,3 2.2u
   D1:    diode 9,3 10,3 1N4148
 notes:
-  - text 1,2 blue: "R1: resistor a1 a2 10k"
-  - text 5,2 blue: "Rload: resistor a5 a6 4.7"
-  - text 9,2 blue: "R: resistor a9 a10 1M"
-  - text 1,4 blue: "L1: inductor c1 c2 10m"
-  - text 5,4 blue: "C1: capacitor c5 c6 2.2u"
-  - text 9,4 blue: "D1: diode c9 c10 1N4148"
+  - text 1,2 blue: "R1: resistor 1,1 2,1 10k"
+  - text 5,2 blue: "Rload: resistor 5,1 6,1 4.7"
+  - text 9,2 blue: "R: resistor 9,1 10,1 1M"
+  - text 1,4 blue: "L1: inductor 1,3 2,3 10m"
+  - text 5,4 blue: "C1: capacitor 5,3 6,3 2.2u"
+  - text 9,4 blue: "D1: diode 9,3 10,3 1N4148"
   - source 13,1 blue
 style:
   grid: on

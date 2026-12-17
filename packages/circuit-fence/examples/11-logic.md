@@ -39,14 +39,14 @@ wires:
   - 10,4 |- U8.in
   - U8.out -| 12,5
 notes:
-  - text 2,3 blue center: "U1: and b2 7408"
-  - text 5,3 blue center: "U2: or b5 7432"
-  - text 8,3 blue center: "U3: nand b8 7400"
-  - text 11,3 blue center: "U4: nor b11 7402"
-  - text 2,6 blue center: "U5: xor e2 7486"
-  - text 5,6 blue center: "U6: xnor e5 74266"
-  - text 8,6 blue center: "U7: not e8 7404"
-  - text 11,6 blue center: "U8: buffer e11 7407"
+  - text 2,3 blue center: "U1: and 2,2 7408"
+  - text 5,3 blue center: "U2: or 5,2 7432"
+  - text 8,3 blue center: "U3: nand 8,2 7400"
+  - text 11,3 blue center: "U4: nor 11,2 7402"
+  - text 2,6 blue center: "U5: xor 2,5 7486"
+  - text 5,6 blue center: "U6: xnor 5,5 74266"
+  - text 8,6 blue center: "U7: not 8,5 7404"
+  - text 11,6 blue center: "U8: buffer 11,5 7407"
 style:
   grid: on
 ```
@@ -75,7 +75,7 @@ wires:
   - U1.CONT -| 5,5
   - U1.VCC -| 5,1
 notes:
-  - text 1,6 blue: "U1: dip8 c3 NE555"
+  - text 1,6 blue: "U1: dip8 3,3 NE555"
   - source 7,1 blue
 style:
   grid: on
@@ -101,7 +101,7 @@ wires:
   - S1.1 -| 4,1
   - S1.2 -| 4,3
 notes:
-  - text 1,4 blue: "S1: spdt b2"
+  - text 1,4 blue: "S1: spdt 2,2"
   - source 6,1 blue
 style:
   grid: on

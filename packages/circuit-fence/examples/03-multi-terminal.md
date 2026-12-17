@@ -33,12 +33,12 @@ wires:
   - 8,7 -| Q4.E
   - 7,6 -| Q4.G
 notes:
-  - text 2,3.5 blue center: "Q1: npn b2"
-  - text 5,3.5 blue center: "Q2: pnp b5"
-  - text 8,3.5 blue center: "Q3: nigbt b8"
-  - text 2,7.5 blue center: "M1: nmos f2"
-  - text 5,7.5 blue center: "M2: pmos f5"
-  - text 8,7.5 blue center: "Q4: pigbt f8"
+  - text 2,3.5 blue center: "Q1: npn 2,2"
+  - text 5,3.5 blue center: "Q2: pnp 5,2"
+  - text 8,3.5 blue center: "Q3: nigbt 8,2"
+  - text 2,7.5 blue center: "M1: nmos 2,6"
+  - text 5,7.5 blue center: "M2: pmos 5,6"
+  - text 8,7.5 blue center: "Q4: pigbt 8,6"
   - source 10,1 blue
 style:
   grid: on
@@ -80,8 +80,8 @@ wires:
   - 9,1 |- T1.B1
   - 9,3 |- T1.B2
 notes:
-  - text 1,4 blue: "U1: opamp b2 LM358"
-  - text 6,4 blue: "T1: transformer b7 1to1"
+  - text 1,4 blue: "U1: opamp 2,2 LM358"
+  - text 6,4 blue: "T1: transformer 7,2 1to1"
   - source 11,1 blue
 style:
   grid: on
@@ -129,12 +129,12 @@ wires:
   - 5,11 -| M4.S
   - 4,10 -| M4.G
 notes:
-  - text 2,3.5 blue center: "J1: njfet b2"
-  - text 5,3.5 blue center: "J2: pjfet b5"
-  - text 2,7.5 blue center: "M1: nmos-e f2"
-  - text 5,7.5 blue center: "M2: pmos-e f5"
-  - text 2,11.5 blue center: "M3: nmos-d j2"
-  - text 5,11.5 blue center: "M4: pmos-d j5"
+  - text 2,3.5 blue center: "J1: njfet 2,2"
+  - text 5,3.5 blue center: "J2: pjfet 5,2"
+  - text 2,7.5 blue center: "M1: nmos-e 2,6"
+  - text 5,7.5 blue center: "M2: pmos-e 5,6"
+  - text 2,11.5 blue center: "M3: nmos-d 2,10"
+  - text 5,11.5 blue center: "M4: pmos-d 5,10"
 style:
   grid: on
   pitch: 1.2
@@ -165,9 +165,9 @@ wires:
   - T1.g |- 2,4
   - T2.g |- 2,7
 notes:
-  - text 1,3 blue: "P1: potentiometer b1 b3 10k"
-  - text 1,6 blue: "T1: thyristor e1 e3"
-  - text 1,9 blue: "T2: triac h1 h3"
+  - text 1,3 blue: "P1: potentiometer 1,2 3,2 10k"
+  - text 1,6 blue: "T1: thyristor 1,5 3,5"
+  - text 1,9 blue: "T2: triac 1,8 3,8"
 style:
   grid: on
 ```

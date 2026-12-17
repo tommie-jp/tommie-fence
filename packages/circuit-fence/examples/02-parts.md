@@ -68,91 +68,91 @@ notes:
   - line 10.5,1.1 10.5,23.1 ink
   - line 13.5,1.1 13.5,23.1 ink
   - text 3,1.4 blue center: 05 抵抗
-  - text 3,2.7 blue center: "R1: resistor b2 b4 10k"
+  - text 3,2.7 blue center small: "R1: resistor 2,2 4,2 10k"
   - text 6,1.4 blue center: 06 可変抵抗
-  - text 6,2.7 blue center: "R2: resistor-var b5 b7 10k"
+  - text 6,2.7 blue center small: "R2: resistor-var 5,2 7,2 10k"
   - text 9,1.4 blue center: 07 ポテンショメータ
-  - text 9,2.7 blue center: "P2: potentiometer b8 b10 10k"
+  - text 9,2.7 blue center small: "P2: potentiometer 8,2 10,2 10k"
   - text 12,1.4 blue center: 08 コンデンサ
-  - text 12,2.7 blue center: "C1: capacitor b11 b13 100n"
+  - text 12,2.7 blue center small: "C1: capacitor 11,2 13,2 100n"
   - text 3,3.4 blue center: 09 電解コンデンサ
-  - text 3,4.7 blue center: "C2: ecap d2 d4 100u"
+  - text 3,4.7 blue center small: "C2: ecap 2,4 4,4 100u"
   - text 6,3.4 blue center: 10 バリキャップ
-  - text 6,4.7 blue center: "D4: varicap d5 d7 33p"
+  - text 6,4.7 blue center small: "D4: varicap 5,4 7,4 33p"
   - text 9,3.4 blue center: 11 コイル
-  - text 9,4.7 blue center: "L1: inductor d8 d10 10m"
+  - text 9,4.7 blue center small: "L1: inductor 8,4 10,4 10m"
   - text 12,3.4 blue center: 12 CdS セル
-  - text 12,4.7 blue center: "R3: photoresistor d11 d13"
+  - text 12,4.7 blue center small: "R3: photoresistor 11,4 13,4"
   - text 3,5.4 blue center: 13 サーミスタ
-  - text 3,6.7 blue center: "R4: thermistor f2 f4 10k"
+  - text 3,6.7 blue center small: "R4: thermistor 2,6 4,6 10k"
   - text 6,5.4 blue center: 14 NTC サーミスタ
-  - text 6,6.7 blue center: "R5: thermistor-ntc f5 f7 10k"
+  - text 6,6.7 blue center small: "R5: thermistor-ntc 5,6 7,6 10k"
   - text 9,5.4 blue center: 15 PTC サーミスタ
-  - text 9,6.7 blue center: "R6: thermistor-ptc f8 f10"
+  - text 9,6.7 blue center small: "R6: thermistor-ptc 8,6 10,6"
   - text 12,5.4 blue center: 16 バリスタ
-  - text 12,6.7 blue center: "R7: varistor f11 f13 470V"
+  - text 12,6.7 blue center small: "R7: varistor 11,6 13,6 470V"
   - text 3,7.4 blue center: 17 水晶振動子
-  - text 3,8.7 blue center: "X1: crystal h2 h4 16M"
+  - text 3,8.7 blue center small: "X1: crystal 2,8 4,8 16M"
   - text 6,7.4 blue center: 18 ダイオード
-  - text 6,8.7 blue center: "D1: diode h5 h7 1N4148"
+  - text 6,8.7 blue center small: "D1: diode 5,8 7,8 1N4148"
   - text 9,7.4 blue center: 19 LED
-  - text 9,8.7 blue center: "D2: led h8 h10"
+  - text 9,8.7 blue center small: "D2: led 8,8 10,8"
   - text 12,7.4 blue center: 20 ツェナー
-  - text 12,8.7 blue center: "D3: zener h11 h13 5V1"
+  - text 12,8.7 blue center small: "D3: zener 11,8 13,8 5V1"
   - text 3,9.4 blue center: 21 ショットキー
-  - text 3,10.7 blue center: "D5: schottky j2 j4 1N5819"
+  - text 3,10.7 blue center small: "D5: schottky 2,10 4,10 1N5819"
   - text 6,9.4 blue center: 22 フォトダイオード
-  - text 6,10.7 blue center: "D6: photodiode j5 j7"
+  - text 6,10.7 blue center small: "D6: photodiode 5,10 7,10"
   - text 9,9.4 blue center: 23 ダイアック
-  - text 9,10.7 blue center: "D7: diac j8 j10"
+  - text 9,10.7 blue center small: "D7: diac 8,10 10,10"
   - text 12,9.4 blue center: 24 サイリスタ
-  - text 12,10.7 blue center: "T1: thyristor j11 j13"
+  - text 12,10.7 blue center small: "T1: thyristor 11,10 13,10"
   - text 3,11.4 blue center: 25 トライアック
-  - text 3,12.7 blue center: "T2: triac l2 l4"
+  - text 3,12.7 blue center small: "T2: triac 2,12 4,12"
   - text 6,11.4 blue center: 26 直流電源
-  - text 6,12.7 blue center: "V1: vsource l5 l7 5"
+  - text 6,12.7 blue center small: "V1: vsource 5,12 7,12 5"
   - text 9,11.4 blue center: 27 交流電源
-  - text 9,12.7 blue center: "V2: sine l8 l10 1"
+  - text 9,12.7 blue center small: "V2: sine 8,12 10,12 1"
   - text 12,11.4 blue center: 28 方形波電源
-  - text 12,12.7 blue center: "V3: square l11 l13 5"
+  - text 12,12.7 blue center small: "V3: square 11,12 13,12 5"
   - text 3,13.4 blue center: 29 三角波電源
-  - text 3,14.7 blue center: "V4: triangle n2 n4 1"
+  - text 3,14.7 blue center small: "V4: triangle 2,14 4,14 1"
   - text 6,13.4 blue center: 30 定電流源
-  - text 6,14.7 blue center: "I1: isource n5 n7 20m"
+  - text 6,14.7 blue center small: "I1: isource 5,14 7,14 20m"
   - text 9,13.4 blue center: 31 電池
-  - text 9,14.7 blue center: "B1: battery n8 n10 9"
+  - text 9,14.7 blue center small: "B1: battery 8,14 10,14 9"
   - text 12,13.4 blue center: 32 太陽電池
-  - text 12,14.7 blue center: "PV1: solar n11 n13 0.6"
+  - text 12,14.7 blue center small: "PV1: solar 11,14 13,14 0.6"
   - text 3,15.4 blue center: 33 スイッチ
-  - text 3,16.7 blue center: "S1: switch p2 p4"
+  - text 3,16.7 blue center small: "S1: switch 2,16 4,16"
   - text 6,15.4 blue center: 34 b 接点スイッチ
-  - text 6,16.7 blue center: "S2: switch-nc p5 p7"
+  - text 6,16.7 blue center small: "S2: switch-nc 5,16 7,16"
   - text 9,15.4 blue center: 35 押しボタン
-  - text 9,16.7 blue center: "S3: button p8 p10"
+  - text 9,16.7 blue center small: "S3: button 8,16 10,16"
   - text 12,15.4 blue center: 36 b 接点ボタン
-  - text 12,16.7 blue center: "S4: button-nc p11 p13"
+  - text 12,16.7 blue center small: "S4: button-nc 11,16 13,16"
   - text 3,17.4 blue center: 37 リードスイッチ
-  - text 3,18.7 blue center: "S5: reed r2 r4"
+  - text 3,18.7 blue center small: "S5: reed 2,18 4,18"
   - text 6,17.4 blue center: 38 ヒューズ
-  - text 6,18.7 blue center: "F1: fuse r5 r7 3A"
+  - text 6,18.7 blue center small: "F1: fuse 5,18 7,18 3A"
   - text 9,17.4 blue center: 39 ランプ
-  - text 9,18.7 blue center: "P1: lamp r8 r10"
+  - text 9,18.7 blue center small: "P1: lamp 8,18 10,18"
   - text 12,17.4 blue center: 40 スピーカー
-  - text 12,18.7 blue center: "LS1: speaker r11 r13"
+  - text 12,18.7 blue center small: "LS1: speaker 11,18 13,18"
   - text 3,19.4 blue center: 41 マイク
-  - text 3,20.7 blue center: "MK1: mic t2 t4"
+  - text 3,20.7 blue center small: "MK1: mic 2,20 4,20"
   - text 6,19.4 blue center: 42 電流計
-  - text 6,20.7 blue center: "A1: ammeter t5 t7"
+  - text 6,20.7 blue center small: "A1: ammeter 5,20 7,20"
   - text 9,19.4 blue center: 43 電圧計
-  - text 9,20.7 blue center: "V5: voltmeter t8 t10"
+  - text 9,20.7 blue center small: "V5: voltmeter 8,20 10,20"
   - text 12,19.4 blue center: 44 抵抗計
-  - text 12,20.7 blue center: "M1: ohmmeter t11 t13"
+  - text 12,20.7 blue center small: "M1: ohmmeter 11,20 13,20"
   - text 3,21.4 blue center: 45 電力計
-  - text 3,22.7 blue center: "W1: wattmeter v2 v4"
+  - text 3,22.7 blue center small: "W1: wattmeter 2,22 4,22"
   - text 6,21.4 blue center: 46 検流計
-  - text 6,22.7 blue center: "G1: galvanometer v5 v7"
+  - text 6,22.7 blue center small: "G1: galvanometer 5,22 7,22"
   - text 9,21.4 blue center: 47 検出器
-  - text 9,22.7 blue center: "D8: detector v8 v10"
+  - text 9,22.7 blue center small: "D8: detector 8,22 10,22"
 style:
   grid: off
 ```
@@ -194,13 +194,13 @@ notes:
   - line 10.5,1.1 10.5,3.1 ink
   - line 13.5,1.1 13.5,3.1 ink
   - text 3,1.4 blue center: 01 端子
-  - text 3,2.7 blue center: "IN: port b3"
+  - text 3,2.7 blue center: "IN: port 3,2"
   - text 6,1.4 blue center: 02 グラウンド
-  - text 6,2.7 blue center: "G1: ground b6"
+  - text 6,2.7 blue center: "G1: ground 6,2"
   - text 9,1.4 blue center: 03 電源レール (+)
-  - text 9,2.7 blue center: "VCC: vcc b9"
+  - text 9,2.7 blue center: "VCC: vcc 9,2"
   - text 12,1.4 blue center: 04 電源レール (-)
-  - text 12,2.7 blue center: "VEE: vee b12"
+  - text 12,2.7 blue center: "VEE: vee 12,2"
 style:
   grid: off
 ```

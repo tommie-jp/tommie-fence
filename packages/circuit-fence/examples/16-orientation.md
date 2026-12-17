@@ -12,10 +12,10 @@ parts:
   Q3: npn 8,2 r180
   Q4: npn 11,2 r270
 notes:
-  - text 2,4 blue center: "npn b2"
-  - text 5,4 blue center: "npn b5 r90"
-  - text 8,4 blue center: "npn b8 r180"
-  - text 11,4 blue center: "npn b11 r270"
+  - text 2,4 blue center: "npn 2,2"
+  - text 5,4 blue center: "npn 5,2 r90"
+  - text 8,4 blue center: "npn 8,2 r180"
+  - text 11,4 blue center: "npn 11,2 r270"
   - source 13,1 blue
 style:
   grid: on
@@ -39,10 +39,10 @@ parts:
   Q1: npn 3,6
   Q2: npn 8,6 r180 mirror
 notes:
-  - text 3,4 blue center: "opamp b3"
-  - text 8,4 blue center: "opamp b8 mirror"
-  - text 3,8 blue center: "npn f3"
-  - text 8,8 blue center: "npn f8 r180 mirror"
+  - text 3,4 blue center: "opamp 3,2"
+  - text 8,4 blue center: "opamp 8,2 mirror"
+  - text 3,8 blue center: "npn 3,6"
+  - text 8,8 blue center: "npn 8,6 r180 mirror"
   - source 11,1 blue
 style:
   grid: on

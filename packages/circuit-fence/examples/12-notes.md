@@ -58,12 +58,12 @@ notes:
   - circle R4 orange
   - text 2,1.7 red center: red
   - text 5,1.7 blue center: blue
-  - text 1,2 blue: "R1: resistor a1 a3"
-  - text 4,2 blue: "R2: resistor a4 a6"
+  - text 1,2 blue: "R1: resistor 1,1 3,1"
+  - text 4,2 blue: "R2: resistor 4,1 6,1"
   - text 2,3.7 green center: green
   - text 5,3.7 orange center: orange
-  - text 1,4 blue: "R3: resistor c1 c3"
-  - text 4,4 blue: "R4: resistor c4 c6"
+  - text 1,4 blue: "R3: resistor 1,3 3,3"
+  - text 4,4 blue: "R4: resistor 4,3 6,3"
 style:
   grid: on
 ```
