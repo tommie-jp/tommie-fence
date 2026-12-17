@@ -8,11 +8,14 @@ export const SIZES = ['small', 'medium', 'large'];
 export const MAX_RUNS = 10;
 const DEFAULT_RUNS = 3;
 
-/** 例の名前と、その中の何番目のフェンスか。**替えると前の数字と比べられなくなる。** */
+/**
+ * 例の名前と、その中の何番目のフェンスか。**替えると前の数字と比べられなくなる。**
+ * 見本の一覧や誤りの見本ではなく、実際の回路の図を選ぶ (記号を並べただけの図は、普通の図より何倍も遅い)。
+ */
 const CASES = {
-  circuit: { small: ['00-led', 1], medium: ['11-logic', 1], large: ['21-gallery-chips', 3] },
+  circuit: { small: ['00-led', 1], medium: ['04-non-inverting-amp', 1], large: ['02-parts', 6] },
   breadboard: { small: ['01-led', 1], medium: ['07-pico', 1], large: ['17-soft-fpga-td4', 2] },
-  perfboard: { small: ['00-led', 1], medium: ['05-check', 1], large: ['07-device', 2] },
+  perfboard: { small: ['00-led', 1], medium: ['10-smd', 1], large: ['07-device', 2] },
   copper: { small: ['00-through', 1], medium: ['05-coupled', 1], large: ['09-sheets', 1] },
   vna: { small: ['05-scale', 2], medium: ['02-parts', 1], large: ['01-traces', 2] },
   scope: { small: ['00-rc-charging', 1], medium: ['03-rectifier', 3], large: ['08-trigger-lc', 2] },

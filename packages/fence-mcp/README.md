@@ -455,14 +455,14 @@ draw, the exit code is 1.
 - The public version has a rate limit, so the calls are kept to 90 per minute
 
 Measured on 2026-12-17 (fence-mcp 0.2.0, ms, median of 3). The local version ran in WSL2 on the development
-PC; the public version was measured from a place with a 16 ms round trip. The numbers depend heavily on the
+PC; the public version was measured from a place with a 10 ms round trip. The numbers depend heavily on the
 machine, so measure again on the same machine when comparing.
 
 | Kind | Local, small | medium | large | Public, small | medium | large |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| circuit (first) | 491 | 986 | 4909 | 2086 | 4215 | 20633 |
-| circuit (second) | 22 | 65 | 182 | 76 | 205 | 602 |
-| the other 8 kinds | 32–85 | 40–174 | 46–209 | 103–276 | 125–548 | 140–750 |
+| circuit (first) | 487 | 897 | 1255 | 1951 | 3621 | 5363 |
+| circuit (second) | 22 | 71 | 66 | 57 | 195 | 212 |
+| the other 8 kinds | 38–83 | 43–184 | 48–211 | 110–262 | 126–543 | 136–724 |
 
 ## Text in PNGs
 
