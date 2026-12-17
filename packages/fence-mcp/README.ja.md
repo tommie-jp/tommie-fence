@@ -311,10 +311,13 @@ Claude Desktop に、ファイル 1 つで手元版を入れるための束。�
 **Claude Desktop (macOS・Windows のアプリ) の設定から入れる** ([公式の説明](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop))。
 画面の名前は、アプリの版と言語で少し違うことがある。
 
-1. `tommie-fence-<版>.mcpb` を、手元の分かりやすい場所 (「ダウンロード」など) に置く。
-   WSL の中で作ったときは、エクスプローラーで `\\wsl$` を開いて Windows の側へコピーする
-2. Claude Desktop で **設定 (Settings) → デスクトップアプリ (Desktop app)** を開き、
-   **拡張機能 (Extensions)** の横の **管理 (Manage)** を押す。古い画面では **設定 → 拡張機能**
+1. [Release の一覧](https://github.com/tommie-jp/tommie-fence/releases) で、いちばん新しい `fence-mcp-v<版>` を開き、
+   **Assets** の `tommie-fence-<版>.mcpb` を押して落とす (「ダウンロード」などの分かりやすい場所に置く)。
+   **Release の URL からは直に入れられない** ので、必ずいったんファイルに落とす。
+   自分で作ったとき (下の「作り方」) は、できたファイルを同じように置く。WSL の中で作ったときは、
+   エクスプローラーで `\\wsl$` を開いて Windows の側へコピーする
+2. Claude Desktop で **≡** (左上のメニューのアイコン) → **ファイル** → **設定** → **デスクトップアプリ** →
+   **拡張機能の管理** を開く
 3. この画面に `tommie-fence-<版>.mcpb` をドラッグする。または **詳細設定 (Advanced settings)** を押し、
    **Extension Developer** の欄の **Install Extension…** からファイルを選ぶ
 4. 説明の言葉 (`ja` か `en`) と、読んでよいフォルダ (既定は書類のフォルダ) を決める

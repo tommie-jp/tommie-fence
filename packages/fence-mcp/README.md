@@ -343,10 +343,13 @@ user's machine; nothing is sent out.
 ([official instructions](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop)).
 The names on screen can differ slightly with the version and language of the app.
 
-1. Put `tommie-fence-<version>.mcpb` somewhere easy to find, such as Downloads. If you built it inside WSL,
-   open `\\wsl$` in Explorer and copy it to the Windows side
-2. In Claude Desktop, open **Settings → Desktop app** and press **Manage** next to **Extensions**.
-   In the older layout this is **Settings → Extensions**
+1. In the [list of Releases](https://github.com/tommie-jp/tommie-fence/releases), open the newest
+   `fence-mcp-v<version>` and click `tommie-fence-<version>.mcpb` under **Assets** to download it (somewhere easy
+   to find, such as Downloads). **Claude Desktop cannot install from the Release URL directly**, so always
+   download the file first. If you built it yourself (see "Building it" below), put that file there instead.
+   If you built it inside WSL, open `\\wsl$` in Explorer and copy it to the Windows side
+2. In Claude Desktop, open **≡** (the menu icon at the top left) → **File** → **Settings** → **Desktop app** →
+   **Manage extensions**
 3. Drag `tommie-fence-<version>.mcpb` onto that screen. Or press **Advanced settings**, find the
    **Extension Developer** section, press **Install Extension…** and select the file
 4. Choose the language of the tool descriptions (`ja` or `en`) and the folder that may be read (the

@@ -7,8 +7,8 @@ Claude Desktop (macOS・Windows のアプリ) に入れるデスクトップ拡�
 画面の名前は、アプリの版と言語で少し違うことがある。
 
 1. 下の Assets の `tommie-fence-{{VER}}.mcpb` を落とし、手元の分かりやすい場所 (「ダウンロード」など) に置く
-2. Claude Desktop で **設定 (Settings) → デスクトップアプリ (Desktop app)** を開き、
-   **拡張機能 (Extensions)** の横の **管理 (Manage)** を押す。古い画面では **設定 → 拡張機能**
+2. Claude Desktop で **≡** (左上のメニューのアイコン) → **ファイル** → **設定** → **デスクトップアプリ** →
+   **拡張機能の管理** を開く
 3. この画面に `tommie-fence-{{VER}}.mcpb` をドラッグする。または **詳細設定 (Advanced settings)** を押し、
    **Extension Developer** の欄の **Install Extension…** からファイルを選ぶ
 4. 説明の言葉 (`ja` か `en`) と、読んでよいフォルダ (既定は書類のフォルダ) を決めて保存する
