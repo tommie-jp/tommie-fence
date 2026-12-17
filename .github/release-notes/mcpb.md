@@ -2,19 +2,32 @@
 
 ## インストール (Claude Desktop)
 
-下の Assets の `tommie-fence-{{VER}}.mcpb` を落とし、Claude Desktop に入れる。
-**Release の URL からは直に入れられない** ので、いったん手元 (「ダウンロード」など) に置く。
+Claude Desktop (macOS・Windows のアプリ) に入れるデスクトップ拡張。図は手元の機械の中で描き、外へは何も送らない。
+**Release の URL からは直に入れられない** ので、いったんファイルを落としてから入れる。
+画面の名前は、アプリの版と言語で少し違うことがある。
 
-1. Claude Desktop の **設定 → 拡張機能** (Settings → Extensions) を開く
-2. 落とした `tommie-fence-{{VER}}.mcpb` を、その画面にドラッグする
-   (または **詳細設定** の「拡張機能をインストール…」から選ぶ)
-3. 確認の画面で、読んでよいフォルダ (既定は `${HOME}/Documents`) を決めて入れる
+1. 下の Assets の `tommie-fence-{{VER}}.mcpb` を落とし、手元の分かりやすい場所 (「ダウンロード」など) に置く
+2. Claude Desktop で **設定 (Settings) → デスクトップアプリ (Desktop app)** を開き、
+   **拡張機能 (Extensions)** の横の **管理 (Manage)** を押す。古い画面では **設定 → 拡張機能**
+3. この画面に `tommie-fence-{{VER}}.mcpb` をドラッグする。または **詳細設定 (Advanced settings)** を押し、
+   **Extension Developer** の欄の **Install Extension…** からファイルを選ぶ
+4. 説明の言葉 (`ja` か `en`) と、読んでよいフォルダ (既定は書類のフォルダ) を決めて保存する
 
-古い版が入っていれば、同じ手順で上書きされる。入ったかは、図を 1 枚描かせて結果の末尾の
-「版:」の行が `fence-mcp {{VER}}` になっているかで分かる。
+古い版が入っていれば、同じ手順で入れ替わる。
 
-動く OS は Windows (x64) と macOS (arm64・x64)。Linux の Claude Desktop には無い。
-詳しい入れ方と、claude.ai のコネクタ・Claude Code での使い方は
+**「プラグイン」の画面には入らない。** Skills とプラグインを入れる画面に `.mcpb` を置くと
+「.zip、.plugin、.skill、.md ファイルのみ使用できます。」と断られる。
+
+### 入った版を確かめる
+
+同じ画面の下の **ローカル MCP サーバー** で `tommie-fence` を選び、**ログを表示** を押す。
+起きるたびに `fence-mcp {{VER}} (Node …)` の行が出る。会話の中で図を 1 枚描かせ、結果の末尾の
+「版:」の行が `fence-mcp {{VER}}` になっているかでも分かる。
+
+### 動く所
+
+Windows (x64) と macOS (arm64・x64)。Linux 版の Claude Desktop は無い。
+claude.ai のコネクタ (公開版) と Claude Code での使い方は
 [packages/fence-mcp/README.ja.md](https://github.com/tommie-jp/tommie-fence/blob/{{TAG}}/packages/fence-mcp/README.ja.md)。
 
 ## 同梱物のライセンス
