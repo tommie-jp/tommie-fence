@@ -27,6 +27,7 @@ import type {
   TextNote,
 } from '../types.ts';
 import { escapeTex, escapeTexListing, hasUnicode } from './escape.ts';
+import { valueOverlays } from './valueMarks.ts';
 import { num } from './num.ts';
 import { keptSourceLines } from 'fence-kit';
 import { LIMITS } from '../limits.ts';
@@ -424,6 +425,48 @@ export function noteColorLines(
     : palette;
 }
 
+/** その部品のピンの名前とゲートの番号に差し込む字 (置く順は generate.ts の `drawMultiTerminal` と同じ)。 */
+function pinOverlays(part: PartSpec): NoteOverlay[] {
+  const type = partTypeOf(part);
+  if (type === null || type === undefined) return [];
+  const turn = part.kind === 'multi-terminal' ? part.turn : NO_TURN;
+  // ゲートのピンの番号はピンの名前のあと (置く順は generate.ts の `drawMultiTerminal` と同じ)。
+  const gates = gateNumbersOf(part).numbers.flatMap(({ anchor }, index): NoteOverlay[] => {
+    const side = pinPlaces(type, turn).find((place) => place.anchor === anchor)?.side;
+    if (side === undefined) return [];
+    return [{
+      text: gateNumbersOf(part).numbers[index]?.text ?? '',
+      color: NOTE_INK,
+      mono: false,
+      bold: false,
+      // 左のピンの番号はピンの先で終わり、それ以外はピンの先から右へ。
+      align: side === 'left' ? ('right' as const) : ('left' as const),
+      rotate: 0 as const,
+    }];
+  });
+  const labels = type.pinLabels;
+  if (labels === undefined) return gates;
+  const named = labels.map((_label, index) => {
+    // **差し込む字も、置いたときと同じ辺で決める** (generate.ts の
+    // `pinNamePlace` と同じ話)。片方だけ直すと字と位置が食い違う。
+    const side = pinPlaces(type, turn).find((place) => place.anchor === `pin ${index + 1}`)?.side ?? 'left';
+    return {
+      // 名前と番号は 1 つの字。番号の付く端は辺で決まる (`pinLabelText`)。
+      text: pinLabelText(type, index, side),
+      color: NOTE_INK,
+      mono: false,
+      bold: false,
+      // 左の列は右へ、右の列は左へ伸ばす (TeX の `anchor` と揃える)。
+      align: side === 'right' ? ('right' as const) : ('left' as const),
+      // 上下の辺に来たピンは縦に読む。SVG の `rotate` は時計回りなので、
+      // 上の辺 (下へ読む) が 90、下の辺 (上へ読む) が 270。
+      rotate: side === 'top' ? (90 as const) : side === 'bottom' ? (270 as const) : (0 as const),
+      centered: side === 'top' || side === 'bottom',
+    };
+  });
+  return [...named, ...gates];
+}
+
 /** SVG に差し込む字。TeX が目印を置く順と同じ並びにする。 */
 export function noteOverlays(
   circuit: Circuit,
@@ -433,48 +476,9 @@ export function noteOverlays(
 ): NoteOverlay[] {
   if (target === 'latex') return [];
 
-  // **ピンの名前は注釈より先。** 部品は注釈より先に書かれるので、目印もそちらが
-  // 先に出てくる (差し込みは出てくる順で当たる)。
-  const pins = circuit.parts.flatMap((part): NoteOverlay[] => {
-    const type = partTypeOf(part);
-    if (type === null || type === undefined) return [];
-    const turn = part.kind === 'multi-terminal' ? part.turn : NO_TURN;
-    // ゲートのピンの番号はピンの名前のあと (置く順は generate.ts の `drawMultiTerminal` と同じ)。
-    const gates = gateNumbersOf(part).numbers.flatMap(({ anchor }, index): NoteOverlay[] => {
-      const side = pinPlaces(type, turn).find((place) => place.anchor === anchor)?.side;
-      if (side === undefined) return [];
-      return [{
-        text: gateNumbersOf(part).numbers[index]?.text ?? '',
-        color: NOTE_INK,
-        mono: false,
-        bold: false,
-        // 左のピンの番号はピンの先で終わり、それ以外はピンの先から右へ。
-        align: side === 'left' ? ('right' as const) : ('left' as const),
-        rotate: 0 as const,
-      }];
-    });
-    const labels = type.pinLabels;
-    if (labels === undefined) return gates;
-    const named = labels.map((_label, index) => {
-      // **差し込む字も、置いたときと同じ辺で決める** (generate.ts の
-      // `pinNamePlace` と同じ話)。片方だけ直すと字と位置が食い違う。
-      const side = pinPlaces(type, turn).find((place) => place.anchor === `pin ${index + 1}`)?.side ?? 'left';
-      return {
-        // 名前と番号は 1 つの字。番号の付く端は辺で決まる (`pinLabelText`)。
-        text: pinLabelText(type, index, side),
-        color: NOTE_INK,
-        mono: false,
-        bold: false,
-        // 左の列は右へ、右の列は左へ伸ばす (TeX の `anchor` と揃える)。
-        align: side === 'right' ? ('right' as const) : ('left' as const),
-        // 上下の辺に来たピンは縦に読む。SVG の `rotate` は時計回りなので、
-        // 上の辺 (下へ読む) が 90、下の辺 (上へ読む) が 270。
-        rotate: side === 'top' ? (90 as const) : side === 'bottom' ? (270 as const) : (0 as const),
-        centered: side === 'top' || side === 'bottom',
-      };
-    });
-    return [...named, ...gates];
-  });
+  // **部品の字は注釈より先。** 部品は注釈より先に書かれるので、目印もそちらが
+  // 先に出てくる (差し込みは出てくる順で当たる)。部品の中では値がピンの名前より先 (valueMarks.ts)。
+  const partTexts = circuit.parts.flatMap((part): NoteOverlay[] => [...valueOverlays(part), ...pinOverlays(part)]);
 
   const notes = circuit.notes.flatMap((note): NoteOverlay[] => {
     if (note.kind !== 'text' && note.kind !== 'source') return [];
@@ -486,7 +490,7 @@ export function noteOverlays(
       : listing.map((text) => ({ text, mono: true, rotate: 0 as const, ...look }));
   });
 
-  const written = [...pins, ...notes];
+  const written = [...partTexts, ...notes];
 
   // 題は TeX のいちばん最後に置くので、差し込む並びでも末尾。
   // 色は書かせていないので、図のほかの文字と同じ色に乗る (NOTE_INK は

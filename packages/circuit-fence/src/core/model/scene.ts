@@ -54,7 +54,7 @@ const bodyKeys = (id: string): readonly string[] => BODY_ANGLES.map((angle) => `
 function circuitOf(input: string): { readonly circuit: Circuit; readonly pitch: number } | null {
   const { doc } = parseFence(normalizeNewlines(input));
   if (doc.parts.length === 0) return null;
-  const { circuit } = buildCircuit(doc, { target: 'fence' });
+  const { circuit } = buildCircuit(doc);
   return { circuit, pitch: doc.style.pitch ?? DEFAULT_PITCH };
 }
 

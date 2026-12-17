@@ -22,7 +22,7 @@ const generate = (...rows: string[]) => {
 const generateLatex = (...rows: string[]) => {
   const { doc } = parseFence(`${rows.join('\n')}\n`);
   if (doc === null) throw new Error('YAML を読めませんでした');
-  return generateTex(buildCircuit(doc, { target: 'latex' }).circuit, { style: unstamped(doc.style), target: 'latex' });
+  return generateTex(buildCircuit(doc).circuit, { style: unstamped(doc.style), target: 'latex' });
 };
 
 const RC_LOWPASS = [
@@ -1386,7 +1386,7 @@ describe('マイコンボード', () => {
   test('writes the real names into the exported .tex, which has fonts of its own', () => {
     const { doc } = parseFence('parts:\n  U1: pico 2,2\n');
     if (doc === null) throw new Error('YAML を読めませんでした');
-    const { tex } = generateTex(buildCircuit(doc, { target: 'latex' }).circuit, {
+    const { tex } = generateTex(buildCircuit(doc).circuit, {
       style: unstamped(doc.style), target: 'latex',
     });
 
@@ -1432,7 +1432,7 @@ describe('回したマイコンボードのピンの名前', () => {
   test('turns them in the exported .tex, which draws the text itself', () => {
     const { doc } = parseFence('parts:\n  U1: pico 2,2 r90\n');
     if (doc === null) throw new Error('YAML を読めませんでした');
-    const { tex } = generateTex(buildCircuit(doc, { target: 'latex' }).circuit, {
+    const { tex } = generateTex(buildCircuit(doc).circuit, {
       style: unstamped(doc.style), target: 'latex',
     });
     const legs = tex.split('\n').filter((line) => line.includes('bpin'));

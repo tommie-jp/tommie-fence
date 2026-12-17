@@ -21,6 +21,7 @@ import {
 } from './drawNotes.ts';
 import { NOTE_MARK_TEXT, noteFontTex, texColorOf } from '../notes.ts';
 import { escapeTex, hasUnicode } from './escape.ts';
+import { valueMarkTex } from './valueMarks.ts';
 import { isMathLabel, mathInnerOf, mathLabelTex } from './mathLabel.ts';
 import { num } from './num.ts';
 import { besideStem, underAnchor } from './valueAnchor.ts';
@@ -325,15 +326,15 @@ export const standaloneTex = (tex: string, target: TexTarget): string =>
  * 英数字と `_` `-` に限ってあるので、書き手の書いた TeX が図へ漏れる道が無い。
  * 落とし先をここに置いておけば、この関門は 1 つのファイルの中で閉じる。
  */
-function labelOf(written: string, fallback: string): string {
+function labelOf(written: string, fallback: string, target: TexTarget): string {
   if (isMathLabel(written)) {
     const read = mathLabelTex(mathInnerOf(written));
-    return read.ok ? `$${read.tex}$` : labelOf(fallback, fallback);
+    return read.ok ? `$${read.tex}$` : labelOf(fallback, fallback, target);
   }
 
-  // 標準の TeX フォントに字形が無い字は、積んだフォントの側で組む (値と同じ)。
-  // 数式で組むと、フォントが無いときに例外ではなくプロセスごと落ちる。
-  if (hasUnicode(written)) return `\\circuittext{${escapeTex(written)}}`;
+  // 標準の TeX フォントに字形が無い字は、フェンスでは目印 (値と同じ。valueMarks.ts)、
+  // 書き出す `.tex` では積んだフォントの側で組む。数式で組むと例外ではなくプロセスごと落ちる。
+  if (hasUnicode(written)) return target === 'fence' ? valueMarkTex(written) : `\\circuittext{${escapeTex(written)}}`;
 
   const [first = '', ...rest] = [...written];
   const subscript = rest.join('');
@@ -398,14 +399,10 @@ function annotationOf(
   unit: Unit & { readonly scaled?: ScaledValue | null },
   target: TexTarget,
 ): string {
-  // 標準の TeX フォントに字形が無い字は、積んだフォントの側で組む。
-  // フェンスにはこういう値が来ない (検証が値を落としている)。
-  //
-  // ここを target で分けないのは**わざと**。万一フェンスに来たとき、
-  // \circuittext は定義が無いので TeX が「知らない命令」で止まり、
-  // ログから行を引き戻せる。数式で組んでしまうと、フォントが無いときに
-  // 例外ではなくプロセスごと落ちる (実測)。捕まえられる失敗のほうを選ぶ。
-  if (hasUnicode(value)) return `\\circuittext{${escapeTex(value)}}`;
+  // 標準の TeX フォントに字形が無い字。フェンスは字を TeX に渡さず、幅ぶんの目印を置いて
+  // 描き上がった SVG に字を差し込む (valueMarks.ts)。書き出す `.tex` は積んだフォントの側で組む。
+  // 数式で組んでしまうと、フォントが無いときに例外ではなくプロセスごと落ちる (実測)。
+  if (hasUnicode(value)) return target === 'fence' ? valueMarkTex(value) : `\\circuittext{${escapeTex(value)}}`;
 
   const matched = unit.tex === null ? null : unit.scaled ?? null;
   // 数式の中では空白が捨てられる (`Analog Discovery` が詰まった)。空白は `\ ` にする。
@@ -793,7 +790,7 @@ function drawTwoTerminal(part: TwoTerminalPart, target: TexTarget, pitch: number
   // ラベルを書いてあれば図ではそちらを出す。配線から指す名前もネット名も ID のまま。
   // 記号を描かない種類 (素の線) は、名前を出す先が無いので書かない。
   if (type?.nameless !== true) {
-    const label = labelOf(part.label ?? part.id, part.id);
+    const label = labelOf(part.label ?? part.id, part.id, target);
     options.push(type?.mark === undefined ? `l_=${label}` : `l2_=${label} and ${type.mark}`);
   }
   // 光の矢のある記号は、値を `a^` に任せず矢の先より外に置く (`lightValueNode`)。
@@ -808,14 +805,14 @@ function drawTwoTerminal(part: TwoTerminalPart, target: TexTarget, pitch: number
   // 綴りは 1.0 (フェンス) と 2023 (手元の LaTeX) の両方で同じ図になると実測済み。
   // `<` を書いたときだけ矢を返す。circuitikz の綴りもそのまま `i<` / `v^<`。
   if (part.current !== null) {
-    options.push(`i${part.currentReversed ? '<' : '>'}^=${labelOf(part.current, part.id)}`);
+    options.push(`i${part.currentReversed ? '<' : '>'}^=${labelOf(part.current, part.id, target)}`);
   }
   // 値・電流と同じ側に出るので、並べて書けないことはパーサが弾いている。
   // jis の矢は + 側を指すが、circuitikz の矢は `>` で後の番地 (−) を指す。jis では印を返す。
   const voltageStyle = VOLTAGE_STYLE[standard];
   if (part.voltage !== null) {
     const reversed = part.voltageReversed !== (voltageStyle === 'arrow-to-plus');
-    options.push(`v^${reversed ? '<' : '>'}=${labelOf(part.voltage, part.id)}`);
+    options.push(`v^${reversed ? '<' : '>'}=${labelOf(part.voltage, part.id, target)}`);
   }
   const hasVoltageArrow = part.voltage !== null && voltageStyle !== 'signs';
   // 矢を大きくする (CURRENT_ARROW_SCALE)。矢を描く部品の線にだけ書く (約束 6)。
@@ -1119,7 +1116,8 @@ const STACK: Readonly<Record<PinSide, string>> = {
  * その 1 行外も空いている。
  */
 function nameNode(part: MultiTerminalPart, name: string, type: PartType | null, valueSide: PinSide | null): string {
-  const label = labelOf(part.id, part.id);
+  // ID は英数字と `_` `-` だけなので、どちら向けでも同じ字になる。
+  const label = labelOf(part.id, part.id, 'latex');
   if (type === null) return `\\node[anchor=south] at (${name}.north) {${label}};`;
   // 4 辺ともピンが出る箱は、左上の角の上 (上のピンは中心から右へ並ぶ)。
   if (type.nameAtCorner === true) return `\\node[anchor=south west] at (${name}.north west) {${label}};`;

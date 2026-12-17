@@ -1,0 +1,44 @@
+\documentclass{standalone}
+\usepackage{circuitikz}
+\DeclareMathSizes{10}{10}{8}{6}
+\usetikzlibrary{calc}
+\definecolor{circuitnotemark}{HTML}{FE00FE}
+\makeatletter
+\pgfdeclareshape{dev3w16n7}{
+  \anchor{center}{\pgfpointorigin}
+  \anchor{text}{\pgfpoint{0.35cm-.5\wd\pgfnodeparttextbox}{-.5\ht\pgfnodeparttextbox}}
+  \anchor{value}{\pgfpoint{0.35cm}{0cm}}
+  \anchor{north}{\pgfpoint{0cm}{0.75cm}}
+  \anchor{south}{\pgfpoint{0cm}{-0.75cm}}
+  \anchor{east}{\pgfpoint{1.6cm}{0cm}}
+  \anchor{west}{\pgfpoint{-1.6cm}{0cm}}
+  \anchor{pin 1}{\pgfpoint{-2cm}{0.5cm}}
+  \anchor{bpin 1}{\pgfpoint{-1.6cm}{0.5cm}}
+  \anchor{pin 2}{\pgfpoint{-2cm}{0cm}}
+  \anchor{bpin 2}{\pgfpoint{-1.6cm}{0cm}}
+  \anchor{pin 3}{\pgfpoint{-2cm}{-0.5cm}}
+  \anchor{bpin 3}{\pgfpoint{-1.6cm}{-0.5cm}}
+  \backgroundpath{
+    \pgfpathrectanglecorners{\pgfpoint{-1.6cm}{-0.75cm}}{\pgfpoint{1.6cm}{0.75cm}}
+    \pgfpathmoveto{\pgfpoint{-2cm}{0.5cm}}\pgfpathlineto{\pgfpoint{-1.6cm}{0.5cm}}
+    \pgfpathmoveto{\pgfpoint{-2cm}{0cm}}\pgfpathlineto{\pgfpoint{-1.6cm}{0cm}}
+    \pgfpathmoveto{\pgfpoint{-2cm}{-0.5cm}}\pgfpathlineto{\pgfpoint{-1.6cm}{-0.5cm}}
+  }
+}
+\makeatother
+\begin{document}
+\begin{circuitikz}[american, line width=0.8pt]
+\ctikzset{bipoles/length=1.2cm}
+\coordinate (x2y5) at (2,-8);
+\node[dev3w16n7, draw, font=\scriptsize, xscale=-1] (part-DUT) at (x2y5) {}; % line 4
+\node[font=\scriptsize] at (part-DUT.value) {{\makebox[7.35em]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 4
+\node[anchor=south] at (part-DUT.north) {$D_{UT}$}; % line 4
+\node[circuitnotemark, font=\scriptsize, anchor=east, xshift=-2pt, inner sep=0] at (part-DUT.bpin 1) {X}; % line 4
+\node[circuitnotemark, font=\scriptsize, anchor=east, xshift=-2pt, inner sep=0] at (part-DUT.bpin 2) {X}; % line 4
+\node[circuitnotemark, font=\scriptsize, anchor=east, xshift=-2pt, inner sep=0] at (part-DUT.bpin 3) {X}; % line 4
+\node[anchor=south west, inner sep=2pt, yshift=4pt, circuitnotemark, font=\LARGE\bfseries] (circuittitle) at (current bounding box.north west) {X};
+\path (circuittitle.south west) rectangle ++(5.578,0.853);
+\node[anchor=north east, inner sep=2pt, circuitnotemark, font=\large] (circuitstamp) at ([yshift=-0.593cm]current bounding box.south east) {X};
+\path (circuitstamp.north east) rectangle ++(-5.08,-0.593);
+\end{circuitikz}
+\end{document}

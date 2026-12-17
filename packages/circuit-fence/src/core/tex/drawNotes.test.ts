@@ -31,7 +31,7 @@ const generate = (...rows: string[]) => {
 const generateLatex = (...rows: string[]) => {
   const { doc } = parseFence(`${rows.join('\n')}\n`);
   if (doc === null) throw new Error('YAML を読めませんでした');
-  return generateTex(buildCircuit(doc, { target: 'latex' }).circuit, { style: unstamped(doc.style), target: 'latex' });
+  return generateTex(buildCircuit(doc).circuit, { style: unstamped(doc.style), target: 'latex' });
 };
 
 describe('generateTex の注釈', () => {
@@ -234,7 +234,7 @@ describe('generateTex の書き出し (source)', () => {
     const source = `${R.join('\n')}\n`;
     const { doc } = parseFence(source);
     if (doc === null) throw new Error('YAML を読めませんでした');
-    const { tex, notes } = generateTex(buildCircuit(doc, { target: 'latex' }).circuit, {
+    const { tex, notes } = generateTex(buildCircuit(doc).circuit, {
       style: unstamped(doc.style),
       target: 'latex',
       source,
@@ -250,7 +250,7 @@ describe('generateTex の書き出し (source)', () => {
     const { doc } = parseFence(source);
     if (doc === null) throw new Error('YAML を読めませんでした');
     const latex = (rows: typeof doc) =>
-      generateTex(buildCircuit(rows, { target: 'latex' }).circuit, {
+      generateTex(buildCircuit(rows).circuit, {
         style: unstamped(rows.style), target: 'latex', source,
       }).tex;
 

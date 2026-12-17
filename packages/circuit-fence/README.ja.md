@@ -60,8 +60,8 @@ Markdown を開いてプレビュー (`Ctrl+Shift+V`) を出す。
 
 `notes:` を書くと、図の上に印と字を重ねられる。部品を丸で囲む (`circle`)、
 図の一角を枠で囲む (`box`)、指し棒を引く (`arrow`)、罫線や区切りの直線を引く
-(`line`)、好きな番地に説明を書く (`text`) の 5 つ。**注釈の字はプレビューでも
-日本語が出る** (部品の値と違って、フェンスの TeX に字を渡していないため)。
+(`line`)、好きな番地に説明を書く (`text`) の 5 つ。**注釈の字も部品の値も、
+プレビューで日本語が出る** (フェンスの TeX には字を渡さず、描き上がった図に差し込むため)。
 字は大きさ (極小から極大まで 5 段)・寄せ・太字も選べる。
 
 `- source 番地` は、**そのフェンスの中身をそのまま図に並べる**。プレビューでは
@@ -110,14 +110,14 @@ node dist/cli.cjs render examples --out examples/out
 node dist/cli.cjs check examples
 ```
 
-日本語や単位が要る図は `--emit-tex` で、手元の xelatex 用の `.tex` を書き出す。
+LaTeX の本文に組み込む図や、単位を siunitx で組みたい図は `--emit-tex` で、手元の xelatex 用の `.tex` を書き出す。
 
 ```bash
 node dist/cli.cjs render notes.md --emit-tex --out tex
 xelatex -output-directory tex tex/notes.tex
 ```
 
-プレビューとの違いは 3 つだけ (日本語の値が通る・単位を siunitx で組む・
+プレビューとの違いは 3 つだけ (日本語を TeX のフォントで組む・単位を siunitx で組む・
 オペアンプが本物の記号になる)。番地も配線も同じなので、プレビューで位置を
 確かめてから書き出せる。書き方は [docs/01-syntax.md](docs/01-syntax.md)。
 

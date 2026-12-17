@@ -24,43 +24,62 @@ describe('buildCircuit', () => {
     expect(circuit.wires).toHaveLength(1);
   });
 
-  test('points a value written in Japanese at the tex route instead of dropping it silently', () => {
+  test('keeps a value written in Japanese, which the fence draws on the finished SVG', () => {
+    // 注釈と同じ道 (TeX には目印だけ、字は描き上がった SVG に差し込む) で描ける。
     const { circuit, errors } = build('parts:', '  R1: resistor 1,1 3,1 抵抗');
-
-    expect(errors[0]?.line).toBe(2);
-    expect(errors[0]?.message).toContain('.tex');
-    // 値だけを落として部品は描く (読めたところは捨てない)。
-    expect(circuit.parts).toMatchObject([{ id: 'R1', value: null }]);
-  });
-
-  test('keeps a value written in Japanese when the target is the tex it points at', () => {
-    const { doc } = parseFence('parts:\n  R1: resistor 1,1 3,1 抵抗\n');
-    const { circuit, errors } = buildCircuit(doc!, { target: 'latex' });
 
     expect(errors).toEqual([]);
     expect(circuit.parts).toMatchObject([{ id: 'R1', value: '抵抗' }]);
   });
 
-  test('points at the tex route only for text that route can actually draw', () => {
-    // どちらでも通らない字を .tex に送っても直らない。使える字のほうを伝える。
+  test('keeps a value written in Japanese when the target is the tex', () => {
+    const { doc } = parseFence('parts:\n  R1: resistor 1,1 3,1 抵抗\n');
+    const { circuit, errors } = buildCircuit(doc!);
+
+    expect(errors).toEqual([]);
+    expect(circuit.parts).toMatchObject([{ id: 'R1', value: '抵抗' }]);
+  });
+
+  test('keeps the label, current and voltage written in Japanese', () => {
+    const { circuit, errors } = build('parts:', '  R1: resistor 1,1 3,1 l=負荷 i=電流', '  R2: resistor 1,3 3,3 l=抵抗 v=電圧');
+
+    expect(errors).toEqual([]);
+    expect(circuit.parts).toMatchObject([
+      { label: '負荷', current: '電流' },
+      { label: '抵抗', voltage: '電圧' },
+    ]);
+  });
+
+  test('keeps the label of a device written in Japanese', () => {
+    const { circuit, errors } = build(
+      'parts:', '  DUT:', '    type: device', '    at: 2,5', '    label: クラップ発振器', '    pins: [VCC, OUT, GND]',
+    );
+
+    expect(errors).toEqual([]);
+    expect(circuit.parts).toMatchObject([{ id: 'DUT', value: 'クラップ発振器' }]);
+  });
+
+  test('no longer sends the writer to the tex route for text the fence can draw', () => {
     const { errors } = build('parts:', '  R1: resistor 1,1 3,1 한글');
 
     expect(errors[0]?.message).not.toContain('--emit-tex');
     expect(errors[0]?.message).toContain('使えない文字');
+    expect(errors[0]?.message).toContain('日本語');
   });
 
   test('takes either spelling of the unit signs a datasheet may use', () => {
     // µ も Ω も見た目が同じ字が 2 つある。片方だけ通すと目で見て直せない。
-    for (const value of ['10µF', '10μF', '10kΩ', '10kΩ']) {
-      const { errors } = build('parts:', `  R1: resistor 1,1 3,1 ${value}`);
+    for (const value of ['10µF', '10μF', '10kΩ', '10kΩ']) {
+      const { circuit, errors } = build('parts:', `  R1: resistor 1,1 3,1 ${value}`);
 
-      expect(errors[0]?.message).toContain('--emit-tex');
+      expect(errors).toEqual([]);
+      expect(circuit.parts).toMatchObject([{ value }]);
     }
   });
 
   test('names the characters latex accepts, not the ones the fence accepts', () => {
     const { doc } = parseFence('parts:\n  R1: resistor 1,1 3,1 한글\n');
-    const { errors } = buildCircuit(doc!, { target: 'latex' });
+    const { errors } = buildCircuit(doc!);
 
     expect(errors[0]?.message).toContain('日本語');
   });
@@ -68,7 +87,7 @@ describe('buildCircuit', () => {
   test('still refuses TeX syntax in a value when the target is latex', () => {
     // 通す字を広げても、任意の TeX を書かせないという約束は動かさない。
     const { doc } = parseFence('parts:\n  R1: resistor 1,1 3,1 \\draw\n');
-    const { circuit, errors } = buildCircuit(doc!, { target: 'latex' });
+    const { circuit, errors } = buildCircuit(doc!);
 
     expect(errors[0]?.line).toBe(2);
     expect(circuit.parts).toMatchObject([{ value: null }]);
@@ -83,11 +102,11 @@ describe('buildCircuit', () => {
   });
 
   test('leaves no hole in the message when nothing of the value can be shown', () => {
-    const { errors } = build('parts:', '  R1: resistor 1,1 3,1 抵抗');
+    const { errors } = build('parts:', '  R1: resistor 1,1 3,1 한글');
 
-    // safeToken は日本語を落とすので、そのまま挟むと「値  は…」と穴が空く。
+    // safeToken は ASCII の外を落とすので、そのまま挟むと「値  に…」と穴が空く。
     expect(errors[0]?.message).not.toMatch(/ {2}/u);
-    expect(errors[0]?.message).toContain('部品 R1: 値はプレビューの TeX');
+    expect(errors[0]?.message).toContain('部品 R1: 値に使えない文字があります');
   });
 
   test('rejects a value that would let the writer build their own TeX', () => {
@@ -105,7 +124,7 @@ describe('buildCircuit', () => {
   });
 
   test('reports every part whose value could not be drawn', () => {
-    const { errors } = build('parts:', '  R1: resistor 1,1 3,1 抵抗', '  R2: resistor 1,2 3,2 抵抗');
+    const { errors } = build('parts:', '  R1: resistor 1,1 3,1 한글', '  R2: resistor 1,2 3,2 한글');
 
     expect(errors).toHaveLength(2);
     expect(errors.map((error) => error.line)).toEqual([2, 3]);
@@ -438,10 +457,11 @@ describe('レビューで見つかった穴', () => {
     expect(circuit.parts).toMatchObject([{ value: null }]);
   });
 
-  test('points a multi terminal value in Japanese at the tex route', () => {
-    const { errors } = build('parts:', '  Q1: npn 3,3 抵抗');
+  test('keeps a multi terminal value in Japanese', () => {
+    const { circuit, errors } = build('parts:', '  Q1: npn 3,3 増幅');
 
-    expect(errors[0]?.message).toContain('.tex');
+    expect(errors).toEqual([]);
+    expect(circuit.parts).toMatchObject([{ value: '増幅' }]);
   });
 
   test('refuses an orientation on a part that has none', () => {

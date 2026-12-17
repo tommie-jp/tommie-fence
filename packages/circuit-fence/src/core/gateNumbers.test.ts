@@ -73,7 +73,7 @@ describe('図', () => {
 
   test('writes the real digits into the exported .tex', () => {
     const { doc } = parseFence('parts:\n  U1B: nand 3,3 74HC00\n');
-    const { tex } = generateTex(buildCircuit(doc, { target: 'latex' }).circuit, {
+    const { tex } = generateTex(buildCircuit(doc).circuit, {
       style: { ...doc.style, stamp: false }, target: 'latex',
     });
 

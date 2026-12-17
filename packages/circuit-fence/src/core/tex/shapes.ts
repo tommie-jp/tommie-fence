@@ -1,5 +1,6 @@
 import { connectorStyle, lookupConnectorSymbol } from 'fence-kit';
 import { num } from './num.ts';
+import { isFullWidth } from '../notes.ts';
 import { evenShiftOf } from '../pinGrid.ts';
 
 /**
@@ -69,6 +70,11 @@ const SIP_NUMBER_AREA = 0.3;
  */
 const PIN_NAME_CHAR = 0.14;
 const LABEL_CHAR = 0.15;
+/**
+ * 全角の字 (日本語) の幅。`\scriptsize` (7 pt) の 1.05 em (notes.ts の見積もりと同じ比)。
+ * 半角と同じ幅で数えると、`クラップ発振器` がピンの名前 `OUT` に重なった (52 の docs/179)。
+ */
+const WIDE_LABEL_CHAR = 0.26;
 /** ピンの名前の列の左右の余白と、機器の名前の左右の余白。 */
 const PIN_NAME_PAD = 0.2;
 const LABEL_PAD = 0.25;
@@ -80,9 +86,12 @@ export type DeviceBox = { readonly pins: number; readonly halfWidth: number; rea
 /** 0.1 cm に切り上げる (形の名前に載せるので、細かい違いで形を増やさない)。 */
 const tenthsUp = (length: number): number => Math.ceil(length * 10 - 1e-9) / 10;
 
+const labelWidth = (label: string): number =>
+  [...label].reduce((sum, char) => sum + (isFullWidth(char) ? WIDE_LABEL_CHAR : LABEL_CHAR), 0);
+
 export function deviceBox(names: readonly string[], label: string | null): DeviceBox {
   const nameArea = tenthsUp(PIN_NAME_PAD + Math.max(0, ...names.map((name) => [...name].length)) * PIN_NAME_CHAR);
-  const labelArea = label === null ? 0 : [...label].length * LABEL_CHAR + LABEL_PAD * 2;
+  const labelArea = label === null ? 0 : labelWidth(label) + LABEL_PAD * 2;
   return { pins: names.length, halfWidth: tenthsUp(Math.max(DEVICE_MIN_HALF_WIDTH, (nameArea + labelArea) / 2)), nameArea };
 }
 

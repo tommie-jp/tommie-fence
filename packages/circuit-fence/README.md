@@ -65,8 +65,8 @@ themes). `style: theme:` pins them to `light` / `dark` / `mono` instead.
 `notes:` overlays marks and text on the diagram. There are five: circle a part
 (`circle`), frame a corner of the diagram (`box`), draw a pointer (`arrow`),
 rule a line or a divider (`line`), and write a caption at any address
-(`text`). **Note text renders Japanese even in the preview** — unlike part
-values, it is never handed to the fence's TeX. Size (five steps from tiny to
+(`text`). **Note text and part values render Japanese even in the preview** —
+the text is never handed to the fence's TeX; it is laid into the finished drawing. Size (five steps from tiny to
 huge), alignment, and bold are all selectable.
 
 `- source <address>` **lays the fence's own text into the diagram**. The
@@ -120,16 +120,16 @@ want while writing and in CI.
 node dist/cli.cjs check examples
 ```
 
-For diagrams that need Japanese or typeset units, `--emit-tex` writes a `.tex`
-for your local xelatex.
+For diagrams that go into a LaTeX document, or that need units typeset by siunitx,
+`--emit-tex` writes a `.tex` for your local xelatex.
 
 ```bash
 node dist/cli.cjs render notes.md --emit-tex --out tex
 xelatex -output-directory tex tex/notes.tex
 ```
 
-It differs from the preview in exactly three ways: Japanese values get
-through, units are typeset by siunitx, and the op-amp
+It differs from the preview in exactly three ways: Japanese is set by TeX's
+own font, units are typeset by siunitx, and the op-amp
 becomes the real symbol. Addresses and wires are identical, so you can settle
 the layout in the preview and then emit. Details in
 [docs/01-syntax.md](docs/01-syntax.md) (Japanese).

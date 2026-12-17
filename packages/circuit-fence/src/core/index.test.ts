@@ -260,12 +260,14 @@ describe('compileCircuit の注釈', () => {
     expect(result.errors[0]?.line).toBe(4);
   });
 
-  test('takes Japanese in a note even though a value may not hold it', () => {
+  test('takes Japanese in a value the same way as in a note', () => {
+    // どちらも TeX には目印だけを描かせ、字は描き上がった SVG に差し込む (52 の docs/179)。
     const note = compileCircuit(lines('parts:', '  R1: resistor 1,1 3,1', 'notes:', '  - text 1,2: ここ'));
     const value = compileCircuit(lines('parts:', '  R1: resistor 1,1 3,1 ここ'));
 
     expect(note.errors).toEqual([]);
-    expect(value.errors).toHaveLength(1);
+    expect(value.errors).toEqual([]);
+    expect(value.notes.map((one) => one.text)).toContain('ここ');
   });
 });
 

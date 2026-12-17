@@ -195,10 +195,18 @@ const FULL_WIDTH = 1.05;
 const MONO_WIDTH = 0.62;
 
 /** 全角として数える字。ASCII とラテン 1 の外はまとめて全角とみなす。 */
-const isFullWidth = (char: string): boolean => (char.codePointAt(0) ?? 0) > 0xff;
+export const isFullWidth = (char: string): boolean => (char.codePointAt(0) ?? 0) > 0xff;
 
-const widthOf = (text: string, size: NoteSize, half: number): number =>
-  [...text].reduce((sum, char) => sum + (isFullWidth(char) ? FULL_WIDTH : half), 0) * noteEm(size);
+const emOf = (text: string, half: number): number =>
+  [...text].reduce((sum, char) => sum + (isFullWidth(char) ? FULL_WIDTH : half), 0);
+
+const widthOf = (text: string, size: NoteSize, half: number): number => emOf(text, half) * noteEm(size);
+
+/**
+ * 字が占める幅 (em)。字の大きさによらない見積もり。
+ * 部品の値の目印 (`tex/valueMarks.ts`) が、TeX の `em` のまま幅を取っておくのに使う。
+ */
+export const textEm = (text: string): number => emOf(text, HALF_WIDTH);
 
 /**
  * 注釈の字が図で占める幅 (cm)。

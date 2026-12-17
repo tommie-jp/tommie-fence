@@ -14,7 +14,7 @@ import { compileCircuit } from '../index.ts';
  */
 
 /**
- * 注釈の字に `: ` を引用符なしで書いた形 (`examples/errors/04-notes.md`)。
+ * 注釈の字に `: ` を引用符なしで書いた形 (`examples/errors/03-notes.md`)。
  * YAML は 5 行目で転ぶが、その上の `title:` と `parts:` は読める。
  */
 const BROKEN_NOTE = [

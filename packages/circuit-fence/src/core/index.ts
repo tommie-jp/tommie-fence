@@ -126,7 +126,7 @@ function compile(fence: string, options: CompileOptions): CompileResult {
     };
   }
 
-  const { circuit, errors: modelErrors, notices } = buildCircuit(doc, { target });
+  const { circuit, errors: modelErrors, notices } = buildCircuit(doc);
   const netlist = computeNets(circuit);
   // **`check: off` は ERC にも効く。** 書いた人が検査を外したのだから、
   // 別の名前の検査だけ生き残るのは筋が通らない。

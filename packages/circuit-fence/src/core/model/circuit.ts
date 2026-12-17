@@ -13,7 +13,7 @@ import { unitValueProblem } from '../values.ts';
 import { isMathLabel, mathInnerOf, mathLabelTex } from '../tex/mathLabel.ts';
 import { cellOf, nameOfEndpoint } from '../types.ts';
 import type {
-  ArrowNote, Endpoint, FenceError, LineNote, MultiTerminalPart, NoteSpec, OneTerminalPart, PartSpec, TexTarget,
+  ArrowNote, Endpoint, FenceError, LineNote, MultiTerminalPart, NoteSpec, OneTerminalPart, PartSpec,
   TwoTerminalPart,
   WireSpec,
 } from '../types.ts';
@@ -90,38 +90,28 @@ export type BuildResult = {
   readonly notices: readonly FenceError[];
 };
 
-const ASCII_CHARSET = '英数字と . + - / ( ) _ %';
-const LATEX_CHARSET = `${ASCII_CHARSET}、日本語、µ Ω °`;
+const VALUE_CHARSET = '英数字と . + - / ( ) _ %、日本語、µ Ω °';
 
-const valueProblem = (value: string, target: TexTarget): string => {
-  // 日本語だけの値は safeToken が空になる。そのまま挟むと「値  は…」と穴が空く。
+/**
+ * 値と `l=` `i=` `v=` に通す字。**フェンスでも書き出す `.tex` でも同じ**。
+ * フェンスは日本語を TeX に渡さず、描き上がった SVG に差し込む (tex/valueMarks.ts。52 の docs/179)。
+ */
+const isValueDrawable = (value: string): boolean => isDrawable(value, 'latex');
+
+const valueProblem = (value: string): string => {
+  // ASCII の外だけの値は safeToken が空になる。そのまま挟むと「値  に…」と穴が空く。
   const token = safeToken(value);
   const subject = token === '' ? '値' : `値 ${token} `;
-
-  const bad = describeChars(unusableChars(value, 'latex'));
-  if (target === 'latex') return `${subject}に使えない文字があります: ${bad} (${LATEX_CHARSET} が使えます)`;
-
-  // 書き出す .tex でなら通る字のときだけ、そちらへ誘導する。
-  // どちらでも通らない字を .tex に送っても直らないので、使える字を伝える。
-  if (isDrawable(value, 'latex')) {
-    return `${subject}はプレビューの TeX にフォントがありません (circuit-fence render --emit-tex で .tex に書き出すと LaTeX で組めます)`;
-  }
-  return `${subject}に使えない文字があります: ${bad} (${ASCII_CHARSET} が使えます)`;
-};
-
-export type BuildOptions = {
-  /** 省略時はフェンス (プレビューと CLI の SVG)。 */
-  readonly target?: TexTarget;
+  return `${subject}に使えない文字があります: ${describeChars(unusableChars(value, 'latex'))} (${VALUE_CHARSET} が使えます)`;
 };
 
 /**
  * 1 行ずつ読めた部品と配線を、図にできる形にまとめる。
  * 値が描けない部品は**値だけ落として部品は残す** (読めたところは捨てない)。
  */
-export function buildCircuit(doc: FenceDocument, options: BuildOptions = {}): BuildResult {
-  const target = options.target ?? 'fence';
+export function buildCircuit(doc: FenceDocument): BuildResult {
   const errors: FenceError[] = [];
-  const parts = doc.parts.map((part) => checkPart(part, errors, target));
+  const parts = doc.parts.map((part) => checkPart(part, errors));
   const byId = new Map(parts.map((part) => [part.id, part]));
   // 指す先が無い配線は描けない。1 本落としても残りは描く。
   // ピンの名前は書き方が何通りかあるので、ここで 1 つに揃えてから先へ渡す。
@@ -703,9 +693,9 @@ export function wireContacts(circuit: Circuit): WireContact[] {
  * 図に出る値と向きを見る。**種類を問わず**通す
  * (1 つでも素通りすると、そこから任意の TeX を書けてしまう)。
  */
-function checkPart(part: PartSpec, errors: FenceError[], target: TexTarget): PartSpec {
+function checkPart(part: PartSpec, errors: FenceError[]): PartSpec {
   const oriented = part.kind === 'two-terminal' ? part : checkOrientation(part, errors);
-  const checked = oriented.kind === 'two-terminal' ? checkLabels(oriented, errors, target) : oriented;
+  const checked = oriented.kind === 'two-terminal' ? checkLabels(oriented, errors) : oriented;
   if (checked.kind === 'one-terminal' || checked.value === null) return checked;
   // **数には単位を要る** (素の数の C・L・水晶・電流源、大きい K)。字と同じく
   // 値だけ落として部品は残す — 黙って 47 F と描くよりは値の無い図のほうがよい。
@@ -714,9 +704,9 @@ function checkPart(part: PartSpec, errors: FenceError[], target: TexTarget): Par
     errors.push(fenceError(`部品 ${safeToken(checked.id)}: ${unitless}`, checked.line));
     return { ...checked, value: null };
   }
-  if (isDrawable(checked.value, target)) return checked;
+  if (isValueDrawable(checked.value)) return checked;
 
-  errors.push(fenceError(`部品 ${safeToken(checked.id)}: ${valueProblem(checked.value, target)}`, checked.line));
+  errors.push(fenceError(`部品 ${safeToken(checked.id)}: ${valueProblem(checked.value)}`, checked.line));
   return { ...checked, value: null };
 }
 
@@ -729,7 +719,7 @@ function checkPart(part: PartSpec, errors: FenceError[], target: TexTarget): Par
  * `$…$` で囲んであれば数式の部分集合として読み直す。囲んでいなければ
  * 値と同じ字種で見る。**どちらも書かれた TeX がそのまま図へ行くことはない**。
  */
-function checkLabels(part: TwoTerminalPart, errors: FenceError[], target: TexTarget): TwoTerminalPart {
+function checkLabels(part: TwoTerminalPart, errors: FenceError[]): TwoTerminalPart {
   const check = (text: string | null, key: string): string | null => {
     if (text === null) return text;
     const subject = `部品 ${safeToken(part.id)} の ${key}=`;
@@ -741,8 +731,8 @@ function checkLabels(part: TwoTerminalPart, errors: FenceError[], target: TexTar
       return null;
     }
 
-    if (isDrawable(text, target)) return text;
-    errors.push(fenceError(`${subject} : ${valueProblem(text, target)}`, part.line));
+    if (isValueDrawable(text)) return text;
+    errors.push(fenceError(`${subject} : ${valueProblem(text)}`, part.line));
     return null;
   };
 

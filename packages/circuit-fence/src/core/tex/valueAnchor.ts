@@ -1,3 +1,4 @@
+import { isFullWidth } from '../notes.ts';
 import type { PartType, Turn } from '../parts.ts';
 import type { MultiTerminalPart } from '../types.ts';
 
@@ -22,6 +23,10 @@ export function underAnchor(turn: Turn): string {
 /** 型番がこれより長い (字) と、記号の下の真ん中に置いた字が、下へ出る線に掛かる。 */
 const STEM_CLEAR_CHARS = 4;
 
+/** 半角を 1、全角 (日本語) を 2 と数えた字の長さ。 */
+const columnsOf = (text: string): number =>
+  [...text].reduce((sum, char) => sum + (isFullWidth(char) ? 2 : 1), 0);
+
 /**
  * トランジスタ・FET の型番を、**下へ出る線の手前で止める**置き場。
  *
@@ -33,7 +38,7 @@ const STEM_CLEAR_CHARS = 4;
 export function besideStem(
   part: MultiTerminalPart, type: PartType | null, name: string,
 ): { readonly anchor: string; readonly at: string } | null {
-  if (type?.pinSide === undefined || part.value === null || part.value.length <= STEM_CLEAR_CHARS) return null;
+  if (type?.pinSide === undefined || part.value === null || columnsOf(part.value) <= STEM_CLEAR_CHARS) return null;
   if (part.turn.rotate !== 0 && part.turn.rotate !== 180) return null;
   const sides = Object.entries(type.pinSide);
   const stem = sides.find(([, side]) => side === (part.turn.rotate === 0 ? 'bottom' : 'top'))?.[0];

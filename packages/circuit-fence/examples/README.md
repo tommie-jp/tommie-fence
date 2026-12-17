@@ -51,6 +51,7 @@ GitHub のようにフェンスが描画されない場所で、ソースと図�
 | [21-gallery-chips.md](21-gallery-chips.md) | 部品ギャラリー: ピンの名前の表の型番を `dipN` で |
 | [22-gallery-ic.md](22-gallery-ic.md) | 部品ギャラリー: 働きで並べた IC (`ic`) の型番 |
 | [23-gallery-modules.md](23-gallery-modules.md) | 部品ギャラリー: 型番のあるトランジスタ・レギュレータ、`ic3` と `device` の型番 |
+| [24-japanese.md](24-japanese.md) | 日本語の値・ラベル・機器の名前と `--emit-tex` |
 
 19〜23 の部品ギャラリーは、部品の種類と型番の表から書き出した物
 (`src/gallery/gallery.ts`)。**表に部品を足したら `npm run gallery` で書き出し直し、
@@ -64,9 +65,8 @@ GitHub のようにフェンスが描画されない場所で、ソースと図�
 | --- | --- |
 | [errors/01-unreadable.md](errors/01-unreadable.md) | 読めなかったとき (行番号つきのエラー) |
 | [errors/02-overlap.md](errors/02-overlap.md) | 重なりの検出 |
-| [errors/03-japanese.md](errors/03-japanese.md) | 日本語の値と `--emit-tex` |
-| [errors/04-notes.md](errors/04-notes.md) | 注釈 (`:` の引用符 / 指し先 / 色 / 使える字 / 見た目の言葉) |
-| [errors/05-hints.md](errors/05-hints.md) | 読めているが思ったとおりに出ないもの (お知らせ) |
+| [errors/03-notes.md](errors/03-notes.md) | 注釈 (`:` の引用符 / 指し先 / 色 / 使える字 / 見た目の言葉) |
+| [errors/04-hints.md](errors/04-hints.md) | 読めているが思ったとおりに出ないもの (お知らせ) |
 
 図にならない行が入っているので、`npm run examples` の対象からは外してある
 (CLI は `examples/` の直下しか見ない)。貼ってあるエラーの文面が古びないよう、
