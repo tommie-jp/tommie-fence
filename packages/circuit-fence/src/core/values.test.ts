@@ -47,8 +47,64 @@ describe('値の素の数', () => {
   });
 
   test('leaves alone the values that are not numbers of the unit', () => {
-    for (const part of ['D1: diode 1,1 3,1 1N4148', 'F1: fuse 1,1 3,1 3A', 'R1: resistor 1,1 3,1 4k7']) {
+    for (const part of ['D1: diode 1,1 3,1 1N4148', 'F1: fuse 1,1 3,1 3A', 'R1: resistor 1,1 3,1 GL5528']) {
       expect(messages(part)).toBe('');
     }
+  });
+});
+
+/**
+ * 抵抗値の書き違い (52 の docs/178)。以前は `8.2kk` を何も言わずに字のまま描いていた
+ * (ブレッドボードとユニバーサル基板は同じ値を断る)。
+ * **数字で始まる値だけ**を見る — 型番 (`GL5528`)・記号 (`R` `Rx` `Z0`)・`DNP` は値ではないので通す。
+ */
+describe('抵抗値の書き違い', () => {
+  test('refuses a resistance that starts with a digit but cannot be read', () => {
+    for (const value of ['8.2kk', '1meg', '10kK', '4.7.k']) {
+      expect(messages(`R1: resistor 1,1 3,1 ${value}`)).toContain('抵抗値として読めません');
+    }
+    expect(messages('VR1: potentiometer 1,1 3,1 10kk')).toContain('抵抗値として読めません');
+  });
+
+  test('says how to write it, and draws the part without the value', () => {
+    const result = compile('R1: resistor 1,1 3,1 1meg');
+
+    expect(result.errors[0]?.message).toContain('330 / 10k / 4.7k / 1M');
+    expect(result.tex).not.toContain('meg');
+  });
+
+  test('refuses a capital K in the 4K7 spelling too', () => {
+    expect(messages('R1: resistor 1,1 3,1 4K7')).toContain('小文字の k');
+  });
+
+  test('keeps accepting what it read before, and values that are not numbers', () => {
+    for (const value of ['330', '4.7k', '1M', '1G', '10m', '4k7', '2R2', '2R', 'R', 'Rx', 'DNP', 'GL5528', '10kΩ', '5W', '1/2W', '1%']) {
+      expect(messages(`R1: resistor 1,1 3,1 ${value}`)).toBe('');
+    }
+    expect(messages('TL1: tline 1,1 3,1 Z0')).toBe('');
+  });
+});
+
+/**
+ * `4k7` の書き方 (IEC 60062) は `4.7k` と同じ値に読み、同じ形で組む。
+ * 以前は `4.7k` だけが 4.7 kΩ になり、`4k7` は字のまま出て、同じ図の中で表記が混ざった。
+ */
+describe('4k7 の書き方', () => {
+  test('draws 4k7 and 8k2 the same as 4.7k and 8.2k', () => {
+    expect(compile('R1: resistor 1,1 3,1 4k7').tex).toBe(compile('R1: resistor 1,1 3,1 4.7k').tex);
+    expect(compile('R1: resistor 1,1 3,1 8k2').tex).toBe(compile('R1: resistor 1,1 3,1 8.2k').tex);
+    expect(compile('R1: resistor 1,1 3,1 1M5').tex).toBe(compile('R1: resistor 1,1 3,1 1.5M').tex);
+  });
+
+  test('reads R as the decimal point without a prefix', () => {
+    expect(compile('R1: resistor 1,1 3,1 2R2').tex).toBe(compile('R1: resistor 1,1 3,1 2.2').tex);
+  });
+
+  test('leaves 2R as it is written (the R-2R ladder writes it as a symbol)', () => {
+    expect(compile('R1: resistor 1,1 3,1 2R').tex).toContain('2R');
+  });
+
+  test('does not read the 4k7 spelling for a part that is not a resistor', () => {
+    expect(compile('C1: capacitor 1,1 3,1 4n7').tex).toContain('4n7');
   });
 });

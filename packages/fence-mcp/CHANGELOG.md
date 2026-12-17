@@ -7,6 +7,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **回路図 (circuit) の抵抗値の `4k7` を `4.7k` と同じ 4.7 kΩ で出し、書き違い (`8.2kk` `1meg`) を断る**。束ねる circuit-fence の
+  [Unreleased] を取り込む
+
 ## [0.5.0] - 2026-12-18
 
 ### Changed

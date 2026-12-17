@@ -1,4 +1,5 @@
 import { lookupPartType } from './parts.ts';
+import { SI_OHM } from './texUnits.ts';
 
 /**
  * 値の数の読み方 (直下の CLAUDE.md の文法の方針 1「黙って別の意味に読まない」)。
@@ -43,8 +44,42 @@ export function readScaled(type: string, value: string): ScaledValue | null {
   if (quantity === null) return null;
   const symbol = quantity.symbol === null ? '' : `(?:${quantity.symbol})?`;
   const found = new RegExp(`^${NUMBER}([kMGmunp]?)${symbol}$`).exec(value);
+  if (found !== null) return { digits: found[1] ?? '', prefix: found[2] ?? '' };
+  return isOhms(type) ? readInfixOhms(value) : null;
+}
+
+/**
+ * 抵抗値の `4k7` `8k2` `1M5` `2R2` (IEC 60062。接頭辞の字が小数点を兼ねる)。`4.7k` と同じ値に読み、同じ形で組む。
+ * **抵抗の仲間だけ** — ほかの量 (`4n7` の容量など) は今までどおり字のまま出す。
+ * 小数部の無い `2R` は読まない (R-2R のはしご形で記号として書く)。
+ */
+const INFIX_OHMS = /^(\d+)([kMGR])(\d+)$/;
+
+const isOhms = (type: string): boolean => lookupPartType(type)?.unitSi === SI_OHM;
+
+function readInfixOhms(value: string): ScaledValue | null {
+  const found = INFIX_OHMS.exec(value);
   if (found === null) return null;
-  return { digits: found[1] ?? '', prefix: found[2] ?? '' };
+  const [, whole, letter, fraction] = found;
+  return { digits: `${whole ?? ''}.${fraction ?? ''}`, prefix: letter === 'R' ? '' : letter ?? '' };
+}
+
+/**
+ * 抵抗値に使う字 (数字・小数点・接頭辞の字と SPICE の `meg`) だけでできた値。
+ * 型番 (`GL5528`)・記号 (`R` `Z0`)・単位や定格を書いた値 (`10kΩ` `1/2W` `1%`) は当てはまらない。
+ */
+const OHMS_LIKE = /^\d[\d.kKMGRrmunpeg]*$/;
+
+/**
+ * 抵抗の仲間の値を断る理由。**抵抗値の字だけでできているのに読めない値**だけを見る (`8.2kk` `1meg`)。
+ * 以前は字のまま描いていた (ブレッドボードとユニバーサル基板は同じ値を断る。52 の docs/178)。
+ */
+function ohmsProblem(type: string, value: string, quantity: Quantity): string | null {
+  if (!isOhms(type) || !OHMS_LIKE.test(value)) return null;
+  const capital = /^(\d+)K(\d+)$/.exec(value);
+  if (capital !== null) return `値 ${value} の K は小文字の k で書きます (${capital[1] ?? ''}k${capital[2] ?? ''})`;
+  if (readScaled(type, value) !== null || /^\d+R$/.test(value)) return null;
+  return `値 ${value} を抵抗値として読めません (${quantity.hint})`;
 }
 
 /**
@@ -62,5 +97,5 @@ export function unitValueProblem(type: string, value: string): string | null {
   const symbol = quantity.symbol === null ? '' : `(?:${quantity.symbol})?`;
   const capital = new RegExp(`^${NUMBER}K${symbol}$`).exec(value);
   if (capital !== null) return `値 ${value} の K は小文字の k で書きます (${capital[1] ?? ''}k)`;
-  return null;
+  return ohmsProblem(type, value, quantity);
 }
