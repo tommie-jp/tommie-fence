@@ -47,7 +47,9 @@ function startWeb(): Promise<string> {
 }
 
 beforeAll(async () => {
-  execFileSync(process.execPath, ['esbuild.mjs'], { cwd: home, stdio: 'pipe' });
+  // **試験は版を上げない。** 上げると追跡しているファイル (package.json・version.ts・lock) が書き換わり、
+  // 同じ実行の中の版の試験 (version.test.ts) が、上がる前の version.ts と上がった後の package.json を比べて落ちる。
+  execFileSync(process.execPath, ['esbuild.mjs'], { cwd: home, stdio: 'pipe', env: { ...process.env, FENCE_MCP_NO_BUMP: '1' } });
   client = new Client({ name: 'fence-mcp-test', version: '0' });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/server.cjs'], cwd: home, stderr: 'pipe' }));
   webUrl = await startWeb();

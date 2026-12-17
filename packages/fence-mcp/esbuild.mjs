@@ -10,9 +10,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 /**
  * 手元のビルド (--production でないもの) は、始めに fence-mcp の版の末尾 (patch) を +1 する。
  * 公開版の Docker ビルド (--production) は上げない (52 の deploy/fence-mcp/doDeploy.sh が先に上げて積む)。
- * 上げたくないとき (bench など) は FENCE_MCP_NO_BUMP=1。
+ * 上げたくないとき (bench・試験など) は FENCE_MCP_NO_BUMP=1。
+ * **CI でも上げない** (`CI` は GitHub Actions が置く)。CI のビルドは束ねられることを見るだけで、
+ * 上げた版はどこにも積まれず、作業ツリーに差分だけが残る。
  */
-if (!production && !process.env.FENCE_MCP_NO_BUMP) {
+if (!production && !process.env.FENCE_MCP_NO_BUMP && !process.env.CI) {
   execFileSync(join(here, '..', '..', 'doVersion.sh'), ['fence-mcp'], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
