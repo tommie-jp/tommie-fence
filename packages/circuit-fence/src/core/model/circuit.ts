@@ -90,7 +90,7 @@ export type BuildResult = {
   readonly notices: readonly FenceError[];
 };
 
-const VALUE_CHARSET = '英数字と . + - / ( ) _ % < > & "、日本語、全角の英数字と記号、日本語の文書でよく使う記号 (° µ Ω ± × ① ㎑ → ※ など)';
+const VALUE_CHARSET = '英数字と半角の記号 (, と = を除く)、日本語の字と記号 (Shift_JIS の全部と ° µ Ω ± ① ㎑ → ※ など)';
 
 /**
  * 値と `l=` `i=` `v=` に通す字。**フェンスでも書き出す `.tex` でも同じ**。

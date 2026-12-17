@@ -56,10 +56,13 @@ type FieldSpan = { readonly line: number; readonly column: number; readonly leng
 
 /**
  * ブロックの中の `key:` の値の桁。**行末のコメントは値に含めない** (書き換えても
- * 残す)。YAML ではコメントは空白のあとの `#` から。
+ * 残す)。YAML ではコメントは空白のあとの `#` から。**引用符の中の `#` はコメントではない**
+ * (`label: "HC #1"`) ので、引用した値は閉じる引用符までを 1 つの値として読む。
  */
+const QUOTED_VALUE = `"(?:[^"\\\\]|\\\\.)*"|'(?:[^']|'')*'`;
+
 function fieldSpan(lines: readonly string[], block: Block, key: string): FieldSpan | null {
-  const pattern = new RegExp(`^(\\s*${key}:[ \\t]*)(.*?)(?:[ \\t]+#.*)?[ \\t]*$`);
+  const pattern = new RegExp(`^(\\s*${key}:[ \\t]*)(${QUOTED_VALUE}|.*?)(?:[ \\t]+#.*)?[ \\t]*$`);
   for (let at = block.from + 1; at <= block.to; at += 1) {
     const found = pattern.exec(lines[at - 1] ?? '');
     if (found !== null) return { line: at, column: (found[1] ?? '').length, length: (found[2] ?? '').length };

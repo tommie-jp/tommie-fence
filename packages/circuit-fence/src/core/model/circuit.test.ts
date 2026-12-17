@@ -69,7 +69,7 @@ describe('buildCircuit', () => {
   test('names the full-width brackets and signs among the characters it takes', () => {
     const { errors } = build('parts:', '  R1: resistor 1,1 3,1 한글');
 
-    expect(errors[0]?.message).toContain('全角の英数字と記号');
+    expect(errors[0]?.message).toContain('Shift_JIS の全部');
   });
 
   test('no longer sends the writer to the tex route for text the fence can draw', () => {
@@ -97,13 +97,14 @@ describe('buildCircuit', () => {
     expect(errors[0]?.message).toContain('日本語');
   });
 
-  test('still refuses TeX syntax in a value when the target is latex', () => {
-    // 通す字を広げても、任意の TeX を書かせないという約束は動かさない。
+  test('keeps TeX syntax in a value as plain characters', () => {
+    // 字としては通す。任意の TeX を書かせない約束は、TeX に渡さない・綴り直すことで守る
+    // (tex/valueMarks.test.ts の「TeX の記法の字」が TeX の側を見る)。
     const { doc } = parseFence('parts:\n  R1: resistor 1,1 3,1 \\draw\n');
     const { circuit, errors } = buildCircuit(doc!);
 
-    expect(errors[0]?.line).toBe(2);
-    expect(circuit.parts).toMatchObject([{ value: null }]);
+    expect(errors).toEqual([]);
+    expect(circuit.parts).toMatchObject([{ value: '\\draw' }]);
   });
 
   test('points at the line of the part it overlaps without writing it into the text', () => {
@@ -122,8 +123,8 @@ describe('buildCircuit', () => {
     expect(errors[0]?.message).toContain('部品 R1: 値に使えない文字があります');
   });
 
-  test('rejects a value that would let the writer build their own TeX', () => {
-    const { circuit, errors } = build('parts:', '  R1: resistor 1,1 3,1 \\draw');
+  test('rejects a value with a character the figure cannot draw', () => {
+    const { circuit, errors } = build('parts:', '  R1: resistor 1,1 3,1 한글');
 
     expect(errors[0]?.line).toBe(2);
     expect(circuit.parts).toMatchObject([{ value: null }]);
@@ -463,8 +464,7 @@ describe('重なりの検出', () => {
 
 describe('レビューで見つかった穴', () => {
   test('checks the value of a multi terminal part too', () => {
-    // 1 つでも素通りすると、そこから任意の TeX を書けてしまう。
-    const { circuit, errors } = build('parts:', '  Q1: npn 3,3 }\\input{x}');
+    const { circuit, errors } = build('parts:', '  Q1: npn 3,3 한글');
 
     expect(errors).toHaveLength(1);
     expect(circuit.parts).toMatchObject([{ value: null }]);

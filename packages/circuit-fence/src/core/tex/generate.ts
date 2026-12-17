@@ -161,6 +161,9 @@ const unicodeFontLines = (): string[] => [
   '% 日本語などのフォント。手元に無ければこの 1 行を書き換えてください。',
   `\\newfontfamily\\circuitunicode{${UNICODE_FONT}}`,
   '\\newcommand{\\circuittext}[1]{{\\circuitunicode #1}}',
+  // ≒ は上のフォントに字形が無い (cp932 の字でただ 1 つ)。数式の記号で組む (escape.ts)。
+  '\\usepackage{amssymb}',
+  '\\newcommand{\\circuitnearly}{\\ensuremath{\\fallingdotseq}}',
 ];
 
 /**

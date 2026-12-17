@@ -51,12 +51,13 @@ describe('isDrawable', () => {
     expect(isDrawable('Ω', 'latex')).toBe(true); // ohm sign
   });
 
-  test('keeps the gate closed on TeX syntax even when the target is latex', () => {
-    // 通す字を広げるのは字の話。任意の TeX を書かせないという約束は動かさない。
-    expect(isDrawable('\\draw', 'latex')).toBe(false);
-    expect(isDrawable('${x}', 'latex')).toBe(false);
-    expect(isDrawable('a#b', 'latex')).toBe(false);
-    expect(isDrawable('a~b', 'latex')).toBe(false);
+  test('keeps the fence TeX gate closed on TeX syntax, and the part line syntax out of values', () => {
+    // フェンスの TeX にそのまま渡る字の組 (fence) は広げない。任意の TeX を書かせないという約束は動かさない。
+    expect(isDrawable('\\draw', 'fence')).toBe(false);
+    expect(isDrawable('${x}', 'fence')).toBe(false);
+    expect(isDrawable('a#b', 'fence')).toBe(false);
+    expect(isDrawable('a~b', 'fence')).toBe(false);
+    expect(isDrawable('a&b', 'fence')).toBe(false);
     expect(isDrawable('1,5k', 'latex')).toBe(false);
     expect(isDrawable('a=b', 'latex')).toBe(false);
     // 見た目が近くても、通していない字は通さない。
@@ -128,7 +129,8 @@ describe('a comma', () => {
 
 describe('unusableChars / describeChars', () => {
   test('lists each character that is turned down once, in the order it appears', () => {
-    expect(unusableChars('a = $x$ =', 'note')).toEqual(['=', '$']);
+    expect(unusableChars('a 한 😀 한', 'note')).toEqual(['한', '😀']);
+    expect(unusableChars('a = $x$ =', 'latex')).toEqual(['=']);
     expect(unusableChars('10k', 'fence')).toEqual([]);
   });
 
@@ -159,11 +161,6 @@ describe('全角の括弧と記号', () => {
     }
   });
 
-  test('still turns down the full-width space, which a reader cannot see', () => {
-    expect(isDrawable('電源　9V', 'latex')).toBe(false);
-    expect(isNoteDrawable('電源　9V')).toBe(false);
-  });
-
   test('still turns down Hangul, which the fonts are not sure to have', () => {
     expect(isDrawable('한글', 'latex')).toBe(false);
   });
@@ -187,13 +184,10 @@ describe('日本語の文書でよく使う字 (Claude Desktop での試験か�
     }
   });
 
-  test('still turns down Hangul, emoji and the full-width space', () => {
-    for (const text of ['한글', '😀', '　']) expect(isDrawable(text, 'latex'), text).toBe(false);
+  test('still turns down Hangul, emoji, accented Latin and rare kanji', () => {
+    for (const text of ['한글', '😀', 'é', '𠮷']) expect(isDrawable(text, 'latex'), text).toBe(false);
   });
 
-  test('still turns down the characters TeX reads as its own notation', () => {
-    for (const text of ['\\draw', '$x$', '{a}', 'a#b', 'a^b', 'a~b']) expect(isDrawable(text, 'latex'), text).toBe(false);
-  });
 
   test('sends the ascii signs the standard TeX font draws wrong along the font route', () => {
     // `<` `>` は TeX の標準のフォント (OT1) で ¡ ¿ に化け、`&` は TeX の記法の字。
@@ -204,5 +198,119 @@ describe('日本語の文書でよく使う字 (Claude Desktop での試験か�
 
   test('spells out the ampersand for the tex it is written into', () => {
     expect(escapeTex('R&D')).toBe('R\\&D');
+  });
+});
+
+describe('日本語の全文字 (cp932 = Windows の Shift_JIS)', () => {
+  /** cp932 の 2 バイトの字の全部。外字 (私用領域) は字が決まっていないので除く。 */
+  const cp932Chars = (): string[] => {
+    const decoder = new TextDecoder('shift_jis', { fatal: true });
+    const chars = new Set<string>();
+    for (let high = 0x81; high <= 0xfc; high += 1) {
+      // 0xA0〜0xDF は 1 バイトの字 (半角カナ)。2 バイトの頭にならない。半角カナは下の試験で見る。
+      if (high >= 0xa0 && high <= 0xdf) continue;
+      for (let low = 0x40; low <= 0xfc; low += 1) {
+        try {
+          const char = decoder.decode(Uint8Array.of(high, low));
+          const code = char.codePointAt(0) ?? 0;
+          if ([...char].length === 1 && code > 0x7f && !(code >= 0xe000 && code <= 0xf8ff)) chars.add(char);
+        } catch {
+          // 字の割り当てが無い符号。
+        }
+      }
+    }
+    return [...chars];
+  };
+
+  test('every cp932 character is accepted in values and notes', () => {
+    const chars = cp932Chars();
+    expect(chars.length).toBeGreaterThan(7000);
+    expect(chars.filter((char) => !isDrawable(char, 'latex')).join('')).toBe('');
+    expect(chars.filter((char) => !isNoteDrawable(char)).join('')).toBe('');
+  });
+
+  test('accepts the half-width katakana block and the full-width space', () => {
+    for (let code = 0xff61; code <= 0xff9f; code += 1) {
+      expect(isDrawable(String.fromCodePoint(code), 'latex')).toBe(true);
+    }
+    expect(isDrawable('電源　9V', 'latex')).toBe(true);
+    expect(isNoteDrawable('電源　9V')).toBe(true);
+  });
+
+  test('spells the one character the export font lacks as a math sign', () => {
+    // Noto Sans CJK JP に ≒ の字形が無い。書き出す .tex では数式の記号に綴り直す。
+    expect(escapeTex('≒1k')).toBe('\\circuitnearly{}1k');
+    expect(escapeTexListing('≒')).toBe('\\circuitnearly{}');
+  });
+});
+
+describe('ASCII の記号 ! ? ; @ * \'', () => {
+  test('are accepted and drawn with the text font', () => {
+    for (const text of ['OK!', 'why?', 'a;b', 'a@b', 'a*b', "it's"]) {
+      expect(isDrawable(text, 'latex'), text).toBe(true);
+      expect(isNoteDrawable(text), text).toBe(true);
+      expect(needsTextFont(text), text).toBe(true);
+    }
+  });
+
+  test('accepts the characters YAML and TeX read as syntax, because the text never reaches TeX unspelled', () => {
+    for (const text of ['a#b', 'a[b', 'a]b', 'a{b', 'a}b', 'a\\b', 'a$b', 'a^b', 'a~b', 'a`b', 'a|b', 'a:b']) {
+      expect(isDrawable(text, 'latex'), text).toBe(true);
+      expect(isNoteDrawable(text), text).toBe(true);
+      expect(needsTextFont(text), text).toBe(true);
+    }
+  });
+
+  test('accepts every printable ASCII character in notes', () => {
+    for (let code = 0x20; code <= 0x7e; code += 1) {
+      expect(isNoteDrawable(String.fromCodePoint(code)), String.fromCodePoint(code)).toBe(true);
+    }
+  });
+
+  test('keeps , and = out of values, where the part line reads them as its own syntax', () => {
+    // `,` は番地 (1,1) と、`=` は札 (l= i= v=) と取り違える。注釈と題では書ける。
+    expect(isDrawable('a,b', 'latex')).toBe(false);
+    expect(isDrawable('a=b', 'latex')).toBe(false);
+    expect(isNoteDrawable('a,b = c')).toBe(true);
+  });
+
+  test('spells every TeX syntax character harmlessly for the exported .tex', () => {
+    expect(escapeTex('a\\b')).toBe('a\\textbackslash{}b');
+    expect(escapeTex('$5 #1 {x} a^b a~b')).toBe('\\$5 \\#1 \\{x\\} a\\textasciicircum{}b a\\textasciitilde{}b');
+    // 命令を組み上げられない: 逆斜線は 1 つ残らず綴り直され、波括弧は字になる。
+    expect(escapeTex('\\input{/etc/passwd}')).toBe('\\textbackslash{}input\\{/etc/passwd\\}');
+  });
+
+  test('does not blame an accepted sign when another character is the problem', () => {
+    expect(unusableChars('A<B한', 'latex')).toEqual(['한']);
+    expect(unusableChars('OK!한', 'note')).toEqual(['한']);
+  });
+});
+
+describe('約束 3 の不変条件', () => {
+  test('every character a value or note may hold, beyond the plain fence set, takes the text-font route', () => {
+    // フェンスの TeX にそのまま渡してよいのは isDrawable(…, 'fence') の字だけ。それ以外の通す字は、
+    // 1 つ残らず needsTextFont が真 (目印の道か \circuittext + escapeTex) でなければならない。
+    // 例外は `,` と `=` の 2 つだけ。値では通さず (isDrawable が断る)、注釈と題でだけ通る。そこでは
+    // `\\node[…] {字}` の波括弧の中に置かれるので、TeX は普通の字として読む (オプションの並びには入らない)。
+    const NOTE_ONLY_PLAIN = new Set([',', '=']);
+    for (const char of NOTE_ONLY_PLAIN) expect(isDrawable(char, 'latex'), char).toBe(false);
+
+    const leaks: string[] = [];
+    for (let code = 0; code <= 0x10ffff; code += 1) {
+      if (code >= 0xd800 && code <= 0xdfff) continue;
+      const char = String.fromCodePoint(code);
+      const accepted = isDrawable(char, 'latex') || isNoteDrawable(char);
+      if (accepted && !isDrawable(char, 'fence') && !needsTextFont(char) && !NOTE_ONLY_PLAIN.has(char)) leaks.push(char);
+    }
+    expect(leaks).toEqual([]);
+  });
+
+  test('accepts no control, line-breaking or invisible formatting character', () => {
+    for (const code of [0x00, 0x09, 0x0a, 0x0d, 0x1b, 0x7f, 0x85, 0xa0, 0x200b, 0x200e, 0x202e, 0x2028, 0x2029, 0x2066, 0xfeff]) {
+      const char = String.fromCodePoint(code);
+      expect(isDrawable(char, 'latex'), code.toString(16)).toBe(false);
+      expect(isNoteDrawable(char), code.toString(16)).toBe(false);
+    }
   });
 });

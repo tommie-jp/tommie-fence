@@ -114,6 +114,14 @@ describe('機器のブロックの書き方の幅 (コードレビューで出�
     }
   });
 
+  test('replaces a quoted label whole when it holds a # (which is not a comment inside quotes)', () => {
+    const source = SOURCE.replace('    label: S', '    label: "HC #1"  # 型番');
+    const text = rewrite(source, setField(source, 'M1', 'value', 'T'));
+
+    expect(text).toContain('    label: T  # 型番');
+    expect(text).not.toContain('#1');
+  });
+
   test.each([['true'], ['1.10'], ['@x'], ['[x]'], ['null'], ['a: b']])('quotes a label %s that YAML would read as something else', (label) => {
     const text = rewrite(SOURCE, setField(SOURCE, 'M1', 'value', label));
 

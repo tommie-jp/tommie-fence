@@ -53,7 +53,7 @@ parts:
 notes:
   - circle Rload
   - circle R1 rainbow
-  - text 1,2: gain = 10
+  - text 1,2: 注意 😀
 ```
 
 書いたのはこれ。
@@ -65,14 +65,14 @@ notes:
 53 notes:
 54   - circle Rload
 55   - circle R1 rainbow
-56   - text 1,2: gain = 10
+56   - text 1,2: 注意 😀
 ```
 
 帯にはこう出る。
 
 ```text
 circuit: 55 行目: 注釈の色 rainbow は知りません (red / blue / green / orange / ink が使えます)
-circuit: 56 行目: 注釈の文字に使えない文字があります: 「=」 (英数字と . , + - / ( ) _ % : < > & "、日本語、全角の英数字と記号、日本語の文書でよく使う記号 (° µ Ω ± × ① ㎑ → ※ など) が使えます)
+circuit: 56 行目: 注釈の文字に使えない文字があります: 「😀」 (英数字と半角の記号、日本語の字と記号 (Shift_JIS の全部と ° µ Ω ± ① ㎑ → ※ など) が使えます)
 circuit: 54 行目: 注釈の指す先 Rload がありません (部品 ID か番地で書きます)
 ```
 

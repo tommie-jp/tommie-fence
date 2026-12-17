@@ -376,8 +376,8 @@ describe('parseFence の title', () => {
   });
 
   test('refuses a character the figure cannot draw, naming the line', () => {
-    // 注釈と同じ関門を通す。TeX が記法として読む字は題にも通さない (約束 3)。
-    const result = parseFence(lines('title: 回路図01 \\draw', 'parts:', '  R1: resistor 1,1 3,1'));
+    // 注釈と同じ関門を通す。
+    const result = parseFence(lines('title: 回路図01 한글', 'parts:', '  R1: resistor 1,1 3,1'));
 
     expect(result.doc?.title).toBeNull();
     expect(result.errors[0]?.line).toBe(1);
@@ -513,10 +513,11 @@ describe('parseFence — points の名前', () => {
     });
 
     test('says which characters it turned down', () => {
-      const result = parseFence(lines('title: 図1 R1 = $5', 'parts:', '  R1: resistor 1,1 3,1 10k'));
+      const result = parseFence(lines('title: 図1 R1 = 한 😀', 'parts:', '  R1: resistor 1,1 3,1 10k'));
 
-      expect(result.errors[0]?.message).toContain('「=」');
-      expect(result.errors[0]?.message).toContain('「$」');
+      expect(result.errors[0]?.message).toContain('「한」');
+      expect(result.errors[0]?.message).toContain('「😀」');
+      expect(result.errors[0]?.message).not.toContain('「=」');
       expect(result.errors[0]?.message).not.toContain('「R」');
     });
   });

@@ -146,3 +146,62 @@ describe('TeX の標準のフォントで化ける ASCII の字', () => {
     expect(tex).toContain('\\usepackage{fontspec}');
   });
 });
+
+describe('TeX の記法の字 (約束 3: 書き手の字から任意の TeX を作らせない)', () => {
+  const BACKSLASH = String.fromCodePoint(92);
+  const EVIL = `}${BACKSLASH}input{x}`;
+  const rows = [
+    `title: 題 ${EVIL}`,
+    'parts:',
+    `  R1: resistor 1,1 3,1 ${EVIL} l=${BACKSLASH}evil{y} i=$5#1`,
+    '  R2: resistor 1,3 3,3 v=a^b~c',
+    `  Q1: npn 5,2 ${EVIL}`,
+    '  DUT:',
+    '    type: device',
+    '    at: 8,2',
+    `    label: "${BACKSLASH}${BACKSLASH}input{z}"`,
+    '    pins: [VCC, GND]',
+    'notes:',
+    `  - text 1,5: '${EVIL} $x$ #1 a^b a~b [k]'`,
+  ];
+
+  test('accepts them, and hands none of them to the fence TeX', () => {
+    const { doc, errors: parseErrors } = parseFence(`${rows.join('\n')}\n`);
+    const built = buildCircuit(doc!);
+    const { tex, notes } = generateTex(built.circuit, { style: { ...doc!.style, stamp: false } });
+
+    expect(parseErrors).toEqual([]);
+    expect(built.errors).toEqual([]);
+    // 書き手の字は 1 つも TeX に入らない (目印の X だけが入る)。
+    for (const raw of ['input', 'evil', '$5', '#1', 'a^b', '~c', '$x$', '[k]']) expect(tex, raw).not.toContain(raw);
+    // 字は SVG に差し込む側に、書かれたとおりにある。
+    expect(textsOf(notes)).toEqual(expect.arrayContaining([EVIL, `${BACKSLASH}evil{y}`, '$5#1', 'a^b~c', `${BACKSLASH}input{z}`]));
+  });
+
+  test('spells every one of them out in the tex it writes out', () => {
+    const { doc } = parseFence(`${rows.join('\n')}\n`);
+    const { tex } = generateTex(buildCircuit(doc!).circuit, { style: { ...doc!.style, stamp: false }, target: 'latex' });
+
+    // 命令として読まれる形が 1 つも残らない: 逆斜線は綴り直され、波括弧は字になる。
+    expect(tex).not.toContain(`${BACKSLASH}input`);
+    expect(tex).not.toContain(`${BACKSLASH}evil`);
+    expect(tex).toContain(`${BACKSLASH}circuittext{${BACKSLASH}}${BACKSLASH}textbackslash{}input${BACKSLASH}{x${BACKSLASH}}}`);
+    expect(tex).toContain(`${BACKSLASH}textbackslash{}evil${BACKSLASH}{y${BACKSLASH}}`);
+    expect(tex).toContain(`${BACKSLASH}$5${BACKSLASH}#1`);
+    expect(tex).toContain(`a${BACKSLASH}textasciicircum{}b${BACKSLASH}textasciitilde{}c`);
+  });
+});
+
+describe('値が $…$ の形のとき (値は数式として読まない)', () => {
+  test('writes one mark per text it fills in, so later parts keep their own text', () => {
+    const { tex, notes } = generate(
+      'parts:',
+      '  R1: resistor 1,1 3,1 $x$',
+      '  R2: resistor 1,3 3,3 a<b',
+      '  U1: "opamp 5,5 $y$"',
+    );
+
+    expect(textsOf(notes)).toEqual(['$x$', 'a<b', '$y$']);
+    expect(markCount(tex)).toBe(3);
+  });
+});

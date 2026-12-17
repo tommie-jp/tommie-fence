@@ -22,9 +22,16 @@ import { num } from './num.ts';
  * 書き出す `.tex` は本物の LaTeX で組めるので、今までどおり字をそのまま書く (`\circuittext`)。
  */
 
-/** フェンスで目印に替える字か。数式のラベル (`$…$`) は TeX が組むので替えない。 */
+/** フェンスで目印に替える `l=` `i=` `v=` の字か。数式のラベル (`$…$`) は TeX が組むので替えない。 */
 export const isMarkedText = (text: string | null): text is string =>
   text !== null && !isMathLabel(text) && needsTextFont(text);
+
+/**
+ * フェンスで目印に替える**値**か。値は数式として読まない (generate.ts の `annotationOf` に数式の枝は無い) ので、
+ * `$x$` の形でも字のまま目印に替える。ここを isMarkedText にすると、目印は出るのに差し込む字が積まれず、
+ * 後ろの部品の字が 1 つずつ前へずれる。
+ */
+const isMarkedValue = (text: string | null): text is string => text !== null && needsTextFont(text);
 
 /** 目印の TeX。オプション (`a^=…`) の中にも置けるよう、丸ごと `{}` で包む。 */
 export const valueMarkTex = (text: string): string =>
@@ -47,12 +54,14 @@ const overlayOf = (text: string): NoteOverlay => ({
  */
 export function valueOverlays(part: PartSpec): NoteOverlay[] {
   if (part.kind === 'one-terminal') return [];
-  if (part.kind === 'multi-terminal') return isMarkedText(part.value) ? [overlayOf(part.value)] : [];
+  if (part.kind === 'multi-terminal') return isMarkedValue(part.value) ? [overlayOf(part.value)] : [];
 
   const type = partTypeOf(part);
   const label = type?.nameless === true ? null : part.label;
+  const tags = (texts: readonly (string | null)[]): string[] => texts.filter(isMarkedText);
+  const value = isMarkedValue(part.value) ? [part.value] : [];
   const ordered = type?.lightArrows === true
-    ? [label, part.current, part.voltage, part.value]
-    : [label, part.value, part.current, part.voltage];
-  return ordered.filter(isMarkedText).map(overlayOf);
+    ? [...tags([label, part.current, part.voltage]), ...value]
+    : [...tags([label]), ...value, ...tags([part.current, part.voltage])];
+  return ordered.map(overlayOf);
 }

@@ -37,7 +37,7 @@ export function writeFence(
   // 行を持ち主に配る。配線だけは 1 行に 2 本以上あるのでまとめて持つ。
   const made = new Map<number, string>();
   for (const part of doc.parts) made.set(part.line, spellPart(part));
-  for (const note of doc.notes) made.set(note.line, spellNote(note));
+  for (const note of doc.notes) made.set(note.line, `- ${spellNote(note)}`);
   for (const [line, wires] of wiresByLine(doc.wires)) made.set(line, `- ${spellWires(wires)}`);
 
   return lines.map((written, index) => {

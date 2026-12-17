@@ -611,16 +611,23 @@ describe('parseNoteText', () => {
     expect(textNoteOf('text 1,2', '入力は 5 V まで')).toMatchObject({ text: '入力は 5 V まで' });
   });
 
-  test('turns down a character that TeX would read as its own notation', () => {
-    expect(textNoteProblem('text 1,2', 'gain = 10').message).toContain('使えない文字');
+  test('turns down a character the figure cannot draw', () => {
+    expect(textNoteProblem('text 1,2', 'gain 한').message).toContain('使えない文字');
   });
 
   test('says which characters it turned down', () => {
-    const message = textNoteProblem('text 1,2', 'a = $x$').message;
+    const message = textNoteProblem('text 1,2', 'a = 한 😀').message;
 
-    expect(message).toContain('「=」');
-    expect(message).toContain('「$」');
+    expect(message).toContain('「한」');
+    expect(message).toContain('「😀」');
     expect(message).not.toContain('「a」');
+    expect(message).not.toContain('「=」');
+  });
+
+  test('takes the characters TeX and YAML read as syntax (they never reach TeX unspelled)', () => {
+    expect(textNoteOf('text 1,2', 'gain = 10 #1 $5 a^b {x} [y] ' + String.fromCodePoint(92) + 'draw')).toMatchObject({
+      text: 'gain = 10 #1 $5 a^b {x} [y] ' + String.fromCodePoint(92) + 'draw',
+    });
   });
 
   test('takes a comma in the text (it sits inside the node braces, not in an option list)', () => {

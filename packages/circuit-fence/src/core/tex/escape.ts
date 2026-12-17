@@ -7,8 +7,11 @@
 import type { TexTarget } from '../types.ts';
 import { UNICODE_RANGES } from './charset.ts';
 
-// 回路図の値とラベルに要る字だけ。\ $ { } ^ & # ~ は入れない
-// (通してしまうと、エスケープ漏れが 1 つあれば任意の TeX になる)。
+// **フェンスの TeX にそのまま渡してよい字**。\ $ { } ^ & # ~ は入れない
+// (ここに入れると、エスケープ漏れが 1 つあれば任意の TeX になる)。
+// 値や注釈として通す字はもっと広い (TEXT_FONT_ASCII と UNICODE_DRAWABLE)。そちらは TeX にそのまま渡さず、
+// 目印の道か escapeTex の綴り直しを通す。分けるのは needsTextFont — **「通す字 − ここの字」は必ず needsTextFont が真**
+// (escape.test.ts が全部の符号位置で見張る)。
 //
 // `,` と `=` も入れない。circuitikz の `to[..., l=..., a=...]` の中では
 // この 2 つがオプションの区切りとして読まれ、波括弧で包んでも守れない
@@ -33,9 +36,20 @@ const UNICODE_DRAWABLE = UNICODE_RANGES.join('');
  *
  * どれも**値と注釈で通すが、フェンスの TeX には渡さない** — 日本語と同じ目印の道 (valueMarks.ts・
  * render/noteText.ts) で SVG の字に差し込み、書き出す `.tex` では `\\circuittext{…}` (Noto Sans CJK JP) で組む。
- * 判定は needsTextFont。`'` と `` ` `` は通さない (`'` は TeX の約物の合字、`` ` `` は引用符になる)。
+ * 判定は needsTextFont。
+ *
+ * `!` `?` `;` `@` `*` `'` `` ` `` `|` `:` も同じ道に乗せる。標準の TeX フォントでは `!` と `?` が次の字と合字になり、
+ * `'` は向きのある引用符に組まれるが、`\\circuittext` のフォントは TeX の合字を持たないので書いたとおりに出る (実測)。
+ *
+ * **TeX が記法として読む字 (`\` `$` `{` `}` `^` `~` `#`) と `[` `]` も通す。** 約束 3 が禁じているのは
+ * 「ユーザーの字から任意の TeX を作らせること」で、字そのものではない。フェンスではどの字も TeX に渡らず、
+ * 書き出す `.tex` では escapeTex が 1 字ずつ無害な綴りに直す (`\` → `\textbackslash{}`。書き出しの注釈と同じ流儀)。
+ * YAML の記法の字 (`#` `[` `{` `|` など) は、書き手が引用符で囲めば YAML が字として読む。
+ *
+ * **値で通さないのは `,` と `=` だけ。** 部品の 1 行がフェンス自身の記法として読む —
+ * `,` は番地 (`1,1`)、`=` は札 (`l=` `i=` `v=`)。注釈と題では、この 2 つも書ける。
  */
-const TEXT_FONT_ASCII = '<>&"';
+const TEXT_FONT_ASCII = '<>&"!?;@*\'`|:#$~{}\\[\\]\\\\\\^';
 
 /**
  * 注釈 (`notes:`) に書ける字。**的を問わず日本語まで通す**。
@@ -50,17 +64,16 @@ const TEXT_FONT_ASCII = '<>&"';
  * **`,` も通す。** 注釈と題の字は `\node[…] {字}` の波括弧の中に置かれ、オプションの
  * 並び (`[…]`) には入らないので、`,` が区切りとして読まれることがない。値とラベルの
  * 関門 (`ASCII_DRAWABLE`) は `to[..., l=...]` のオプションに入るので、そちらは通さない。
- * 記法として読まれる字 (`\\` `$` `=`) は注釈でも通さない (約束 3)。
+ * 記法として読まれる字 (`=` や TeX の `$` など) も字として通す。TeX にはそのまま渡さない (TEXT_FONT_ASCII の説明と約束 3)。
  */
-const NOTE_CLASS = `${ASCII_DRAWABLE}${UNICODE_DRAWABLE}${TEXT_FONT_ASCII}:,`;
+const NOTE_CLASS = `${ASCII_DRAWABLE}${UNICODE_DRAWABLE}${TEXT_FONT_ASCII},=`;
 const NOTE_DRAWABLE = new RegExp(`^[${NOTE_CLASS}]*$`, 'u');
 
 /**
  * 元のフェンスをそのまま図に書き出す注釈 (`- source`) に通す字。
  *
- * 書き出すのは**書き手が書いた YAML そのもの**なので、注釈の字よりも広い。
- * YAML とフェンスの記法に出てくる字 (`` ` `` `|` `"` `'` `#` `,` `=` `[` `]`
- * `!` `?` `;` `<` `>` `*` `@` `&` `~`) を足してある。
+ * 書き出すのは**書き手が書いた YAML そのもの**。YAML とフェンスの記法に出てくる字を足してある
+ * (今は注釈の字も同じ広さになったので、足した分は重なっている)。
  *
  * TeX が自分の記法として読む字 (`\` `$` `{` `}` `^`) も足してある。ただし
  * **通すのではなく綴り直す** (`\` → `\textbackslash{}` など。escapeTexListing)。
@@ -73,7 +86,7 @@ const SOURCE_EXTRA = ':`|"\'#,=\\[\\]!?;<>*@&~\\\\$${}^';
 const SOURCE_DRAWABLE = new RegExp(`^[${ASCII_DRAWABLE}${UNICODE_DRAWABLE}${SOURCE_EXTRA}]*$`, 'u');
 
 /** 注釈と題で使える字の説明 (お知らせに出す)。 */
-export const NOTE_CHARSET = '英数字と . , + - / ( ) _ % : < > & "、日本語、全角の英数字と記号、日本語の文書でよく使う記号 (° µ Ω ± × ① ㎑ → ※ など)';
+export const NOTE_CHARSET = '英数字と半角の記号、日本語の字と記号 (Shift_JIS の全部と ° µ Ω ± ① ㎑ → ※ など)';
 
 const DRAWABLE: Readonly<Record<TexTarget, RegExp>> = {
   fence: new RegExp(`^[${ASCII_DRAWABLE}]*$`, 'u'),
@@ -110,10 +123,22 @@ const TEXT_FONT_CHAR = new RegExp(`[${TEXT_FONT_ASCII}]`, 'u');
  */
 export const needsTextFont = (text: string): boolean => hasUnicode(text) || TEXT_FONT_CHAR.test(text);
 
-const TEX_ESCAPES: Record<string, string> = { _: '\\_', '%': '\\%', '&': '\\&' };
+/**
+ * ≒ (U+2252)。cp932 の字のうち、書き出す `.tex` のフォント (Noto Sans CJK JP) に字形が無いただ 1 つの字。
+ * 数式の記号に綴り直す (`\circuitnearly` は generate.ts の前文が定義する)。
+ */
+const NEARLY_EQUAL = '\u2252';
+const NEARLY_EQUAL_TEX = '\\circuitnearly{}';
+
+const TEX_ESCAPES: Record<string, string> = {
+  _: '\\_', '%': '\\%', '&': '\\&', '#': '\\#', '~': '\\textasciitilde{}',
+  // TeX の記法そのものの字。**通さずに綴り直す**ので、書き手の字から命令が組み上がることはない (約束 3)。
+  '\\': '\\textbackslash{}', $: '\\$', '{': '\\{', '}': '\\}', '^': '\\textasciicircum{}',
+  [NEARLY_EQUAL]: NEARLY_EQUAL_TEX,
+};
 
 /** 許可済みの文字のうち、TeX が自分の記法として読むものを綴り直す。 */
-export const escapeTex = (text: string): string => text.replace(/[_%&]/g, (char) => TEX_ESCAPES[char] ?? char);
+export const escapeTex = (text: string): string => text.replace(/[_%&#~\\$${}^\u2252]/g, (char) => TEX_ESCAPES[char] ?? char);
 
 /**
  * 書き出しに通す字のうち、TeX が自分の記法として読むものを綴り直す。
@@ -125,17 +150,18 @@ export const escapeTex = (text: string): string => text.replace(/[_%&]/g, (char)
  */
 const LISTING_ESCAPES: Record<string, string> = {
   _: '\\_', '%': '\\%', '&': '\\&', '#': '\\#', '~': '\\textasciitilde{}', ' ': '\\ ',
+  [NEARLY_EQUAL]: NEARLY_EQUAL_TEX,
   // TeX の記法そのものの字。**通さずに綴り直す**ので、書き手の字から
   // 命令が組み上がることはない (約束 3)。
   '\\': '\\textbackslash{}', $: '\\$', '{': '\\{', '}': '\\}', '^': '\\textasciicircum{}',
 };
 
 export const escapeTexListing = (text: string): string =>
-  text.replace(/[_%&#~ \\$${}^]/g, (char) => LISTING_ESCAPES[char] ?? char);
+  text.replace(/[_%&#~ \\$${}^\u2252]/g, (char) => LISTING_ESCAPES[char] ?? char);
 
 const CLASS_OF = {
   fence: ASCII_DRAWABLE,
-  latex: `${ASCII_DRAWABLE}${UNICODE_DRAWABLE}`,
+  latex: `${ASCII_DRAWABLE}${UNICODE_DRAWABLE}${TEXT_FONT_ASCII}`,
   note: NOTE_CLASS,
 } as const;
 

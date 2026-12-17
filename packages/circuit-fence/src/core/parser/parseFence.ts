@@ -222,7 +222,7 @@ function readFence(source: string): ParseResult {
  * 通す字は**注釈の字と同じ関門**を使う (`isNoteDrawable`)。題はフェンスでは
  * TeX に渡さず描き上がった SVG に差し込むので、日本語が出せて、値では
  * 通さない `:` も書ける (「回路図01 R1: resistor の書き方」のように書ける)。
- * TeX が記法として読む字だけは、注釈と同じく通さない (約束 3)。
+ * TeX が記法として読む字も字として通す (TeX にはそのまま渡さない。約束 3)。
  */
 function readTitle(node: ParsedNode | null, line: number | null, errors: FenceError[]): string | null {
   const written = scalarText(node);
