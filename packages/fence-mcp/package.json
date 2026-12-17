@@ -22,7 +22,8 @@
     "start:http": "node dist/http.cjs",
     "mcpb": "node scripts/mcpb.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.view.json",
-    "test": "vitest run",
+    "bench": "node esbuild.mjs 1>&2 && node scripts/bench.mjs",
+    "test": "node --test scripts/bench.test.mjs && vitest run",
     "coverage": "vitest run --coverage",
     "check": "npm run typecheck && npm run test"
   },

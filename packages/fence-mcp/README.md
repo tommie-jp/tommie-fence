@@ -434,7 +434,35 @@ The amount one call can hold is capped ([src/core/limits.ts](src/core/limits.ts)
 - The layout check (`layout`) returns up to 200 findings. Once it reaches that, it does not look at the
   remaining figures and says how many are left (findings grow with the square of the number of wires)
 
-A schematic (circuit) runs TeX, which takes 2–3 seconds per figure. The same TeX is cached and reused.
+A schematic (circuit) runs TeX, so it takes longer than the other figures (see "Measuring speed" below).
+The same TeX is cached and reused.
+
+## Measuring speed
+
+```sh
+npm run bench                                   # local version (rebuilds, starts and measures it)
+npm run bench -- --public                       # public version (about 2 minutes)
+npm run bench -- --url http://127.0.0.1:8787/mcp   # a public version you run yourself
+npm run bench -- --size large --runs 1          # the large figures only, once
+```
+
+It passes 27 bundled examples (9 kinds × 3 sizes) to `fence_render` one at a time and reports the time
+until the whole reply has arrived. No AI is involved. `--json` prints JSON. If any figure fails to
+draw, the exit code is 1.
+
+- **Schematics get two times.** "First" is the time to run TeX, "second" the time to return the cached figure
+- **Times for the public version include the network.** The time of an empty round trip is printed below the table
+- The public version has a rate limit, so the calls are kept to 90 per minute
+
+Measured on 2026-12-17 (fence-mcp 0.2.0, ms, median of 3). The local version ran in WSL2 on the development
+PC; the public version was measured from a place with a 16 ms round trip. The numbers depend heavily on the
+machine, so measure again on the same machine when comparing.
+
+| Kind | Local, small | medium | large | Public, small | medium | large |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| circuit (first) | 491 | 986 | 4909 | 2086 | 4215 | 20633 |
+| circuit (second) | 22 | 65 | 182 | 76 | 205 | 602 |
+| the other 8 kinds | 32–85 | 40–174 | 46–209 | 103–276 | 125–548 | 140–750 |
 
 ## Text in PNGs
 
@@ -465,6 +493,7 @@ src/view/    the in-conversation figure view (bundled into one HTML page; only m
 plugin/      the plugin (connection to the public version and the workflow skill)
 mcpb/        the desktop extension definition (manifest.json)
 scripts/mcpb.mjs stages the contents of the desktop extension
+scripts/bench.mjs measures drawing speed (the list of figures is in bench-lib.mjs)
 ```
 
 An entry point passes a host to `createServer` and connects it to its transport. Without `local`,
