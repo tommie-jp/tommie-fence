@@ -14,6 +14,8 @@ FROM node:22-bookworm-slim AS build
 WORKDIR /repo
 
 # 依存は package-lock.json に書かれた版のまま入れる (npm ci)。入れるのは fence-mcp が束ねる分だけ。
+ARG GIT_HASH=unknown
+ENV FENCE_MCP_GIT_HASH=$GIT_HASH
 COPY . .
 RUN npm ci --workspace fence-mcp --include-workspace-root=false \
  && npm run build --workspace fence-mcp -- --production

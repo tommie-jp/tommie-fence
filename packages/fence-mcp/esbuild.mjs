@@ -1,10 +1,26 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import * as esbuild from 'esbuild';
 
 const production = process.argv.includes('--production');
 const here = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * 束に刻む git ハッシュ。Docker のように .git が無い所では環境変数 FENCE_MCP_GIT_HASH で受ける。
+ * 取れなければ 'unknown'。作業ツリーに未コミットの変更があれば末尾に '-dirty'。
+ */
+function gitHash() {
+  if (process.env.FENCE_MCP_GIT_HASH) return process.env.FENCE_MCP_GIT_HASH;
+  try {
+    const run = (...args) => execFileSync('git', args, { cwd: here, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return run('rev-parse', '--short=9', 'HEAD') + (run('status', '--porcelain', '--', '.') === '' ? '' : '-dirty');
+  } catch {
+    return 'unknown';
+  }
+}
+const GIT_HASH = gitHash();
 
 /**
  * 束ねない 2 つ。node-tikzjax は WASM とフォントを実ファイルとして持ち歩き、sharp は OS ごとの
@@ -37,7 +53,7 @@ for (const { entry, outfile, bin } of ENTRIES) {
     external: NATIVE,
     ...(bin ? { banner: { js: '#!/usr/bin/env node' } } : {}),
     // CommonJS には import.meta が無い (circuit-fence の texFonts.ts は require があればそちらを使う)。
-    define: { 'import.meta.url': 'undefined' },
+    define: { 'import.meta.url': 'undefined', __GIT_HASH__: JSON.stringify(GIT_HASH) },
     sourcemap: !production,
     minify: production,
     logLevel: 'info',
@@ -57,6 +73,7 @@ await esbuild.build({
   format: 'cjs',
   platform: 'node',
   target: 'node20',
+  define: { __GIT_HASH__: JSON.stringify(GIT_HASH) },
   logLevel: 'warning',
 });
 const { collectLibrary } = await import(pathToFileURL(collector).href);
