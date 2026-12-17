@@ -7,6 +7,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **回路図 (circuit) の部品の値・`l=` `i=` `v=`・`device` の `label:` に、日本語が書ける。** 束ねる circuit-fence を
+  上げた。今までは `fence_check` と `fence_render` が「プレビューの TeX にフォントがありません」と返して値を落としていた
+
 ## [0.2.9] - 2026-12-18
 
 ### Changed
