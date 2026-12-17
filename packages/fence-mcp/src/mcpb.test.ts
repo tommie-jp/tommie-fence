@@ -10,6 +10,8 @@ import type { Host } from './tools.ts';
  */
 type Manifest = {
   readonly version?: string;
+  readonly description: string;
+  readonly long_description: string;
   readonly server: { readonly entry_point: string; readonly mcp_config: { readonly args: readonly string[]; readonly env: Record<string, string> } };
   readonly tools: readonly { readonly name: string; readonly description: string }[];
   readonly user_config: Record<string, { readonly type: string; readonly default?: unknown; readonly required?: boolean }>;
@@ -24,6 +26,15 @@ describe('デスクトップ拡張の定義', () => {
     const host = { library: {}, drawers: {} } as unknown as Host;
     expect(manifest.tools.map(({ name }) => name).sort()).toEqual(toolsOf(host, 'en').map(({ name }) => name).sort());
     for (const { description } of manifest.tools) expect(description).toMatch(/^[\x20-\x7e]+$/);
+  });
+
+  it('画面に出る説明は、英語のあとに日本語を並べる (公開で配るので英語の読み手もいる)', () => {
+    for (const text of [manifest.description, manifest.long_description]) {
+      expect(text).toMatch(/^[\x20-\x7e]/);
+      expect(text).toMatch(/[\u3040-\u30ff]/);
+      // 英語が先。日本語の字が出るより前に、英語の文が 1 つ終わっている。
+      expect(text.slice(0, text.search(/[\u3040-\u30ff]/))).toMatch(/[A-Za-z][^.]*\./);
+    }
   });
 
   it('起こすのは束ねた手元版で、言葉の設定は環境変数で渡す', () => {
