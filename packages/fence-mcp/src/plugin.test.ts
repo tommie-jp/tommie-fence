@@ -11,7 +11,7 @@ import type { Host } from './tools.ts';
 const pathOf = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 const json = <T>(path: string): T => JSON.parse(readFileSync(pathOf(path), 'utf8')) as T;
 
-type Plugin = { readonly name: string; readonly version?: string; readonly userConfig: Record<string, { readonly type: string; readonly required?: boolean }> };
+type Plugin = { readonly name: string; readonly version?: string; readonly userConfig: Record<string, { readonly type: string; readonly required?: boolean; readonly sensitive?: boolean }> };
 type Market = { readonly plugins: readonly { readonly name: string; readonly source: string }[] };
 type Mcp = { readonly mcpServers: Record<string, { readonly type: string; readonly url: string }> };
 
@@ -26,7 +26,12 @@ describe('プラグイン', () => {
 
   it('つなぐ先は公開版で、入れる人がアドレスを替えられる', () => {
     const servers = json<Mcp>('../plugin/.mcp.json').mcpServers;
-    expect(servers).toEqual({ 'tommie-fence': { type: 'http', url: '${user_config.server_url}' } });
+    expect(servers).toEqual({
+      'tommie-fence': { type: 'http', url: '${user_config.server_url}', headers: { Authorization: 'Bearer ${user_config.access_key}' } },
+    });
+    // アクセスキーは画面や記録に出さない (sensitive)。公開版にだけ要るので、必須にはしない。
+    expect(plugin.userConfig['access_key']).toMatchObject({ type: 'string', sensitive: true });
+    expect(plugin.userConfig['access_key']?.required).toBeUndefined();
     expect(plugin.userConfig['server_url']).toMatchObject({ type: 'string', default: 'https://fence-mcp.tommie.jp/mcp' });
     // 必須にすると、既定があっても「必須の設定が未設定」と言われる。
     expect(plugin.userConfig['server_url']?.required).toBeUndefined();

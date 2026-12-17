@@ -2,7 +2,10 @@
   "mcpServers": {
     "tommie-fence": {
       "type": "http",
-      "url": "${user_config.server_url}"
+      "url": "${user_config.server_url}",
+      "headers": {
+        "Authorization": "Bearer ${user_config.access_key}"
+      }
     }
   }
 }

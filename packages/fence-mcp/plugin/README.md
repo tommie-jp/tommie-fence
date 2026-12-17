@@ -5,7 +5,7 @@
 A Claude plugin that pairs the **tommie-fence MCP server (public version)** with a short skill that tells
 Claude how to use it: read the guide, look at an example, look up parts, write, check, compare, draw.
 
-- `.mcp.json` — connects to the public version (`https://fence-mcp.tommie.jp/mcp`). The `server_url` setting changes the address
+- `.mcp.json` — connects to the public version (`https://fence-mcp.tommie.jp/mcp`). It sends the `access_key` setting as `Authorization: Bearer <key>`. The `server_url` setting changes the address
 - `skills/tommie-fence/SKILL.md` — the workflow (written in Japanese; Claude answers in your language)
 
 ## Install (Claude Code)
@@ -17,6 +17,14 @@ claude plugin install tommie-fence@tommie-fence
 
 There is no address to type (the notice `userConfig option not yet set` can be ignored; the public version is used).
 To use another one, install with `--config server_url=<address>`.
+
+**The public version needs an access key** (the maintainer hands them out, one per person). Give it when you install:
+
+```sh
+claude plugin install tommie-fence@tommie-fence --config access_key=<key>
+```
+
+Without a key every request gets `401`. A server on your own machine needs no key: leave `access_key` empty.
 
 - English tool descriptions: `https://fence-mcp.tommie.jp/mcp?lang=en`
 - A server on your own machine: start it as in "Public version" of [../README.md](../README.md) and use

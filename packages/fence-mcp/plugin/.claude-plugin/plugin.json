@@ -16,6 +16,13 @@
       "title": "tommie-fence MCP server address",
       "description": "Address of a tommie-fence MCP server (public version), ending in /mcp. Add ?lang=en for English tool descriptions. Example for a server on this machine: http://127.0.0.1:8787/mcp",
       "default": "https://fence-mcp.tommie.jp/mcp"
+    },
+    "access_key": {
+      "type": "string",
+      "title": "Access key",
+      "description": "Access key for the public version, given by the maintainer (48 hex characters). Not needed for a server on this machine: leave it empty",
+      "sensitive": true,
+      "default": ""
     }
   }
 }
