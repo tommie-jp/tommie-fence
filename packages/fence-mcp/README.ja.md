@@ -140,14 +140,21 @@ MCP Apps に対応したクライアントは、道具の返事と一緒にこ�
 
 ## 公開版 (Streamable HTTP)
 
-**`https://fence-mcp.tommie.jp/mcp` で動いている。** 誰でも、登録するだけで使える。Claude Code なら次のとおり。
+**`https://fence-mcp.tommie.jp/mcp` で動いている。許可した人だけが使える。** アクセスキーが要り、
+管理者が 1 人に 1 本ずつ配る (欲しいときは管理者に頼む)。キーが無い要求は、すべて `401` で断る。
+キーは 48 桁の 16 進で、パスワードと同じに扱う。渡し方は 2 通り。
+
+- アドレスに入れる: `https://fence-mcp.tommie.jp/mcp/<キー>` (claude.ai や、ヘッダを足せないクライアント向け)
+- ヘッダに入れる: `https://fence-mcp.tommie.jp/mcp` に `Authorization: Bearer <キー>`
+
+Claude Code なら次のとおり。
 
 ```sh
-claude mcp add --transport http tommie-fence https://fence-mcp.tommie.jp/mcp
+claude mcp add --transport http tommie-fence https://fence-mcp.tommie.jp/mcp --header "Authorization: Bearer <キー>"
 ```
 
-道具の説明を英語にするなら、アドレスを `https://fence-mcp.tommie.jp/mcp?lang=en` にする。渡した図はこのサーバーへ送られる
-(保存はしない)。外へ送りたくない図は、手元版で描く。
+道具の説明を英語にするなら、アドレスに `?lang=en` を足す (`…/mcp?lang=en`、キーを入れる形なら `…/mcp/<キー>?lang=en`)。
+渡した図はこのサーバーへ送られる (保存はしない)。外へ送りたくない図や、キーが無いときは、手元版で描く。
 
 ### claude.ai のコネクタに登録する
 
@@ -156,7 +163,7 @@ claude mcp add --transport http tommie-fence https://fence-mcp.tommie.jp/mcp
 
 1. [claude.ai/customize/connectors](https://claude.ai/customize/connectors) を開く
 2. **+ 追加 (Add)** → **カスタムコネクタを追加 (Add custom connector)** を押す
-3. URL に `https://fence-mcp.tommie.jp/mcp` を入れて、**続ける (Continue)** を押す
+3. URL に `https://fence-mcp.tommie.jp/mcp/<キー>` を入れて、**続ける (Continue)** を押す
 4. 名前を確かめ、**サインインの方法 (Sign-in method)** は **サインインなし (No sign-in)** を選んで、**追加 (Add)** を押す
 5. 新しいチャットの入力欄の **+** → **コネクタ (Connectors)** で、オンになっているか見る
 
@@ -285,7 +292,7 @@ claude plugin marketplace add tommie-jp/tommie-fence
 claude plugin install tommie-fence@tommie-fence
 ```
 
-つなぐ先の既定は、公開版 (`https://fence-mcp.tommie.jp/mcp`)。ほかのサーバーにつなぐときだけ、`server_url` を替える
+つなぐ先の既定は、公開版 (`https://fence-mcp.tommie.jp/mcp`)。アクセスキーが要る (「公開版」の節)。キーが無いときや、ほかのサーバーにつなぐときは、`server_url` を替える
 ([plugin/README.ja.md](plugin/README.ja.md))。
 
 ```sh
