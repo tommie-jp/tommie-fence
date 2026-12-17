@@ -4,6 +4,7 @@ import type { Kind } from './kinds.ts';
 import { sectionsOf } from './library.ts';
 import type { Library, LibraryDoc, Section } from './library.ts';
 import { LIMITS } from './limits.ts';
+import { VERSION } from './version.ts';
 
 /**
  * `fence_guide` の中身。書き方の手引きを**節ごとに**返す。
@@ -32,6 +33,7 @@ export function overview(library: Library): string {
   });
   return [
     'tommie-fence は、Markdown のフェンスに YAML を書くと電子工作の図になる道具です。',
+    `サーバー (fence-mcp) の版: ${VERSION}`,
     '',
     '種類 (kind):',
     ...kinds,
