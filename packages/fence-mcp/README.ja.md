@@ -149,6 +149,27 @@ claude mcp add --transport http tommie-fence https://fence-mcp.tommie.jp/mcp
 道具の説明を英語にするなら、アドレスを `https://fence-mcp.tommie.jp/mcp?lang=en` にする。渡した図はこのサーバーへ送られる
 (保存はしない)。外へ送りたくない図は、手元版で描く。
 
+### claude.ai のコネクタに登録する
+
+1 回登録すると、同じアカウントの claude.ai・Claude Desktop・モバイルアプリのチャットで使える ([公式の説明](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp))。
+文法も描き方の流儀も `fence_guide` で読めるので、スキルは別に入れなくてよい。画面の名前は、版と言語で少し違うことがある。
+
+1. [claude.ai/customize/connectors](https://claude.ai/customize/connectors) を開く
+2. **+ 追加 (Add)** → **カスタムコネクタを追加 (Add custom connector)** を押す
+3. URL に `https://fence-mcp.tommie.jp/mcp` を入れて、**続ける (Continue)** を押す
+4. 名前を確かめ、**サインインの方法 (Sign-in method)** は **サインインなし (No sign-in)** を選んで、**追加 (Add)** を押す
+5. 新しいチャットの入力欄の **+** → **コネクタ (Connectors)** で、オンになっているか見る
+
+確かめるには、「tommie-fence の fence_guide を kind: circuit、doc: drawing で呼んで、冒頭を見せて」と頼む。
+スキルの名前と版 (`readable-schematic 0.8.1` など) が出ればつながっている。
+
+- 無料プランで登録できるカスタムコネクタは 1 つ
+- Team と Enterprise では、先に管理者が組織の設定 (Organization settings → Connectors) で追加する
+- Claude Desktop にデスクトップ拡張 (.mcpb) も入れていると、同じ道具が 2 組並ぶ。どちらかをオフにする。
+  手元のファイルを `path` で読ませるなら拡張、どの端末でも使うならコネクタ
+
+### 自分で動かす
+
 中身は、同じ 6 つの道具を、HTTP で待ち受ける入口。**サインインは無く、何も保存しない**
 (要求ごとにサーバーを作って捨てる。セッションを持たない。ディスクには書かない。
 描いた回路図を 100 枚までメモリーに覚えておくだけで、誰が渡した図かは覚えない)。手元のファイルは読めないので、`path` の引数は無い。
@@ -250,7 +271,7 @@ docker run -d --name fence-mcp --restart unless-stopped --memory=1536m \
 
 | 道 | 相手がすること | 中身 |
 | --- | --- | --- |
-| 公開版のアドレス | アドレス 1 つを登録する | 上の「公開版」 |
+| 公開版のアドレス | アドレス 1 つを登録する ([claude.ai での手順](#claudeai-のコネクタに登録する)) | 上の「公開版」 |
 | プラグイン | プラグイン 1 つを入れる | 公開版のアドレスと、使い方のスキル |
 | デスクトップ拡張 (.mcpb) | Claude Desktop の設定から、ファイル 1 つを入れる | 手元版と、その依存の全部 |
 

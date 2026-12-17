@@ -60,12 +60,10 @@ AI が書いたフェンスを `fence_check` に渡すと、ネットリスト�
 
 | 道 | すること |
 | --- | --- |
-| 公開版のアドレス | MCP のクライアントに `https://<公開する名前>/mcp` を登録する |
+| 公開版のアドレス | claude.ai のコネクタや MCP のクライアントに `https://fence-mcp.tommie.jp/mcp` を登録する ([claude.ai での手順](../README.ja.md#claudeai-のコネクタに登録する)) |
 | プラグイン | `claude plugin marketplace add tommie-jp/tommie-fence` の後、`claude plugin install tommie-fence@tommie-fence` |
 | デスクトップ拡張 | `tommie-fence-<版>.mcpb` を Claude Desktop の設定から入れる ([入れ方](../README.ja.md#デスクトップ拡張-mcpb)。図は自分の機械の中で描く) |
 | リポジトリから | [README.ja.md](../README.ja.md) の「手元で使う」 |
-
-公開版のアドレスは、公開したら `<公開する名前>` をその名前に書き替える。
 
 ## 公開版が持たない物
 

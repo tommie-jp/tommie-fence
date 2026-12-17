@@ -166,6 +166,30 @@ claude mcp add --transport http tommie-fence https://fence-mcp.tommie.jp/mcp
 For English tool descriptions, register `https://fence-mcp.tommie.jp/mcp?lang=en`. The figures you pass are
 sent to this server (they are not stored). Use the local version for figures you do not want to send out.
 
+### Registering it as a connector in claude.ai
+
+Register it once and it works in chats in claude.ai, Claude Desktop and the mobile apps on the same
+account ([official instructions](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)).
+`fence_guide` returns both the syntax and the drawing conventions, so no skill has to be installed.
+The names on screen can differ slightly with the version and language.
+
+1. Open [claude.ai/customize/connectors](https://claude.ai/customize/connectors)
+2. Press **+ Add**, then **Add custom connector**
+3. Enter `https://fence-mcp.tommie.jp/mcp` as the URL (add `?lang=en` for English tool descriptions) and
+   press **Continue**
+4. Check the name, choose **No sign-in** under **Sign-in method** and press **Add**
+5. In a new chat, press **+** in the message box, then **Connectors**, and see that it is on
+
+To check it, ask: "Call fence_guide of tommie-fence with kind circuit and doc drawing, and show me the
+beginning." If the name and version of the skill appear (such as `readable-schematic 0.8.1`), it is connected.
+
+- The Free plan allows one custom connector
+- On Team and Enterprise plans an administrator first adds it under Organization settings → Connectors
+- With the desktop extension (.mcpb) also installed, Claude Desktop shows the same tools twice. Turn one
+  of them off: keep the extension to read local files with `path`, the connector to use it on any device
+
+### Running it yourself
+
 It is an entry point that serves the same six tools over HTTP. **No sign-in, nothing stored** (a server
 is created and thrown away per request; there are no sessions; nothing is written to disk. Up to
 100 drawn schematics are remembered in memory, not who sent them). It cannot read local files, so
@@ -275,7 +299,7 @@ Three ways to let someone try it.
 
 | Way | What they do | What it holds |
 | --- | --- | --- |
-| The public address | Register one address | "Public version" above |
+| The public address | Register one address ([steps in claude.ai](#registering-it-as-a-connector-in-claudeai)) | "Public version" above |
 | Plugin | Install one plugin | The public address and a skill that explains the workflow |
 | Desktop extension (.mcpb) | Install one file from the settings of Claude Desktop | The local version and all of its dependencies |
 
