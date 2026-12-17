@@ -69,7 +69,7 @@ describe('buildCircuit', () => {
   test('names the full-width brackets and signs among the characters it takes', () => {
     const { errors } = build('parts:', '  R1: resistor 1,1 3,1 한글');
 
-    expect(errors[0]?.message).toContain('Shift_JIS の全部');
+    expect(errors[0]?.message).toContain('日本語と欧文の字と記号');
   });
 
   test('no longer sends the writer to the tex route for text the fence can draw', () => {

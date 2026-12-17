@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { JIS_X_0213_ACCEPTED, JIS_X_0213_REJECTED, type CodeRange } from './charset.fixture.ts';
 import { describeChars, escapeTex, escapeTexListing, hasUnicode, isAscii, isDrawable, isNoteDrawable, needsTextFont, unusableChars } from './escape.ts';
 
 describe('isDrawable', () => {
@@ -184,8 +185,8 @@ describe('日本語の文書でよく使う字 (Claude Desktop での試験か�
     }
   });
 
-  test('still turns down Hangul, emoji, accented Latin and rare kanji', () => {
-    for (const text of ['한글', '😀', 'é', '𠮷']) expect(isDrawable(text, 'latex'), text).toBe(false);
+  test('still turns down Hangul, emoji, Latin the font lacks and kanji outside JIS', () => {
+    for (const text of ['한글', '😀', 'Łódź', '𠀀']) expect(isDrawable(text, 'latex'), text).toBe(false);
   });
 
 
@@ -312,5 +313,46 @@ describe('約束 3 の不変条件', () => {
       expect(isDrawable(char, 'latex'), code.toString(16)).toBe(false);
       expect(isNoteDrawable(char), code.toString(16)).toBe(false);
     }
+  });
+});
+
+describe('英語と日本語の字 (JIS X 0213 とラテン 1 補助。52 の docs/181)', () => {
+  const charsOf = (ranges: readonly CodeRange[]): string[] =>
+    ranges.flatMap(([from, to]) => Array.from({ length: to - from + 1 }, (_, at) => String.fromCodePoint(from + at)));
+
+  test('accepts every JIS X 0213 character the export font has a glyph for', () => {
+    const chars = charsOf(JIS_X_0213_ACCEPTED);
+    expect(chars.length).toBeGreaterThan(1300);
+    expect(chars.filter((char) => !isDrawable(char, 'latex')).join('')).toBe('');
+    expect(chars.filter((char) => !isNoteDrawable(char)).join('')).toBe('');
+  });
+
+  test('turns down the JIS X 0213 characters the export font lacks, and the combining marks', () => {
+    const chars = charsOf(JIS_X_0213_REJECTED);
+    expect(chars.length).toBeGreaterThan(200);
+    expect(chars.filter((char) => isDrawable(char, 'latex')).join('')).toBe('');
+    expect(chars.filter((char) => isNoteDrawable(char)).join('')).toBe('');
+  });
+
+  test('accepts the Latin-1 supplement and the euro sign, but not its invisible characters', () => {
+    for (let code = 0xa1; code <= 0xff; code += 1) {
+      if (code === 0xad) continue;
+      expect(isDrawable(String.fromCodePoint(code), 'latex'), code.toString(16)).toBe(true);
+    }
+    for (const text of ['Müller', 'café', 'N·m', '©2026', '£5', '€5', '½', 'Tōkyō']) {
+      expect(isDrawable(text, 'latex'), text).toBe(true);
+      expect(needsTextFont(text), text).toBe(true);
+    }
+    expect(isDrawable('\u00a0', 'latex')).toBe(false);
+    expect(isDrawable('\u00ad', 'latex')).toBe(false);
+  });
+
+  test('accepts the JIS X 0213 kanji outside the BMP, one character each', () => {
+    for (const text of ['𠮷田', '𠮟る', '𩸽']) {
+      expect(isDrawable(text, 'latex'), text).toBe(true);
+      expect(isNoteDrawable(text), text).toBe(true);
+    }
+    expect(unusableChars('𠮷한', 'latex')).toEqual(['한']);
+    expect(escapeTex('𠮷田')).toBe('𠮷田');
   });
 });

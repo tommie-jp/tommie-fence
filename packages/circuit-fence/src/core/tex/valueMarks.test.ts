@@ -205,3 +205,25 @@ describe('値が $…$ の形のとき (値は数式として読まない)', () 
     expect(markCount(tex)).toBe(3);
   });
 });
+
+describe('字の幅の見積もり (52 の docs/181)', () => {
+  test('counts a kanji outside the BMP as one full-width character', () => {
+    expect(textEm('𠮷田')).toBeCloseTo(textEm('吉田'));
+    expect(textEm('𠮷')).toBeCloseTo(textEm('吉'));
+  });
+
+  test('counts accented and macron Latin letters as half-width', () => {
+    expect(textEm('Tōkyō')).toBeCloseTo(textEm('Tokyo'));
+    expect(textEm('Müller')).toBeCloseTo(textEm('Muller'));
+    // ギリシャ文字とキリル文字は今までどおり広めに取る (箱が広いぶんには字が重ならない)。
+    expect(textEm('α')).toBeCloseTo(textEm('あ'));
+  });
+
+  test('fills a value with a kanji outside the BMP in as one text', () => {
+    const { tex, notes } = generate('parts:', '  R1: resistor 1,1 3,1 𠮷田 l=Müller');
+
+    expect(tex).not.toContain('𠮷');
+    expect(tex).not.toContain('Müller');
+    expect(textsOf(notes)).toEqual(['Müller', '𠮷田']);
+  });
+});

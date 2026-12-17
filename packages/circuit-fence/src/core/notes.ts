@@ -194,12 +194,16 @@ const FULL_WIDTH = 1.05;
 /** 等幅で組む注釈 (元のフェンスの書き出し) の半角 1 文字の幅 (em)。 */
 const MONO_WIDTH = 0.62;
 
-/** 全角として数える字。ASCII とラテン 1 の外はまとめて全角とみなす。 */
-/** 半角カナ (U+FF61〜FF9F) は ASCII の外でも半角の幅。 */
+/**
+ * 全角として数える字。ASCII とラテン 1 の外はまとめて全角とみなす。**例外は 2 つ** (ASCII の外でも半角の幅):
+ * 半角カナ (U+FF61〜FF9F) と、ラテン文字の拡張と IPA (U+0100〜02FF。`ā` `ō` など)。
+ * ギリシャ文字とキリル文字は全角のまま (広めに取るぶんには字が重ならない)。
+ */
 const isHalfWidthKana = (code: number): boolean => code >= 0xff61 && code <= 0xff9f;
+const isLatinExtended = (code: number): boolean => code >= 0x100 && code <= 0x2ff;
 export const isFullWidth = (char: string): boolean => {
   const code = char.codePointAt(0) ?? 0;
-  return code > 0xff && !isHalfWidthKana(code);
+  return code > 0xff && !isHalfWidthKana(code) && !isLatinExtended(code);
 };
 
 const emOf = (text: string, half: number): number =>

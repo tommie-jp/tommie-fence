@@ -86,7 +86,7 @@ const SOURCE_EXTRA = ':`|"\'#,=\\[\\]!?;<>*@&~\\\\$${}^';
 const SOURCE_DRAWABLE = new RegExp(`^[${ASCII_DRAWABLE}${UNICODE_DRAWABLE}${SOURCE_EXTRA}]*$`, 'u');
 
 /** 注釈と題で使える字の説明 (お知らせに出す)。 */
-export const NOTE_CHARSET = '英数字と半角の記号、日本語の字と記号 (Shift_JIS の全部と ° µ Ω ± ① ㎑ → ※ など)';
+export const NOTE_CHARSET = '英数字と半角の記号、日本語と欧文の字と記号 (JIS の漢字、é ü · © € ° µ Ω ± ① ㎑ → ※ など)';
 
 const DRAWABLE: Readonly<Record<TexTarget, RegExp>> = {
   fence: new RegExp(`^[${ASCII_DRAWABLE}]*$`, 'u'),

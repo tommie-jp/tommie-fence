@@ -9,6 +9,8 @@
 
 ### Changed
 
+- **回路図 (circuit) に、欧文の字 (`Müller` `café` `N·m` `©` `€`)、JIS X 0213 の漢字、人名の漢字 (`𠮷`) が書ける**。
+  束ねる circuit-fence を上げた
 - **回路図 (circuit) の抵抗値の `4k7` を `4.7k` と同じ 4.7 kΩ で出し、書き違い (`8.2kk` `1meg`) を断る**。束ねる circuit-fence の
   [Unreleased] を取り込む
 
