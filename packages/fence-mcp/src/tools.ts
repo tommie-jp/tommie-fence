@@ -157,14 +157,21 @@ const versions = z.record(z.string(), z.string());
 
 const notes = z.array(z.string());
 
+/**
+ * 字か null。zod の `.nullable()` は JSON Schema の `type: ["string", "null"]` (型の配列) に畳まれる。正しい書き方だが、
+ * 型を 1 つしか受けない作りの相手 (Gemini の関数の定義など) は、道具ごと断るか制約を落とす。字の枝に説明を付けると
+ * 畳まれずに `anyOf` の 2 本で出る (MCP Inspector の `--strict` がすすめる形)。`server.test.ts` が見張る。
+ */
+const textOrNull = (description: string) => z.union([z.string().describe(description), z.null()]);
+
 const layoutOutput = z.object({
   checked: z.number(),
   findings: z.array(z.object({
     file: z.string(),
     line: z.number(),
     fence: z.string(),
-    title: z.string().nullable(),
-    sheet: z.string().nullable(),
+    title: textOrNull('Title of the figure'),
+    sheet: textOrNull('Sheet, for a board drawn on several sheets'),
     kind: z.string(),
     a: z.string(),
     b: z.string(),
@@ -213,13 +220,13 @@ const partsOutput = {
   parts: z.array(z.object({
     table: z.string(),
     models: z.array(z.string()),
-    kind: z.string().nullable(),
-    package: z.string().nullable(),
+    kind: textOrNull('Kind of part, or the shape it is placed as (dip8 and so on)'),
+    package: textOrNull('Package or product name'),
     pins: z.array(z.string()),
     order: z.string(),
     role: z.string(),
-    note: z.string().nullable(),
-    source: z.string().nullable(),
+    note: textOrNull('Note on the part'),
+    source: textOrNull('Document the pins were checked against'),
     local: z.boolean(),
   })),
   more: z.array(z.string()),

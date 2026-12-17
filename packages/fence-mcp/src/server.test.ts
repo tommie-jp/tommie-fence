@@ -31,6 +31,30 @@ afterAll(async () => {
 const PERF = ['```perf', 'board:', '  size: 12x6', 'parts:', '  R1: resistor c3 c7 330', '```'].join('\n');
 
 describe('MCP のサーバー', () => {
+  it('引数と結果の形に、型の配列 (`type: ["string", "null"]`) を書かない (型を 1 つしか受けない相手が断る)', async () => {
+    const { tools } = await client.listTools();
+    const arrays: string[] = [];
+    const walk = (node: unknown, path: string): void => {
+      if (Array.isArray(node)) {
+        node.forEach((item, index) => walk(item, `${path}[${index}]`));
+        return;
+      }
+      if (typeof node !== 'object' || node === null) return;
+      for (const [key, value] of Object.entries(node)) {
+        if (key === 'type' && Array.isArray(value)) arrays.push(path);
+        walk(value, `${path}.${key}`);
+      }
+    };
+    for (const tool of tools) {
+      walk(tool.inputSchema, `${tool.name}.inputSchema`);
+      walk(tool.outputSchema, `${tool.name}.outputSchema`);
+    }
+    expect(arrays).toEqual([]);
+    // 直した 6 か所は anyOf の 2 本で出る。
+    const parts = tools.find(({ name }) => name === 'fence_parts')?.outputSchema?.properties?.['parts'] as unknown as { items: { properties: Record<string, unknown> } };
+    expect(parts.items.properties['note']).toMatchObject({ anyOf: [{ type: 'string' }, { type: 'null' }] });
+  });
+
   it('道具は読むだけと名乗り、引数と結果の形を言う。手元の口が無ければ path は無い', async () => {
     const { tools } = await client.listTools();
     expect(tools).toHaveLength(6);
