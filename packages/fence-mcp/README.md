@@ -404,6 +404,34 @@ artifacts (`tommie-fence-mcpb`). Installed in Claude Desktop on Windows, it drew
 a schematic, a breadboard layout, a perfboard layout and a Smith chart (2026-12-17). **Claude Desktop on
 macOS has not been verified yet.**
 
+### Licences of what is bundled
+
+fence-mcp itself is MIT ([LICENSE](LICENSE)). The desktop extension (`.mcpb`), however, **ships its dependencies
+inside it**, and some of those carry licences with more conditions than MIT.
+
+| Bundled | Licence | Used for |
+| --- | --- | --- |
+| [`@prinsss/dvi2html`](https://www.npmjs.com/package/@prinsss/dvi2html) | GPL-3.0 | Turns TeX output (DVI) into SVG. Used by node-tikzjax |
+| [`node-tikzjax`](https://www.npmjs.com/package/node-tikzjax) | LPPL-1.3c | Runs TeX for schematics. It carries TeX itself (WASM) and TeX packages, each under its original licence |
+| BaKoMa fonts (`css/bakoma` in node-tikzjax) | BaKoMa Fonts Licence | Text in schematics. To be distributed with the copyright notice and the permission notice |
+| libvips ([`@img/sharp-libvips-*`](https://github.com/lovell/sharp-libvips); inside `@img/sharp-win32-x64` on Windows) | LGPL-3.0-or-later | Baking PNGs. Used by sharp |
+| [`sharp`](https://sharp.pixelplumbing.com/) | Apache-2.0 | Baking PNGs |
+
+- The other dependencies are under permissive licences such as MIT, Apache-2.0, ISC and BSD. So are
+  the ones compiled into the bundle (`server/server.cjs`), such as `yaml`, `zod` and the MCP SDK.
+- Every bundled package is included **unmodified**, with its own licence file, under `node_modules/`.
+  The full licence texts are the `LICENSE` (`LICENCE`) files in `node_modules/<name>/` inside the `.mcpb`.
+- The exact versions are in [package-lock.json](../../package-lock.json). The source is what npm
+  serves for that version (`npm pack <name>@<version>`); the GPL and LGPL packages also publish the
+  source of the same version in their repositories.
+- libvips (LGPL) is not compiled into the bundle. It is a separate file (a shared library;
+  `libvips-42.dll` on Windows) that sharp loads.
+- Because **a GPL-3.0 component is shipped along**, anyone who redistributes the `.mcpb` follows the terms of GPL-3.0 as well (keep the licence text, keep the source obtainable).
+
+If you only install the local version with `npm ci`, or build and run the container of the public
+version yourself, npm puts the dependencies on your own machine, and the conditions for distributors
+written here do not apply.
+
 ## Input
 
 `fence_check` and `fence_render` take the document in exactly one of these ways

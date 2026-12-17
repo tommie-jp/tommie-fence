@@ -365,6 +365,33 @@ macOS (arm64・x64) と Windows (x64) では、CI ([mcpb.yml](../../.github/work
 Windows の Claude Desktop に入れて、回路図・ブレッドボード図・ユニバーサル基板図・スミスチャートが描けることを
 確かめた (2026-12-17)。**macOS の Claude Desktop では、まだ確かめていない。**
 
+### 同梱物のライセンス
+
+fence-mcp そのものは MIT ([LICENSE](LICENSE))。ただしデスクトップ拡張 (`.mcpb`) は、動かすのに要る依存を
+**中に入れて配る**。その中に、MIT より条件の付くライセンスの物がある。
+
+| 同梱物 | ライセンス | 何に使うか |
+| --- | --- | --- |
+| [`@prinsss/dvi2html`](https://www.npmjs.com/package/@prinsss/dvi2html) | GPL-3.0 | TeX の出力 (DVI) を SVG にする。node-tikzjax が使う |
+| [`node-tikzjax`](https://www.npmjs.com/package/node-tikzjax) | LPPL-1.3c | 回路図の TeX を回す。TeX の本体 (WASM) と TeX のパッケージを中に持ち、それぞれに元のライセンスがある |
+| BaKoMa フォント (node-tikzjax の `css/bakoma`) | BaKoMa Fonts Licence | 回路図の字。著作権表示と許諾の文を付けたまま配る決まり |
+| libvips ([`@img/sharp-libvips-*`](https://github.com/lovell/sharp-libvips)、Windows は `@img/sharp-win32-x64` の中) | LGPL-3.0-or-later | PNG に焼く。sharp が使う |
+| [`sharp`](https://sharp.pixelplumbing.com/) | Apache-2.0 | PNG に焼く |
+
+- ほかの依存は MIT・Apache-2.0・ISC・BSD などの、条件の緩いライセンス。束 (`server/server.cjs`) に
+  取り込んだ依存 (`yaml`・`zod`・MCP の SDK など) も同じ。
+- どの同梱物も、**手を加えずに**、自分のライセンスの文書を付けたまま `node_modules/` に入っている。
+  ライセンスの全文は、`.mcpb` を開いた中の `node_modules/<名前>/` にある `LICENSE` (`LICENCE`) で読める。
+- 入っている版は [package-lock.json](../../package-lock.json) に書いてある。ソースは、その版を npm から
+  取れば手に入る (`npm pack <名前>@<版>`)。GPL と LGPL の物は、同じ版のソースを各リポジトリでも配っている。
+- LGPL の libvips は、束に混ぜず、sharp が読み込む別のファイル (共有ライブラリ。Windows は `libvips-42.dll`)
+  として入っている。
+- **GPL-3.0 の部品を一緒に配っている**ので、`.mcpb` をさらに配り直す人も、GPL-3.0 の条件
+  (ライセンスの文書を付ける・ソースを手に入れられるようにする) に従う。
+
+手元版を `npm ci` で入れて使う・公開版のコンテナを自分で作って動かすだけなら、依存は npm が各自の機械に
+入れるので、ここに書いた配る側の条件は掛からない。
+
 ## 渡し方
 
 `fence_check` と `fence_render` は、次のどれか 1 つで文書を受ける
