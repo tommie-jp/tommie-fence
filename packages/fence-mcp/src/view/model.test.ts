@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYGROUND_URL } from '../core/share.ts';
-import { PLAYGROUND_PREFIX, modelOf } from './model.ts';
+import { PLAYGROUND_PREFIX, isVector, modelOf, vectorOf, withImage } from './model.ts';
 
 const PNG = Buffer.from('png').toString('base64');
 
@@ -68,7 +68,30 @@ describe('道具の結果を画面の形に直す', () => {
     const failed = modelOf({ isError: true, content: [{ type: 'text', text: 'markdown: 文字で渡します' }], structuredContent: 'x' });
     expect(failed).toMatchObject({ failed: true, text: 'markdown: 文字で渡します', figures: [] });
     const odd = modelOf({ content: 'x', structuredContent: { total: 'many', notes: [1, 'a'], figures: [7, { rendered: 'yes', errors: 'x' }] } });
-    expect(odd.figures).toEqual([{ index: 1, kind: '', label: '', ok: false, rendered: false, image: null, errors: [], notices: [], erc: [], problems: [], link: null }]);
+    expect(odd.figures).toEqual([{ index: 1, kind: '', label: '', ok: false, rendered: false, image: null, width: null, errors: [], notices: [], erc: [], problems: [], link: null }]);
     expect(odd).toMatchObject({ total: 1, notes: ['a'], missingImages: false });
+  });
+
+  it('PNG の幅を覚え、SVG に差し替えても幅と指摘は元のまま', () => {
+    const png = modelOf({
+      content: [{ type: 'text', text: '' }, { type: 'image', data: PNG, mimeType: 'image/png' }, { type: 'image', data: PNG, mimeType: 'image/png' }],
+      structuredContent: { figures: [figure({ width: 640, erc: ['検査'] }), figure({ index: 2, width: -1 })] },
+    });
+    expect(png.figures.map(({ width }) => width)).toEqual([640, null]);
+    expect(png.figures.map(isVector)).toEqual([false, false]);
+
+    const svg = { content: [{ type: 'text', text: '' }, { type: 'text', text: '<svg xmlns="http://www.w3.org/2000/svg"/>' }], structuredContent: { figures: [figure({ index: 2 })] } };
+    const image = vectorOf(svg, 2);
+    expect(image).toMatch(/^data:image\/svg\+xml;charset=utf-8,%3Csvg/);
+    // 番号の違う図や、SVG でない結果からは取らない。
+    expect(vectorOf(svg, 1)).toBeNull();
+    expect(vectorOf({ content: [{ type: 'text', text: '' }, { type: 'image', data: PNG, mimeType: 'image/png' }], structuredContent: { figures: [figure()] } }, 1)).toBeNull();
+    expect(vectorOf({ content: [{ type: 'text', text: 'SVG は長すぎます' }], structuredContent: { figures: [figure({ rendered: false })] } }, 1)).toBeNull();
+
+    const swapped = withImage(png, 2, image ?? '');
+    expect(swapped.figures.map(isVector)).toEqual([false, true]);
+    expect(swapped.figures[0]).toBe(png.figures[0]);
+    expect(swapped.figures[1]).toMatchObject({ index: 2, width: null });
+    expect(png.figures.map(isVector)).toEqual([false, false]);
   });
 });

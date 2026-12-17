@@ -4,6 +4,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { renderTex } from 'circuit-fence/tex';
 import { bannerOf } from './core/banner.ts';
 import { ConfigError, rootOf, serverLangOf, viewWanted } from './host/env.ts';
+import { embedTexFonts } from './host/fonts.ts';
 import { libraryNear } from './host/library.ts';
 import { readLocal } from './host/local.ts';
 import { bakePng } from './host/png.ts';
@@ -45,7 +46,7 @@ console.error(bannerOf(library, `Node ${process.version}, ${process.platform} ${
 
 const server = createServer({
   library,
-  drawers: { tex: createTexQueue(renderTex), png: bakePng },
+  drawers: { tex: createTexQueue(renderTex), png: bakePng, fonts: embedTexFonts },
   local: (path, kind) => readLocal(path, kind, root),
   ...(view === undefined ? {} : { view }),
 }, lang);

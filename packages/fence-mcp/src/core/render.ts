@@ -26,6 +26,8 @@ export type Drawers = {
   /** circuit の TeX を SVG にする (1 枚ずつ)。 */
   readonly tex: (tex: string) => Promise<RenderOutcome>;
   readonly png: (svg: string, options: PngOptions) => Promise<Png>;
+  /** SVG が使っている TeX のフォントを埋める (`standalone`)。渡されなければ埋めない。 */
+  readonly fonts?: (svg: string) => string;
 };
 
 export type RenderRequest = {
@@ -33,6 +35,8 @@ export type RenderRequest = {
   readonly figure?: number;
   readonly format: 'png' | 'svg';
   readonly scale: number;
+  /** SVG を単体で見られる形にする (下地を敷いて線の色を決め、TeX のフォントを埋める)。 */
+  readonly standalone?: boolean;
 };
 
 /** 道具が返す中身の 1 つ (MCP の content と同じ形だが、SDK の型は借りない)。 */
@@ -80,6 +84,17 @@ async function svgOf(figure: Figure, drawers: Drawers): Promise<{ readonly svg: 
   return { svg: finishCircuit(ran.circuit, outcome.svg), said: [] };
 }
 
+/**
+ * 単体で見られる SVG。circuit の線は読み手の文字色を拾い、字は TeX のフォントの番号のままなので、
+ * そのまま `<img>` やファイルで開くと色が決まらず字が化ける。PNG に焼く前と同じ色を付け、フォントを埋める。
+ * ほかの図は、もとから単体で見られる。
+ */
+function standaloneOf(figure: Figure, svg: string, drawers: Drawers): string {
+  if (figure.ran.circuit === null) return svg;
+  const painted = paintCircuit(figure.ran.circuit, svg);
+  return drawers.fonts === undefined ? painted : drawers.fonts(painted);
+}
+
 type Drawn = { readonly figure: RenderedFigure; readonly lines: readonly string[]; readonly content: readonly Content[] };
 
 async function drawFigure(figure: Figure, request: RenderRequest, drawers: Drawers): Promise<Drawn> {
@@ -104,11 +119,14 @@ async function drawFigure(figure: Figure, request: RenderRequest, drawers: Drawe
   if (svg === null) return done(false, []);
 
   if (request.format === 'svg') {
-    if (svg.length > LIMITS.svgChars) {
-      return failed(`  SVG は ${svg.length} 字あり、ここでは返せません (${LIMITS.svgChars} 字まで)。format を png にするか、CLI の render でファイルに書き出してください`);
+    const standalone = request.standalone === true;
+    const out = standalone ? standaloneOf(figure, svg, drawers) : svg;
+    const limit = standalone ? LIMITS.standaloneSvgChars : LIMITS.svgChars;
+    if (out.length > limit) {
+      return failed(`  SVG は ${out.length} 字あり、ここでは返せません (${limit} 字まで)。format を png にするか、CLI の render でファイルに書き出してください`);
     }
-    lines.push(`  図 ${figure.index}: SVG (${svg.length} 字)`);
-    return done(true, [{ type: 'text', text: svg }]);
+    lines.push(`  図 ${figure.index}: SVG (${out.length} 字)`);
+    return done(true, [{ type: 'text', text: out }]);
   }
 
   try {

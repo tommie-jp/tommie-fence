@@ -3,7 +3,7 @@ import { createLink, isBag } from './link.ts';
 import type { Bag } from './link.ts';
 import { markupOf } from './markup.ts';
 import type { ViewLang, ViewState } from './markup.ts';
-import { modelOf } from './model.ts';
+import { isVector, modelOf, vectorOf, withImage } from './model.ts';
 
 /**
  * 会話の中に図を出す画面の入口。**ブラウザーの中 (宿主が作る枠の中) で動く。** 決まりは `link.ts`、
@@ -33,6 +33,10 @@ let ready = false;
 let zoom = 1;
 /** 枠に収めたときの図の幅 (px)。拡大はこの幅から数える。 */
 let fitWidth = 0;
+/** 届いた結果の世代。古い結果のために取った SVG を、新しい図に差し込まない。 */
+let generation = 0;
+/** この結果で、SVG を取りに行った図の番号 (取れなくても 2 度は行かない)。 */
+const sharpened = new Set<number>();
 
 const link = createLink((message) => {
   window.parent.postMessage(message, '*');
@@ -42,7 +46,7 @@ const link = createLink((message) => {
   },
   onResult(result) {
     show(result);
-    void fetchImages();
+    void refine();
   },
   onCancelled() {
     update({ phase: 'cancelled' });
@@ -72,8 +76,16 @@ function applyZoom(): void {
 
 function paint(): void {
   if (root === null) return;
+  // 描き直すと枠ごと作り直すので、拡大して見ていた場所を覚えて戻す。
+  const before = document.getElementById('stage');
+  const [left, top] = before === null ? [0, 0] : [before.scrollLeft, before.scrollTop];
   root.innerHTML = markupOf(state);
   applyZoom();
+  const after = document.getElementById('stage');
+  if (after !== null) {
+    after.scrollLeft = left;
+    after.scrollTop = top;
+  }
   reportSize();
 }
 
@@ -85,6 +97,8 @@ function update(changed: Partial<ViewState>): void {
 function show(result: Bag): void {
   zoom = 1;
   fitWidth = 0;
+  generation += 1;
+  sharpened.clear();
   update({ phase: 'ready', model: modelOf(result), selected: 0, unopened: null, fetching: false });
 }
 
@@ -105,6 +119,32 @@ async function fetchImages(): Promise<void> {
     // 取れなければ「画像が届いていません」と出す。
   }
   update({ fetching: false });
+}
+
+/**
+ * 見ている図を SVG に差し替える (拡大してもぼけない)。モデルに見せる図は PNG のままで、SVG は画面だけが取る。
+ * 宿主が道具を取り次げない・SVG が長すぎる・描けなかったときは、PNG のまま。
+ */
+async function sharpen(): Promise<void> {
+  const figure = state.model?.figures[state.selected];
+  if (figure === undefined || figure.image === null || isVector(figure) || sharpened.has(figure.index)) return;
+  if (input === null || !isBag(capabilities['serverTools'])) return;
+  sharpened.add(figure.index);
+  const asked = generation;
+  try {
+    const result = await link.callTool('fence_render', { ...input, figure: figure.index, format: 'svg', standalone: true });
+    const image = vectorOf(result, figure.index);
+    if (image === null || asked !== generation || state.model === null) return;
+    update({ model: withImage(state.model, figure.index, image) });
+  } catch {
+    // 取れなければ PNG のまま。
+  }
+}
+
+/** 画像が届いていなければ取り直し、そのあと見ている図を SVG にする。 */
+async function refine(): Promise<void> {
+  await fetchImages();
+  await sharpen();
 }
 
 function applyContext(context: Bag): void {
@@ -139,6 +179,7 @@ root?.addEventListener('click', (event) => {
       zoom = 1;
       fitWidth = 0;
       update({ selected: Number(button.dataset['value'] ?? 0), unopened: null });
+      void sharpen();
       break;
     case 'zoom-in':
       // 枠に収めた幅は、最初に拡大するときに測る。
@@ -175,7 +216,7 @@ link.start().then((welcome) => {
   ready = true;
   applyContext(welcome.context);
   reportSize();
-  void fetchImages();
+  void refine();
 }).catch(() => {
   // 宿主が答えなければ、待っている表示のまま (MCP Apps を知らない所で開かれた)。
 });

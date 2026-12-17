@@ -5,6 +5,7 @@ import { renderTex } from 'circuit-fence/tex';
 import { VERSION } from './core/version.ts';
 import { ConfigError, HTTP_LIMITS, configOf } from './host/config.ts';
 import type { HttpConfig } from './host/config.ts';
+import { embedTexFonts } from './host/fonts.ts';
 import { libraryNear } from './host/library.ts';
 import { bakePng } from './host/png.ts';
 import type { PngBaker } from './host/png.ts';
@@ -55,7 +56,7 @@ const png: PngBaker = async (svg, options) => {
     throw new Error('画像にする所で失敗しました');
   }
 };
-const drawers = { tex: createTexQueue(tex, { maxWaiting: HTTP_LIMITS.texWaiting }), png };
+const drawers = { tex: createTexQueue(tex, { maxWaiting: HTTP_LIMITS.texWaiting }), png, fonts: embedTexFonts };
 
 // 道具も別のスレッドで動かす。重い図が来ても受け口は答え続け、返事が途絶えたらスレッドごと止める。
 const toolPath = join(here, 'tool-worker.cjs');

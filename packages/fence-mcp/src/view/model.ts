@@ -25,6 +25,8 @@ export type FigureView = {
   readonly rendered: boolean;
   /** 画像 (`data:` のアドレス)。届いていなければ null。 */
   readonly image: string | null;
+  /** 図を出す幅 (px)。PNG の幅で、SVG に差し替えても同じ大きさに出すために覚える。分からなければ null。 */
+  readonly width: number | null;
   readonly errors: readonly string[];
   readonly notices: readonly string[];
   readonly erc: readonly string[];
@@ -86,6 +88,7 @@ export function modelOf(result: Bag): ViewModel {
       ok: row['ok'] === true,
       rendered,
       image,
+      width: typeof row['width'] === 'number' && row['width'] > 0 ? row['width'] : null,
       errors: strings(row['errors']),
       notices: strings(row['notices']),
       erc: strings(row['erc']),
@@ -102,3 +105,20 @@ export function modelOf(result: Bag): ViewModel {
     missingImages: figures.some(({ rendered }) => rendered) && figures.every(({ image }) => image === null),
   };
 }
+
+const SVG_PREFIX = 'data:image/svg+xml';
+
+/** その図は SVG で出ている (拡大してもぼけない)。 */
+export const isVector = (figure: FigureView): boolean => figure.image?.startsWith(SVG_PREFIX) === true;
+
+/** `fence_render` を SVG で呼んだ結果から、その番号の図の SVG を取る。無ければ null。 */
+export function vectorOf(result: Bag, index: number): string | null {
+  const figure = modelOf(result).figures.find((candidate) => candidate.index === index);
+  return figure !== undefined && isVector(figure) ? figure.image : null;
+}
+
+/** その番号の図の画像を差し替えた、新しいモデル。幅や指摘は元のまま。 */
+export const withImage = (model: ViewModel, index: number, image: string): ViewModel => ({
+  ...model,
+  figures: model.figures.map((figure) => (figure.index === index ? { ...figure, image } : figure)),
+});

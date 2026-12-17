@@ -258,6 +258,7 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
     figure: z.number().int().min(1).optional().describe(words.render.figure),
     format: z.enum(['png', 'svg']).optional().describe(words.render.format),
     scale: z.number().min(LIMITS.scale.min).max(LIMITS.scale.max).optional().describe(words.render.scale),
+    standalone: z.boolean().optional().describe(words.render.standalone),
   };
 
   const checkShape = {
@@ -336,6 +337,7 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
           ...(args.figure === undefined ? {} : { figure: args.figure }),
           format: args.format ?? 'png',
           scale: args.scale ?? LIMITS.scale.default,
+          standalone: args.standalone ?? false,
         }, host.drawers);
         return { content, structuredContent: report };
       }),

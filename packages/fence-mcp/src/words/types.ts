@@ -51,6 +51,7 @@ export type Words = {
     readonly figure: string;
     readonly format: string;
     readonly scale: string;
+    readonly standalone: string;
   };
   /** 手引きをリソースとして載せるときの説明。 */
   readonly guideResource: (reading: string, kind: string) => string;

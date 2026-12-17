@@ -5,7 +5,7 @@ import type { FigureView, ViewModel } from './model.ts';
 import { pageOf } from './page.ts';
 
 const figure = (over: Partial<FigureView> = {}): FigureView => ({
-  index: 1, kind: 'perfboard', label: '', ok: true, rendered: true, image: 'data:image/png;base64,AAAA', errors: [], notices: [], erc: [], problems: [], link: null, ...over,
+  index: 1, kind: 'perfboard', label: '', ok: true, rendered: true, image: 'data:image/png;base64,AAAA', width: null, errors: [], notices: [], erc: [], problems: [], link: null, ...over,
 });
 
 const model = (figures: readonly FigureView[], over: Partial<ViewModel> = {}): ViewModel => ({
@@ -109,5 +109,13 @@ describe('画面の HTML', () => {
     expect(page).toContain('const a = "<\\/script><script>alert(1)<\\/SCRIPT>";');
     // 外の物を読むタグを持たない。
     expect(page).not.toMatch(/<link\b|src=|@import|url\(/);
+  });
+
+  it('SVG の図は PNG と同じ幅で出す (幅が分からなければ、元の大きさのまま)', () => {
+    const svg = 'data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E';
+    expect(markupOf(state({ model: model([figure({ image: svg, width: 640.4 })]) }))).toContain(`<img id="figure" src="${svg}" width="640" alt=`);
+    expect(markupOf(state({ model: model([figure({ image: svg })]) }))).toContain(`<img id="figure" src="${svg}" alt=`);
+    // PNG は元の大きさがその幅なので、書かない。
+    expect(markupOf(state({ model: model([figure({ width: 640 })]) }))).not.toContain('width="640"');
   });
 });

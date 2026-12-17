@@ -99,6 +99,37 @@ describe('道具の表', () => {
     expect(said(result)).toContain('<svg');
   });
 
+  it('fence_render: standalone の svg は、circuit に下地を敷いて線の色を決め、フォントを埋める', async () => {
+    const inked = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10"><path stroke="currentColor"/></svg>';
+    const fonts: string[] = [];
+    const standalone = toolsOf({
+      ...host,
+      drawers: {
+        ...host.drawers,
+        tex: () => Promise.resolve({ ok: true, svg: inked }),
+        fonts: (svg) => {
+          fonts.push(svg);
+          return `${svg}<!--fonts-->`;
+        },
+      },
+    });
+    const render = tool(standalone, 'fence_render');
+    const plain = said(await render.run({ markdown: example('circuit'), figure: 1, format: 'svg' }));
+    expect(plain).toContain('currentColor');
+    expect(fonts).toEqual([]);
+
+    const alone = said(await render.run({ markdown: example('circuit'), figure: 1, format: 'svg', standalone: true }));
+    expect(alone).not.toContain('currentColor');
+    expect(alone).toMatch(/<svg[^>]*><rect x="0" y="0" width="10" height="10" fill="#[0-9a-f]+"\/>/i);
+    expect(alone).toContain('<!--fonts-->');
+    expect(fonts).toHaveLength(1);
+
+    // circuit でない図は、もとから単体で見られる。フォントも埋めない。
+    const perf = await render.run({ markdown: PERF, format: 'svg', standalone: true });
+    expect(said(perf)).toBe(said(await render.run({ markdown: PERF, format: 'svg' })));
+    expect(fonts).toHaveLength(1);
+  });
+
   it('fence_render: 図の多い文書は先頭の 4 枚だけ描き、残りの描き方を言う', async () => {
     const many = Array.from({ length: 6 }, () => PERF).join('\n\n');
     const result = await tool(tools, 'fence_render').run({ markdown: many, scale: 1 });

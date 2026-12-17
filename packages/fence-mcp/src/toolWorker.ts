@@ -1,6 +1,7 @@
 import { parentPort } from 'node:worker_threads';
 import type { RenderOutcome } from 'circuit-fence/queue';
 import type { Png } from './core/render.ts';
+import { embedTexFonts } from './host/fonts.ts';
 import { libraryNear } from './host/library.ts';
 import type { FromThread, ToThread } from './host/toolThread.ts';
 import { whereOf } from './host/where.ts';
@@ -39,6 +40,8 @@ const tools = (lang: ServerLang): ReadonlyMap<string, Tool> => new Map(toolsOf({
       const png = await ask<Omit<Png, 'data'> & { readonly data: Uint8Array }>((id) => ({ type: 'png', id, svg, options }));
       return { ...png, data: Buffer.from(png.data) };
     },
+    // フォントを読むだけなので、受け口に頼まずここで埋める。
+    fonts: embedTexFonts,
   },
   onFailure: (error) => {
     console.error(`fence-mcp: 道具の中で失敗しました: ${whereOf(error)}`);

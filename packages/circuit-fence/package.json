@@ -40,6 +40,7 @@
     "./queue": "./src/host/renderQueue.ts",
     "./tex": "./src/host/texSvg.ts",
     "./tex-cache": "./src/host/texCache.ts",
+    "./tex-fonts": "./src/host/texFonts.ts",
     "./tex-worker": "./src/host/texSvgWorker.ts",
     "./tex.web": "./src/host/texSvg.web.ts",
     "./src/core/*": "./src/core/*"

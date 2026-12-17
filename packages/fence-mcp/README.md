@@ -434,6 +434,8 @@ The amount one call can hold is capped ([src/core/limits.ts](src/core/limits.ts)
 - `fence_parts` returns every column for up to 8 parts. With more hits it lists names only, up to 60
 - At most 4 figures returned per call. Draw a long document one figure at a time with `figure`
 - PNGs are baked at a scale that keeps the longer side within 1568 px. SVG as text up to 120,000 characters
+  (600,000 with `standalone`, which adds a backdrop and embeds the TeX fonts so the SVG can be viewed on its own).
+  The in-conversation view shows the PNG first and then swaps in the standalone SVG, so zooming stays sharp
 - A long guide returns its table of contents. Pick a section with `section`
 - A check result is cut at 60 entries per kind of finding per figure (unreadable places, notices,
   ERC, readings), 30,000 characters per figure and 120,000 characters overall. When it is cut, it

@@ -31,6 +31,8 @@ let calls = 0;
 
 const $ = (selector: string): Element | null => dom.window.document.querySelector(selector);
 const text = (): string => dom.window.document.getElementById('app')?.textContent ?? '';
+const src = (): string => $('#figure')?.getAttribute('src') ?? '';
+const SVG_SRC = /^data:image\/svg\+xml;charset=utf-8,%3Csvg/;
 const press = (selector: string): void => {
   const button = $(selector);
   if (!(button instanceof dom.window.HTMLElement)) throw new Error(`押す物がありません: ${selector}`);
@@ -116,7 +118,6 @@ describe('束ねた画面を、公式の宿主側の実装と本物のサーバ�
     await bridge.sendToolInput({ arguments: args });
     await bridge.sendToolResult(result);
     await vi.waitFor(() => expect($('#figure')).not.toBeNull());
-    expect($('#figure')?.getAttribute('src')).toBe(`data:image/png;base64,${PNG.toString('base64')}`);
     expect($('.status')?.textContent).toBe('問題なし');
     expect($('[role="tablist"]')).toBeNull();
     press('[data-act="zoom-in"]');
@@ -126,6 +127,37 @@ describe('束ねた画面を、公式の宿主側の実装と本物のサーバ�
     press('[data-act="zoom-in"]');
     press('[data-act="fit"]');
     expect($('#stage')?.classList.contains('zoomed')).toBe(false);
+  });
+
+  it('図は PNG で出たあと、画面が SVG を取りに行って差し替える (PNG と同じ幅のまま)', async () => {
+    const asked: Record<string, unknown>[] = [];
+    bridge.oncalltool = async (params) => {
+      asked.push(params.arguments ?? {});
+      return await client.callTool(params) as Result;
+    };
+    const { args, result } = await render(PERF);
+    const before = calls;
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await vi.waitFor(() => expect(src()).toMatch(SVG_SRC));
+    expect(asked).toEqual([{ ...args, figure: 1, format: 'svg', standalone: true }]);
+    expect($('#figure')?.getAttribute('width')).toBe('1');
+    // SVG は焼かない。同じ図を 2 度は取りに行かない。
+    press('[data-act="zoom-in"]');
+    press('[data-act="fit"]');
+    expect(calls).toBe(before);
+    expect(asked).toHaveLength(1);
+  });
+
+  it('SVG を取れなければ、PNG のまま出しておく', async () => {
+    bridge.oncalltool = () => Promise.reject(new Error('取り次げません'));
+    const { args, result } = await render(PERF);
+    await bridge.sendToolInput({ arguments: args });
+    await bridge.sendToolResult(result);
+    await vi.waitFor(() => expect($('#figure')).not.toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(src()).toBe(`data:image/png;base64,${PNG.toString('base64')}`);
+    bridge.oncalltool = async (params) => await client.callTool(params) as Result;
   });
 
   it('「プレイグラウンドで開く」は、宿主にリンクを開いてもらう。断られたらアドレスを字で出す', async () => {
@@ -154,6 +186,8 @@ describe('束ねた画面を、公式の宿主側の実装と本物のサーバ�
     expect($('[role="tab"][aria-selected="true"]')?.textContent).toBe('図 2');
     expect($('.status')?.textContent).toBe('読めなかった所があります');
     expect($('.list.bad li')?.textContent).toContain('R9');
+    // 選んだ図も SVG にする。
+    await vi.waitFor(() => expect(src()).toMatch(SVG_SRC));
   });
 
   it('宿主が結果から画像を落としても、同じ引数で描き直してもらって図を出す', async () => {
@@ -161,8 +195,10 @@ describe('束ねた画面を、公式の宿主側の実装と本物のサーバ�
     const before = calls;
     await bridge.sendToolInput({ arguments: args });
     await bridge.sendToolResult({ ...result, content: result.content.slice(0, 1) });
-    await vi.waitFor(() => expect($('#figure')?.getAttribute('src')).toBe(`data:image/png;base64,${PNG.toString('base64')}`));
+    await vi.waitFor(() => expect(src()).toMatch(SVG_SRC));
+    // PNG を 1 度取り直し (幅を知るため)、そのあと SVG にする。
     expect(calls).toBe(before + 1);
+    expect($('#figure')?.getAttribute('width')).toBe('1');
   });
 
   it('図が 1 枚も無い文書は、道具が言った文面をそのまま出す', async () => {

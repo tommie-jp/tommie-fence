@@ -1,3 +1,4 @@
+import { isVector } from './model.ts';
 import type { FigureView, ViewModel } from './model.ts';
 
 /**
@@ -108,7 +109,9 @@ function statusOf(figure: FigureView, words: Wording): { readonly tone: 'good' |
 function stageOf(figure: FigureView, state: ViewState, words: Wording): string {
   if (figure.image !== null) {
     const alt = `${words.figure(figure.index)} ${figure.label}`.trim();
-    return `<div class="stage" id="stage"><img id="figure" src="${escapeHtml(figure.image)}" alt="${escapeHtml(alt)}"></div>`;
+    // SVG は元の大きさが PNG の半分ほどなので、PNG と同じ幅で出す (差し替えても図が縮まない)。
+    const width = isVector(figure) && figure.width !== null ? ` width="${Math.round(figure.width)}"` : '';
+    return `<div class="stage" id="stage"><img id="figure" src="${escapeHtml(figure.image)}"${width} alt="${escapeHtml(alt)}"></div>`;
   }
   if (!figure.rendered) return '';
   return `<p class="quiet">${escapeHtml(state.fetching ? words.fetching : words.noImage)}</p>`;
