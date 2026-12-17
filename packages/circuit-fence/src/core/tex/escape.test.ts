@@ -148,3 +148,28 @@ describe('unusableChars / describeChars', () => {
     expect(describeChars(many)).toMatch(/ほか 1 字$/);
   });
 });
+
+describe('全角の括弧と記号', () => {
+  test('accepts the full-width brackets and signs a Japanese caption is written with', () => {
+    // 日本語の図でも書きたくなる字 (52 の docs/179)。今までは `電源（9V）` も通らなかった。
+    for (const text of ['電源（9V）', '「出力」', '『入力』', '【注】', '〈A〉', '《B》', '〔C〕', '１０ｋΩ', '５〜１２V', '待つ…', '！？：；，．']) {
+      expect(isDrawable(text, 'latex'), text).toBe(true);
+      expect(isNoteDrawable(text), text).toBe(true);
+    }
+  });
+
+  test('still turns down the full-width space, which a reader cannot see', () => {
+    expect(isDrawable('電源　9V', 'latex')).toBe(false);
+    expect(isNoteDrawable('電源　9V')).toBe(false);
+  });
+
+  test('still turns down Hangul, which the fonts are not sure to have', () => {
+    expect(isDrawable('한글', 'latex')).toBe(false);
+  });
+
+  test('keeps the full-width signs out of the ascii the fence TeX may hold', () => {
+    // 全角の字も TeX には渡さない (目印で描いた図に差し込む)。
+    expect(hasUnicode('（')).toBe(true);
+    expect(isDrawable('（', 'fence')).toBe(false);
+  });
+});

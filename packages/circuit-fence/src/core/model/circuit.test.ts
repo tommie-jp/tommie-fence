@@ -59,6 +59,19 @@ describe('buildCircuit', () => {
     expect(circuit.parts).toMatchObject([{ id: 'DUT', value: 'クラップ発振器' }]);
   });
 
+  test('keeps a value with full-width brackets and signs', () => {
+    const { circuit, errors } = build('parts:', '  V1: vsource 1,1 3,1 電源（9V） l=「入力」');
+
+    expect(errors).toEqual([]);
+    expect(circuit.parts).toMatchObject([{ value: '電源（9V）', label: '「入力」' }]);
+  });
+
+  test('names the full-width brackets and signs among the characters it takes', () => {
+    const { errors } = build('parts:', '  R1: resistor 1,1 3,1 한글');
+
+    expect(errors[0]?.message).toContain('全角の括弧と記号');
+  });
+
   test('no longer sends the writer to the tex route for text the fence can draw', () => {
     const { errors } = build('parts:', '  R1: resistor 1,1 3,1 한글');
 
