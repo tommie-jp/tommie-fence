@@ -7,6 +7,7 @@ name: Release
 #   tommie-fence-v0.1.0 (拡張。`.vsix` が付く)
 #   circuit-fence-v0.5.0 (ライブラリ + CLI。tgz が付く)
 #   fence-kit-v0.1.0 (殻を他の宿主で動かす出口。tgz が付く)
+#   fence-mcp-v0.2.8 (MCP サーバー。Claude Desktop の拡張 `.mcpb` が付く)
 # (旧リポジトリの `v0.3.0` 形式のタグは、archive したあちらに残る)
 on:
   push:
@@ -64,6 +65,12 @@ jobs:
           else
             echo "TGZ=" >> "$GITHUB_ENV"
           fi
+          # Claude Desktop の拡張 (.mcpb) を添えるか。目印は mcpb/manifest.json (fence-mcp が持つ)。
+          if [ -f "packages/$pkg/mcpb/manifest.json" ]; then
+            echo "MCPB=1" >> "$GITHUB_ENV"
+          else
+            echo "MCPB=" >> "$GITHUB_ENV"
+          fi
           # 図を作り直す口があるか (`examples` を持たないパッケージもある)。
           if node -p "!!require('./packages/$pkg/package.json').scripts.examples" | grep -q true; then
             echo "FIGURES=1" >> "$GITHUB_ENV"
@@ -92,6 +99,23 @@ jobs:
           cd "packages/$PKG"
           test -f "$PKG-$VER.tgz"
           sha256sum "$PKG-$VER.tgz" > SHA256SUMS
+
+      # 詰め方は mcpb.yml と同じ (各 OS で開いて動かすのは、同じコミットの mcpb.yml が見る)。
+      # ファイル名の版は manifest の版 (= fence-mcp の版)。タグの版と食い違えば止める。
+      - name: .mcpb を作る (MCP サーバーのとき)
+        if: env.MCPB
+        run: |
+          npm run build --workspace="$PKG" -- --production
+          npm run mcpb --workspace="$PKG"
+          npx -y @anthropic-ai/mcpb@2.1.2 validate .build/mcpb/tommie-fence/manifest.json
+          have="$(node -p "require('./.build/mcpb/tommie-fence/manifest.json').version")"
+          if [ "$have" != "$VER" ]; then
+            echo "manifest の版 $have がタグの $VER と食い違っている" >&2
+            exit 1
+          fi
+          npx -y @anthropic-ai/mcpb@2.1.2 pack .build/mcpb/tommie-fence "packages/$PKG/tommie-fence-$VER.mcpb"
+          cd "packages/$PKG"
+          sha256sum "tommie-fence-$VER.mcpb" > SHA256SUMS
 
       - name: 生成物が作り直し済みか確かめる
         if: env.FIGURES
@@ -130,7 +154,7 @@ jobs:
           # どちらも空なら、書くことが無いままリリースしない。
           grep -q '[^[:space:]]' notes.md
           # 入れ方・使い方を毎回添える (CHANGELOG には書かない。リリースのページで要るため)。
-          if [ -n "$VSIX" ]; then extra=vsix; elif [ -n "$TGZ" ]; then extra=tgz; else extra=; fi
+          if [ -n "$VSIX" ]; then extra=vsix; elif [ -n "$TGZ" ]; then extra=tgz; elif [ -n "$MCPB" ]; then extra=mcpb; else extra=; fi
           if [ -n "$extra" ]; then
             sed -e "/markdownlint-disable/d" -e "s/{{VER}}/$VER/g" -e "s/{{PKG}}/$PKG/g" -e "s/{{TAG}}/$GITHUB_REF_NAME/g" \
               "$GITHUB_WORKSPACE/.github/release-notes/$extra.md" >> notes.md
@@ -141,7 +165,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "packages/$PKG"
-          # 拡張なら `.vsix`、ライブラリなら tgz を添える。どちらも SHA256SUMS つき。
+          # 拡張なら `.vsix`、ライブラリなら tgz、MCP サーバーなら .mcpb を添える。どれも SHA256SUMS つき。
           if [ -n "$VSIX" ]; then
             gh release create "$GITHUB_REF_NAME" \
               "$PKG-$VER.vsix" SHA256SUMS \
@@ -150,6 +174,11 @@ jobs:
             gh release create "$GITHUB_REF_NAME" \
               "$PKG-$VER.tgz" SHA256SUMS \
               --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
+          elif [ -n "$MCPB" ]; then
+            # Latest は拡張の Release に残す (MCP サーバーの Release を Latest にしない)。
+            gh release create "$GITHUB_REF_NAME" \
+              "tommie-fence-$VER.mcpb" SHA256SUMS \
+              --verify-tag --latest=false --title "$GITHUB_REF_NAME" --notes-file notes.md
           else
             gh release create "$GITHUB_REF_NAME" \
               --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md

@@ -400,7 +400,8 @@ On macOS (arm64, x64) and Windows (x64), CI ([mcpb.yml](../../.github/workflows/
 that same `.mcpb` and checks that it starts from its own contents, draws a schematic and a board to
 PNG, and that the schematic text matches a sample drawn on Linux
 ([scripts/mcpb-smoke.mjs](scripts/mcpb-smoke.mjs)). The `.mcpb` can be downloaded from the run's
-artifacts (`tommie-fence-mcpb`). Installed in Claude Desktop on Windows, it drew
+artifacts (`tommie-fence-mcpb`). A versioned `.mcpb` is attached to a
+[Release](https://github.com/tommie-jp/tommie-fence/releases) when a `fence-mcp-v<version>` tag is pushed (release.yml packs it the same way). Installed in Claude Desktop on Windows, it drew
 a schematic, a breadboard layout, a perfboard layout and a Smith chart (2026-12-17). **Claude Desktop on
 macOS has not been verified yet.**
 
