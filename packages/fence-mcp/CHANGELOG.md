@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-18
+
 ### Changed
 
 - **回路図 (circuit) の値・ラベル・注釈に、Shift_JIS (Windows の cp932) の全部の字と、よく使う記号が書ける**
