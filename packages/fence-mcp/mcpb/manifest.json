@@ -48,15 +48,15 @@
   "user_config": {
     "lang": {
       "type": "string",
-      "title": "Language of the tool descriptions",
-      "description": "ja (Japanese) or en (English). This is the language Claude reads the tool descriptions in. Results of a check stay in Japanese.",
+      "title": "Language of the tool descriptions / 道具の説明の言葉",
+      "description": "ja (Japanese) or en (English). This is the language Claude reads the tool descriptions in. Results of a check stay in Japanese. ja (日本語) か en (英語)。Claude が読む道具の説明の言葉です。確かめた結果は日本語のままです。",
       "default": "ja",
       "required": false
     },
     "root": {
       "type": "directory",
-      "title": "Folder Claude may read files from",
-      "description": "The tools can read .md and .yaml files by path, but only inside this folder.",
+      "title": "Folder Claude may read files from / Claude が読んでよいフォルダ",
+      "description": "The tools can read .md and .yaml files by path, but only inside this folder. 道具はパスで .md と .yaml を読めますが、このフォルダの中だけです。",
       "default": "${HOME}/Documents",
       "required": true
     }
