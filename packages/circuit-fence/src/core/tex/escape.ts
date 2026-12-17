@@ -5,6 +5,7 @@
  */
 
 import type { TexTarget } from '../types.ts';
+import { UNICODE_RANGES } from './charset.ts';
 
 // 回路図の値とラベルに要る字だけ。\ $ { } ^ & # ~ は入れない
 // (通してしまうと、エスケープ漏れが 1 つあれば任意の TeX になる)。
@@ -16,26 +17,25 @@ import type { TexTarget } from '../types.ts';
 const ASCII_DRAWABLE = 'A-Za-z0-9 .+\\-/()_%';
 
 /**
- * 書き出す `.tex` でだけ通す字。フォントを積めるので、標準の TeX フォントに
- * 字形が無いものも出せる。**広げるのは字の種類だけ**で、記法として読まれる字
- * (`,` `=` `\` `$` …) は latex でも通さない。
+ * 書き出す `.tex` と注釈でだけ通す、ASCII の外の字。並びと選び方は charset.ts。
+ * **広げるのは字の種類だけ**で、記法として読まれる字 (`,` `=` `\\` `$` …) は latex でも通さない。
+ * 全角の `＄` `＼` `，` `＝` は TeX の記法の字やオプションの区切りとは別の字なので、通しても TeX は組めない字を読まない。
  *
- * ひらがな・カタカナ・漢字 (と拡張 A)・々・読点と句点、それに値でよく使う
- * µ Ω ° を入れる。ハングルや絵文字は入れない (フォントが持っている保証がない)。
- *
- * **全角の括弧と記号**も入れる (52 の docs/179): 全角の英数字と記号 (U+FF01〜FF5E)、
- * `〈〉《》「」『』【】` (U+3008〜3011)、`〔〕` (U+3014〜3015)、`〜` (U+301C)、`…` (U+2026)。
- * 日本語の図でも `電源（9V）` や `「出力」` と書きたくなる。全角の `＄` `＼` `，` `＝` は TeX の記法の
- * 字やオプションの区切りとは別の字なので、通しても TeX は組めない字を読まない。
- * **全角の空白 (U+3000) は入れない** — 見えないので、字下げの誤りに紛れる。
- *
- * µ と Ω は**見た目が同じ字が 2 つずつある**ので両方入れる。データシートから
+ * µ と Ω は**見た目が同じ字が 2 つずつある**ので両方入る。データシートから
  * 貼った値がどちらで来るかは選べず、片方だけ通すと目で見て直せないエラーになる
  * (µ は U+00B5 と U+03BC、Ω は U+03A9 と U+2126)。
  */
-const UNICODE_DRAWABLE =
-  '\\u00B0\\u00B5\\u03A9\\u03BC\\u2126\\u2026\\u3001\\u3002\\u3005\\u3008-\\u3011\\u3014\\u3015\\u301C'
-  + '\\u3040-\\u30FF\\u3400-\\u4DBF\\u4E00-\\u9FFF\\uFF01-\\uFF5E';
+const UNICODE_DRAWABLE = UNICODE_RANGES.join('');
+
+/**
+ * 標準の TeX フォント (OT1 の cmr) では別の字に化ける ASCII の字。`<` `>` は ¡ ¿ に、`"` は ” になる。
+ * `&` は TeX の記法の字なので `\\&` に綴り直す (escapeTex)。
+ *
+ * どれも**値と注釈で通すが、フェンスの TeX には渡さない** — 日本語と同じ目印の道 (valueMarks.ts・
+ * render/noteText.ts) で SVG の字に差し込み、書き出す `.tex` では `\\circuittext{…}` (Noto Sans CJK JP) で組む。
+ * 判定は needsTextFont。`'` と `` ` `` は通さない (`'` は TeX の約物の合字、`` ` `` は引用符になる)。
+ */
+const TEXT_FONT_ASCII = '<>&"';
 
 /**
  * 注釈 (`notes:`) に書ける字。**的を問わず日本語まで通す**。
@@ -52,7 +52,7 @@ const UNICODE_DRAWABLE =
  * 関門 (`ASCII_DRAWABLE`) は `to[..., l=...]` のオプションに入るので、そちらは通さない。
  * 記法として読まれる字 (`\\` `$` `=`) は注釈でも通さない (約束 3)。
  */
-const NOTE_CLASS = `${ASCII_DRAWABLE}${UNICODE_DRAWABLE}:,`;
+const NOTE_CLASS = `${ASCII_DRAWABLE}${UNICODE_DRAWABLE}${TEXT_FONT_ASCII}:,`;
 const NOTE_DRAWABLE = new RegExp(`^[${NOTE_CLASS}]*$`, 'u');
 
 /**
@@ -73,11 +73,11 @@ const SOURCE_EXTRA = ':`|"\'#,=\\[\\]!?;<>*@&~\\\\$${}^';
 const SOURCE_DRAWABLE = new RegExp(`^[${ASCII_DRAWABLE}${UNICODE_DRAWABLE}${SOURCE_EXTRA}]*$`, 'u');
 
 /** 注釈と題で使える字の説明 (お知らせに出す)。 */
-export const NOTE_CHARSET = '英数字と . , + - / ( ) _ % : 、日本語、全角の括弧と記号、µ Ω °';
+export const NOTE_CHARSET = '英数字と . , + - / ( ) _ % : < > & "、日本語、全角の英数字と記号、日本語の文書でよく使う記号 (° µ Ω ± × ① ㎑ → ※ など)';
 
 const DRAWABLE: Readonly<Record<TexTarget, RegExp>> = {
   fence: new RegExp(`^[${ASCII_DRAWABLE}]*$`, 'u'),
-  latex: new RegExp(`^[${ASCII_DRAWABLE}${UNICODE_DRAWABLE}]*$`, 'u'),
+  latex: new RegExp(`^[${ASCII_DRAWABLE}${UNICODE_DRAWABLE}${TEXT_FONT_ASCII}]*$`, 'u'),
 };
 
 const NON_ASCII = /[^ -~]/u;
@@ -101,10 +101,19 @@ export const isAscii = (text: string): boolean => !NON_ASCII.test(text);
  */
 export const hasUnicode = (text: string): boolean => !isAscii(text);
 
-const TEX_ESCAPES: Record<string, string> = { _: '\\_', '%': '\\%' };
+const TEXT_FONT_CHAR = new RegExp(`[${TEXT_FONT_ASCII}]`, 'u');
+
+/**
+ * フェンスの TeX に渡せず、目印の道か `\\circuittext{…}` で描く字を含んでいるか。
+ * ASCII の外の字 (hasUnicode) に、標準の TeX フォントで化ける `<` `>` `&` `"` を足した物。
+ * 書き出しの注釈 (`- source`) は `\\texttt` で組み、そこでは `<>"` が化けないので hasUnicode のまま。
+ */
+export const needsTextFont = (text: string): boolean => hasUnicode(text) || TEXT_FONT_CHAR.test(text);
+
+const TEX_ESCAPES: Record<string, string> = { _: '\\_', '%': '\\%', '&': '\\&' };
 
 /** 許可済みの文字のうち、TeX が自分の記法として読むものを綴り直す。 */
-export const escapeTex = (text: string): string => text.replace(/[_%]/g, (char) => TEX_ESCAPES[char] ?? char);
+export const escapeTex = (text: string): string => text.replace(/[_%&]/g, (char) => TEX_ESCAPES[char] ?? char);
 
 /**
  * 書き出しに通す字のうち、TeX が自分の記法として読むものを綴り直す。

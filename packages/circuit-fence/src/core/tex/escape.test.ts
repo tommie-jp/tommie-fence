@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { describeChars, escapeTex, escapeTexListing, hasUnicode, isAscii, isDrawable, isNoteDrawable, unusableChars } from './escape.ts';
+import { describeChars, escapeTex, escapeTexListing, hasUnicode, isAscii, isDrawable, isNoteDrawable, needsTextFont, unusableChars } from './escape.ts';
 
 describe('isDrawable', () => {
   test('accepts the values a schematic is written with', () => {
@@ -55,7 +55,8 @@ describe('isDrawable', () => {
     // 通す字を広げるのは字の話。任意の TeX を書かせないという約束は動かさない。
     expect(isDrawable('\\draw', 'latex')).toBe(false);
     expect(isDrawable('${x}', 'latex')).toBe(false);
-    expect(isDrawable('a&b', 'latex')).toBe(false);
+    expect(isDrawable('a#b', 'latex')).toBe(false);
+    expect(isDrawable('a~b', 'latex')).toBe(false);
     expect(isDrawable('1,5k', 'latex')).toBe(false);
     expect(isDrawable('a=b', 'latex')).toBe(false);
     // 見た目が近くても、通していない字は通さない。
@@ -171,5 +172,37 @@ describe('全角の括弧と記号', () => {
     // 全角の字も TeX には渡さない (目印で描いた図に差し込む)。
     expect(hasUnicode('（')).toBe(true);
     expect(isDrawable('（', 'fence')).toBe(false);
+  });
+});
+
+describe('日本語の文書でよく使う字 (Claude Desktop での試験から)', () => {
+  test('accepts the circled numbers, unit ligatures and signs a Japanese document uses', () => {
+    for (const text of [
+      '①②⑳', '㈱', '10㎑', '5㎷', '1㏀', '25℃', 'Ⅰ型', '±5%', '2×3', '≦5V', '≈1k', '∞', '√2',
+      '→出力', '■', '○', '●', '◎', '★', '※注', 'αβγ', 'Δt', 'λ/4', 'ﾃｽﾄ', '￥100', '“引用”', '— 区切り', '〒', '〇',
+      'm²', '10³', 'A<B', 'A>B', 'R&D', '"引用"',
+    ]) {
+      expect(isDrawable(text, 'latex'), text).toBe(true);
+      expect(isNoteDrawable(text), text).toBe(true);
+    }
+  });
+
+  test('still turns down Hangul, emoji and the full-width space', () => {
+    for (const text of ['한글', '😀', '　']) expect(isDrawable(text, 'latex'), text).toBe(false);
+  });
+
+  test('still turns down the characters TeX reads as its own notation', () => {
+    for (const text of ['\\draw', '$x$', '{a}', 'a#b', 'a^b', 'a~b']) expect(isDrawable(text, 'latex'), text).toBe(false);
+  });
+
+  test('sends the ascii signs the standard TeX font draws wrong along the font route', () => {
+    // `<` `>` は TeX の標準のフォント (OT1) で ¡ ¿ に化け、`&` は TeX の記法の字。
+    for (const text of ['A<B', 'A>B', 'R&D', '"A"']) expect(needsTextFont(text), text).toBe(true);
+    expect(needsTextFont('10k')).toBe(false);
+    expect(needsTextFont('電池')).toBe(true);
+  });
+
+  test('spells out the ampersand for the tex it is written into', () => {
+    expect(escapeTex('R&D')).toBe('R\\&D');
   });
 });

@@ -26,7 +26,7 @@ import type {
   ArrowNote, BoxNote, LineNote, NoteOverlay, NoteSpec, NoteTextStyle, PartSpec, SourceNote, TexTarget,
   TextNote,
 } from '../types.ts';
-import { escapeTex, escapeTexListing, hasUnicode } from './escape.ts';
+import { escapeTex, escapeTexListing, hasUnicode, needsTextFont } from './escape.ts';
 import { valueOverlays } from './valueMarks.ts';
 import { num } from './num.ts';
 import { keptSourceLines } from 'fence-kit';
@@ -109,7 +109,7 @@ const noteCenter = (anchor: NoteAnchor, pitch: number): Point =>
 
 /** 書き出す `.tex` の注釈の字。日本語が混じるときだけ積んだフォントで組む。 */
 const latexNoteText = (text: string): string =>
-  hasUnicode(text) ? `\\circuittext{${escapeTex(text)}}` : escapeTex(text);
+  needsTextFont(text) ? `\\circuittext{${escapeTex(text)}}` : escapeTex(text);
 
 /**
  * 図に重ねる字。
@@ -530,8 +530,8 @@ export function noteNeeds(circuit: Circuit, listing: readonly string[]): NoteNee
 
   return {
     unicodeFont:
-      circuit.notes.some((note) => note.kind === 'text' && hasUnicode(note.text))
-      || (circuit.title !== null && hasUnicode(circuit.title))
+      circuit.notes.some((note) => note.kind === 'text' && needsTextFont(note.text))
+      || (circuit.title !== null && needsTextFont(circuit.title))
       || monoFont,
     monoFont,
     arrowTips: circuit.notes.some((note) => note.kind === 'arrow'),

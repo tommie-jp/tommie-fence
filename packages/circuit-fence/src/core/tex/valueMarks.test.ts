@@ -128,3 +128,21 @@ describe('トランジスタの型番の置き場', () => {
     expect(tex).toContain('anchor=north east] at (part-Q1.south -| part-Q1.emitter)');
   });
 });
+
+describe('TeX の標準のフォントで化ける ASCII の字', () => {
+  test('keeps < > & " out of the fence TeX and fills them in on the SVG', () => {
+    const { tex, notes } = generate('parts:', '  R1: resistor 1,1 3,1 A&B l=X<Y');
+
+    expect(tex).not.toContain('A&B');
+    expect(tex).not.toContain('X<Y');
+    expect(textsOf(notes)).toEqual(['X<Y', 'A&B']);
+  });
+
+  test('sets them in the loaded font in the tex it writes out, with the ampersand spelled out', () => {
+    const { doc } = parseFence('parts:\n  R1: resistor 1,1 3,1 A&B\n');
+    const { tex } = generateTex(buildCircuit(doc).circuit, { style: { ...doc.style, stamp: false }, target: 'latex' });
+
+    expect(tex).toContain('\\circuittext{A\\&B}');
+    expect(tex).toContain('\\usepackage{fontspec}');
+  });
+});

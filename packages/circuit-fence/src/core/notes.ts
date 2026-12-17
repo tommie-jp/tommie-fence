@@ -195,7 +195,12 @@ const FULL_WIDTH = 1.05;
 const MONO_WIDTH = 0.62;
 
 /** 全角として数える字。ASCII とラテン 1 の外はまとめて全角とみなす。 */
-export const isFullWidth = (char: string): boolean => (char.codePointAt(0) ?? 0) > 0xff;
+/** 半角カナ (U+FF61〜FF9F) は ASCII の外でも半角の幅。 */
+const isHalfWidthKana = (code: number): boolean => code >= 0xff61 && code <= 0xff9f;
+export const isFullWidth = (char: string): boolean => {
+  const code = char.codePointAt(0) ?? 0;
+  return code > 0xff && !isHalfWidthKana(code);
+};
 
 const emOf = (text: string, half: number): number =>
   [...text].reduce((sum, char) => sum + (isFullWidth(char) ? FULL_WIDTH : half), 0);

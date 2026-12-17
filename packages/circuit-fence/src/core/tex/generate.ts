@@ -20,7 +20,7 @@ import {
   MARK_COLOR_NAME, drawNote, drawStamp, drawTitle, listingOf, noteColorLines, noteNeeds, noteOverlays,
 } from './drawNotes.ts';
 import { NOTE_MARK_TEXT, noteFontTex, texColorOf } from '../notes.ts';
-import { escapeTex, hasUnicode } from './escape.ts';
+import { escapeTex, needsTextFont } from './escape.ts';
 import { valueMarkTex } from './valueMarks.ts';
 import { isMathLabel, mathInnerOf, mathLabelTex } from './mathLabel.ts';
 import { num } from './num.ts';
@@ -334,7 +334,7 @@ function labelOf(written: string, fallback: string, target: TexTarget): string {
 
   // 標準の TeX フォントに字形が無い字は、フェンスでは目印 (値と同じ。valueMarks.ts)、
   // 書き出す `.tex` では積んだフォントの側で組む。数式で組むと例外ではなくプロセスごと落ちる。
-  if (hasUnicode(written)) return target === 'fence' ? valueMarkTex(written) : `\\circuittext{${escapeTex(written)}}`;
+  if (needsTextFont(written)) return target === 'fence' ? valueMarkTex(written) : `\\circuittext{${escapeTex(written)}}`;
 
   const [first = '', ...rest] = [...written];
   const subscript = rest.join('');
@@ -402,7 +402,7 @@ function annotationOf(
   // 標準の TeX フォントに字形が無い字。フェンスは字を TeX に渡さず、幅ぶんの目印を置いて
   // 描き上がった SVG に字を差し込む (valueMarks.ts)。書き出す `.tex` は積んだフォントの側で組む。
   // 数式で組んでしまうと、フォントが無いときに例外ではなくプロセスごと落ちる (実測)。
-  if (hasUnicode(value)) return target === 'fence' ? valueMarkTex(value) : `\\circuittext{${escapeTex(value)}}`;
+  if (needsTextFont(value)) return target === 'fence' ? valueMarkTex(value) : `\\circuittext{${escapeTex(value)}}`;
 
   const matched = unit.tex === null ? null : unit.scaled ?? null;
   // 数式の中では空白が捨てられる (`Analog Discovery` が詰まった)。空白は `\ ` にする。
@@ -1221,7 +1221,7 @@ const valuesNeedUnicodeFont = (circuit: Circuit): boolean =>
   circuit.parts.some((part) => {
     if (part.kind === 'one-terminal') return false;
     const written = part.kind === 'two-terminal' ? [part.value, part.label, part.current, part.voltage] : [part.value];
-    return written.some((text) => text !== null && hasUnicode(text));
+    return written.some((text) => text !== null && needsTextFont(text));
   });
 
 /**

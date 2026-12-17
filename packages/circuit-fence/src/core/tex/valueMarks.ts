@@ -1,7 +1,7 @@
 import { NOTE_INK, NOTE_MARK_COLOR, NOTE_MARK_TEXT, hexDigits, textEm } from '../notes.ts';
 import { partTypeOf } from '../parts.ts';
 import type { NoteOverlay, PartSpec } from '../types.ts';
-import { hasUnicode } from './escape.ts';
+import { needsTextFont } from './escape.ts';
 import { isMathLabel } from './mathLabel.ts';
 import { num } from './num.ts';
 
@@ -24,7 +24,7 @@ import { num } from './num.ts';
 
 /** フェンスで目印に替える字か。数式のラベル (`$…$`) は TeX が組むので替えない。 */
 export const isMarkedText = (text: string | null): text is string =>
-  text !== null && !isMathLabel(text) && hasUnicode(text);
+  text !== null && !isMathLabel(text) && needsTextFont(text);
 
 /** 目印の TeX。オプション (`a^=…`) の中にも置けるよう、丸ごと `{}` で包む。 */
 export const valueMarkTex = (text: string): string =>
