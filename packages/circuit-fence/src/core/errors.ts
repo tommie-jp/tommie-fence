@@ -3,15 +3,27 @@ import type { FenceError, Result } from './types.ts';
 
 const MAX_TOKEN_LENGTH = 32;
 
+/** 何も残らなかった断片の代わりに出す字。空のまま文に埋めると「部品 ID  は使えません」と穴が空く。 */
+const EMPTY_TOKEN = '(記号)';
+
 /**
  * エラーメッセージに入力の断片を載せるときの唯一の入口。
- * 図は他人の書いたノートに埋め込まれるので、識別子として意味のある文字だけ残し、
- * 長さも切り詰める (描画側の escapeXml と合わせて二重の防御)。
- * `,` は番地 (`2.5,1`) の字なので残す。
+ *
+ * **書き手が書いた字は、どの字体でも残す。** 以前は半角の英数字と少しの記号のほかを落としていて、`抵抗` は空欄に、
+ * `R$` は `R` になり、行のどこにも無い綴りを名指すエラーになった。
+ *
+ * 落とすのは 2 種類だけ。
+ * - **マークアップになりうる字** (`<` `>` `&` `"` `'` `` ` ``)。図は他人の書いたノートに埋め込まれる。
+ *   守っているのは描画側のエスケープ (escapeHtml) で、ここは二重の防御
+ * - **見えない字と制御文字** (改行・ゼロ幅・向きを変える字など)。文に埋めても読めず、文を並べ替えられる
+ *
+ * 長さも切り詰める (字の途中で切らないよう、符号位置で数える)。
  */
 export const safeToken = (text: string): string => {
-  const kept = text.replace(/[^\w.,+\-/#]+/gu, ' ').trim();
-  return kept.length > MAX_TOKEN_LENGTH ? `${kept.slice(0, MAX_TOKEN_LENGTH)}…` : kept;
+  const kept = text.replace(/[<>&"'`\p{C}\p{Z}]+/gu, ' ').trim();
+  if (kept === '') return EMPTY_TOKEN;
+  const characters = [...kept];
+  return characters.length > MAX_TOKEN_LENGTH ? `${characters.slice(0, MAX_TOKEN_LENGTH).join('')}…` : kept;
 };
 
 export const fenceError = (

@@ -522,3 +522,15 @@ describe('parseFence — points の名前', () => {
     });
   });
 });
+
+describe('部品 ID のエラー文 (デスクトップ版からの報告)', () => {
+  test('names the ID as it was written, so the reader can find it on the line', () => {
+    const result = parseFence('parts:\n  抵抗: resistor 1,1 3,1 1k\n  R$: resistor 1,3 3,3 1k\n');
+
+    expect(result.errors.map((error) => error.message)).toEqual([
+      expect.stringContaining('部品 ID 抵抗 は使えません'),
+      expect.stringContaining('部品 ID R$ は使えません'),
+    ]);
+  });
+});
+

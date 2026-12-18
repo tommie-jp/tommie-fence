@@ -9,12 +9,33 @@ describe('safeToken', () => {
     expect(safeToken('U1.out')).toBe('U1.out');
   });
 
-  test('replaces markup so an error message cannot carry a tag into the page', () => {
-    expect(safeToken('<script>alert(1)</script>')).toBe('script alert 1 /script');
+  test('keeps what the writer wrote, in any script, so the message names a spelling that is on the line', () => {
+    // 以前は英数字のほかを落としていて、`抵抗` は空欄に、`R$` は `R` になった (デスクトップ版からの報告)。
+    expect(safeToken('抵抗')).toBe('抵抗');
+    expect(safeToken('R$')).toBe('R$');
+    expect(safeToken('9볼트')).toBe('9볼트');
+    expect(safeToken('Müller')).toBe('Müller');
+    expect(safeToken('𠮷田')).toBe('𠮷田');
+    expect(safeToken('a=b:c;d@e*f!g?h(i)[j]{k}|l~m^n%o')).toBe('a=b:c;d@e*f!g?h(i)[j]{k}|l~m^n%o');
   });
 
-  test('trims a token that is too long to sit in an error message', () => {
+  test('replaces markup so an error message cannot carry a tag into the page', () => {
+    expect(safeToken('<script>alert(1)</script>')).toBe('script alert(1) /script');
+    expect(safeToken('a&amp;b "c" \'d\' `e`')).toBe('a amp;b c d e');
+  });
+
+  test('drops invisible and control characters, which a reader could not see in the message', () => {
+    expect(safeToken('a\u200bb\u202ec\u0000d\u00a0e')).toBe('a b c d e');
+  });
+
+  test('says so when nothing is left, instead of leaving a hole in the sentence', () => {
+    expect(safeToken('<>')).toBe('(記号)');
+    expect(safeToken('')).toBe('(記号)');
+  });
+
+  test('trims a token that is too long to sit in an error message, without splitting a character', () => {
     expect(safeToken('a'.repeat(40))).toBe(`${'a'.repeat(32)}…`);
+    expect(safeToken('𠮷'.repeat(40))).toBe(`${'𠮷'.repeat(32)}…`);
   });
 
   test('collapses whitespace so a multi-line value stays on one line', () => {

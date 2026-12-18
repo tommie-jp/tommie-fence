@@ -99,10 +99,7 @@ const VALUE_CHARSET = '英数字と半角の記号 (, と = を除く)、日本�
 const isValueDrawable = (value: string): boolean => isDrawable(value, 'latex');
 
 const valueProblem = (value: string): string => {
-  // ASCII の外だけの値は safeToken が空になる。そのまま挟むと「値  に…」と穴が空く。
-  const token = safeToken(value);
-  const subject = token === '' ? '値' : `値 ${token} `;
-  return `${subject}に使えない文字があります: ${describeChars(unusableChars(value, 'latex'))} (${VALUE_CHARSET} が使えます)`;
+  return `値 ${safeToken(value)} に使えない文字があります: ${describeChars(unusableChars(value, 'latex'))} (${VALUE_CHARSET} が使えます)`;
 };
 
 /**

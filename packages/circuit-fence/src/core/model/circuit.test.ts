@@ -115,12 +115,12 @@ describe('buildCircuit', () => {
     expect(errors[0]?.message).not.toContain('行目');
   });
 
-  test('leaves no hole in the message when nothing of the value can be shown', () => {
+  test('names the value as it was written, in any script', () => {
     const { errors } = build('parts:', '  R1: resistor 1,1 3,1 한글');
 
-    // safeToken は ASCII の外を落とすので、そのまま挟むと「値  に…」と穴が空く。
+    // 以前は英数字のほかを落としていて、「値  に…」と穴が空くか、値の一部だけが出た。
     expect(errors[0]?.message).not.toMatch(/ {2}/u);
-    expect(errors[0]?.message).toContain('部品 R1: 値に使えない文字があります');
+    expect(errors[0]?.message).toContain('部品 R1: 値 한글 に使えない文字があります');
   });
 
   test('rejects a value with a character the figure cannot draw', () => {
