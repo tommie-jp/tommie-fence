@@ -73,6 +73,9 @@ bundled_by_ext() {  # 拡張がこのパッケージを束ねるか
     process.exit({...p.dependencies,...p.devDependencies}['$1'] ? 0 : 1)"
 }
 
+# fence-mcp の手元のビルドは、ビルドのたびに版の末尾を +1 する (packages/fence-mcp/esbuild.mjs)。ここで
+# それが走ると、出す版 (CHANGELOG とタグ) とコミットした版が食い違い、タグの段で止まる (2026-12-18 に踏んだ。52 の docs/183)
+export FENCE_MCP_NO_BUMP=1
 tags_file="$(git rev-parse --absolute-git-dir)/release-tags"   # 作業ツリーに置くと add -A で混ざる
 pending_tags() { [ -s "$tags_file" ] && cat "$tags_file" || true; }
 
