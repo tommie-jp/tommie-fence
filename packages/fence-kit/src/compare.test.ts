@@ -156,6 +156,23 @@ describe('same', () => {
     expect(told.complete).toBe(true);
   });
 
+  test('部品の名前もピンの名前も違うときは、部品とピンの両方を教えてよい (部品の行を「使わなかった」と言わない)', () => {
+    const board = [net('N1', 'R1.1', 'PS.+'), net('N2', 'R1.2', 'D1.1'), net('N3', 'D1.2', 'PS.-')];
+    const told = compareNetlists(SCHEMATIC, board, { same: ['V1=PS', 'V1.1=PS.+', 'V1.2=PS.-'] });
+    expect(told.unused).toEqual([]);
+    expect(told.onlyHere).toEqual([]);
+    expect(told.matched).toBe(3);
+    // ピンだけ教えても、部品だけ教えても同じ。
+    expect(compareNetlists(SCHEMATIC, board, { same: ['V1.1=PS.+', 'V1.2=PS.-'] }).unused).toEqual([]);
+    expect(compareNetlists(SCHEMATIC, board, { same: ['V1=PS'] }).unused).toEqual([]);
+  });
+
+  test('ピンの右を基準の部品の名前で書いたら、この図での書き方を添える', () => {
+    const board = [net('N1', 'R1.1', 'PS.+'), net('N2', 'R1.2', 'D1.1'), net('N3', 'D1.2', 'PS.-')];
+    const { unused } = compareNetlists(SCHEMATIC, board, { same: ['V1=PS', 'V1.1=V1.+'] });
+    expect(unused).toEqual(['V1.1=V1.+: この図に V1.+ というピンがありません (右はこの図での名前で書きます: V1.1=PS.+)']);
+  });
+
   test('読めない行と、当たらなかった行は、理由を添えて返す', () => {
     const result = compareNetlists(SCHEMATIC, BOARD, { same: ['V1', 'U9=MCU', 'R1=D1.1', 'U1.OUT=U1.3', 'X1=R1'] });
     expect(result.unused).toHaveLength(5);

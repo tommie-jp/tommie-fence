@@ -127,6 +127,16 @@ function readSame(same: readonly string[]): Renames {
   return { parts, pins, unread };
 }
 
+/**
+ * ピンの読み替えの右を、基準の部品の名前で書いてしまったとき (`V1=PS` と一緒に `V1.1=V1.+`) に添える一言。
+ * 右は**この図に書いてある名前そのまま** (`V1.1=PS.+`)。
+ */
+function hereNameHint(renames: Renames, to: string, name: string): string {
+  const { part, pin } = split(name);
+  const here = [...renames.parts].find(([, base]) => base === part)?.[0];
+  return here === undefined ? '' : ` (右はこの図での名前で書きます: ${to}=${here}.${pin})`;
+}
+
 /** 片方の図を、比べられる形にしたもの。 */
 type Side = {
   /** 比べる名前 (部品とピン) → その図での呼び名。束ねたピンは 2 つ以上になる。 */
@@ -148,12 +158,14 @@ function sideOf(nets: readonly ComparedNet[], renames: Renames | null, used: Set
   nets.forEach((net, index) => {
     for (const ref of net.refs) {
       const told = renames?.pins.get(ref);
+      const { part, pin } = split(ref);
       if (told !== undefined) {
         used.add(`pin:${ref}`);
+        // ピンを全部 same で教えた部品も、この図にいる (部品の読み替えを「使わなかった」と言わない)。
+        if (renames?.parts.has(part)) used.add(`part:${part}`);
         placed.push({ ...split(told), ref, net: index, fixed: true });
         continue;
       }
-      const { part, pin } = split(ref);
       const renamed = renames?.parts.get(part);
       if (renamed !== undefined) used.add(`part:${part}`);
       placed.push({ part: renamed ?? part, pin, ref, net: index, fixed: false });
@@ -316,7 +328,7 @@ export function compareNetlists(
     else if (!baseSide.parts.has(to)) unused.push(`${to}=${name}: 基準の図に ${to} という部品がありません`);
   }
   for (const [name, to] of renames.pins) {
-    if (!used.has(`pin:${name}`)) unused.push(`${to}=${name}: この図に ${name} というピンがありません`);
+    if (!used.has(`pin:${name}`)) unused.push(`${to}=${name}: この図に ${name} というピンがありません${hereNameHint(renames, to, name)}`);
     else if (!baseSide.written.has(keyOf(split(to).part, split(to).pin))) unused.push(`${to}=${name}: 基準の図に ${to} というピンがありません`);
   }
 

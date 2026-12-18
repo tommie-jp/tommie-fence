@@ -17,6 +17,7 @@ const optional = <K extends string, V>(key: K, value: V | undefined): { [P in K]
 const chipRow = (card: Extract<SlimCard, { kind: 'chip' }>, origin: Origin): PinoutRow => ({
   models: card.models, names: card.pins, role: card.role, package: card.package,
   ...optional('note', card.note),
+  ...optional('source', card.source),
   ...optional('look', card.look),
   ...optional('chip', card.smd),
   ...optional('module', card.outline),

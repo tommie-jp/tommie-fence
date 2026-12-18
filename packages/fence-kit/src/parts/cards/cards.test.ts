@@ -338,6 +338,16 @@ describe('buildCardTable', () => {
   test('marks the rows of a local card as local', () => {
     expect(tableOf(CHIP).pinouts[0]?.card).toBe('local');
   });
+
+  test('keeps the source of a local chip card, as the three-pin and module rows do', () => {
+    expect(tableOf(CHIP).pinouts[0]?.source).toBe(CHIP.source);
+    const cards = tableOf(
+      { models: ['XN100'], package: 'transistor/to92', kind: 'npn', pins: ['E', 'C', 'B'], role: 'NPN', source: 'データシート 1' },
+      { models: ['XM-1'], package: 'device', pins: ['VCC', 'GND', 'OUT'], role: 'm', source: 'データシート 2', view: 'v', product: 'p' },
+    );
+    expect(cards.discretes[0]?.source).toBe('データシート 1');
+    expect(cards.modules[0]?.source).toBe('データシート 2');
+  });
 });
 
 describe('editorWithCards', () => {

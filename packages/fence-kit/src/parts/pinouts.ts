@@ -59,6 +59,8 @@ export type PinoutRow = {
   readonly role: string;
   /** 文書の表に添える一言 (上に線のピンなど)。`npm run rows` が文書の表に書き出す (52 の docs/160)。 */
   readonly note?: string;
+  /** ピンの並びを確かめた資料 (部品カードの `source:`)。手元のカードの行が持つ (同梱の行は文書の欄から足す)。 */
+  readonly source?: string;
   /** 働きの英語 (部品カードの `role-en:`)。無ければ日本語の働きのまま。 */
   readonly roleEn?: string;
   /** 回路図の `ic` の箱の左右上下の割り振り (部品カードの `ic:`)。 */
