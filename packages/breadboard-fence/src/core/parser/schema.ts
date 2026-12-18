@@ -83,7 +83,7 @@ export function validateExpandedPart(raw: unknown): Validation {
   if (raw.color !== undefined && color === null) return invalid('color は色の名前か #RRGGBB です');
 
   const pins = raw.pins === undefined ? null : asTextList(raw.pins);
-  if (raw.pins !== undefined && pins === null) return invalid('pins はピン名の配列です');
+  if (raw.pins !== undefined && pins === null) return invalid('pins はピン名の配列です (pins: [VCC, GND]。+ や - は引用符で囲みます: pins: ["+", "-"])');
   if (pins && pins.length > LIMITS.devicePins) return invalid(`pins は ${LIMITS.devicePins} 本までです`);
   const repeated = pins?.find((pin, index) => pins.indexOf(pin) !== index);
   if (repeated !== undefined) return invalid(`ピン名 ${safeToken(repeated)} が 2 回出てきます`);

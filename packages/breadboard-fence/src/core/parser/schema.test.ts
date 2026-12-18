@@ -93,6 +93,13 @@ describe('validateExpandedPart', () => {
     expect(validateExpandedPart({ type: 'device', pins: ['x'.repeat(LIMITS.pinNameLength + 1)] }).ok).toBe(false);
   });
 
+  test('says how to write pins when they are not a list, with the quotes that + and - need', () => {
+    // `pins: + -` は YAML では 1 つの字になる (基板図は受けるので、写すとここで止まる)。
+    const result = validateExpandedPart({ type: 'device', pins: '+ -' });
+    expect(!result.ok && result.message).toContain('pins はピン名の配列です');
+    expect(!result.ok && result.message).toContain('pins: ["+", "-"]');
+  });
+
   test('reports a device that repeats a pin name', () => {
     const result = validateExpandedPart({ type: 'device', pins: ['W1', 'GND', 'GND'] });
 
