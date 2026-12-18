@@ -104,6 +104,19 @@ describe('fence_render の構造化した結果', () => {
     expect((plain.structuredContent as Rendered).notes).toEqual([]);
     expect(said(plain)).toMatch(/図 1: PNG 20×20$/m);
   });
+
+  it('小数 3 桁の倍率で、下げずに焼けたら「下げた」と言わない', async () => {
+    // 丸めた倍率 (1.33) を、丸める前の頼まれた倍率 (1.333) と比べると、下げていないのに「下げた」になる。
+    const asked = toolsOf({
+      ...host,
+      drawers: { ...host.drawers, png: (_svg, options) => Promise.resolve({ data: Buffer.from('png'), width: 20, height: 20, scale: options.scale }) },
+    });
+    const result = await runWith(asked, 'fence_render', { markdown: PERF, scale: 1.333 });
+    const report = result.structuredContent as Rendered;
+    expect(report.notes).toEqual([]);
+    expect(report.figures[0]?.scale).toBe(1.333);
+    expect(said(result)).toMatch(/図 1: PNG 20×20$/m);
+  });
 });
 
 describe('data: のファイルを受け取っていないとき', () => {

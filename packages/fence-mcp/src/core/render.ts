@@ -168,8 +168,10 @@ async function drawFigure(figure: Figure, request: RenderRequest, drawers: Drawe
   try {
     const painted = figure.ran.circuit === null ? svg : paintCircuit(figure.ran.circuit, svg);
     const png = await drawers.png(painted, { scale: request.scale, maxSide: LIMITS.maxSide, maxTokens: LIMITS.maxTokens });
-    const baked = png.scale === undefined ? null : rounded(png.scale);
-    const lowered = baked !== null && baked < request.scale
+    // 丸めた値どうしで比べる。丸めた倍率を頼まれた倍率 (1.333) と比べると、下げていないのに「下げた」になる。
+    const isLowered = png.scale !== undefined && rounded(png.scale) < rounded(request.scale);
+    const baked = png.scale === undefined ? null : isLowered ? rounded(png.scale) : request.scale;
+    const lowered = isLowered
       ? `倍率 ${request.scale} では上限 (長い辺 ${LIMITS.maxSide}px・1 枚 ${LIMITS.maxTokens} トークン) を越えるので、${baked} 倍で焼きました`
       : null;
     lines.push(`  図 ${figure.index}: PNG ${png.width}×${png.height}${lowered === null ? '' : ` (${lowered})`}`);
