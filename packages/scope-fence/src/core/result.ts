@@ -1,4 +1,4 @@
-import { applyExpectations, withoutExpected } from 'fence-kit';
+import { applyExpectations, invisibleNotes, withoutExpected } from 'fence-kit';
 import type { Lang } from 'fence-kit';
 import { attachSourceText, fenceError, notice, shiftErrors } from './errors.ts';
 import type { Readings } from './model/readings.ts';
@@ -53,7 +53,7 @@ export function finishResult(input: {
   readonly debug: boolean;
   readonly offset: number;
 }): RenderResult {
-  const reported = attachSourceText(byLine(input.said), input.source);
+  const reported = attachSourceText(byLine([...input.said, ...invisibleNotes(input.source).map((one) => notice(one.message, one.line))]), input.source);
   const at = (list: readonly FenceError[]): readonly FenceError[] => shiftErrors(list, input.offset);
   // `expect:` で承知したお知らせに理由を付ける。当たらない承知もお知らせで言う (52 の docs/145)。
   const { errors, notices } = applyExpectations(input.source, {

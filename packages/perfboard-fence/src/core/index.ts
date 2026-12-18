@@ -1,4 +1,4 @@
-import { applyExpectations, deviceWireColor, element, hasSheets, normalizeNewlines, num, renderSheets, resolveLang, splitSheets, withCards, withoutExpected } from 'fence-kit';
+import { invisibleNotes, applyExpectations, deviceWireColor, element, hasSheets, normalizeNewlines, num, renderSheets, resolveLang, splitSheets, withCards, withoutExpected } from 'fence-kit';
 import { perfboardScene } from './render/scene.ts';
 import { attachSourceText } from './errors.ts';
 import { createLayout } from './model/layout.ts';
@@ -594,7 +594,7 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
     ...placedDevices.notices, ...fit, ...notChecked,
     ...(language.error === null ? [] : [fenceError(language.error, null)]),
   ];
-  const reported = attachSourceText(byLine(collected), source);
+  const reported = attachSourceText(byLine([...collected, ...invisibleNotes(source).map((one) => notice(one.message, one.line))]), source);
   // `expect:` で承知したお知らせに理由を付ける。当たらない承知もお知らせで言う (52 の docs/145)。
   const { errors, notices, erc: ercAt } = applyExpectations(source, {
     errors: reported.filter((error) => error.notice !== true),

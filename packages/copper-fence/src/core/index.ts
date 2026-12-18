@@ -1,4 +1,4 @@
-import { applyExpectations, hasSheets, normalizeNewlines, renderSheets, textWidth, wireColor, withoutExpected } from 'fence-kit';
+import { invisibleNotes, applyExpectations, hasSheets, normalizeNewlines, renderSheets, textWidth, wireColor, withoutExpected } from 'fence-kit';
 import { resolveLang } from 'fence-kit';
 import type { Lang, SheetExtras, SheetPoint } from 'fence-kit';
 import type { Net } from 'fence-kit';
@@ -313,7 +313,7 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
   const svg = renderDocument(layout, body, { theme, width: style.width, stamp: style.stamp && options.stamp !== false });
 
   const collected = [...parsed.errors, ...made.errors, ...placeErrors, ...wiring.errors, ...noteErrors, ...langErrors, ...notChecked];
-  const reported = attachSourceText(byLine(collected), source);
+  const reported = attachSourceText(byLine([...collected, ...invisibleNotes(source).map((one) => notice(one.message, one.line))]), source);
   // `expect:` で承知したお知らせに理由を付ける。当たらない承知もお知らせで言う (52 の docs/145)。
   const { errors, notices, erc: ercAt } = applyExpectations(source, {
     errors: reported.filter((error) => error.notice !== true),

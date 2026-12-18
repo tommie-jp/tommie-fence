@@ -1,4 +1,4 @@
-import { outsideNotesSize, renderOutsideNotes, withoutExpected } from 'fence-kit';
+import { invisibleNotes, outsideNotesSize, renderOutsideNotes, withoutExpected } from 'fence-kit';
 import { applyExpectations, formatSeconds, normalizeNewlines, resolveLang } from 'fence-kit';
 import type { Lang } from 'fence-kit';
 import { attachSourceText, fenceError, notice, shiftErrors } from './errors.ts';
@@ -90,7 +90,7 @@ export function renderLogic(input: string, options: RenderOptions = {}): RenderR
     + (layout.readingsBand === null ? '' : renderReadings(screen.readings, layout.readingsBand, theme, lang));
   const svg = renderDocument(layout, body, { theme, width: style.width, stamp: style.stamp });
 
-  const reported = attachSourceText(byLine([...parsed.errors, ...(language.error === null ? [] : [fenceError(language.error, null)]), ...screen.said]), source);
+  const reported = attachSourceText(byLine([...parsed.errors, ...(language.error === null ? [] : [fenceError(language.error, null)]), ...screen.said, ...invisibleNotes(source).map((one) => notice(one.message, one.line))]), source);
   const at = (list: readonly FenceError[]): readonly FenceError[] => shiftErrors(list, options.offset ?? 0);
   // `expect:` で承知したお知らせに理由を付ける。当たらない承知もお知らせで言う (52 の docs/145)。
   const { errors, notices } = applyExpectations(source, {

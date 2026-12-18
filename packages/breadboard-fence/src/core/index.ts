@@ -1,4 +1,4 @@
-import { applyExpectations, deviceWireColor, hasSheets, keptSourceLines, renderSheets, resolveLang, splitSheets, withCards, withoutExpected } from 'fence-kit';
+import { invisibleNotes, applyExpectations, deviceWireColor, hasSheets, keptSourceLines, renderSheets, resolveLang, splitSheets, withCards, withoutExpected } from 'fence-kit';
 import type { CardTable, Lang, Scene, SceneEndKind, SheetExtras, SheetPoint } from 'fence-kit';
 import { breadboardScene } from './render/scene.ts';
 import { onboardPinHint, partNotices } from './parts/partNotices.ts';
@@ -443,7 +443,7 @@ function sheetAnchors(
  * 読めなかった行は `debug: off` でも必ず出す (黙って消えるほうが困る)。
  */
 function report(errors: readonly FenceError[], source: string, debug: boolean, offset: number) {
-  const reported = attachSourceText(errors, source);
+  const reported = attachSourceText([...errors, ...invisibleNotes(source).map((one) => notice(one.message, one.line))], source);
   // `expect:` で承知したお知らせに理由を付ける。当たらない承知もお知らせで言う (52 の docs/145)。
   const { errors: hard, notices } = applyExpectations(source, {
     errors: reported.filter((error) => error.notice !== true),

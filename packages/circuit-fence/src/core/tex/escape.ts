@@ -4,6 +4,7 @@
  * (CLAUDE.md 設計上の約束 3)。値やラベルは必ずここを通してから TeX へ渡す。
  */
 
+import { invisibleCharName } from 'fence-kit';
 import type { TexTarget } from '../types.ts';
 import { UNICODE_RANGES } from './charset.ts';
 
@@ -165,23 +166,6 @@ const CLASS_OF = {
   note: NOTE_CLASS,
 } as const;
 
-/** 「どの字がだめか」を言う字の名前。見えない字や紛らわしい字は名前で言う。 */
-const SPECIAL_NAMES: Readonly<Record<string, string>> = {
-  ' ': '空白', '\t': 'タブ', '\n': '改行', '\r': '復帰', '\u3000': '全角の空白', '\u00A0': '改行しない空白',
-  '\u00AD': 'ソフトハイフン', '\u200B': 'ゼロ幅の空白', '\u200C': 'ゼロ幅の非接合子', '\u200D': 'ゼロ幅の接合子',
-  '\uFEFF': 'BOM',
-};
-
-/** 見えない字 (制御文字・書式の字・空白の仲間)。名前の表に無い物は、符号位置で言う。 */
-const INVISIBLE = /^[\p{C}\p{Z}]$/u;
-
-const nameOf = (char: string): string | null => {
-  const name = SPECIAL_NAMES[char];
-  if (name !== undefined) return name;
-  if (!INVISIBLE.test(char)) return null;
-  return `見えない字 U+${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`;
-};
-
 /** お知らせに出す字の数の上限。長い文字列を丸ごと貼ると読めなくなる。 */
 const SHOWN_CHARS = 8;
 
@@ -197,7 +181,7 @@ export function unusableChars(text: string, kind: keyof typeof CLASS_OF): readon
 /** `unusableChars` をお知らせに書く形にする (`「,」「$」`)。 */
 export function describeChars(chars: readonly string[]): string {
   const shown = chars.slice(0, SHOWN_CHARS).map((char) => {
-    const name = nameOf(char);
+    const name = invisibleCharName(char);
     return name === null ? `「${char}」` : `(${name})`;
   });
   const rest = chars.length - shown.length;

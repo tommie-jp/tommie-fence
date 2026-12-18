@@ -1,4 +1,4 @@
-import { applyExpectations, normalizeNewlines, outsideNotesSize, renderOutsideNotes, resolveLang, withoutExpected } from 'fence-kit';
+import { invisibleNotes, applyExpectations, normalizeNewlines, outsideNotesSize, renderOutsideNotes, resolveLang, withoutExpected } from 'fence-kit';
 import type { Lang } from 'fence-kit';
 import { LABELS } from './render/labels.ts';
 import { sweepAdvice } from './advice.ts';
@@ -229,7 +229,7 @@ export function renderVna(input: string, options: RenderOptions = {}): RenderRes
 
   const svg = renderDocument(layout, body, { theme, width: style.width, stamp: style.stamp });
 
-  const reported = attachSourceText(byLine([...parsed.errors, ...said]), source);
+  const reported = attachSourceText(byLine([...parsed.errors, ...said, ...invisibleNotes(source).map((one) => notice(one.message, one.line))]), source);
   const at = (list: readonly FenceError[]): readonly FenceError[] => shiftErrors(list, options.offset ?? 0);
   // `expect:` で承知したお知らせに理由を付ける。当たらない承知もお知らせで言う (52 の docs/145)。
   const { errors, notices } = applyExpectations(source, {
