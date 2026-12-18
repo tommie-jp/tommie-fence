@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [0.130.0] - 2026-12-18
+
+### Changed
+
+- **束ねるフェンスを上げた** (breadboard-fence 0.91.0 / circuit-fence 0.64.0 / copper-fence 0.17.0 / fence-kit 0.64.0 / fence-mcp 0.7.0 / graph-fence 0.12.0 / logic-fence 0.9.0 / perfboard-fence 0.85.0 / scope-fence 0.13.0 / spectrum-fence 0.12.0 / vna-fence 0.16.0)。詳しくは各パッケージの CHANGELOG。
+
 ## [0.129.1] - 2026-12-18
 
 ### Changed
