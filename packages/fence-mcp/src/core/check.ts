@@ -23,6 +23,10 @@ export type Context = {
   readonly cards?: CardTable;
   /** 文書を読むときに分かったこと (部品カードの置き場の誤りなど)。結果の頭に添える。 */
   readonly notes?: readonly string[];
+  /**
+   * 図を読んだ**後で**分かること (渡されなかった `data:` のファイルなど)。`headLines` が、図を読み終えてから呼ぶ。
+   */
+  readonly lateNotes?: () => readonly string[];
 };
 
 export type Figure = Job & { readonly ran: Ran };
@@ -125,7 +129,7 @@ export type Versions = Readonly<Record<string, string>>;
 export type CheckReport = {
   /** 図が 1 枚以上あり、どれにも読めなかった所が無い。 */
   readonly ok: boolean;
-  /** 文書を読むときに分かったこと (部品カードの置き場の誤り・読み切れなかった図)。 */
+  /** 文書を読むときに分かったこと (部品カードの誤り・渡されなかったファイル・読み切れなかった図・フェンスが無いこと)。 */
   readonly notes: readonly string[];
   readonly figures: readonly FigureReport[];
   /** 崩れの検査 (`layout` を頼んだときだけ)。 */
@@ -163,12 +167,15 @@ export function versionsOf(kinds: readonly Kind[]): Versions {
 export const versionsLine = (versions: Versions): string =>
   `版: ${Object.entries(versions).map(([name, version]) => `${name} ${version}`).join(' / ')}`;
 
-/** フェンスが 1 つも無かったときに言うこと。 */
+/**
+ * フェンスが 1 つも無かったときに言うこと。**構造化した結果の `notes` にも載せる** — 構造化した結果だけを
+ * 見せる相手 (文面を落とす相手) には、`ok: false` の理由がほかに届かない。
+ */
 export const NO_FENCE = `図のフェンスが見つかりません。フェンスの綴りは ${KIND_SPELLINGS.join(' / ')} です (\`\`\`perf のように書きます)。`;
 
 /** 文書の頭に添える行 (読むときに分かったこと・読み切れなかった図)。 */
 export function headLines(context: Context, dropped: number): string[] {
-  const lines = [...(context.notes ?? [])];
+  const lines = [...(context.notes ?? []), ...(context.lateNotes?.() ?? [])];
   if (dropped > 0) lines.push(`図が多いので、先頭の ${LIMITS.figures} 枚だけを読みました (残り ${dropped} 枚)。文書を分けて渡してください。`);
   return lines;
 }
@@ -204,7 +211,7 @@ export function checkDocument(doc: Doc, context: Context = {}, options: CheckOpt
     text: [said, ...(figures.length === 0 ? [] : ['', summaryLine(figures)]), versionsLine(versions)].join('\n'),
     report: {
       ok: figures.length > 0 && figures.every(({ ran }) => ran.failed === 0),
-      notes: head,
+      notes: figures.length === 0 ? [...head, NO_FENCE] : head,
       figures: figures.map(figureReport),
       ...(layout === null ? {} : { layout: layout.report }),
       versions,

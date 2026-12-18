@@ -121,6 +121,11 @@ export type PartsReport = {
   readonly parts: readonly PartRow[];
   /** 名前だけ返した部品 (代表の綴り)。 */
   readonly more: readonly string[];
+  /**
+   * 結果の読み方と、次にすること (当たらなかったときの手がかり・一覧の読み方・名前だけ返した部品)。
+   * 道具 (`tools.ts`) は、渡された部品カードの誤りとお知らせをこの前に足す。
+   */
+  readonly notes: readonly string[];
 };
 
 const HOW = '書き方 (どの種類をどう置くか) は fence_guide の早見表にあります。並びは表の資料によるもので、実物はデータシートで確かめます。';
@@ -139,7 +144,12 @@ function overview(rows: readonly PartRow[]): { readonly text: string; readonly r
       '',
       HOW,
     ].join('\n'),
-    report: { total: rows.length, parts: [], more: rows.map((row) => row.models[0] ?? '') },
+    report: {
+      total: rows.length,
+      parts: [],
+      more: rows.map((row) => row.models[0] ?? ''),
+      notes: ['query を省いたので、表の一覧 (代表の型番) を more に返しています。query に型番か言葉を書くと、ピンの並びを parts に返します。'],
+    },
   };
 }
 
@@ -155,13 +165,11 @@ export function parts(args: { readonly query?: string | undefined }, cards?: Car
     const found = [...exact, ...loose];
     const shown = (args.query ?? '').replace(/\s+/g, ' ').trim();
     if (found.length === 0) {
-      return {
-        text: [
-          `「${shown}」に当たる部品は表にありません。`,
-          '表に無い型番を書いた部品は、ピンを番号で呼びます (U1.2)。名前を付けるなら部品カード (*.part.yaml) を足します。query を省くと表の一覧を返します。',
-        ].join('\n'),
-        report: { total: 0, parts: [], more: [] },
-      };
+      const none = [
+        `「${shown}」に当たる部品は表にありません。`,
+        '表に無い型番を書いた部品は、ピンを番号で呼びます (U1.2)。名前を付けるなら部品カード (*.part.yaml) を足します。query を省くと表の一覧を返します。',
+      ];
+      return { text: none.join('\n'), report: { total: 0, parts: [], more: [], notes: none } };
     }
     const full = found.slice(0, LIMITS.parts);
     const rest = found.slice(LIMITS.parts).map((row) => row.models[0] ?? '');
@@ -177,7 +185,15 @@ export function parts(args: { readonly query?: string | undefined }, cards?: Car
         ]),
         HOW,
       ].join('\n'),
-      report: { total: found.length, parts: full, more },
+      report: {
+        total: found.length,
+        parts: full,
+        more,
+        notes: rest.length === 0 ? [] : [
+          `全部の欄を返したのは先頭の ${full.length} 個です。ほかの ${rest.length} 個は名前だけを more に返しています`
+          + `${rest.length > more.length ? ` (more も先頭の ${more.length} 個まで)` : ''}。型番で引くと全部の欄を返します。`,
+        ],
+      },
     };
   });
 }

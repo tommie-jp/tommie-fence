@@ -47,28 +47,46 @@ export function langOf(lang: string | undefined): Lang | undefined {
   return lang;
 }
 
-/** `files` (名前 → 中身) を `data:` の読み口にする。名前の形はコアが絞る。 */
-function dataOf(files: Readonly<Record<string, string>> | undefined): Context['dataFor'] {
-  if (files === undefined) return undefined;
-  const names = Object.keys(files);
+/** 言うことに混ぜる名前。空白と引用符を落として、長さを切る。 */
+const shownName = (name: string): string => name.replace(/[\s"\\]+/g, ' ').trim().slice(0, LIMITS.nameChars);
+
+/**
+ * `files` (名前 → 中身) を `data:` の読み口にする。名前の形はコアが絞る。
+ *
+ * **`files` が無くても読み口は渡す。** 渡さないと、コアは「この宿主では読めません (CLI か VS Code の拡張で…)」と
+ * 言う。ここは `files` で渡せば読める入口なので、それは嘘になる。読み口を渡せばコアは「見つかりません」と言い、
+ * こちらは**どの名前を `files` に渡せばよいか**を頭に添える (`lateNotes`。図を読んだ後で分かる)。
+ */
+function dataOf(files: Readonly<Record<string, string>> | undefined): Pick<Context, 'dataFor' | 'lateNotes'> {
+  const given = files ?? {};
+  const names = Object.keys(given);
   if (names.length > LIMITS.files) throw new InputError(`files は ${LIMITS.files} 個までです (${names.length} 個あります)`);
   for (const name of names) {
-    if (Buffer.byteLength(files[name] ?? '', 'utf8') > LIMITS.fileBytes) {
+    if (Buffer.byteLength(given[name] ?? '', 'utf8') > LIMITS.fileBytes) {
       throw new InputError(`files の ${name.slice(0, 40)} が大きすぎます (${LIMITS.fileBytes} バイトまで)`);
     }
   }
-  const source = (name: string): string | null => (Object.hasOwn(files, name) ? files[name] ?? null : null);
-  return () => source;
+  const missing = new Set<string>();
+  const source = (name: string): string | null => {
+    if (Object.hasOwn(given, name)) return given[name] ?? null;
+    missing.add(name);
+    return null;
+  };
+  return {
+    dataFor: () => source,
+    lateNotes: () => [...missing].map((name) =>
+      `data: の ${shownName(name)} を受け取っていません。files に「名前 → 中身」で渡すと読みます (files: {"${shownName(name)}": "…中身…"})。`
+      + `${names.length === 0 ? '' : ` 受け取った名前: ${names.map(shownName).join(' / ')}`}`),
+  };
 }
 
 /** `markdown` か、`kind` と `source` の組から文書を作る (`path` は宿主が読む)。 */
 export function docOfArgs(args: DocArgs): { readonly doc: Doc; readonly context: Context } {
   const lang = langOf(args.lang);
-  const dataFor = dataOf(args.files);
   const cards = args.cards === undefined ? null : cardsOf(args.cards);
   const context: Context = {
     ...(lang === undefined ? {} : { lang }),
-    ...(dataFor === undefined ? {} : { dataFor }),
+    ...dataOf(args.files),
     ...(cards === null ? {} : { cards: cards.table, notes: cards.notes }),
   };
   const name = nameOf(args.name);

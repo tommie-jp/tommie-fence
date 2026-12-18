@@ -42,7 +42,7 @@ export function overview(library: Library): string {
     '進め方:',
     '1. fence_guide に kind を渡して、早見表 (cheatsheet) を読む。細かい所は doc: syntax。長い文書は目次が返るので、section で節を選ぶ',
     '2. fence_examples で近い例を探して、書き方を写す。型番とピンの名前は fence_parts で引く',
-    '3. 人に見せる図は、配置を決める前に fence_guide の doc: drawing (描き方の流儀と点検表) を読む',
+    '3. 人に見せる図は、配置を決める前に fence_guide に kind と doc: drawing を渡して、描き方の流儀と点検表を読む',
     '4. フェンスを書いたら fence_check で確かめ、読めなかった所・お知らせ・検査 (ERC) を直す',
     '5. 同じ回路を回路図・ブレッドボード図・基板図に描いたら、fence_compare でネットリストを突き合わせる (回路図が基準)',
     '6. fence_render で図にして、drawing の点検表で確かめる',
@@ -62,11 +62,26 @@ function docOf(library: Library, kind: Kind, id: string | undefined): LibraryDoc
   return found;
 }
 
-/** 見出しで節を探す。同じ字の見出しを先に、無ければ字を含む見出しを取る。 */
+/**
+ * 見出しで節を探す。同じ字の見出しを先に、次にその字で始まる見出し、無ければ字を含む見出しを取る
+ * (「注釈」で、先に出てくる「交点の間 (注釈だけ)」ではなく「注釈 (`notes:`)」を返す)。
+ */
 function findSection(sections: readonly Section[], wanted: string): Section | undefined {
   const key = wanted.trim().toLowerCase();
   return sections.find(({ title }) => title.toLowerCase() === key)
+    ?? sections.find(({ title }) => title.toLowerCase().startsWith(key))
     ?? sections.find(({ title }) => title.toLowerCase().includes(key));
+}
+
+/** 種類を言わずに doc や section を書かれたときに言うこと。**どの種類に、その手引きがあるか**を添える。 */
+function needsKind(library: Library, doc: string | undefined): string {
+  const said = 'doc や section を書くときは kind も書きます';
+  if (doc === undefined) return `${said} (kind を省いて呼ぶと、種類の一覧を返します)`;
+  const shown = doc.slice(0, 40);
+  const kinds = KINDS.filter((kind) => library[kind].docs.some(({ id }) => id === doc));
+  return kinds.length === 0
+    ? `${said}。${shown} という手引きは、どの種類にもありません (kind を省いて呼ぶと、種類ごとの手引きの一覧を返します)`
+    : `${said} (kind: ${kinds[0]}, doc: ${shown} のように)。${shown} があるのは ${kinds.join(' / ')}`;
 }
 
 /** 節を返す。長すぎる節は、前置きと下の見出しの目次にする。 */
@@ -89,7 +104,7 @@ function sectionText(section: Section): string {
 export function guide(library: Library, args: GuideArgs): string {
   const kind = kindOf(args.kind);
   if (kind === null) {
-    if (args.doc !== undefined || args.section !== undefined) throw new InputError('doc や section を書くときは kind も書きます');
+    if (args.doc !== undefined || args.section !== undefined) throw new InputError(needsKind(library, args.doc));
     return overview(library);
   }
 
@@ -115,7 +130,7 @@ export function guide(library: Library, args: GuideArgs): string {
   const more = others.length === 0 ? '' : ` ほかの手引き (doc): ${others.join(' / ')}${drawing}`;
   if (doc.text.length <= LIMITS.guideChars) return `[${kind} / ${doc.id}]${more}\n${doc.text}`;
   return [
-    `[${kind} / ${doc.id}] ${doc.title} (${doc.text.length} 字)。長いので目次を返します。読みたい見出しを section に書いてください。${more}`,
+    `[${kind} / ${doc.id}] ${doc.title} (${doc.text.trim().length} 字)。長いので目次を返します。読みたい見出しを section に書いてください。${more}`,
     ...tocOf(sectionsOf(doc.text)),
   ].join('\n');
 }

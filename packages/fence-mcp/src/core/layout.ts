@@ -40,6 +40,11 @@ export type LayoutReport = {
   readonly unseen: number;
   /** 位置が分からず見なかった線の本数 (回路図の多端子部品のピンへ行く線)。 */
   readonly skipped: number;
+  /**
+   * 検査のまとめ (何枚見たか・見られる図が無かった・見ずに残した図・見なかった線)。文面の、指摘の後ろの行と同じ。
+   * `checked` `unseen` `skipped` の数の意味を、構造化した結果だけを見る相手にも言う。
+   */
+  readonly notes: readonly string[];
 };
 
 export const LAYOUT_HEADING = '崩れの検査 (読みやすさ。重なり・横切り・十字・名札の衝突など):';
@@ -64,9 +69,7 @@ export function layoutOf(name: string, figures: readonly Figure[], cards?: CardT
   const skipped = results.reduce((sum, result) => sum + result.skipped, 0);
   const failures = results.filter(({ failure }) => failure !== null);
   const checked = results.length - failures.length;
-  const lines = [
-    LAYOUT_HEADING,
-    ...findings.map((row) => `  ${formatRow(row)}`),
+  const closing = [
     ...failures.map(({ line, fence, failure }) => `  ${name}:${line} ${fence} 崩れを見られませんでした: ${failure}`),
     checked === 0
       ? '  崩れを見られる図 (circuit / breadboard / perfboard で、読めた図) がありません'
@@ -75,5 +78,6 @@ export function layoutOf(name: string, figures: readonly Figure[], cards?: CardT
     ...(unseen > 0 ? [`  残りの図 ${unseen} 枚は見ていません。先に上の崩れを直すか、文書を分けて確かめてください`] : []),
     ...(skipped > 0 ? [`  回路図の多端子部品のピンへ行く線 ${skipped} 本は、位置が分からないので見ていません`] : []),
   ];
-  return { lines, report: { checked, findings, total, unseen, skipped } };
+  const lines = [LAYOUT_HEADING, ...findings.map((row) => `  ${formatRow(row)}`), ...closing];
+  return { lines, report: { checked, findings, total, unseen, skipped, notes: closing.map((line) => line.trim()) } };
 }

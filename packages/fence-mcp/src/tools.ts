@@ -183,6 +183,7 @@ const layoutOutput = z.object({
   total: z.number(),
   unseen: z.number(),
   skipped: z.number(),
+  notes,
 });
 
 const checkOutput = { ok: z.boolean(), notes, figures: z.array(z.object(figureShape)), layout: layoutOutput.optional(), versions };
@@ -230,6 +231,7 @@ const partsOutput = {
     local: z.boolean(),
   })),
   more: z.array(z.string()),
+  notes,
 };
 
 const partsShapeOf = (words: Words) => ({
@@ -246,6 +248,8 @@ const renderOutput = {
     problems: z.array(z.string()),
     width: z.number().optional(),
     height: z.number().optional(),
+    scale: z.number().optional(),
+    svg: z.string().optional(),
     link: z.string().optional(),
   })),
   total: z.number(),
@@ -315,8 +319,10 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
       inputSchema: compareShape,
       outputSchema: compareOutput,
       run: guard(compareShape, (args) => {
+        // 突き合わせは `files` を受けないので、「files に渡します」とは言わない。
         const { doc, context } = documentOf(args, host, lang);
-        const { text: said, report } = compareDocument(doc, context, { figures: args.figures, base: args.base, same: args.same });
+        const quiet = { ...context, lateNotes: () => [] };
+        const { text: said, report } = compareDocument(doc, quiet, { figures: args.figures, base: args.base, same: args.same });
         return { content: [{ type: 'text', text: said }], structuredContent: report };
       }),
     },
@@ -329,7 +335,12 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
       run: guard(partsShape, (args) => {
         const cards = args.cards === undefined ? null : cardsOf(args.cards);
         const { text: said, report } = parts({ query: args.query }, cards?.table);
-        return { content: [{ type: 'text', text: [...(cards?.notes ?? []), said].join('\n') }], structuredContent: report };
+        // 部品カードの誤りとお知らせは、文面と構造化した結果の両方に載せる。
+        const noted = cards?.notes ?? [];
+        return {
+          content: [{ type: 'text', text: [...noted, said].join('\n') }],
+          structuredContent: { ...report, notes: [...noted, ...report.notes] },
+        };
       }),
     },
     {

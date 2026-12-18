@@ -42,7 +42,26 @@ describe('道具の引数を文書に直す', () => {
     expect(source?.('a.csv')).toBe('t,v\n0,1\n');
     expect(source?.('b.csv')).toBeNull();
     expect(source?.('toString')).toBeNull();
-    expect(docOfArgs({ markdown: '' }).context.dataFor).toBeUndefined();
+  });
+
+  it('files が無くても読み口は渡す。読めなかった名前を覚えて、files に渡すよう後で言う', () => {
+    const { context } = docOfArgs({ markdown: '' });
+    expect(context.lateNotes?.()).toEqual([]);
+    expect(context.dataFor?.('graph')?.('01-bode.csv')).toBeNull();
+    expect(context.dataFor?.('graph')?.('01-bode.csv')).toBeNull();
+    const notes = context.lateNotes?.() ?? [];
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toContain('data: の 01-bode.csv を受け取っていません');
+    expect(notes[0]).toContain('files: {"01-bode.csv": "…中身…"}');
+
+    // 別の名前で渡してあれば、受け取った名前も言う (綴りの違いに気づける)。
+    const other = docOfArgs({ markdown: '', files: { 'other.s2p': '' } }).context;
+    expect(other.dataFor?.('vna')?.('missing.s2p')).toBeNull();
+    expect(other.lateNotes?.()[0]).toContain('受け取った名前: other.s2p');
+    // 読めた名前は言わない。
+    const given = docOfArgs({ markdown: '', files: { 'a.csv': 'x' } }).context;
+    expect(given.dataFor?.('scope')?.('a.csv')).toBe('x');
+    expect(given.lateNotes?.()).toEqual([]);
   });
 
   it('files は数と大きさに上限がある', () => {

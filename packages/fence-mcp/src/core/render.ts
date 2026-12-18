@@ -22,7 +22,13 @@ export type PngOptions = {
   /** 1 枚のトークンの上限 (28 px 四方が 1 トークン)。越えるときも倍率を下げる。省けば見ない。 */
   readonly maxTokens?: number;
 };
-export type Png = { readonly data: Buffer; readonly width: number; readonly height: number };
+export type Png = {
+  readonly data: Buffer;
+  readonly width: number;
+  readonly height: number;
+  /** 実際に焼いた倍率。上限に収めるために下げたら、頼まれた倍率より小さい。分からなければ省く。 */
+  readonly scale?: number;
+};
 
 export type Drawers = {
   /** circuit の TeX を SVG にする (1 枚ずつ)。 */
@@ -53,6 +59,13 @@ export type RenderedFigure = FigureReport & {
   readonly problems: readonly string[];
   readonly width?: number;
   readonly height?: number;
+  /** PNG を焼いた倍率。頼まれた倍率より小さければ、上限に収めるために下げた。 */
+  readonly scale?: number;
+  /**
+   * `format: svg` で描いた SVG の文字。文面の後ろに並べる文字と同じ物を、ここにも入れる —
+   * 構造化した結果だけを見せる相手 (文面を落とす相手) には、後ろの文字が届かない。
+   */
+  readonly svg?: string;
   /** playground で同じ図を開くリンク (長すぎるときは無い)。 */
   readonly link?: string;
 };
@@ -60,7 +73,10 @@ export type RenderedFigure = FigureReport & {
 export type RenderReport = {
   /** 選んだ図を全部返せて、読めなかった所も無い。 */
   readonly ok: boolean;
-  /** 文書を読むときに分かったこと (`fence_check` と同じ)。 */
+  /**
+   * 文書を読むときに分かったこと (`fence_check` と同じ) と、描くときに分かったこと
+   * (読めなかった所を除いて描いた図・下げた倍率・描かずに残した図)。
+   */
   readonly notes: readonly string[];
   readonly figures: readonly RenderedFigure[];
   /** 文書にある図の枚数 (描いたのは `figures` の分だけ)。 */
@@ -97,7 +113,16 @@ function standaloneOf(figure: Figure, svg: string, drawers: Drawers): string {
   return drawers.fonts === undefined ? painted : drawers.fonts(painted);
 }
 
-type Drawn = { readonly figure: RenderedFigure; readonly lines: readonly string[]; readonly content: readonly Content[] };
+type Drawn = {
+  readonly figure: RenderedFigure;
+  readonly lines: readonly string[];
+  readonly content: readonly Content[];
+  /** 描くときに分かったこと。構造化した結果の `notes` に載せる (文面では、その図の行に言ってある)。 */
+  readonly notes: readonly string[];
+};
+
+/** 倍率を言うときの丸め (小数 2 桁)。 */
+const rounded = (scale: number): number => Math.round(scale * 100) / 100;
 
 async function drawFigure(figure: Figure, request: RenderRequest, drawers: Drawers): Promise<Drawn> {
   const report = figureReport(figure);
@@ -107,9 +132,18 @@ async function drawFigure(figure: Figure, request: RenderRequest, drawers: Drawe
   const { svg, said } = await svgOf(figure, drawers);
   lines.push(...said);
   const problems = [...said];
-  const done = (rendered: boolean, content: readonly Content[], size: { width?: number; height?: number } = {}): Drawn => {
+  const notes: string[] = [];
+  const done = (
+    rendered: boolean, content: readonly Content[], extra: { width?: number; height?: number; scale?: number; svg?: string } = {},
+  ): Drawn => {
+    // 読めなかった所があっても、読めた分は描く。**欠けた図だと必ず言う** (絵だけを見ると、完成した図に見える)。
+    if (rendered && !report.ok) {
+      const partial = `読めなかった所 (${figure.ran.failed} 件) を除いて描いています。線や部品の欠けた図なので、errors を直してから人に見せます`;
+      lines.push(`  ${partial}`);
+      notes.push(`図 ${figure.index}: ${partial}`);
+    }
     if (link !== null) lines.push(`  playground で開く: ${link}`);
-    return { figure: { ...report, rendered, problems: problems.map((line) => line.trim()), ...size, ...linked }, lines, content };
+    return { figure: { ...report, rendered, problems: problems.map((line) => line.trim()), ...extra, ...linked }, lines, content, notes };
   };
   /** 図を返せなかった理由は、文面と構造化した結果の両方に載せる。 */
   const failed = (problem: string): Drawn => {
@@ -128,14 +162,21 @@ async function drawFigure(figure: Figure, request: RenderRequest, drawers: Drawe
       return failed(`  SVG は ${out.length} 字あり、ここでは返せません (${limit} 字まで)。format を png にするか、CLI の render でファイルに書き出してください`);
     }
     lines.push(`  図 ${figure.index}: SVG (${out.length} 字)`);
-    return done(true, [{ type: 'text', text: out }]);
+    return done(true, [{ type: 'text', text: out }], { svg: out });
   }
 
   try {
     const painted = figure.ran.circuit === null ? svg : paintCircuit(figure.ran.circuit, svg);
     const png = await drawers.png(painted, { scale: request.scale, maxSide: LIMITS.maxSide, maxTokens: LIMITS.maxTokens });
-    lines.push(`  図 ${figure.index}: PNG ${png.width}×${png.height}`);
-    return done(true, [{ type: 'image', data: png.data.toString('base64'), mimeType: 'image/png' }], { width: png.width, height: png.height });
+    const baked = png.scale === undefined ? null : rounded(png.scale);
+    const lowered = baked !== null && baked < request.scale
+      ? `倍率 ${request.scale} では上限 (長い辺 ${LIMITS.maxSide}px・1 枚 ${LIMITS.maxTokens} トークン) を越えるので、${baked} 倍で焼きました`
+      : null;
+    lines.push(`  図 ${figure.index}: PNG ${png.width}×${png.height}${lowered === null ? '' : ` (${lowered})`}`);
+    if (lowered !== null) notes.push(`図 ${figure.index}: ${lowered}`);
+    return done(true, [{ type: 'image', data: png.data.toString('base64'), mimeType: 'image/png' }], {
+      width: png.width, height: png.height, ...(baked === null ? {} : { scale: baked }),
+    });
   } catch (error) {
     return failed(`  PNG に焼けませんでした: ${reason(error)}`);
   }
@@ -157,7 +198,7 @@ export async function renderDocument(doc: Doc, context: Context, request: Render
   if (figures.length === 0) {
     return {
       content: [{ type: 'text', text: [...head, NO_FENCE, versionsLine(versions)].join('\n') }],
-      report: { ok: false, notes: head, figures: [], total: 0, versions },
+      report: { ok: false, notes: [...head, NO_FENCE], figures: [], total: 0, versions },
     };
   }
 
@@ -166,13 +207,11 @@ export async function renderDocument(doc: Doc, context: Context, request: Render
   const drawn: Drawn[] = [];
   for (const figure of picked) drawn.push(await drawFigure(figure, request, drawers));
 
-  const rest = figures.length - picked.length;
-  const tail = [
-    '',
-    summaryLine(picked),
-    ...(rest > 0 ? [`この文書の図は ${figures.length} 枚です。ほかの図は figure に番号 (1〜${figures.length}) を書いて描きます。`] : []),
-    versionsLine(versions),
-  ];
+  // 描かずに残した図があれば言う。`figure` で 1 枚を選んだときも同じ (ほかの図があることを言う)。
+  const more = figures.length > picked.length
+    ? [`この文書の図は ${figures.length} 枚です。ほかの図は figure に番号 (1〜${figures.length}) を書いて描きます。`]
+    : [];
+  const tail = ['', summaryLine(picked), ...more, versionsLine(versions)];
   return {
     content: [
       { type: 'text', text: [...head, ...drawn.flatMap(({ lines }) => lines), ...tail].join('\n') },
@@ -180,7 +219,7 @@ export async function renderDocument(doc: Doc, context: Context, request: Render
     ],
     report: {
       ok: drawn.every(({ figure }) => figure.ok && figure.rendered),
-      notes: head,
+      notes: [...head, ...drawn.flatMap(({ notes }) => notes), ...more],
       figures: drawn.map(({ figure }) => figure),
       total: figures.length,
       versions,

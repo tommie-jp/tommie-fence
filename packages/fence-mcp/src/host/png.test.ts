@@ -9,11 +9,14 @@ describe('PNG に焼く', () => {
     const png = await bakePng(SVG, { scale: 2, maxSide: 1568 });
     expect(png.data.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     expect([png.width, png.height]).toEqual([400, 200]);
+    expect(png.scale).toBe(2);
   });
 
   it('長い辺が上限を越えるときは、収まる倍率に下げる', async () => {
     const png = await bakePng(SVG, { scale: 4, maxSide: 300 });
     expect([png.width, png.height]).toEqual([300, 150]);
+    // 焼いた倍率を返す (頼まれた 4 ではない)。相手に「下げた」と言うのに使う。
+    expect(png.scale).toBeCloseTo(1.5);
   });
 
   it('トークンの上限を越えるときも、収まる倍率に下げる', async () => {

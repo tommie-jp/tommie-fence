@@ -67,6 +67,34 @@ describe('fence_guide', () => {
     expect(() => guide(library, { kind: 'logic', doc: 'nope' })).toThrow(InputError);
     expect(() => guide(library, { section: '部品' })).toThrow(InputError);
   });
+
+  it('kind の無い doc には、その手引きがある種類を添えて言う', () => {
+    expect(() => guide(library, { doc: 'drawing' })).toThrow(/kind も書きます \(kind: circuit, doc: drawing のように\)。drawing があるのは circuit \/ /);
+    expect(() => guide(library, { doc: 'nope' })).toThrow(/nope という手引きは、どの種類にもありません/);
+    expect(() => guide(library, { section: '部品' })).toThrow(/kind を省いて呼ぶと、種類の一覧を返します/);
+    // 進め方も、kind と一緒に書くと言う。
+    expect(guide(library, {})).toContain('fence_guide に kind と doc: drawing を渡して');
+  });
+
+  it('見出しは、同じ字・その字で始まる・字を含む、の順に探す', () => {
+    const docs = [{
+      id: 'syntax',
+      title: '試験',
+      text: ['# 試験', '', '## 交点の間 (注釈だけ)', '', '間の話', '', '## 注釈 (`notes:`)', '', '注釈の話', '', '## 注', '', '注の話'].join('\n'),
+    }];
+    const one = { ...library, logic: { ...library.logic, docs } };
+    // 「注釈」を含む見出しは「交点の間 (注釈だけ)」が先に出てくるが、「注釈」で始まる見出しを返す。
+    expect(guide(one, { kind: 'logic', section: '注釈' })).toContain('注釈の話');
+    expect(guide(one, { kind: 'logic', section: '注' })).toContain('注の話');
+    expect(guide(one, { kind: 'logic', section: '注釈だけ' })).toContain('間の話');
+  });
+
+  it('長い手引きの頭の字数は、目次の 1 行目の字数と同じ (見出しが 1 本の早見表)', () => {
+    const toc = guide(library, { kind: 'circuit' }).split('\n');
+    const whole = /\((\d+) 字\)。長いので目次を返します/.exec(toc[0] ?? '')?.[1];
+    expect(whole).toBeDefined();
+    expect(toc[1]).toMatch(new RegExp(`^- .+ \\(${whole} 字\\)$`));
+  });
 });
 
 describe('fence_examples', () => {

@@ -116,5 +116,5 @@ export const bakePng: PngBaker = async (svg, options) => {
     .flatten({ background: '#ffffff' })
     .png({ compressionLevel: 9 })
     .toBuffer({ resolveWithObject: true });
-  return { data, width: info.width, height: info.height };
+  return { data, width: info.width, height: info.height, scale: fitted };
 };
