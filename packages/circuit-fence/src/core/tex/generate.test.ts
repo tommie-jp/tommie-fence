@@ -5,6 +5,7 @@ import { DEFAULT_NOTE_SIZE, noteFontTex, noteWidth } from '../notes.ts';
 import { lookupPartType, partTypeNames, pinPlaces } from '../parts.ts';
 import { VERSION } from '../version.ts';
 import { generateTex, standaloneTex } from './generate.ts';
+import { markedText } from './markedText.ts';
 import type { StyleSpec } from '../types.ts';
 
 // 刻印は既定で付く (`stamp: off` で消す)。付くと注釈の差し込みの並びの末尾に
@@ -15,7 +16,9 @@ const unstamped = (style: StyleSpec): StyleSpec => ({ ...style, stamp: style.sta
 const generate = (...rows: string[]) => {
   const { doc } = parseFence(`${rows.join('\n')}\n`);
   if (doc === null) throw new Error('YAML を読めませんでした');
-  return generateTex(buildCircuit(doc).circuit, { style: unstamped(doc.style) });
+  const output = generateTex(buildCircuit(doc).circuit, { style: unstamped(doc.style) });
+  // 目印は差し込む字 («字») に戻して読む。フェンスの TeX そのものは rawTex
+  return { ...output, tex: markedText(output), rawTex: output.tex };
 };
 
 /** 書き出す `.tex` のほう。フェンスに無いフォントとパッケージが使える。 */
@@ -40,8 +43,8 @@ describe('generateTex', () => {
   test('stands the antenna on its address and writes its name beside it, as a port', () => {
     const { tex } = generate('parts:', '  ANT: antenna 1,1', '  EAR: earphone 3,1 3,3');
 
-    expect(tex).toContain('\\draw (x1y1) node[antenna]{} node[above left]{ANT}; % line 2');
-    expect(tex).toContain('to[loudspeaker, l_=$E_{AR}$] (x3y3); % line 3');
+    expect(tex).toContain('\\draw (x1y1) node[antenna]{} node[above left]{«ANT»}; % line 2');
+    expect(tex).toContain('to[loudspeaker, l_=«EAR»] (x3y3); % line 3');
   });
 
   test('writes the RC low pass exactly', () => {
@@ -59,10 +62,10 @@ describe('generateTex', () => {
         '\\coordinate (x3y1) at (4,0);',
         '\\coordinate (x3y3) at (4,-4);',
         '\\coordinate (x4y1) at (6,0);',
-        '\\draw (x1y1) node[ocirc]{} node[above left]{IN}; % line 2',
-        '\\draw (x1y1) to[R, l_=$R_{1}$, a^=$10\\,\\mathrm{k}\\Omega$] (x3y1); % line 3',
-        '\\draw (x3y1) to[C, l_=$C_{1}$, a^=$100\\,\\mathrm{n}\\mathrm{F}$] (x3y3); % line 4',
-        '\\draw (x4y1) node[ocirc]{} node[above left]{OUT}; % line 5',
+        '\\draw (x1y1) node[ocirc]{} node[above left]{«IN»}; % line 2',
+        '\\draw (x1y1) to[R, l_=«R1», a^=«10 kΩ»] (x3y1); % line 3',
+        '\\draw (x3y1) to[C, l_=«C1», a^=«100 nF»] (x3y3); % line 4',
+        '\\draw (x4y1) node[ocirc]{} node[above left]{«OUT»}; % line 5',
         '\\node[ground] at (x3y3) {}; % line 6',
         '\\draw (x3y1) -- (x4y1); % line 8',
         '\\node[circ] at (x3y1) {};',
@@ -90,27 +93,28 @@ describe('generateTex', () => {
     // 番地の順をそのまま TeX の順にする。
     const tex = generate('parts:', '  C1: ecap 1,1 3,1 100u').tex;
 
-    expect(tex).toContain('\\draw (x1y1) to[cC, l_=$C_{1}$, a^=$100\\,\\mu\\mathrm{F}$] (x3y1);');
+    expect(tex).toContain('\\draw (x1y1) to[cC, l_=«C1», a^=«100 µF»] (x3y1);');
   });
 
   test('writes the micro prefix as the Greek mu, not the letter u', () => {
-    // フェンスの TeX には siunitx が無い。字のまま u を出すと 1.5 uF と読める図になる。
-    // \\mu は数式のフォント (cmmi10) にあるので斜体の µ で出る (実機で確かめた)。
-    const tex = generate('parts:', '  C1: capacitor 1,1 3,1 1.5u').tex;
+    // 1.5 uF と読める図にならないよう、差し込む字は µ (U+00B5)。TeX は字を組まない。
+    const output = generate('parts:', '  C1: capacitor 1,1 3,1 1.5u');
 
-    expect(tex).toContain('a^=$1\\mbox{.}5\\,\\mu\\mathrm{F}$');
-    expect(tex).not.toContain('\\mathrm{u}');
+    expect(output.tex).toContain('a^=«1.5 µF»');
+    expect(output.notes.map((note) => note.text)).toContain('1.5 µF');
+    expect(output.rawTex).not.toContain('\\mu');
+    expect(output.rawTex).not.toContain('1.5');
   });
 
   test('leaves out the annotation when a part has no value', () => {
-    expect(generate('parts:', '  R1: resistor 1,1 3,1').tex).toContain('to[R, l_=$R_{1}$] (x3y1)');
+    expect(generate('parts:', '  R1: resistor 1,1 3,1').tex).toContain('to[R, l_=«R1»] (x3y1)');
   });
 
   test('writes a part placed along a slant between the two cells', () => {
     const tex = generate('parts:', '  R1: resistor 1,1 4,3').tex;
 
     expect(tex).toContain('\\coordinate (x4y3) at (6,-4);');
-    expect(tex).toContain('to[R, l_=$R_{1}$] (x4y3)');
+    expect(tex).toContain('to[R, l_=«R1»] (x4y3)');
   });
 
   test('writes a slanted wire as one straight line', () => {
@@ -120,39 +124,39 @@ describe('generateTex', () => {
   test('subscripts everything after the first letter of the id', () => {
     const tex = generate('parts:', '  Rload: resistor 1,1 3,1').tex;
 
-    expect(tex).toContain('l_=$R_{load}$');
+    expect(tex).toContain('l_=«Rload»');
   });
 
   test('writes an id of one letter without a subscript', () => {
-    expect(generate('parts:', '  R: resistor 1,1 3,1').tex).toContain('l_=$R$');
+    expect(generate('parts:', '  R: resistor 1,1 3,1').tex).toContain('l_=«R»');
   });
 
   test('escapes an id that carries a character TeX would read as its own', () => {
-    expect(generate('parts:', '  R_1: resistor 1,1 3,1').tex).toContain('l_=$R_{\\_1}$');
+    expect(generate('parts:', '  R_1: resistor 1,1 3,1').tex).toContain('l_=«R_1»');
   });
 
   test('writes the label in place of the id when one is given', () => {
     const tex = generate('parts:', '  E1: vsource 1,1 1,3 l=$\\dot{E}$').tex;
 
-    expect(tex).toContain('l_=$\\dot{E}$');
+    expect(tex).toContain('l_=«E»');
   });
 
   test('keeps the id in the netlist even when the label replaces it in the figure', () => {
     // ラベルは図の見た目だけ。配線から指す名前もネット名も ID のまま。
     const tex = generate('parts:', '  E1: vsource 1,1 1,3 l=$\\dot{E}$').tex;
 
-    expect(tex).toContain('l_=$\\dot{E}$');
-    expect(tex).not.toContain('l_=$E_{1}$');
+    expect(tex).toContain('l_=«E»');
+    expect(tex).not.toContain('l_=«E1»');
   });
 
   test('subscripts a label written without the math form, like an id', () => {
-    expect(generate('parts:', '  R1: resistor 1,1 3,1 l=RL').tex).toContain('l_=$R_{L}$');
+    expect(generate('parts:', '  R1: resistor 1,1 3,1 l=RL').tex).toContain('l_=«RL»');
   });
 
   test('falls back to the id when the label cannot be read', () => {
     const { tex } = generate('parts:', '  R1: resistor 1,1 3,1 l=$\\frac{1}{2}$');
 
-    expect(tex).toContain('l_=$R_{1}$');
+    expect(tex).toContain('l_=«R1»');
   });
 
   // 値と同じで、フォントの要る字はフォントの要る組み方で出す。書き出す .tex に
@@ -168,22 +172,22 @@ describe('generateTex', () => {
   test('leaves the plain wire without a name in the figure', () => {
     const tex = generate('parts:', '  SH: short 1,1 3,1 i=I').tex;
 
-    expect(tex).toContain('to[short, i>^=$I$, ');
-    expect(tex).not.toContain('l_=$S_{H}$');
+    expect(tex).toContain('to[short, i>^=«I», ');
+    expect(tex).not.toContain('l_=«SH»');
   });
 
   test('draws the current arrow from the address written first', () => {
     // `i>` は from → to の向き。番地を入れ替えれば矢も返る (実機で確認)。
-    expect(generate('parts:', '  R1: resistor 1,1 3,1 i=i').tex).toContain('i>^=$i$');
+    expect(generate('parts:', '  R1: resistor 1,1 3,1 i=i').tex).toContain('i>^=«i»');
   });
 
   test('subscripts the current label the same way an id is subscripted', () => {
-    expect(generate('parts:', '  R1: resistor 1,1 3,1 i=i1').tex).toContain('i>^=$i_{1}$');
+    expect(generate('parts:', '  R1: resistor 1,1 3,1 i=i1').tex).toContain('i>^=«i1»');
   });
 
   test('draws the voltage with + on the address written first', () => {
     // `v^>` は from が +。極性の規則 (先に書いた番地が + 側) と同じ向き。
-    expect(generate('parts:', '  C1: capacitor 1,1 1,3 v=vC').tex).toContain('v^>=$v_{C}$');
+    expect(generate('parts:', '  C1: capacitor 1,1 1,3 v=vC').tex).toContain('v^>=«vC»');
   });
 
   // 既定のままだと + と − が素子から離れて出る (2 マスの部品では端に付く)。
@@ -201,13 +205,13 @@ describe('generateTex', () => {
   // 電流の矢は circuitikz の既定 (記号の長さ / 16) だと 1 mm に満たず、印刷でも画面でも
   // 見えない (実機で指摘)。大きさは**その部品の線の中だけ**に効かせる。
   describe('arrow size', () => {
-    const lineOf = (tex: string, id: string) => tex.split('\n').find((row) => row.includes(`$${id}$`)) ?? '';
+    const lineOf = (tex: string, id: string) => tex.split('\n').find((row) => row.includes(`«${id}»`)) ?? '';
 
     test('enlarges the current arrow on the line that draws it', () => {
       const { tex } = generate('parts:', '  R1: resistor 1,1 3,1 i=i', '  R2: resistor 1,3 3,3');
 
-      expect(lineOf(tex, 'R_{1}')).toContain(', current arrow scale=');
-      expect(lineOf(tex, 'R_{2}')).not.toContain('current arrow scale');
+      expect(lineOf(tex, 'R1')).toContain(', current arrow scale=');
+      expect(lineOf(tex, 'R2')).not.toContain('current arrow scale');
     });
 
     // 同じ currarrow で描くトランジスタと FET の矢まで膨らむ (実測)。図全体には掛けない。
@@ -222,7 +226,7 @@ describe('generateTex', () => {
       for (const standard of ['european', 'jis']) {
         const { tex } = generate('parts:', '  C1: capacitor 1,1 1,3 v=vC', 'style:', `  standard: ${standard}`);
 
-        expect(lineOf(tex, 'C_{1}')).toContain(', current arrow scale=');
+        expect(lineOf(tex, 'C1')).toContain(', current arrow scale=');
       }
     });
 
@@ -247,22 +251,22 @@ describe('generateTex', () => {
       generate('parts:', `  C1: capacitor 1,1 1,3 ${written}`, 'style:', `  standard: ${standard}`).tex;
 
     test('points the jis arrow at the plus side, the address written first', () => {
-      expect(voltageOf('jis', 'v=vC')).toContain('v^<=$v_{C}$');
+      expect(voltageOf('jis', 'v=vC')).toContain('v^<=«vC»');
     });
 
     test('turns the jis arrow the other way when the voltage is written reversed', () => {
-      expect(voltageOf('jis', 'v<=vC')).toContain('v^>=$v_{C}$');
+      expect(voltageOf('jis', 'v<=vC')).toContain('v^>=«vC»');
     });
 
     test('keeps the european arrow pointing at the minus side, as circuitikz draws it', () => {
-      expect(voltageOf('european', 'v=vC')).toContain('v^>=$v_{C}$');
+      expect(voltageOf('european', 'v=vC')).toContain('v^>=«vC»');
     });
   });
 
   // 電源の電圧の矢は circuitikz が丸の 60°〜120° の間に短く描くので、大きくした矢じりが
   // 軸と字を隠す (実測)。丸から離して長くする。試験の図も電源から離した矢。
   describe('voltage arrow of a source', () => {
-    const lineOf = (tex: string, id: string) => tex.split('\n').find((row) => row.includes(`$${id}$`)) ?? '';
+    const lineOf = (tex: string, id: string) => tex.split('\n').find((row) => row.includes(`«${id}»`)) ?? '';
     const drawn = (standard: string) =>
       generate(
         'parts:',
@@ -275,13 +279,13 @@ describe('generateTex', () => {
 
     test('moves the arrow off the source in the standards that draw one', () => {
       for (const standard of ['european', 'jis']) {
-        expect(lineOf(drawn(standard), 'V_{1}')).toContain(', voltage/bump a=');
-        expect(lineOf(drawn(standard), 'B_{1}')).toContain(', voltage/bump a=');
+        expect(lineOf(drawn(standard), 'V1')).toContain(', voltage/bump a=');
+        expect(lineOf(drawn(standard), 'B1')).toContain(', voltage/bump a=');
       }
     });
 
     test('leaves the other parts and the american signs where they are', () => {
-      expect(lineOf(drawn('jis'), 'C_{1}')).not.toContain('bump a');
+      expect(lineOf(drawn('jis'), 'C1')).not.toContain('bump a');
       expect(drawn('american')).not.toContain('bump a');
     });
   });
@@ -306,7 +310,7 @@ describe('generateTex', () => {
   });
 
   test('writes a value that carries its own unit as it was written', () => {
-    expect(generate('parts:', '  R1: resistor 1,1 3,1 1/2W').tex).toContain('a^=$\\mathrm{1\\mbox{/}2W}$');
+    expect(generate('parts:', '  R1: resistor 1,1 3,1 1/2W').tex).toContain('a^=«1/2W»');
   });
 
   // グリッドの行英字と列数字は読んで数えるもの。図に合わせて選べる。
@@ -452,7 +456,7 @@ describe('style', () => {
   const withStyle = (style: string[], parts: string[] = ['parts:', '  R1: resistor 1,1 3,1']) =>
     generate(...parts, 'style:', ...style).tex;
   /** 左に並ぶ行の番号 (列の番号は上なので anchor=east を持たない)。 */
-  const rowLabel = (row: number): RegExp => new RegExp(`anchor=east\\] at \\([^)]*\\) \\{${row}\\};`);
+  const rowLabel = (row: number): RegExp => new RegExp(`anchor=east\\] at \\([^)]*\\) \\{«${row}»\\};`);
 
   test('draws no grid unless it is asked for', () => {
     expect(generate('parts:', '  R1: resistor 1,1 3,1').tex).not.toContain('\\fill[gray, ');
@@ -464,9 +468,9 @@ describe('style', () => {
     // 置ける位置の点
     expect(tex).toContain('\\fill[gray, ');
     // 列番号は上、行番号は左。**行も数** (番地の `x,y` の y と同じ数。52 の docs/126)
-    expect(tex).toContain('{1};');
-    expect(tex).toMatch(/anchor=east\] at \(-[\d.]+,0\) \{1\};/);
-    expect(tex).not.toContain('{a};');
+    expect(tex).toContain('{«1»};');
+    expect(tex).toMatch(/anchor=east\] at \(-[\d.]+,0\) \{«1»\};/);
+    expect(tex).not.toContain('{«a»};');
   });
 
   // 点は位置の目安なので薄く、行英字と列数字は読むものなので濃く出す。
@@ -482,7 +486,7 @@ describe('style', () => {
     const tex = withStyle(['  grid: on'], ['parts:', '  R1: resistor 1,1 3,3']);
 
     expect(tex).toMatch(rowLabel(3));
-    expect(tex).toContain('{3};');
+    expect(tex).toContain('{«3»};');
     expect(tex).not.toMatch(rowLabel(4));
   });
 
@@ -490,7 +494,7 @@ describe('style', () => {
     const tex = withStyle(['  grid: on', '  grid-to: 5,5']);
 
     expect(tex).toMatch(rowLabel(5));
-    expect(tex).toContain('{5};');
+    expect(tex).toContain('{«5»};');
   });
 
   test('draws the grid before the circuit, so the circuit sits on top', () => {
@@ -663,7 +667,7 @@ describe('多端子部品', () => {
 
     // label=below: は記号ではなくノードの (空の) 文字を基準にするので、
     // 記号の体の上に型番が乗る。南のアンカーに掛ければどの記号でも下に出る。
-    expect(tex).toContain('\\node[font=\\scriptsize, anchor=north east] at (part-Q1.south -| part-Q1.emitter) {$\\mathrm{2SC1815}$};');
+    expect(tex).toContain('\\node[font=\\scriptsize, anchor=north east] at (part-Q1.south -| part-Q1.emitter) {«2SC1815»};');
     expect(tex).not.toContain('label={');
   });
 
@@ -758,8 +762,8 @@ describe('丸い電源の記号', () => {
   test('keeps the id and the value on the symbol', () => {
     const { tex } = generate('parts:', '  V1: vsource 1,1 3,1 5');
 
-    expect(tex).toContain('l_=$V_{1}$');
-    expect(tex).toContain('5\\,\\mathrm{V}');
+    expect(tex).toContain('l_=«V1»');
+    expect(tex).toContain('a^=«5 V»');
   });
 });
 
@@ -768,15 +772,15 @@ describe('電源レールの記号', () => {
     // 端子は白丸の横に名前を添えるが、レールは矢印の先に名前が出る。
     const { tex } = generate('parts:', '  V5: vcc 1,1', '  VN: vee 1,3');
 
-    expect(tex).toContain('\\node[vcc] at (x1y1) {V5}; % line 2');
-    expect(tex).toContain('\\node[vee] at (x1y3) {VN}; % line 3');
+    expect(tex).toContain('\\node[vcc] at (x1y1) {«V5»}; % line 2');
+    expect(tex).toContain('\\node[vee] at (x1y3) {«VN»}; % line 3');
   });
 
   test('writes the voltage instead of the id when the rail has one, and keeps the id as the net', () => {
     const { tex } = generate('parts:', '  VCC: vcc 1,1 5V', '  VEE: vee 1,3 5V');
 
-    expect(tex).toContain('\\node[vcc] at (x1y1) {+5V}; % line 2');
-    expect(tex).toContain('\\node[vee] at (x1y3) {$-$5V}; % line 3');
+    expect(tex).toContain('\\node[vcc] at (x1y1) {«+5V»}; % line 2');
+    expect(tex).toContain('\\node[vee] at (x1y3) {«−5V»}; % line 3');
   });
 });
 
@@ -785,7 +789,7 @@ describe('ピンのある 2 端子部品', () => {
     const { tex } = generate('parts:', '  P1: potentiometer 1,1 3,1 10k', 'wires:', '  - P1.w -- 2,3');
 
     expect(tex).toContain(
-      '\\draw (x1y1) to[potentiometer, n=part-P1, l_=$P_{1}$, a^=$10\\,\\mathrm{k}\\Omega$] (x3y1); % line 2',
+      '\\draw (x1y1) to[potentiometer, n=part-P1, l_=«P1», a^=«10 kΩ»] (x3y1); % line 2',
     );
     expect(tex).toContain('\\draw (part-P1.wiper) -- (x2y3); % line 4');
   });
@@ -794,7 +798,7 @@ describe('ピンのある 2 端子部品', () => {
     // 名前を付けるのはピンを指せる種類だけ。ほかは TeX を増やさない。
     const { tex } = generate('parts:', '  R1: resistor 1,1 3,1');
 
-    expect(tex).toContain('\\draw (x1y1) to[R, l_=$R_{1}$] (x3y1); % line 2');
+    expect(tex).toContain('\\draw (x1y1) to[R, l_=«R1»] (x3y1); % line 2');
   });
 });
 
@@ -805,7 +809,7 @@ describe('DIP の IC', () => {
 
     // 立てた箱の中はピンの番号で埋まるので、型番は下の外 (labelOverlap.test.ts)。
     expect(tex).toContain('\\node[dipchip, num pins=8, font=\\scriptsize, /tikz/circuitikz/multipoles/dipchip/pin spacing=0.416667, yshift=-0.25cm] (part-U1) at (x2y3) {}; % line 2');
-    expect(tex).toContain('\\node[font=\\scriptsize, anchor=north] at (part-U1.south) {$\\mathrm{LM1875}$}; % line 2');
+    expect(tex).toContain('\\node[font=\\scriptsize, anchor=north] at (part-U1.south) {«LM1875»}; % line 2');
     expect(tex).toContain('\\draw (part-U1.pin 1) |- (x1y1); % line 4');
   });
 
@@ -821,14 +825,14 @@ describe('記号だけでは見分けが付かない部品', () => {
     const { tex } = generate('parts:', '  R5: thermistor-ntc 1,1 3,1 10k');
 
     expect(tex).toContain(
-      '\\draw (x1y1) to[thR, l2_=$R_{5}$ and NTC, a^=$10\\,\\mathrm{k}\\Omega$] (x3y1); % line 2',
+      '\\draw (x1y1) to[thR, l2_=«R5» and «NTC», a^=«10 kΩ»] (x3y1); % line 2',
     );
   });
 
   test('carries the options a symbol needs into the bipole', () => {
     const { tex } = generate('parts:', '  M1: ohmmeter 1,1 3,1');
 
-    expect(tex).toContain('\\draw (x1y1) to[rmeter, t={$\\Omega$}, l_=$M_{1}$] (x3y1); % line 2');
+    expect(tex).toContain('\\draw (x1y1) to[rmeter, t=«Ω», l_=«M1»] (x3y1); % line 2');
   });
 });
 
@@ -893,7 +897,7 @@ describe('可変の矢の向き', () => {
   test('keeps the value on its usual side when the arrow is turned', () => {
     // mirror / invert は記号だけを返す。ID は l_、値は a^ のまま。
     expect(generate('parts:', '  R2: resistor-var 1,1 3,1 10k').tex)
-      .toContain('\\draw (x1y1) to[vR, mirror, invert, l_=$R_{2}$, a^=$10\\,\\mathrm{k}\\Omega$] (x3y1);');
+      .toContain('\\draw (x1y1) to[vR, mirror, invert, l_=«R2», a^=«10 kΩ»] (x3y1);');
   });
 
   test('picks the nearer axis for a part laid on a slant', () => {
@@ -972,7 +976,8 @@ describe('generateTex のバージョン刻印', () => {
     const { tex, notes } = raw('parts:', '  R1: resistor 1,1 3,1', 'style:', '  stamp: off');
 
     expect(tex).not.toContain('circuitstamp');
-    expect(notes).toEqual([]);
+    // 残る目印は部品の ID だけ (刻印の字は無い)
+    expect(notes.map((note) => note.text)).toEqual(['R1']);
   });
 
   test('stamps the version of the tool that generated the figure', () => {
@@ -1007,10 +1012,10 @@ describe('generateTex のバージョン刻印', () => {
   });
 
   test('keeps the stamp in front of the title in the order the marks are drawn', () => {
-    // 差し込みは目印の並び順で当てる。題 → 刻印の順に描くので、並びも同じ順。
+    // 差し込みは目印の並び順で当てる。部品 → 題 → 刻印の順に描くので、並びも同じ順。
     const { notes } = generate('title: 図01 題', ...STAMPED);
 
-    expect(notes.map((note) => note.text)).toEqual(['図01 題', `circuit-fence ${VERSION}`]);
+    expect(notes.map((note) => note.text)).toEqual(['R1', '図01 題', `circuit-fence ${VERSION}`]);
   });
 
   test('reserves the room the stamp takes so it does not hang outside the drawing', () => {
@@ -1094,16 +1099,16 @@ describe('generateTex の題 (title)', () => {
 
   test('keeps the text out of the fence TeX, leaving a mark to fill in', () => {
     // フェンスの TeX に日本語のフォントは無い。注釈と同じ道を通す (約束 7)。
-    const { tex, notes } = titled(...RESISTOR);
+    const { rawTex, notes } = titled(...RESISTOR);
 
-    expect(tex).not.toContain('回路図01');
+    expect(rawTex).not.toContain('回路図01');
     expect(notes.at(-1)).toMatchObject({ text: '回路図01 テスト', bold: true, mono: false });
   });
 
   test('puts the title last in the marks, because it is drawn last', () => {
     const { notes } = titled(...RESISTOR, 'notes:', '  - text 1,3: あ');
 
-    expect(notes.map((note) => note.text)).toEqual(['あ', '回路図01 テスト']);
+    expect(notes.map((note) => note.text)).toEqual(['R1', 'あ', '回路図01 テスト']);
   });
 
   test('reserves the width the mark does not have, so the title is not cut off', () => {
@@ -1284,14 +1289,14 @@ describe('向き', () => {
    */
   describe('箱に書く型番', () => {
     test('keeps the value inside the box while the box stands upright', () => {
-      expect(generate('parts:', '  U1: dip8 3,3 NE555').tex).toContain('{$\\mathrm{NE555}$};');
+      expect(generate('parts:', '  U1: dip8 3,3 NE555').tex).toContain('{«NE555»};');
     });
 
     test('lifts it out to an upright node once the box is turned', () => {
       const { tex } = generate('parts:', '  U1: dip8 3,3 r90 LM1875');
 
       expect(tex).toContain('\\node[dipchip, num pins=8, font=\\scriptsize, rotate=-90, /tikz/circuitikz/multipoles/dipchip/pin spacing=0.416667, yshift=-0.25cm] (part-U1) at (x3y3) {};');
-      expect(tex).toContain('at (part-U1.center) {$\\mathrm{LM1875}$};');
+      expect(tex).toContain('at (part-U1.center) {«LM1875»};');
     });
   });
 
@@ -1323,6 +1328,8 @@ describe('向き', () => {
 });
 
 describe('マイコンボード', () => {
+  // 箱の型番と ID の目印 2 つのあとから、ピンの名前 40 個が続く。
+  const legNotes = <T,>(notes: readonly T[]): readonly T[] => notes.slice(2, 42);
   const board = (...rows: string[]) => {
     const { doc } = parseFence(`${rows.join('\n')}\n`);
     if (doc === null) throw new Error('YAML を読めませんでした');
@@ -1342,14 +1349,16 @@ describe('マイコンボード', () => {
     const marks = (tex.match(/\.bpin \d+\)/g) ?? []).length;
 
     expect(marks).toBe(40);
-    expect(notes.slice(0, 3).map((one) => one.text)).toEqual(['01 GP0', '02 GP1', '03 GND3']);
+    // 箱の型番 (pico) と ID (U1) のあとに、ピンの名前が 1 番から並ぶ。
+    expect(notes.slice(0, 2).map((one) => one.text)).toEqual(['pico', 'U1']);
+    expect(notes.slice(2, 5).map((one) => one.text)).toEqual(['01 GP0', '02 GP1', '03 GND3']);
   });
 
   test('writes the pin number on the outer end of every leg name', () => {
     // 実機で頼まれた形 —「01 GP0」「02 GP1」、右の列は「VBUS 40」。
     // **番号は常に箱の外側の端**。字は縁から中へ伸びるので、左の列は番号が先、
     // 右の列は名前が先になる。
-    const { notes } = board('parts:', '  U1: pico 2,2');
+    const notes = legNotes(board('parts:', '  U1: pico 2,2').notes);
 
     // 左の列 (1〜20 番) は番号が先。1 桁は 0 を足して 2 桁に揃える。
     expect(notes[0]?.text).toBe('01 GP0');
@@ -1363,7 +1372,7 @@ describe('マイコンボード', () => {
   test('keeps the number on the outer end after the board is turned', () => {
     // 回すと左の列が上の辺、右の列が下の辺へ移る。どちらも縁から中へ読むので、
     // **番号はどちらも先** (外側の端) になる。
-    const { notes } = board('parts:', '  U1: pico 2,2 r90');
+    const notes = legNotes(board('parts:', '  U1: pico 2,2 r90').notes);
 
     expect(notes[0]?.text).toBe('01 GP0');
     expect(notes[39]?.text).toBe('40 VBUS');
@@ -1373,7 +1382,8 @@ describe('マイコンボード', () => {
     // 差し込みは**目印の出てくる順**で当たる。並びが逆だと名前と注釈が入れ替わる。
     const { notes } = board('parts:', '  U1: pico 2,2', 'notes:', '  - text 1,1: ここ');
 
-    expect(notes[0]?.text).toBe('01 GP0');
+    expect(notes[2]?.text).toBe('01 GP0');
+    expect(notes[41]?.text).toBe('VBUS 40');
     expect(notes[notes.length - 1]?.text).toBe('ここ');
   });
 
@@ -1396,6 +1406,8 @@ describe('マイコンボード', () => {
 });
 
 describe('回したマイコンボードのピンの名前', () => {
+  // 箱の型番と ID の目印 2 つのあとから、ピンの名前 40 個が続く。
+  const legNotes = <T,>(notes: readonly T[]): readonly T[] => notes.slice(2, 42);
   const board = (...rows: string[]) => {
     const { doc } = parseFence(`${rows.join('\n')}\n`);
     if (doc === null) throw new Error('YAML を読めませんでした');
@@ -1405,7 +1417,7 @@ describe('回したマイコンボードのピンの名前', () => {
   test('stands the names up when the legs move to the top and bottom', () => {
     // 実機で「回すと名前が枠と重なって読めない」。40 本なら隣との間隔は
     // 1 文字も無いので、上下の辺では縦に書く。
-    const { notes } = board('parts:', '  U1: pico 2,2 r90');
+    const notes = legNotes(board('parts:', '  U1: pico 2,2 r90').notes);
 
     // 1 番から半分までが上の辺 (下へ読む)、残りが下の辺 (上へ読む)。
     expect(notes[0]).toMatchObject({ text: '01 GP0', rotate: 90 });
@@ -1413,7 +1425,7 @@ describe('回したマイコンボードのピンの名前', () => {
   });
 
   test('leaves them lying down while the legs are on the sides', () => {
-    const { notes } = board('parts:', '  U1: pico 2,2');
+    const notes = legNotes(board('parts:', '  U1: pico 2,2').notes);
 
     expect(notes[0]).toMatchObject({ text: '01 GP0', rotate: 0, align: 'left' });
     expect(notes[20]).toMatchObject({ rotate: 0, align: 'right' });
@@ -1470,7 +1482,10 @@ describe('字が出る部品を全部当たる', () => {
 
       // **上下の辺に来たピンだけ縦に読む。** 横のままだと隣と重なる。
       // 左右の辺のピンは横のまま (回すとかえって読めない)。
-      notes.forEach((one, index) => {
+      // 目印の並びは 部品の字 (ID など) → ピンの名前。ピンの名前は末尾の places.length 個。
+      const legs = notes.slice(notes.length - places.length);
+      expect(legs).toHaveLength(places.length);
+      legs.forEach((one, index) => {
         const side = places[index]?.side;
         const upright = one.rotate === 0;
         expect(upright).toBe(side === 'left' || side === 'right');
@@ -1483,14 +1498,14 @@ describe('字が出る部品を全部当たる', () => {
     // 2 端子の `l_=` と同じように名札を出す。
     const { tex } = generate('parts:', '  U2: or 3,3');
 
-    expect(tex).toContain('at (part-U2.north) {$U_{2}$};');
+    expect(tex).toContain('at (part-U2.north) {«U2»};');
   });
 
   test('puts the name on a side that has no leg', () => {
     // トランジスタは上 (C)・下 (E)・左 (B) がピンで塞がっている。残るのは右。
     const { tex } = generate('parts:', '  Q1: npn 3,3');
 
-    expect(tex).toContain('at (part-Q1.east) {$Q_{1}$};');
+    expect(tex).toContain('at (part-Q1.east) {«Q1»};');
   });
 
   test('turns the name with the symbol', () => {
@@ -1498,20 +1513,20 @@ describe('字が出る部品を全部当たる', () => {
     // **アンカーは節点ごと回る**ので、画面の左に来るのは記号の中の `south`。
     const { tex } = generate('parts:', '  U2: or 3,3 r90');
 
-    expect(tex).toContain('\\node[anchor=east] at (part-U2.south) {$U_{2}$};');
+    expect(tex).toContain('\\node[anchor=east] at (part-U2.south) {«U2»};');
   });
 
   test('stacks the name beyond the value when every side has a leg', () => {
     // レギュレータは左右と下がピンで、値は上へ逃がしてある。名札はその外側。
     const { tex } = generate('parts:', '  VR1: regulator 3,3 7805');
 
-    expect(tex).toContain('anchor=south, yshift=9pt] at (part-VR1.north) {$V_{R1}$};');
+    expect(tex).toContain('anchor=south, yshift=9pt] at (part-VR1.north) {«VR1»};');
   });
 
   test('names the boxes above the box', () => {
     const { tex } = generate('parts:', '  U1: dip8 3,3 NE555');
 
-    expect(tex).toContain('at (part-U1.north) {$U_{1}$};');
+    expect(tex).toContain('at (part-U1.north) {«U1»};');
   });
 
   test('draws a name for every part type but the two that have none', () => {
@@ -1525,10 +1540,9 @@ describe('字が出る部品を全部当たる', () => {
         : type === 'ic' ? 'X1: ${type} 2,2 NE555' : 'X1: ${type} 2,2';
       const { doc } = parseFence(`parts:\n  ${at.replace('${type}', type)}\n`);
       if (doc === null) throw new Error(`${type} を読めませんでした`);
-      const { tex } = generateTex(buildCircuit(doc).circuit, { style: unstamped(doc.style) });
-      // 電源と端子の名前は**綴りのまま** (ネットの名前として図に出るもの)。
-      // ほかは 2 端子と同じ組み方 (`R_1` の形)。どちらでも「出ている」と数える。
-      return !tex.includes('$X_{1}$') && !tex.includes('{X1}');
+      const output = generateTex(buildCircuit(doc).circuit, { style: unstamped(doc.style) });
+      // 差し込む字に X1 があれば「出ている」(電源と端子は綴りのまま、ほかは添字つき)。
+      return !output.notes.some((note) => note.text === 'X1');
     });
 
     expect(nameless).toEqual(['short', 'ground']);
@@ -1562,7 +1576,8 @@ describe('デュアルゲート MOSFET', () => {
     // ピンの名前は差し込みの場所 (`bpin K`) だけ作り、字は注釈の差し込みが埋める。
     for (const pin of [1, 2]) expect(tex).toContain(`(part-Q1.bpin ${pin})`);
     expect(tex).not.toContain('(part-Q1.bpin 3)');
-    expect(notes.map((one) => one.text)).toEqual(['G1', 'G2']);
+    // 型番と ID の目印のあとに、ピンの名前はゲートの 2 つだけ。
+    expect(notes.map((one) => one.text)).toEqual(['3SK291', 'Q1', 'G1', 'G2']);
   });
 
   test('does not declare the symbol in a figure without one', () => {
@@ -1580,7 +1595,9 @@ describe('デュアルゲート MOSFET', () => {
   test('stands the gate names upright when the symbol is turned onto its side', () => {
     const { notes } = generate('parts:', '  Q1: nmos-dg 5,4 r90');
 
-    expect(notes.map((one) => one.rotate !== 0)).toEqual([true, true]);
+    // 末尾の 2 つがゲートの名前 (その前は ID の目印)。
+    expect(notes.slice(-2).map((one) => one.rotate !== 0)).toEqual([true, true]);
+    expect(notes.slice(-2).map((one) => one.text)).toEqual(['G1', 'G2']);
   });
 });
 

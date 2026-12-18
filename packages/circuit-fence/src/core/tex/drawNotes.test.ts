@@ -3,7 +3,7 @@ import { buildCircuit } from '../model/circuit.ts';
 import { noteFontTex, noteSourceLine } from '../notes.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import { generateTex } from './generate.ts';
-import type { StyleSpec } from '../types.ts';
+import type { NoteOverlay, StyleSpec } from '../types.ts';
 
 // 刻印は既定で付く (`stamp: off` で消す)。付くと注釈の差し込みの並びの末尾に
 // 1 つ増えるので、刻印を見ない試験では**書かれていなければ外して**比べる。
@@ -32,6 +32,15 @@ const generateLatex = (...rows: string[]) => {
   const { doc } = parseFence(`${rows.join('\n')}\n`);
   if (doc === null) throw new Error('YAML を読めませんでした');
   return generateTex(buildCircuit(doc).circuit, { style: unstamped(doc.style), target: 'latex' });
+};
+
+/**
+ * 注釈・書き出しの字だけの並び。部品の ID と値の目印 (箱に入れた目印) は除く。
+ * TeX の目印が出てくる順に、素の目印 (`{X};`) だけを拾う。
+ */
+const noteMarks = (output: { readonly tex: string; readonly notes: readonly NoteOverlay[] }): NoteOverlay[] => {
+  const marks = [...output.tex.matchAll(/\{\\makebox\[[0-9.]+pt\]\{\\makebox\[0pt\]\[l\]\{\\textcolor\[HTML\]\{FE00FE\}\{X\}\}\}\}|(?<=\{)X(?=\};)/g)];
+  return output.notes.filter((_note, index) => !marks[index]?.[0].startsWith('{'));
 };
 
 describe('generateTex の注釈', () => {
@@ -85,12 +94,13 @@ describe('generateTex の注釈の字', () => {
   // フェンスの TeX には日本語のフォントが無く、渡すとプロセスごと落ちる。
   // 字は渡さず、置き場所だけを目印として描かせる。
   test('leaves the text out of the fence TeX and marks the place instead', () => {
-    const { tex, notes } = generate(...R, 'notes:', '  - text 1,2: ここで分圧する');
+    const output = generate(...R, 'notes:', '  - text 1,2: ここで分圧する');
+    const { tex } = output;
 
     expect(tex).not.toContain('ここで分圧する');
     expect(tex).toContain('\\definecolor{circuitnotemark}{HTML}{FE00FE}');
     expect(tex).toContain(`\\node[anchor=west, inner sep=0, circuitnotemark, font=${NORMAL}] at (0,-2) {X};`);
-    expect(notes).toEqual([{ text: 'ここで分圧する', color: '#000000', mono: false, bold: false, align: 'left', rotate: 0 }]);
+    expect(noteMarks(output)).toEqual([{ text: 'ここで分圧する', color: '#000000', mono: false, bold: false, align: 'left', rotate: 0 }]);
   });
 
   // TeX は字を渡されていないので幅を知らない。取っておかないと図の縁で切れる。
@@ -104,13 +114,13 @@ describe('generateTex の注釈の字', () => {
   });
 
   test('gives the colour of a note that has none to the SVG as the ink black', () => {
-    const { notes } = generate(...R, 'notes:', '  - text 1,2 green: ここ');
+    const notes = noteMarks(generate(...R, 'notes:', '  - text 1,2 green: ここ'));
 
     expect(notes).toEqual([{ text: 'ここ', color: '#2ea043', mono: false, bold: false, align: 'left', rotate: 0 }]);
   });
 
   test('hands the texts over in the order the marks are drawn', () => {
-    const { notes } = generate(...R, 'notes:', '  - text 1,2: いち', '  - circle R1', '  - text 3,2: に');
+    const notes = noteMarks(generate(...R, 'notes:', '  - text 1,2: いち', '  - circle R1', '  - text 3,2: に'));
 
     expect(notes.map((note) => note.text)).toEqual(['いち', 'に']);
   });
@@ -150,7 +160,7 @@ describe('generateTex の書き出し (source)', () => {
   };
 
   test('writes the fence out as it was written in the Markdown', () => {
-    const { notes } = write(...R);
+    const notes = noteMarks(write(...R));
 
     expect(notes.map((note) => note.text)).toEqual([
       '```circuit',
@@ -164,14 +174,14 @@ describe('generateTex の書き出し (source)', () => {
 
   // 書き写せる形であることが値打ちなので、書いていない字を混ぜない。
   test('adds nothing of its own to the lines it writes out', () => {
-    const { notes } = write(...R);
+    const notes = noteMarks(write(...R));
 
     expect(notes.map((note) => note.text)).toContain('parts:');
     expect(notes.every((note) => !/^\s*\d+ /.test(note.text))).toBe(true);
   });
 
   test('組む字は等幅にする (字下げが意味を持つので)', () => {
-    const { notes } = write(...R);
+    const notes = noteMarks(write(...R));
 
     expect(notes.every((note) => note.mono)).toBe(true);
   });
@@ -291,16 +301,16 @@ describe('generateTex の注釈の見た目', () => {
   });
 
   test('sets bold as a font of its own and hands it to the SVG', () => {
-    const { tex, notes } = generate(...R, 'notes:', '  - text 1,2 bold: ここ');
+    const output = generate(...R, 'notes:', '  - text 1,2 bold: ここ');
 
-    expect(tex).toContain(`font=${noteFontTex('normal', true)}`);
-    expect(notes[0]).toMatchObject({ bold: true });
+    expect(output.tex).toContain(`font=${noteFontTex('normal', true)}`);
+    expect(noteMarks(output)[0]).toMatchObject({ bold: true });
   });
 
   // TeX は太さをフォントの名前 (cmbx8) で表すが、差し込むときにフォントごと
   // 入れ替えるのでその指定は消える。SVG の側に持ち直す。
   test('hands the alignment to the SVG, which the mark cannot show', () => {
-    const { notes } = generate(...R, 'notes:', '  - text 1,2 right: ここ');
+    const notes = noteMarks(generate(...R, 'notes:', '  - text 1,2 right: ここ'));
 
     expect(notes[0]).toMatchObject({ align: 'right' });
   });

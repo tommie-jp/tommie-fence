@@ -7,16 +7,16 @@
 \begin{circuitikz}[american, line width=0.8pt]
 \ctikzset{bipoles/length=1.2cm}
 \foreach \x in {0,2,4,6,8,10} {\foreach \y in {0,-2,-4,-6} {\fill[gray, opacity=0.35] (\x,\y) circle (1.1pt);}}
-\node[gray, font=\scriptsize] at (0,0.84) {1};
-\node[gray, font=\scriptsize] at (2,0.84) {2};
-\node[gray, font=\scriptsize] at (4,0.84) {3};
-\node[gray, font=\scriptsize] at (6,0.84) {4};
-\node[gray, font=\scriptsize] at (8,0.84) {5};
-\node[gray, font=\scriptsize] at (10,0.84) {6};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,0) {1};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-2) {2};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-4) {3};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-6) {4};
+\node[gray, font=\scriptsize] at (0,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (2,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (4,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (6,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (8,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (10,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,0) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-2) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-4) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-6) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
 \coordinate (x1y1) at (0,0);
 \coordinate (x2y1) at (2,0);
 \coordinate (x5y3) at (8,-4);
@@ -27,10 +27,10 @@
 \coordinate (x6y2) at (10,-2);
 \coordinate (x5y1) at (8,0);
 \coordinate (x2y2) at (2,-2);
-\draw (x1y1) to[R, l_=$R_{1}$] (x2y1); % line 4
-\draw (x5y3) to[R, l_=$R_{2}$] (x6y3); % line 5
-\draw (x1y4) to[R, l_=$R_{3}$] (x2y4); % line 6
-\draw (x5y2) to[R, l_=$R_{4}$] (x6y2); % line 7
+\draw (x1y1) to[R, l_={\makebox[10.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x2y1); % line 4
+\draw (x5y3) to[R, l_={\makebox[10.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x6y3); % line 5
+\draw (x1y4) to[R, l_={\makebox[10.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x2y4); % line 6
+\draw (x5y2) to[R, l_={\makebox[10.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x6y2); % line 7
 \draw (x2y1) -| (x5y3); % line 9
 \draw (x2y4) |- (x5y2); % line 10
 \node[circ] at (x5y2) {};

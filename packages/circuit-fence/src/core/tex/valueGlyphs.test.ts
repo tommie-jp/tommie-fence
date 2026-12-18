@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { compileCircuit } from '../index.ts';
 import type { TexTarget } from '../types.ts';
+import { markedText } from './markedText.ts';
 
 /**
  * 値の記号が、どのフォントの何番の字として組まれるか。
@@ -17,6 +18,15 @@ import type { TexTarget } from '../types.ts';
 const texOf = (part: string, target: TexTarget = 'fence'): string =>
   compileCircuit(`parts:\n  ${part}\n`, { target }).tex ?? '';
 
+/**
+ * フェンスの図の字を、目印に差し込む字へ書き戻した TeX。
+ * フェンスでは値の組を TeX に渡さない (SVG の字として差し込む) ので、字はそのまま書いたとおりになる。
+ */
+const markedOf = (part: string): string => {
+  const { tex, notes } = compileCircuit(`parts:\n  ${part}\n`, { target: 'fence' });
+  return markedText({ tex: tex ?? '', notes: notes ?? [] });
+};
+
 /** TeX の中の `$…$` の中身を全部。 */
 const mathOf = (tex: string): string[] => [...tex.matchAll(/\$([^$]*)\$/g)].map((match) => match[1] ?? '');
 
@@ -28,17 +38,17 @@ const MATH_FONT_PUNCTUATION = /[./-]/;
 
 describe('値の記号は書いたとおりの字で組む', () => {
   test('sets the dot of a part number as text, not as the math italic period (AMS1117-3.3)', () => {
-    expect(texOf('U1: regulator 6,2 AMS1117-3.3')).toContain('{$\\mathrm{AMS1117\\mbox{-}3\\mbox{.}3}$}');
+    expect(markedOf('U1: regulator 6,2 AMS1117-3.3')).toContain('{«AMS1117-3.3»}');
   });
 
   test('sets a slash as text, not as the math italic slash (6V/12V)', () => {
-    expect(texOf('T1: transformer 5,3 6V/12V')).toContain('{$\\mathrm{6V\\mbox{/}12V}$}');
+    expect(markedOf('T1: transformer 5,3 6V/12V')).toContain('{«6V/12V»}');
   });
 
   test('sets the decimal point of a value with a unit as text (8.5 V, 4.7 kΩ, 1.5 µF)', () => {
-    expect(texOf('V1: sine 2,2 2,4 8.5')).toContain('a^=$8\\mbox{.}5\\,\\mathrm{V}$');
-    expect(texOf('R1: resistor 1,1 3,1 4.7k')).toContain('a^=$4\\mbox{.}7\\,\\mathrm{k}\\Omega$');
-    expect(texOf('C1: capacitor 1,1 3,1 1.5u')).toContain('a^=$1\\mbox{.}5\\,\\mu\\mathrm{F}$');
+    expect(markedOf('V1: sine 2,2 2,4 8.5')).toContain('a^=«8.5 V»');
+    expect(markedOf('R1: resistor 1,1 3,1 4.7k')).toContain('a^=«4.7 kΩ»');
+    expect(markedOf('C1: capacitor 1,1 3,1 1.5u')).toContain('a^=«1.5 µF»');
   });
 
   test('leaves the decimal point to siunitx in the written .tex', () => {
@@ -63,6 +73,8 @@ describe('値の記号は書いたとおりの字で組む', () => {
     for (const part of parts) {
       for (const target of ['fence', 'latex'] as const) {
         const tex = texOf(part, target);
+        // フェンスは字を TeX に組ませないので数式が 1 つも無い。
+        if (target === 'fence') expect(tex, `${part} (fence)`).not.toContain('$');
         // 値の組を取り出す (部品の名前の `$R_{1}$` などは記号を含まない)。
         for (const math of mathOf(tex)) {
           expect(bareMath(math), `${part} (${target}): $${math}$`).not.toMatch(MATH_FONT_PUNCTUATION);
@@ -71,12 +83,11 @@ describe('値の記号は書いたとおりの字で組む', () => {
     }
   });
 
-  test('keeps + % ( ) _ in math, whose glyphs sit at their ASCII numbers in cmr', () => {
-    // + は cmr の 0x2B、( ) は 0x28・0x29、\% は cmr の 0x25、\_ は罫線で字ではない。
-    // どれも番号が ASCII と同じなので、組み方を変えない (図の見た目を動かさない)。
-    expect(texOf('D1: diode 1,1 3,1 BAT54(SOD)')).toContain('$\\mathrm{BAT54(SOD)}$');
-    expect(texOf('F1: fuse 1,1 3,1 +5V')).toContain('$\\mathrm{+5V}$');
-    expect(texOf('R1: resistor 1,1 3,1 1%')).toContain('$\\mathrm{1\\%}$');
-    expect(texOf('D1: diode 1,1 3,1 BZX_5V1')).toContain('$\\mathrm{BZX\\_5V1}$');
+  test('hands + % ( ) _ to the SVG as written, whatever the TeX font does with them', () => {
+    // フェンスでは TeX に組ませず SVG の字にするので、`%` `_` を含めて書いたとおりに差し込む。
+    expect(markedOf('D1: diode 1,1 3,1 BAT54(SOD)')).toContain('a^=«BAT54(SOD)»');
+    expect(markedOf('F1: fuse 1,1 3,1 +5V')).toContain('a^=«+5V»');
+    expect(markedOf('R1: resistor 1,1 3,1 1%')).toContain('a^=«1%»');
+    expect(markedOf('D1: diode 1,1 3,1 BZX_5V1')).toContain('a^=«BZX_5V1»');
   });
 });

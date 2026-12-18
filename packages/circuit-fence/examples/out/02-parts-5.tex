@@ -8,24 +8,24 @@
 \ctikzset{bipoles/length=1.2cm}
 \ctikzset{grounds/scale=1.36}
 \foreach \x in {0,2,4,6,8,10,12,14,16,18,20,22,24,26,28} {\foreach \y in {0,-2,-4} {\fill[gray, opacity=0.35] (\x,\y) circle (1.1pt);}}
-\node[gray, font=\scriptsize] at (0,0.84) {1};
-\node[gray, font=\scriptsize] at (2,0.84) {2};
-\node[gray, font=\scriptsize] at (4,0.84) {3};
-\node[gray, font=\scriptsize] at (6,0.84) {4};
-\node[gray, font=\scriptsize] at (8,0.84) {5};
-\node[gray, font=\scriptsize] at (10,0.84) {6};
-\node[gray, font=\scriptsize] at (12,0.84) {7};
-\node[gray, font=\scriptsize] at (14,0.84) {8};
-\node[gray, font=\scriptsize] at (16,0.84) {9};
-\node[gray, font=\scriptsize] at (18,0.84) {10};
-\node[gray, font=\scriptsize] at (20,0.84) {11};
-\node[gray, font=\scriptsize] at (22,0.84) {12};
-\node[gray, font=\scriptsize] at (24,0.84) {13};
-\node[gray, font=\scriptsize] at (26,0.84) {14};
-\node[gray, font=\scriptsize] at (28,0.84) {15};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,0) {1};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-2) {2};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-4) {3};
+\node[gray, font=\scriptsize] at (0,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (2,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (4,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (6,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (8,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (10,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (12,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (14,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (16,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (18,0.84) {{\makebox[7.77pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (20,0.84) {{\makebox[7.77pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (22,0.84) {{\makebox[7.77pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (24,0.84) {{\makebox[7.77pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (26,0.84) {{\makebox[7.77pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (28,0.84) {{\makebox[7.77pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,0) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-2) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-4) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
 \coordinate (x1y1) at (0,0);
 \coordinate (x3y1) at (4,0);
 \coordinate (x3y3) at (4,-4);
@@ -39,13 +39,13 @@
 \coordinate (x13y3) at (24,-4);
 \coordinate (x15y1) at (28,0);
 \coordinate (x15y3) at (28,-4);
-\draw (x1y1) node[antenna]{} node[above left]{ANT}; % line 4
-\draw (x3y1) to[L, l_=$L_{1}$, a^=$330\,\mu\mathrm{H}$] (x3y3); % line 5
-\draw (x5y1) to[vC, mirror, invert, l_=$\mathrm{VC}_{1}$] (x5y3); % line 6
-\draw (x7y1) to[D, l_=$D_{1}$, a^=$\mathrm{1N60}$] (x9y1); % line 7
-\draw (x11y1) to[C, l_=$C_{1}$, a^=$1\,\mathrm{n}\mathrm{F}$] (x11y3); % line 8
-\draw (x13y1) to[R, l_=$R_{1}$, a^=$100\,\mathrm{k}\Omega$] (x13y3); % line 9
-\draw (x15y1) to[loudspeaker, l_=$\mathrm{EAR}$] (x15y3); % line 10
+\draw (x1y1) node[antenna]{} node[above left]{{\makebox[19.3pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 4
+\draw (x3y1) to[L, l_={\makebox[9.87pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[32.45pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x3y3); % line 5
+\draw (x5y1) to[vC, mirror, invert, l_={\makebox[16.57pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x5y3); % line 6
+\draw (x7y1) to[D, l_={\makebox[11.32pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[23.88pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x9y1); % line 7
+\draw (x11y1) to[C, l_={\makebox[10.82pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[19.41pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x11y3); % line 8
+\draw (x13y1) to[R, l_={\makebox[10.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[31.99pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x13y3); % line 9
+\draw (x15y1) to[loudspeaker, l_={\makebox[18.32pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x15y3); % line 10
 \node[ground] at (x3y3) {}; % line 11
 \node[ground] at (x5y3) {}; % line 12
 \node[ground] at (x11y3) {}; % line 13

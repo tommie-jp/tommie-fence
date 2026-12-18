@@ -243,7 +243,9 @@ describe('compileCircuit の注釈', () => {
     );
 
     expect(result.errors).toEqual([]);
-    expect(result.notes).toEqual([
+    // 部品の ID と値も目印なので、注釈はその後ろ。
+    expect(result.notes.slice(0, 2).map((one) => one.text)).toEqual(['R1', '10 kΩ']);
+    expect(result.notes.slice(2)).toEqual([
       { text: 'ここで分圧する', color: '#e5534b', mono: false, bold: false, align: 'left', rotate: 0 },
       // 刻印は既定で付き、注釈と同じ道で差し込む (題 → 刻印の順でいちばん後)。
       { text: STAMP_TEXT, color: 'gray', mono: false, bold: false, align: 'right', rotate: 0 },
@@ -276,7 +278,9 @@ describe('compileCircuit の書き出し (source)', () => {
     const result = compileCircuit(lines('parts:', '  R1: resistor 1,1 3,1', 'notes:', '  - source 1,2'));
 
     expect(result.errors).toEqual([]);
+    // 先頭は部品の ID の目印。書き出しはその後ろに行ごとに並ぶ。
     expect(result.notes.map((note) => note.text)).toEqual([
+      'R1',
       '```circuit',
       'parts:',
       '  R1: resistor 1,1 3,1',

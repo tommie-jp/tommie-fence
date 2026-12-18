@@ -128,14 +128,15 @@ node dist/cli.cjs render notes.md --emit-tex --out tex
 xelatex -output-directory tex tex/notes.tex
 ```
 
-It differs from the preview in exactly three ways: Japanese is set by TeX's
-own font, units are typeset by siunitx, and the op-amp
+It differs from the preview in exactly three ways: text is set by TeX's
+own fonts, units are typeset by siunitx, and the op-amp
 becomes the real symbol. Addresses and wires are identical, so you can settle
 the layout in the preview and then emit. Details in
 [docs/01-syntax.md](docs/01-syntax.md) (Japanese).
 
-If the `.svg` will be opened outside the preview (a browser, GitHub), add `--embed-fonts`.
-It embeds the TeX fonts so `Ω` and `µ` do not turn into other characters (each drawing grows by about 150 KB).
+The text of a drawing (part values, IDs, notes) goes into the SVG as Unicode text, so a written `.svg` opens as it is.
+Only the text inside symbols (DIP pin numbers, the `−` of a voltage) is drawn with TeX fonts; if those turn into other
+characters outside the preview (a browser, GitHub), add `--embed-fonts` (it embeds the TeX fonts; each drawing grows by about 150 KB).
 
 ```bash
 node dist/cli.cjs render notes.md --embed-fonts --out out

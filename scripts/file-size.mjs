@@ -23,7 +23,7 @@ export const OVERSIZED = {
   'packages/circuit-fence/src/core/parts.ts': 1947,
   'packages/fence-kit/src/editor/webview/map.ts': 1943,
   'packages/fence-kit/src/editor/session.ts': 1806,
-  'packages/circuit-fence/src/core/tex/generate.ts': 1327,
+  'packages/circuit-fence/src/core/tex/generate.ts': 1259,
   'packages/circuit-fence/src/core/edit/mapSvg.ts': 1170,
   'packages/fence-kit/src/parts/bodies.ts': 1060,
   'packages/fence-kit/src/editor/webview/mapState.ts': 1042,

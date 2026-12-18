@@ -8,21 +8,21 @@
 \ctikzset{bipoles/length=1.2cm}
 \ctikzset{grounds/scale=2.16}
 \foreach \x in {0,1.2,2.4,3.6} {\foreach \y in {0,-1.2,-2.4} {\fill[gray, opacity=0.35] (\x,\y) circle (0.66pt);}}
-\node[gray, font=\scriptsize] at (0,0.504) {1};
-\node[gray, font=\scriptsize] at (1.2,0.504) {2};
-\node[gray, font=\scriptsize] at (2.4,0.504) {3};
-\node[gray, font=\scriptsize] at (3.6,0.504) {4};
-\node[gray, font=\scriptsize, anchor=east] at (-0.504,0) {1};
-\node[gray, font=\scriptsize, anchor=east] at (-0.504,-1.2) {2};
-\node[gray, font=\scriptsize, anchor=east] at (-0.504,-2.4) {3};
+\node[gray, font=\scriptsize] at (0,0.504) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (1.2,0.504) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (2.4,0.504) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (3.6,0.504) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.504,0) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.504,-1.2) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.504,-2.4) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
 \coordinate (x1y1) at (0,0);
 \coordinate (x3y1) at (2.4,0);
 \coordinate (x3y3) at (2.4,-2.4);
 \coordinate (x4y1) at (3.6,0);
-\draw (x1y1) node[ocirc]{} node[above left]{IN}; % line 4
-\draw (x1y1) to[R, l_=$R_{1}$, a^=$10\,\mathrm{k}\Omega$] (x3y1); % line 5
-\draw (x3y1) to[C, l_=$C_{1}$, a^=$100\,\mathrm{n}\mathrm{F}$] (x3y3); % line 6
-\draw (x4y1) node[ocirc]{} node[above left]{OUT}; % line 7
+\draw (x1y1) node[ocirc]{} node[above left]{{\makebox[10.16pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 4
+\draw (x1y1) to[R, l_={\makebox[10.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[26.44pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x3y1); % line 5
+\draw (x3y1) to[C, l_={\makebox[10.82pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[30.51pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x3y3); % line 6
+\draw (x4y1) node[ocirc]{} node[above left]{{\makebox[20.62pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 7
 \node[ground] at (x3y3) {}; % line 8
 \draw (x3y1) -- (x4y1); % line 10
 \node[circ] at (x3y1) {};

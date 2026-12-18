@@ -8,16 +8,16 @@
 \ctikzset{bipoles/length=1.2cm}
 \ctikzset{grounds/scale=1.36}
 \foreach \x in {0,2,4,6,8,10} {\foreach \y in {0,-2,-4,-6} {\fill[gray, opacity=0.35] (\x,\y) circle (1.1pt);}}
-\node[gray, font=\scriptsize] at (0,0.84) {1};
-\node[gray, font=\scriptsize] at (2,0.84) {2};
-\node[gray, font=\scriptsize] at (4,0.84) {3};
-\node[gray, font=\scriptsize] at (6,0.84) {4};
-\node[gray, font=\scriptsize] at (8,0.84) {5};
-\node[gray, font=\scriptsize] at (10,0.84) {6};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,0) {1};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-2) {2};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-4) {3};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-6) {4};
+\node[gray, font=\scriptsize] at (0,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (2,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (4,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (6,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (8,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (10,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,0) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-2) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-4) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-6) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
 \coordinate (x1y2) at (0,-2);
 \coordinate (x2y2) at (2,-2);
 \coordinate (x2y4) at (2,-6);
@@ -27,19 +27,19 @@
 \coordinate (x5y3) at (8,-4);
 \coordinate (x6y2) at (10,-2);
 \coordinate (x5y2) at (8,-2);
-\draw (x1y2) node[ocirc]{} node[above left]{IN}; % line 4
-\draw (x1y2) to[C, l_=$C_{1}$, a^=$1\,\mu\mathrm{F}$] (x2y2); % line 5
-\draw (x2y2) to[R, l_=$R_{b}$, a^=$100\,\mathrm{k}\Omega$] (x2y4); % line 6
+\draw (x1y2) node[ocirc]{} node[above left]{{\makebox[10.16pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 4
+\draw (x1y2) to[C, l_={\makebox[10.82pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[19.59pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x2y2); % line 5
+\draw (x2y2) to[R, l_={\makebox[11.29pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[31.99pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x2y4); % line 6
 \node[ground] at (x2y4) {}; % line 7
 \node[plain amp, noinv input up] (part-U1) at (x4y2) {}; % line 8
-\node[anchor=south] at (part-U1.north) {$U_{1}$}; % line 8
+\node[anchor=south] at (part-U1.north) {{\makebox[11.65pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 8
 \draw ($($(part-U1.+)!0.22!(part-U1.-)$)+(0.44,0)$) -- ++(0.28,0); % line 8
 \draw ($($(part-U1.+)!0.22!(part-U1.-)$)+(0.58,-0.14)$) -- ++(0,0.28); % line 8
 \draw ($($(part-U1.-)!0.22!(part-U1.+)$)+(0.44,0)$) -- ++(0.28,0); % line 8
-\draw (x3y3) to[R, l_=$R_{2}$, a^=$1\,\mathrm{k}\Omega$] (x3y4); % line 9
+\draw (x3y3) to[R, l_={\makebox[10.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[20.89pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x3y4); % line 9
 \node[ground] at (x3y4) {}; % line 10
-\draw (x3y3) to[R, l_=$R_{3}$, a^=$10\,\mathrm{k}\Omega$] (x5y3); % line 11
-\draw (x6y2) node[ocirc]{} node[above left]{OUT}; % line 12
+\draw (x3y3) to[R, l_={\makebox[10.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[26.44pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x5y3); % line 11
+\draw (x6y2) node[ocirc]{} node[above left]{{\makebox[20.62pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 12
 \draw (x2y2) |- (part-U1.+); % line 14
 \draw (x3y3) |- (part-U1.-); % line 15
 \draw (part-U1.out) -- (x5y2); % line 16

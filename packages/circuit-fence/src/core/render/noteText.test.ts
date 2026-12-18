@@ -177,3 +177,47 @@ describe('字を回す', () => {
     expect(svg).not.toContain('rotate(');
   });
 });
+
+describe('同じノードに並んだ目印 (エンジンが 1 つの器にまとめる)', () => {
+  // 実機の出力をそのまま写した形。サーミスタの名札と `NTC` は同じノードの 2 行で、色とフォントが器の側へ移る。
+  const grouped =
+    `<g fill="${NOTE_MARK_COLOR}" stroke="none" font-family="cmr10" font-size="10">`
+    + '<text x="-64.475" y="-57.089" transform="translate(45.105 24.152)">X</text>'
+    + '<text x="-60.07" y="-45.089" transform="translate(45.105 24.152)">X</text>'
+    + '</g>'
+    + `<text x="-58.65" y="-50.989" fill="${NOTE_MARK_COLOR}" stroke="none" font-family="cmr10" font-size="10">X</text>`;
+
+  test('fills in every mark of the group, and the mark after it with its own text', () => {
+    const svg = applyNotes(grouped, [note('R1'), note('NTC'), note('10 kΩ')]);
+
+    expect(svg).toContain('>R1</text>');
+    expect(svg).toContain('>NTC</text>');
+    expect(svg).toContain('>10 kΩ</text>');
+    expect(svg).not.toContain('>X</text>');
+    expect(svg).not.toContain(NOTE_MARK_COLOR);
+  });
+
+  test('gives each text the size and place the group and the text held between them', () => {
+    const svg = applyNotes(grouped, [note('R1'), note('NTC'), note('10 kΩ')]);
+
+    expect(svg).toMatch(/<text x="-60\.07" y="-45\.089" transform="translate\(45\.105 24\.152\)"[^>]*font-size="10"[^>]*>NTC<\/text>/);
+    // 器には TeX のフォント名が残るが、字は 1 つずつ読み手のフォントに替わっている。
+    expect(svg).not.toMatch(/<text[^>]*font-family="cmr10"/);
+  });
+
+  test('leaves a group alone that holds anything but marks', () => {
+    const mixed = `<g fill="${NOTE_MARK_COLOR}"><path d="M0 0"/><text x="1" y="2">X</text></g>`;
+
+    // 器の色は外れるが、字は差し替わらない (目印として拾えない形は、黙って別の字にしない)。
+    expect(applyNotes(mixed, [note('字')])).toContain('>X</text>');
+  });
+});
+
+describe('組んだ中身 (添字の tspan)', () => {
+  test('writes the markup of a text as it is, in place of the plain text', () => {
+    const mark = `<text x="1" y="2" fill="${NOTE_MARK_COLOR}" font-family="cmr10" font-size="10">X</text>`;
+    const svg = applyNotes(mark, [note('R1', { markup: 'R<tspan dy="0.262em" font-size="80%">1</tspan>' })]);
+
+    expect(svg).toContain('>R<tspan dy="0.262em" font-size="80%">1</tspan></text>');
+  });
+});

@@ -8,21 +8,21 @@
 \ctikzset{bipoles/length=1.2cm}
 \ctikzset{tripoles/mos style/arrows}
 \foreach \x in {0,1.2,2.4,3.6,4.8,6,7.2,8.4} {\foreach \y in {0,-1.2,-2.4,-3.6,-4.8,-6,-7.2} {\fill[gray, opacity=0.35] (\x,\y) circle (0.66pt);}}
-\node[gray, font=\scriptsize] at (0,0.504) {1};
-\node[gray, font=\scriptsize] at (1.2,0.504) {2};
-\node[gray, font=\scriptsize] at (2.4,0.504) {3};
-\node[gray, font=\scriptsize] at (3.6,0.504) {4};
-\node[gray, font=\scriptsize] at (4.8,0.504) {5};
-\node[gray, font=\scriptsize] at (6,0.504) {6};
-\node[gray, font=\scriptsize] at (7.2,0.504) {7};
-\node[gray, font=\scriptsize] at (8.4,0.504) {8};
-\node[gray, font=\scriptsize, anchor=east] at (-0.504,0) {1};
-\node[gray, font=\scriptsize, anchor=east] at (-0.504,-1.2) {2};
-\node[gray, font=\scriptsize, anchor=east] at (-0.504,-2.4) {3};
-\node[gray, font=\scriptsize, anchor=east] at (-0.504,-3.6) {4};
-\node[gray, font=\scriptsize, anchor=east] at (-0.504,-4.8) {5};
-\node[gray, font=\scriptsize, anchor=east] at (-0.504,-6) {6};
-\node[gray, font=\scriptsize, anchor=east] at (-0.504,-7.2) {7};
+\node[gray, font=\scriptsize] at (0,0.504) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (1.2,0.504) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (2.4,0.504) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (3.6,0.504) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (4.8,0.504) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (6,0.504) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (7.2,0.504) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (8.4,0.504) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.504,0) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.504,-1.2) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.504,-2.4) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.504,-3.6) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.504,-4.8) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.504,-6) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.504,-7.2) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
 \coordinate (x2y2) at (1.2,-1.2);
 \coordinate (x5y2) at (4.8,-1.2);
 \coordinate (x8y2) at (8.4,-1.2);
@@ -48,17 +48,17 @@
 \coordinate (x8y7) at (8.4,-7.2);
 \coordinate (x7y6) at (7.2,-6);
 \node[npn] (part-Q1) at (x2y2) {}; % line 4
-\node[anchor=west] at (part-Q1.east) {$Q_{1}$}; % line 4
+\node[anchor=west] at (part-Q1.east) {{\makebox[11.86pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 4
 \node[pnp] (part-Q2) at (x5y2) {}; % line 5
-\node[anchor=west] at (part-Q2.east) {$Q_{2}$}; % line 5
+\node[anchor=west] at (part-Q2.east) {{\makebox[11.86pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 5
 \node[nigbt] (part-Q3) at (x8y2) {}; % line 6
-\node[anchor=west] at (part-Q3.east) {$Q_{3}$}; % line 6
+\node[anchor=west] at (part-Q3.east) {{\makebox[11.86pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 6
 \node[nmos] (part-M1) at (x2y6) {}; % line 7
-\node[anchor=west] at (part-M1.east) {$M_{1}$}; % line 7
+\node[anchor=west] at (part-M1.east) {{\makebox[12.56pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 7
 \node[pmos] (part-M2) at (x5y6) {}; % line 8
-\node[anchor=west] at (part-M2.east) {$M_{2}$}; % line 8
+\node[anchor=west] at (part-M2.east) {{\makebox[12.56pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 8
 \node[pigbt] (part-Q4) at (x8y6) {}; % line 9
-\node[anchor=west] at (part-Q4.east) {$Q_{4}$}; % line 9
+\node[anchor=west] at (part-Q4.east) {{\makebox[11.86pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 9
 \draw (x2y1) -| (part-Q1.collector); % line 11
 \draw (x2y3) -| (part-Q1.emitter); % line 12
 \draw (x1y2) -| (part-Q1.base); % line 13

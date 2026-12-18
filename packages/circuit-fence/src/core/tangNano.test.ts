@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { compileCircuit } from './index.ts';
 import { PART_NAMES, PART_PREFIXES, lookupPartType, lookupPin } from './parts.ts';
+import { markedText } from './tex/markedText.ts';
 
 /** Tang Nano 9K。ピンの名前は実体配線図の 2 つと同じ表 (fence-kit)。 */
 describe('Tang Nano 9K', () => {
@@ -21,7 +22,7 @@ describe('Tang Nano 9K', () => {
 
     expect(result.errors).toEqual([]);
     expect(result.tex).toContain('num pins=48');
-    expect(result.tex).toContain('GW1NR');
+    expect(markedText({ tex: result.tex ?? '', notes: result.notes })).toContain('«GW1NR');
     expect(result.netlist.find((net) => net.refs.includes('R1.1'))?.refs).toContain('U1.IO25');
   });
 });
@@ -39,6 +40,6 @@ describe('Tang Nano 20K', () => {
     expect(lookupPin(type, 'GND39')).not.toBeNull();
     expect(result.errors).toEqual([]);
     expect(result.tex).toContain('num pins=40');
-    expect(result.tex).toContain('GW2AR');
+    expect(markedText({ tex: result.tex ?? '', notes: result.notes })).toContain('«GW2AR');
   });
 });

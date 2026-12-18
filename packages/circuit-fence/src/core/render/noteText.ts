@@ -33,6 +33,28 @@ const MARK = new RegExp(
   'g',
 );
 
+/**
+ * 目印だけを束ねた器。**同じノードに目印が 2 つ並ぶと、エンジンは 2 つを 1 つの `<g>` にまとめ、
+ * 色とフォントを器の側へ移す** (サーミスタの名札と `NTC`。実機で字が 1 つずつずれて見つけた)。
+ * 字の側に色が無いと目印として拾えないので、差し込む前に、器の属性を 1 つずつの字へ写す。
+ */
+const MARK_GROUP = new RegExp(
+  `<g\\b([^>]*\\bfill="${NOTE_MARK_COLOR}"[^>]*)>((?:\\s*<text\\b[^>]*>${NOTE_MARK_TEXT}</text>\\s*)+)</g>`,
+  'g',
+);
+
+/** 器の属性のうち、字がまだ持っていないものを字へ写す (同じ属性を 2 つ書くと XML として壊れる)。 */
+const inherit = (own: string, shared: string): string =>
+  [...shared.matchAll(/\s([a-z-]+)="[^"]*"/g)]
+    .filter(([, name = '']) => !new RegExp(`\\s${name}=`).test(own))
+    .map(([attribute]) => attribute)
+    .join('');
+
+/** 器はそのまま残す (目印の色は、差し替えたあとに `cleanGroups` が器から外す)。 */
+const ungroupMarks = (svg: string): string =>
+  svg.replace(MARK_GROUP, (_whole, shared: string, texts: string) =>
+    `<g${shared}>${texts.replace(/<text\b([^>]*)>/g, (_tag, own: string) => `<text${own}${inherit(own, shared)}>`)}</g>`);
+
 const withColor = (attributes: string, color: string): string =>
   attributes.replace(`fill="${NOTE_MARK_COLOR}"`, `fill="${color}"`);
 
@@ -94,7 +116,7 @@ export function applyNotes(svg: string, notes: readonly NoteOverlay[]): string {
   if (notes.length === 0) return svg;
 
   let index = 0;
-  const filled = svg.replace(MARK, (whole, attributes: string) => {
+  const filled = ungroupMarks(svg).replace(MARK, (whole, attributes: string) => {
     const note = notes[index];
     if (note === undefined) return whole;
     index += 1;
@@ -109,7 +131,7 @@ export function applyNotes(svg: string, notes: readonly NoteOverlay[]): string {
       ),
       note.rotate,
     );
-    return `<text${shown}${centre}${space}>${escapeHtml(note.text)}</text>`;
+    return `<text${shown}${centre}${space}>${note.markup ?? escapeHtml(note.text)}</text>`;
   });
 
   return cleanGroups(filled);

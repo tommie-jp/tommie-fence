@@ -85,7 +85,9 @@ describe('図', () => {
     const { doc } = parseFence('parts:\n  U1B: nand 3,3 74HC00\n');
     const { notes } = generateTex(buildCircuit(doc).circuit, { style: { ...doc.style, stamp: false } });
 
-    expect(notes.map((note) => [note.text, note.align])).toEqual([['4', 'right'], ['5', 'right'], ['6', 'left']]);
+    // 部品の値と ID も目印になる。ピンの番号はその後ろに、書いた順に並ぶ。
+    expect(notes.map((note) => note.text).slice(0, 2)).toEqual(['74HC00', 'U1B']);
+    expect(notes.slice(2).map((note) => [note.text, note.align])).toEqual([['4', 'right'], ['5', 'right'], ['6', 'left']]);
   });
 });
 

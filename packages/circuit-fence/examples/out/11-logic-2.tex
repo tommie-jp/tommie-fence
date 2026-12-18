@@ -7,24 +7,24 @@
 \begin{circuitikz}[american, line width=0.8pt]
 \ctikzset{bipoles/length=1.2cm}
 \foreach \x in {0,1,2,3,4} {\foreach \y in {0,-1,-2,-3,-4} {\fill[gray, opacity=0.35] (\x,\y) circle (0.55pt);}}
-\node[gray, font=\scriptsize] at (0,0.42) {1};
-\node[gray, font=\scriptsize] at (1,0.42) {2};
-\node[gray, font=\scriptsize] at (2,0.42) {3};
-\node[gray, font=\scriptsize] at (3,0.42) {4};
-\node[gray, font=\scriptsize] at (4,0.42) {5};
-\node[gray, font=\scriptsize, anchor=east] at (-0.42,0) {1};
-\node[gray, font=\scriptsize, anchor=east] at (-0.42,-1) {2};
-\node[gray, font=\scriptsize, anchor=east] at (-0.42,-2) {3};
-\node[gray, font=\scriptsize, anchor=east] at (-0.42,-3) {4};
-\node[gray, font=\scriptsize, anchor=east] at (-0.42,-4) {5};
+\node[gray, font=\scriptsize] at (0,0.42) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (1,0.42) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (2,0.42) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (3,0.42) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (4,0.42) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.42,0) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.42,-1) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.42,-2) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.42,-3) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.42,-4) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
 \coordinate (x3y3) at (2,-2);
 \coordinate (x1y1) at (0,0);
 \coordinate (x1y5) at (0,-4);
 \coordinate (x5y5) at (4,-4);
 \coordinate (x5y1) at (4,0);
 \node[dipchip, num pins=8, hide numbers, font=\scriptsize, /tikz/circuitikz/multipoles/dipchip/width=1.5, /tikz/circuitikz/multipoles/dipchip/pin spacing=0.416667, yshift=-0.25cm] (part-U1) at (x3y3) {}; % line 4
-\node[font=\scriptsize, anchor=north] at (part-U1.south) {$\mathrm{NE555}$}; % line 4
-\node[anchor=south] at (part-U1.north) {$U_{1}$}; % line 4
+\node[font=\scriptsize, anchor=north] at (part-U1.south) {{\makebox[20.839pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 4
+\node[anchor=south] at (part-U1.north) {{\makebox[11.65pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 4
 \node[circuitnotemark, font=\tiny, anchor=west, xshift=2pt, inner sep=0] at (part-U1.bpin 1) {X}; % line 4
 \node[circuitnotemark, font=\tiny, anchor=west, xshift=2pt, inner sep=0] at (part-U1.bpin 2) {X}; % line 4
 \node[circuitnotemark, font=\tiny, anchor=west, xshift=2pt, inner sep=0] at (part-U1.bpin 3) {X}; % line 4

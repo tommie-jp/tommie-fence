@@ -39,10 +39,10 @@
 \coordinate (x8y3) at (14,-4);
 \coordinate (x5y2) at (8,-2);
 \node[smacoax, draw, xscale=-1] (part-J1) at (x2y2) {}; % line 4
-\node[anchor=south] at (part-J1.north) {$J_{1}$}; % line 4
-\draw (x5y3) to[TL, l_=$S_{1}$, a^=$50\,\Omega$] (x5y5); % line 5
+\node[anchor=south] at (part-J1.north) {{\makebox[9.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 4
+\draw (x5y3) to[TL, l_={\makebox[10.4pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[20.92pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x5y5); % line 5
 \node[smacoax, draw] (part-J2) at (x8y2) {}; % line 6
-\node[anchor=south] at (part-J2.north) {$J_{2}$}; % line 6
+\node[anchor=south] at (part-J2.north) {{\makebox[9.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 6
 \node[ground] at (x2y3) {}; % line 7
 \node[ground] at (x8y3) {}; % line 8
 \draw (part-J1.pin 1) -- (x5y2); % line 10

@@ -70,25 +70,25 @@
 \ctikzset{bipoles/length=1.2cm}
 \ctikzset{grounds/scale=1.36}
 \foreach \x in {0,2,4,6,8,10,12,14,16,18} {\foreach \y in {0,-2,-4,-6,-8,-10,-12,-14,-16} {\fill[gray, opacity=0.35] (\x,\y) circle (1.1pt);}}
-\node[gray, font=\scriptsize] at (0,0.84) {1};
-\node[gray, font=\scriptsize] at (2,0.84) {2};
-\node[gray, font=\scriptsize] at (4,0.84) {3};
-\node[gray, font=\scriptsize] at (6,0.84) {4};
-\node[gray, font=\scriptsize] at (8,0.84) {5};
-\node[gray, font=\scriptsize] at (10,0.84) {6};
-\node[gray, font=\scriptsize] at (12,0.84) {7};
-\node[gray, font=\scriptsize] at (14,0.84) {8};
-\node[gray, font=\scriptsize] at (16,0.84) {9};
-\node[gray, font=\scriptsize] at (18,0.84) {10};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,0) {1};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-2) {2};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-4) {3};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-6) {4};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-8) {5};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-10) {6};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-12) {7};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-14) {8};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-16) {9};
+\node[gray, font=\scriptsize] at (0,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (2,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (4,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (6,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (8,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (10,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (12,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (14,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (16,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (18,0.84) {{\makebox[7.77pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,0) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-2) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-4) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-6) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-8) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-10) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-12) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-14) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-16) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
 \coordinate (x1y3) at (0,-4);
 \coordinate (x1y5) at (0,-8);
 \coordinate (x1y7) at (0,-12);
@@ -97,11 +97,11 @@
 \coordinate (x9y4) at (16,-6);
 \coordinate (x6y1) at (10,0);
 \coordinate (x6y9) at (10,-16);
-\draw (x1y3) node[ocirc]{} node[above left]{SER}; % line 4
-\draw (x1y5) node[ocirc]{} node[above left]{SRCLK}; % line 5
-\draw (x1y7) node[ocirc]{} node[above left]{RCLK}; % line 6
-\node[ic74HC595s1000, draw, font=\scriptsize] (part-U1) at (x6y5) {$\mathrm{74HC595}$}; % line 7
-\node[anchor=south west] at (part-U1.north west) {$U_{1}$}; % line 7
+\draw (x1y3) node[ocirc]{} node[above left]{{\makebox[18.2pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 4
+\draw (x1y5) node[ocirc]{} node[above left]{{\makebox[30.58pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 5
+\draw (x1y7) node[ocirc]{} node[above left]{{\makebox[24.62pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 6
+\node[ic74HC595s1000, draw, font=\scriptsize] (part-U1) at (x6y5) {{\makebox[28.987pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 7
+\node[anchor=south west] at (part-U1.north west) {{\makebox[11.65pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 7
 \node[circuitnotemark, font=\scriptsize, anchor=east, xshift=-2pt, inner sep=0] at (part-U1.bpin 1) {X}; % line 7
 \node[circuitnotemark, font=\scriptsize, anchor=east, xshift=-2pt, inner sep=0] at (part-U1.bpin 2) {X}; % line 7
 \node[circuitnotemark, font=\scriptsize, anchor=east, xshift=-2pt, inner sep=0] at (part-U1.bpin 3) {X}; % line 7
@@ -118,9 +118,9 @@
 \node[circuitnotemark, font=\scriptsize, anchor=west, xshift=2pt, inner sep=0] at (part-U1.bpin 14) {X}; % line 7
 \node[circuitnotemark, font=\scriptsize, anchor=east, xshift=-2pt, inner sep=0] at (part-U1.bpin 15) {X}; % line 7
 \node[circuitnotemark, font=\scriptsize, anchor=west, yshift=-4pt, inner sep=0] at (part-U1.bpin 16) {X}; % line 7
-\draw (x10y3) node[ocirc]{} node[above left]{QA}; % line 8
-\draw (x9y4) node[ocirc]{} node[above left]{QB}; % line 9
-\node[vcc] at (x6y1) {VCC}; % line 10
+\draw (x10y3) node[ocirc]{} node[above left]{{\makebox[13.5pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 8
+\draw (x9y4) node[ocirc]{} node[above left]{{\makebox[13.99pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 9
+\node[vcc] at (x6y1) {{\makebox[18.51pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 10
 \node[ground] at (x6y9) {}; % line 11
 \draw (x1y3) |- (part-U1.pin 14); % line 13
 \draw (x1y5) |- (part-U1.pin 11); % line 14

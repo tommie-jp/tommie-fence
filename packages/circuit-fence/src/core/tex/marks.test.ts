@@ -4,14 +4,17 @@ import { parseFence } from '../parser/parseFence.ts';
 import { NOTE_INK, NOTE_MARK_TEXT, textEm } from '../notes.ts';
 import { lookupPartType, partTypeNames } from '../parts.ts';
 import { generateTex } from './generate.ts';
+import { advanceEm } from './figureText.ts';
+import { markWidths, markedText } from './markedText.ts';
+import { TEXT_PT } from './marks.ts';
 import { deviceBox } from './shapes.ts';
 
 /**
- * 部品の値と `l=` `i=` `v=` の日本語 (52 の docs/179)。
+ * フェンスの TeX に出る字は全部目印 (52 の docs/179・182)。
  *
- * フェンスの TeX (WASM) には日本語のフォントが無い。注釈と同じく、TeX には字の幅ぶんの
- * 目印だけを描かせ、描き上がった SVG で目印を字に差し替える。差し替えは**目印の出てくる順**で
- * 当たるので、TeX に書いた目印の並びと、差し込む字 (`notes`) の並びが揃っていることを見る。
+ * フェンスの TeX (WASM) には図の字を組ませない。TeX には字の幅ぶんの目印だけを描かせ、
+ * 描き上がった SVG で目印を字に差し替える。差し替えは**目印の出てくる順**で当たるので、
+ * TeX に書いた目印の並びと、差し込む字 (`notes`) の並びが揃っていることを見る。
  */
 
 const generate = (...rows: string[]) => {
@@ -20,9 +23,8 @@ const generate = (...rows: string[]) => {
   return generateTex(buildCircuit(doc).circuit, { style: { ...doc.style, stamp: false } });
 };
 
-/** TeX に書いた値の目印の幅 (em)。書いた順。 */
-const markWidths = (tex: string): number[] =>
-  [...tex.matchAll(/\\makebox\[([\d.]+)em\]/g)].map((match) => Number(match[1]));
+/** 差し込む字の目印の幅 (pt)。字送りの表から出す。 */
+const widthOf = (text: string): number => Math.round(advanceEm(text) * TEXT_PT.normal * 1000) / 1000;
 
 /** TeX に書いた目印の数 (値・ピンの名前・注釈・題のどれも同じ 1 文字)。 */
 const markCount = (tex: string): number => tex.split(`{${NOTE_MARK_TEXT}}`).length - 1;
@@ -35,10 +37,12 @@ describe('日本語の値', () => {
 
     expect(tex).not.toContain('電池');
     expect(tex).not.toContain('circuittext');
-    expect(markWidths(tex ?? '')).toEqual([textEm('電池')]);
-    expect(notes).toEqual([
-      { text: '電池', color: NOTE_INK, mono: false, bold: false, align: 'center', rotate: 0 },
-    ]);
+    // ID (V1。添字は 0.8 倍) の目印が先、値 (電池) が後。幅は字送りの表から出した幅 (全角は 1 em)。
+    expect(markWidths(tex ?? '')).toEqual([Math.round((widthOf('V') + 0.8 * widthOf('1')) * 100) / 100, widthOf('電池')]);
+    expect(widthOf('電池')).toBe(20);
+    expect(notes.at(-1)).toEqual(
+      { text: '電池', markup: '電池', color: NOTE_INK, mono: false, bold: false, align: 'center', rotate: 0 },
+    );
   });
 
   test('colours the mark itself, so the mark is found without a colour defined in the preamble', () => {
@@ -47,11 +51,13 @@ describe('日本語の値', () => {
     expect(tex).toContain('\\textcolor[HTML]{FE00FE}{X}');
   });
 
-  test('leaves an ascii value as it was', () => {
+  test('marks an ascii value too, and fills in the value with its unit', () => {
     const { tex, notes } = generate('parts:', '  R1: resistor 1,1 3,1 10k l=Rload');
 
-    expect(tex).not.toContain('makebox');
-    expect(notes).toEqual([]);
+    expect(tex).not.toContain('Rload');
+    expect(tex).not.toContain('10k');
+    expect(markedText({ tex, notes })).toContain('l_=«Rload», a^=«10 kΩ»');
+    expect(textsOf(notes)).toEqual(['Rload', '10 kΩ']);
   });
 
   test('marks the label, value, current and voltage in the order circuitikz draws them', () => {
@@ -63,7 +69,7 @@ describe('日本語の値', () => {
     );
 
     expect(textsOf(notes)).toEqual(['負荷', '抵抗', '電流', '分圧', '電圧']);
-    expect(markWidths(tex ?? '')).toEqual(textsOf(notes).map(textEm));
+    expect(markWidths(tex ?? '')).toEqual(textsOf(notes).map(widthOf));
   });
 
   test('marks the value of a light last, because it is a node drawn after the symbol', () => {
@@ -71,7 +77,7 @@ describe('日本語の値', () => {
     const { tex, notes } = generate('parts:', '  D1: led 1,1 3,1 赤色 l=表示 i=電流');
 
     expect(textsOf(notes)).toEqual(['表示', '電流', '赤色']);
-    expect(markWidths(tex ?? '')).toEqual(textsOf(notes).map(textEm));
+    expect(markWidths(tex ?? '')).toEqual(textsOf(notes).map(widthOf));
   });
 
   test('marks the label of a device before its pin names', () => {
@@ -79,14 +85,17 @@ describe('日本語の値', () => {
       'parts:', '  DUT:', '    type: device', '    at: 2,5', '    label: 発振器', '    pins: [VCC, OUT, GND]',
     );
 
-    expect(textsOf(notes)).toEqual(['発振器', 'VCC', 'OUT', 'GND']);
+    // 機器の名前 (DUT) は ID の目印として先に来るが、ラベルがピンの名前より前なのは変わらない。
+    expect(textsOf(notes)).toEqual(['発振器', 'DUT', 'VCC', 'OUT', 'GND']);
     expect(markCount(tex ?? '')).toBe(notes.length);
   });
 
-  test('leaves a label in math alone, which TeX sets itself', () => {
-    const { notes } = generate('parts:', '  R1: resistor 1,1 3,1 抵抗 l=$R_{L}$');
+  test('marks a label in math too, so TeX sets none of it', () => {
+    const { tex, notes } = generate('parts:', '  R1: resistor 1,1 3,1 抵抗 l=$R_{L}$');
 
-    expect(textsOf(notes)).toEqual(['抵抗']);
+    expect(textsOf(notes)).toEqual(['RL', '抵抗']);
+    expect(notes[0]?.markup).toContain('<tspan');
+    expect(tex).not.toContain('R_{L}');
   });
 
   test('marks as many places as it fills, for every kind of part', () => {
@@ -201,8 +210,9 @@ describe('値が $…$ の形のとき (値は数式として読まない)', () 
       '  U1: "opamp 5,5 $y$"',
     );
 
-    expect(textsOf(notes)).toEqual(['$x$', 'a<b', '$y$']);
-    expect(markCount(tex)).toBe(3);
+    // 部品の ID (R1 R2 U1) も目印。値の `$x$` は数式でなく書かれたままの字。
+    expect(textsOf(notes)).toEqual(['R1', '$x$', 'R2', 'a<b', '$y$', 'U1']);
+    expect(markCount(tex)).toBe(notes.length);
   });
 });
 

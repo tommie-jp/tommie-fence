@@ -40,11 +40,11 @@
 \coordinate (x11y4) at (20,-6);
 \coordinate (x11y3) at (20,-4);
 \node[smacoax, draw, xscale=-1] (part-J1) at (x2y3) {}; % line 4
-\node[font=\scriptsize, anchor=south] at (part-J1.north) {$\mathrm{CH0}$}; % line 4
-\node[anchor=east] at (part-J1.east) {$J_{1}$}; % line 4
-\draw (x4y3) to[R, l_=$R_{1}$, a^=$38\,\Omega$] (x6y3); % line 5
-\draw (x6y3) to[L, l_=$L_{1}$, a^=$180\,\mathrm{n}\mathrm{H}$] (x8y3); % line 6
-\draw (x8y3) to[C, l_=$C_{1}$, a^=$0\mbox{.}77\,\mathrm{p}\mathrm{F}$] (x10y3); % line 7
+\node[font=\scriptsize, anchor=south] at (part-J1.north) {{\makebox[13.447pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 4
+\node[anchor=east] at (part-J1.east) {{\makebox[9.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 4
+\draw (x4y3) to[R, l_={\makebox[10.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[20.92pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x6y3); % line 5
+\draw (x6y3) to[L, l_={\makebox[9.87pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[32.27pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x8y3); % line 6
+\draw (x8y3) to[C, l_={\makebox[10.82pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[33.39pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x10y3); % line 7
 \node[ground] at (x2y4) {}; % line 8
 \node[ground] at (x11y4) {}; % line 9
 \draw (part-J1.pin 1) -- (x4y3); % line 11

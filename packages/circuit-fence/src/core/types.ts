@@ -449,6 +449,11 @@ export type NoteSpec = CircleNote | TextNote | SourceNote | BoxNote | ArrowNote 
  */
 export type NoteOverlay = {
   readonly text: string;
+  /**
+   * `<text>` の中身。添字や上の点を `<tspan>` で組んだ字が持つ (tex/figureText.ts)。無ければ `text` をそのまま入れる。
+   * **書き手の字はエスケープ済み**で、タグは figureText.ts が組んだ `<tspan>` だけ (約束 3)。
+   */
+  readonly markup?: string;
   readonly color: string;
   /** 等幅で組んで字下げを保つか (元のフェンスの書き出しだけが true)。 */
   readonly mono: boolean;

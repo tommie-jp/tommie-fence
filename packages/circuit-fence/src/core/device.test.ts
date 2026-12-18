@@ -3,6 +3,7 @@ import { compileCircuit } from './index.ts';
 import { deviceChip, lookupPin } from './parts.ts';
 import { parseAddress } from './model/address.ts';
 import { parseFence } from './parser/parseFence.ts';
+import { markedText } from './tex/markedText.ts';
 import { deviceBox, deviceShapeTex } from './tex/shapes.ts';
 
 /**
@@ -12,6 +13,12 @@ import { deviceBox, deviceShapeTex } from './tex/shapes.ts';
  */
 
 const circuit = (...rows: string[]): string => [...rows, ''].join('\n');
+
+/** 図の字を目印に差し込む字へ書き戻した TeX (字は TeX に組ませない)。 */
+const markedTex = (source: string): string => {
+  const { tex, notes } = compileCircuit(source);
+  return markedText({ tex: tex ?? '', notes: notes ?? [] });
+};
 
 const SENSOR = [
   'parts:',
@@ -147,19 +154,20 @@ describe('図', () => {
   });
 
   test('declares each box size once and writes the label inside', () => {
-    const tex = compileCircuit(circuit(
+    const source = circuit(
       ...SENSOR,
       '  M2:',
       '    type: device',
       '    at: 12,4',
       '    label: HC-SR04',
       '    pins: [VCC, TRIG, ECHO, GND]',
-    )).tex ?? '';
+    );
+    const tex = markedTex(source);
     const declaration = deviceShapeTex(deviceBox(['VCC', 'TRIG', 'ECHO', 'GND'], 'HC-SR04'))[1] ?? '';
 
     expect(tex.split(declaration).length - 1).toBe(1);
-    // 型番の `-` は引き算ではなくハイフンとして組む。
-    expect(tex).toContain('{$\\mathrm{HC\\mbox{-}SR04}$}');
+    // 型番の `-` はハイフンのまま (SVG の字として差し込む)。箱の中に書く。
+    expect(tex).toContain('{«HC-SR04»}');
   });
 
   test('widens the box for longer names and keeps the words of a label apart', () => {
@@ -168,8 +176,8 @@ describe('図', () => {
 
     expect(long.halfWidth).toBeGreaterThan(short.halfWidth);
     expect(long.nameArea).toBeGreaterThan(short.nameArea);
-    expect(compileCircuit(circuit('parts:', '  M1:', '    type: device', '    at: 5,4', '    label: Analog Discovery', '    pins: [A, B]')).tex)
-      .toContain('Analog\\ Discovery');
+    expect(markedTex(circuit('parts:', '  M1:', '    type: device', '    at: 5,4', '    label: Analog Discovery', '    pins: [A, B]')))
+      .toContain('«Analog Discovery»');
   });
 
   test('does not nag about pins the circuit leaves alone', () => {

@@ -11,10 +11,10 @@
 \coordinate (x1y3) at (0,-4);
 \coordinate (x3y1) at (4,0);
 \coordinate (x3y3) at (4,-4);
-\draw (x1y1) to[battery1, l_=$B_{1}$, a^=$3\,\mathrm{V}$] (x1y3); % line 4
-\draw (x1y1) to[R, l_=$R_{1}$, a^=$330\,\Omega$] (x3y1); % line 5
-\draw (x3y1) to[leD, l_=$D_{1}$] (x3y3); % line 6
-\node[anchor=west] at (4.8,-2) {$\mathrm{red}$}; % line 6
+\draw (x1y1) to[battery1, l_={\makebox[11.01pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[13.54pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x1y3); % line 4
+\draw (x1y1) to[R, l_={\makebox[10.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[26.47pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x3y1); % line 5
+\draw (x3y1) to[leD, l_={\makebox[11.32pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x3y3); % line 6
+\node[anchor=west] at (4.8,-2) {{\makebox[15.62pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 6
 \node[ground] at (x1y3) {}; % line 7
 \draw (x1y3) -- (x3y3); % line 9
 \node[circ] at (x1y3) {};

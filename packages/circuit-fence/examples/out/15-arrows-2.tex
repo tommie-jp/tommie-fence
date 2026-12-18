@@ -8,18 +8,18 @@
 \ctikzset{bipoles/length=1.2cm}
 \ctikzset{bipole current style/.style={inner sep=5pt}}
 \foreach \x in {0,2,4} {\foreach \y in {0,-2,-4} {\fill[gray, opacity=0.35] (\x,\y) circle (1.1pt);}}
-\node[gray, font=\scriptsize] at (0,0.84) {1};
-\node[gray, font=\scriptsize] at (2,0.84) {2};
-\node[gray, font=\scriptsize] at (4,0.84) {3};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,0) {1};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-2) {2};
-\node[gray, font=\scriptsize, anchor=east] at (-0.84,-4) {3};
+\node[gray, font=\scriptsize] at (0,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (2,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize] at (4,0.84) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,0) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-2) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
+\node[gray, font=\scriptsize, anchor=east] at (-0.84,-4) {{\makebox[3.885pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}};
 \coordinate (x1y1) at (0,0);
 \coordinate (x3y1) at (4,0);
 \coordinate (x3y3) at (4,-4);
 \coordinate (x1y3) at (0,-4);
-\draw (x1y1) to[R, l_=$R_{1}$, i>^=$i_{1}$, current arrow scale=8] (x3y1); % line 4
-\draw (x3y3) to[R, l_=$R_{2}$, i>^=$i_{2}$, current arrow scale=8] (x1y3); % line 5
+\draw (x1y1) to[R, l_={\makebox[10.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, i>^={\makebox[7.19pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, current arrow scale=8] (x3y1); % line 4
+\draw (x3y3) to[R, l_={\makebox[10.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, i>^={\makebox[7.19pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, current arrow scale=8] (x1y3); % line 5
 \path (8,-5.461) rectangle (18.643,0.593); % line 7
 \node[anchor=west, inner sep=0, circuitnotemark, font=\large] at (8,0) {X}; % line 7
 \node[anchor=west, inner sep=0, circuitnotemark, font=\large] at (8,-0.487) {X}; % line 7

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { compileCircuit } from './index.ts';
 import { PART_NAMES, PART_PREFIXES, lookupPartType } from './parts.ts';
+import { markedText } from './tex/markedText.ts';
 
 /**
  * 伝送線路 (52 の docs/74)。circuitikz の `TL` (円筒)。値は特性インピーダンスで Ω を補う。
@@ -18,6 +19,7 @@ describe('伝送線路', () => {
 
     expect(result.errors).toEqual([]);
     expect(result.tex).toMatch(/to\[TL[,\]]/);
-    expect(result.tex).toMatch(/50\s*\\?\\?(?:,)?.*(?:Omega|ohm)/);
+    // 値は特性インピーダンスで、Ω を補って SVG の字に差し込む。
+    expect(markedText({ tex: result.tex ?? '', notes: result.notes })).toMatch(/to\[TL,.*a\^=«50 Ω»/);
   });
 });

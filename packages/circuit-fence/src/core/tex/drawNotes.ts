@@ -15,19 +15,18 @@ import { noteAnchorCell, resolveNoteTarget } from '../model/circuit.ts';
 import type { Circuit, NoteAnchor } from '../model/circuit.ts';
 import type { Points } from '../parser/compact.ts';
 import {
-  DEFAULT_NOTE_SIZE, NOTE_INK, NOTE_MARK_COLOR, NOTE_MARK_TEXT, hexDigits, noteBoldWidth, noteColor,
+  DEFAULT_NOTE_SIZE, NOTE_INK, NOTE_MARK_COLOR, hexDigits, noteBoldWidth, noteColor,
   noteFontTex, noteLine, noteMonoWidth, noteSourceLine, noteSpan, noteWidth, texAnchorOf, texColorOf,
 } from '../notes.ts';
 import type { NoteSize } from '../notes.ts';
-import { gateNumbersOf } from '../gateNumbers.ts';
-import { NO_TURN, partTypeOf, pinLabelText, pinPlaces } from '../parts.ts';
+import { partTypeOf } from '../parts.ts';
 import { STAMP_TEXT } from '../version.ts';
 import type {
-  ArrowNote, BoxNote, LineNote, NoteOverlay, NoteSpec, NoteTextStyle, PartSpec, SourceNote, TexTarget,
+  ArrowNote, BoxNote, LineNote, NoteSpec, NoteTextStyle, PartSpec, SourceNote, TexTarget,
   TextNote,
 } from '../types.ts';
 import { escapeTex, escapeTexListing, hasUnicode, needsTextFont } from './escape.ts';
-import { valueOverlays } from './valueMarks.ts';
+import { bareMark } from './marks.ts';
 import { num } from './num.ts';
 import { keptSourceLines } from 'fence-kit';
 import { LIMITS } from '../limits.ts';
@@ -132,7 +131,10 @@ function drawTextNote(note: TextNote, pitch: number, target: TexTarget): string[
   // 寄せによって字の広がる向きが変わるので、取る場所もそちら側にする。
   const half = noteMargin(note.size);
   const width = noteWidth(note.text, note.size);
-  const mark = `\\node[${options.join(', ')}] ${at} {${NOTE_MARK_TEXT}};`;
+  const overlay = bareMark({
+    text: note.text, mono: false, rotate: note.rotate, color: noteColor(note.color) ?? NOTE_INK, bold: note.bold, align: note.align,
+  });
+  const mark = `\\node[${options.join(', ')}] ${at} {${overlay}};`;
 
   // **回した字は伸びる向きも回る。** 横のぶんだけ取っておくと、縦に回した字が
   // 画布の外へ出て切れる (実機で「注釈が出ない」と言われて見つけた)。
@@ -178,7 +180,10 @@ function drawSourceNote(note: SourceNote, pitch: number, target: TexTarget, line
   const bottom = y - step * (lines.length - 1) - margin;
   return [
     `\\path (${num(span.from)},${num(bottom)}) rectangle (${num(span.to)},${num(top)});`,
-    ...lines.map((_, index) => `\\node[${options.join(', ')}] ${at(index)} {${NOTE_MARK_TEXT}};`),
+    // **書き出しは回さない。** 何行もあるので、回すと図の外の帯に収まらない。
+    ...lines.map((text, index) => `\\node[${options.join(', ')}] ${at(index)} {${bareMark({
+      text, mono: true, rotate: 0, color: noteColor(note.color) ?? NOTE_INK, bold: note.bold, align: note.align,
+    })}};`),
   ];
 }
 
@@ -334,7 +339,11 @@ export function drawTitle(circuit: Circuit, target: TexTarget): string[] {
   if (target === 'latex') return [`\\node[${options.join(', ')}] ${at} {${latexNoteText(title)}};`];
 
   return [
-    `\\node[${options.join(', ')}] (${TITLE_NODE}) ${at} {${NOTE_MARK_TEXT}};`,
+    // 色は書かせていないので、図のほかの文字と同じ色に乗る (NOTE_INK は黒のまま出て、
+    // そのあと recolorSvg がテーマの文字色に塗り替える)。
+    `\\node[${options.join(', ')}] (${TITLE_NODE}) ${at} {${bareMark({
+      text: title, color: NOTE_INK, mono: false, bold: true, align: 'left', rotate: 0,
+    })}};`,
     `\\path (${TITLE_NODE}.south west) rectangle`
     + ` ++(${num(noteBoldWidth(title, TITLE_SIZE))},${num(noteLine(TITLE_SIZE))});`,
   ];
@@ -378,7 +387,10 @@ export function drawStamp(target: TexTarget): string[] {
   if (target === 'latex') return [`\\node[${options.join(', ')}] ${at} {${escapeTex(STAMP_TEXT)}};`];
 
   return [
-    `\\node[${options.join(', ')}] (${STAMP_NODE}) ${at} {${NOTE_MARK_TEXT}};`,
+    // 右下に付くものなので、差し込む字は目印から**左へ**伸ばす。
+    `\\node[${options.join(', ')}] (${STAMP_NODE}) ${at} {${bareMark({
+      text: STAMP_TEXT, color: STAMP_COLOR, mono: false, bold: false, align: 'right', rotate: 0,
+    })}};`,
     // 目印は 1 文字なので、本物の字のぶんだけ左へ場所を取っておく
     // (図が刻印より狭いと、取らなければ刻印だけ箱の外へ出る)。
     `\\path (${STAMP_NODE}.north east) rectangle`
@@ -423,89 +435,6 @@ export function noteColorLines(
   return marked
     ? [...palette, `\\definecolor{${MARK_COLOR_NAME}}{HTML}{${hexDigits(NOTE_MARK_COLOR)}}`]
     : palette;
-}
-
-/** その部品のピンの名前とゲートの番号に差し込む字 (置く順は generate.ts の `drawMultiTerminal` と同じ)。 */
-function pinOverlays(part: PartSpec): NoteOverlay[] {
-  const type = partTypeOf(part);
-  if (type === null || type === undefined) return [];
-  const turn = part.kind === 'multi-terminal' ? part.turn : NO_TURN;
-  // ゲートのピンの番号はピンの名前のあと (置く順は generate.ts の `drawMultiTerminal` と同じ)。
-  const gates = gateNumbersOf(part).numbers.flatMap(({ anchor }, index): NoteOverlay[] => {
-    const side = pinPlaces(type, turn).find((place) => place.anchor === anchor)?.side;
-    if (side === undefined) return [];
-    return [{
-      text: gateNumbersOf(part).numbers[index]?.text ?? '',
-      color: NOTE_INK,
-      mono: false,
-      bold: false,
-      // 左のピンの番号はピンの先で終わり、それ以外はピンの先から右へ。
-      align: side === 'left' ? ('right' as const) : ('left' as const),
-      rotate: 0 as const,
-    }];
-  });
-  const labels = type.pinLabels;
-  if (labels === undefined) return gates;
-  const named = labels.map((_label, index) => {
-    // **差し込む字も、置いたときと同じ辺で決める** (generate.ts の
-    // `pinNamePlace` と同じ話)。片方だけ直すと字と位置が食い違う。
-    const side = pinPlaces(type, turn).find((place) => place.anchor === `pin ${index + 1}`)?.side ?? 'left';
-    return {
-      // 名前と番号は 1 つの字。番号の付く端は辺で決まる (`pinLabelText`)。
-      text: pinLabelText(type, index, side),
-      color: NOTE_INK,
-      mono: false,
-      bold: false,
-      // 左の列は右へ、右の列は左へ伸ばす (TeX の `anchor` と揃える)。
-      align: side === 'right' ? ('right' as const) : ('left' as const),
-      // 上下の辺に来たピンは縦に読む。SVG の `rotate` は時計回りなので、
-      // 上の辺 (下へ読む) が 90、下の辺 (上へ読む) が 270。
-      rotate: side === 'top' ? (90 as const) : side === 'bottom' ? (270 as const) : (0 as const),
-      centered: side === 'top' || side === 'bottom',
-    };
-  });
-  return [...named, ...gates];
-}
-
-/** SVG に差し込む字。TeX が目印を置く順と同じ並びにする。 */
-export function noteOverlays(
-  circuit: Circuit,
-  target: TexTarget,
-  listing: string[],
-  stamped = false,
-): NoteOverlay[] {
-  if (target === 'latex') return [];
-
-  // **部品の字は注釈より先。** 部品は注釈より先に書かれるので、目印もそちらが
-  // 先に出てくる (差し込みは出てくる順で当たる)。部品の中では値がピンの名前より先 (valueMarks.ts)。
-  const partTexts = circuit.parts.flatMap((part): NoteOverlay[] => [...valueOverlays(part), ...pinOverlays(part)]);
-
-  const notes = circuit.notes.flatMap((note): NoteOverlay[] => {
-    if (note.kind !== 'text' && note.kind !== 'source') return [];
-    const color = noteColor(note.color) ?? NOTE_INK;
-    const look = { color, bold: note.bold, align: note.align };
-    // **書き出しは回さない。** 何行もあるので、回すと図の外の帯に収まらない。
-    return note.kind === 'text'
-      ? [{ text: note.text, mono: false, rotate: note.rotate, ...look }]
-      : listing.map((text) => ({ text, mono: true, rotate: 0 as const, ...look }));
-  });
-
-  const written = [...partTexts, ...notes];
-
-  // 題は TeX のいちばん最後に置くので、差し込む並びでも末尾。
-  // 色は書かせていないので、図のほかの文字と同じ色に乗る (NOTE_INK は
-  // 黒のまま出て、そのあと recolorSvg がテーマの文字色に塗り替える)。
-  const titled = circuit.title === null
-    ? written
-    : [...written, { text: circuit.title, color: NOTE_INK, mono: false, bold: true, align: 'left', rotate: 0 } as const];
-
-  // 刻印は題のさらに後 (題まで含めた箱の右下に掛かる)。右下に付くものなので、
-  // 差し込む字は目印から**左へ**伸ばす。
-  if (!stamped) return titled;
-  return [
-    ...titled,
-    { text: STAMP_TEXT, color: STAMP_COLOR, mono: false, bold: false, align: 'right', rotate: 0 },
-  ];
 }
 
 /**

@@ -67,19 +67,19 @@
 \coordinate (x8y5) at (14,-8);
 \coordinate (x8y5p5) at (14,-9);
 \coordinate (x10p5y7) at (19,-12);
-\draw (x3y3) to[esource, l_=$V_{1}$, a^=$5\,\mathrm{V}$] (x3y9); % line 4
+\draw (x3y3) to[esource, l_={\makebox[10.19pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[13.54pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x3y9); % line 4
 \draw (3.919,-9.865) -- ++(0.162,0); % line 4
 \draw (4,-9.946) -- ++(0,0.162); % line 4
 \draw (3.919,-10.135) -- ++(0.162,0); % line 4
-\node[vcc] at (x3y3) {+5V}; % line 5
+\node[vcc] at (x3y3) {{\makebox[16.85pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 5
 \node[ground] at (x3y9) {}; % line 6
-\node[vcc] at (x7y2) {+5V}; % line 7
-\draw (x7y2) to[R, l_=$R_{1}$, a^=$10\,\mathrm{k}\Omega$] (x7y4p5); % line 8
-\draw (x7y4p5) to[R, l_=$R_{2}$, a^=$68\,\mathrm{k}\Omega$] (x7y6p5); % line 9
-\draw (x8y6p5) to[C, l_=$C_{1}$, a^=$10\,\mu\mathrm{F}$] (x8y9); % line 10
+\node[vcc] at (x7y2) {{\makebox[16.85pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 7
+\draw (x7y2) to[R, l_={\makebox[10.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[26.44pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x7y4p5); % line 8
+\draw (x7y4p5) to[R, l_={\makebox[10.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[26.44pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x7y6p5); % line 9
+\draw (x8y6p5) to[C, l_={\makebox[10.82pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[25.14pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x8y9); % line 10
 \node[ground] at (x8y9) {}; % line 11
-\node[icNE555s1000, draw, font=\scriptsize] (part-U1) at (x10y5) {$\mathrm{NE555}$}; % line 12
-\node[anchor=south west] at (part-U1.north west) {$U_{1}$}; % line 12
+\node[icNE555s1000, draw, font=\scriptsize] (part-U1) at (x10y5) {{\makebox[20.839pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 12
+\node[anchor=south west] at (part-U1.north west) {{\makebox[11.65pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 12
 \node[circuitnotemark, font=\scriptsize, anchor=west, yshift=4pt, inner sep=0] at (part-U1.bpin 1) {X}; % line 12
 \node[circuitnotemark, font=\scriptsize, anchor=west, xshift=2pt, inner sep=0] at (part-U1.bpin 2) {X}; % line 12
 \node[circuitnotemark, font=\scriptsize, anchor=east, xshift=-2pt, inner sep=0] at (part-U1.bpin 3) {X}; % line 12
@@ -88,15 +88,15 @@
 \node[circuitnotemark, font=\scriptsize, anchor=west, xshift=2pt, inner sep=0] at (part-U1.bpin 6) {X}; % line 12
 \node[circuitnotemark, font=\scriptsize, anchor=west, xshift=2pt, inner sep=0] at (part-U1.bpin 7) {X}; % line 12
 \node[circuitnotemark, font=\scriptsize, anchor=west, yshift=-4pt, inner sep=0] at (part-U1.bpin 8) {X}; % line 12
-\node[vcc] at (x10y2) {+5V}; % line 13
-\draw (x12y7) to[C, l_=$C_{2}$, a^=$10\,\mathrm{n}\mathrm{F}$] (x12y9); % line 14
+\node[vcc] at (x10y2) {{\makebox[16.85pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 13
+\draw (x12y7) to[C, l_={\makebox[10.82pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[24.96pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x12y9); % line 14
 \node[ground] at (x10y9) {}; % line 15
 \node[ground] at (x12y9) {}; % line 16
-\draw (x14y2) to[esource, l_=$\mathrm{IN}$] (x14y4); % line 17
+\draw (x14y2) to[esource, l_={\makebox[10.16pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x14y4); % line 17
 \draw (25.82,-4) -- ++(0,0.18) -- ++(0.18,0) -- ++(0,-0.36) -- ++(0.18,0) -- ++(0,0.18); % line 17
 \node[ground] at (x14y4) {}; % line 18
-\draw (x13y5) to[R, l_=$R_{3}$, a^=$100\,\Omega$] (x16y5); % line 19
-\draw (x16y5) to[loudspeaker, l_=$\mathrm{SPK}$, a^=$\mathrm{8}$] (x16y7); % line 20
+\draw (x13y5) to[R, l_={\makebox[10.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[26.47pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x16y5); % line 19
+\draw (x16y5) to[loudspeaker, l_={\makebox[18.75pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[5.55pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x16y7); % line 20
 \node[ground] at (x16y9) {}; % line 21
 \draw (part-U1.pin 8) |- (x10y2); % line 23
 \draw (part-U1.pin 4) |- (x10p5y2); % line 24

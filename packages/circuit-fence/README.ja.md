@@ -117,12 +117,13 @@ node dist/cli.cjs render notes.md --emit-tex --out tex
 xelatex -output-directory tex tex/notes.tex
 ```
 
-プレビューとの違いは 3 つだけ (日本語を TeX のフォントで組む・単位を siunitx で組む・
+プレビューとの違いは 3 つだけ (字を TeX のフォントで組む・単位を siunitx で組む・
 オペアンプが本物の記号になる)。番地も配線も同じなので、プレビューで位置を
 確かめてから書き出せる。書き方は [docs/01-syntax.md](docs/01-syntax.md)。
 
-書き出した `.svg` をプレビューの外 (ブラウザ・GitHub) で開くなら `--embed-fonts` を付ける。
-TeX のフォントを埋め込むので `Ω` や `µ` が化けない (1 枚が 150 KB ほど大きくなる)。
+図の字 (部品の値や ID、注釈) は Unicode の字として SVG に入るので、書き出した `.svg` はそのまま開ける。
+記号の中の字 (DIP のピン番号、電圧の `−`) だけは TeX のフォントで描くので、プレビューの外 (ブラウザ・GitHub) で
+開いて化けるときは `--embed-fonts` を付ける (TeX のフォントを埋め込む。1 枚が 150 KB ほど大きくなる)。
 
 ```bash
 node dist/cli.cjs render notes.md --embed-fonts --out out

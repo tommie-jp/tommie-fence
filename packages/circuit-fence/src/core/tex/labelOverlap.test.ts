@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { buildCircuit } from '../model/circuit.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import { generateTex } from './generate.ts';
+import { markedText } from './markedText.ts';
 
 /**
  * 図の字が記号の飾り (光の矢・ピンの番号・ピンの名前) に重ならないこと。
@@ -14,7 +15,8 @@ import { generateTex } from './generate.ts';
 const generate = (...rows: string[]): string => {
   const { doc } = parseFence(`${rows.join('\n')}\n`);
   if (doc === null) throw new Error('YAML を読めませんでした');
-  return generateTex(buildCircuit(doc).circuit, { style: doc.style }).tex;
+  // 字は目印なので、差し込む字を `«字»` に書き戻した TeX で見る。
+  return markedText(generateTex(buildCircuit(doc).circuit, { style: doc.style }));
 };
 
 type Box = { readonly left: number; readonly right: number; readonly bottom: number; readonly top: number };
@@ -106,7 +108,7 @@ describe('LED・フォトダイオードの値は光の矢に重ならない', (
     for (const [at, from, to] of PLACES) {
       test(`${type} ${at}: the value stays clear of the arrows and the body`, () => {
         const tex = generate('parts:', `  D1: ${type} ${at} yellow`);
-        const node = valueNode(tex, '$\\mathrm{yellow}$');
+        const node = valueNode(tex, '«yellow»');
 
         const text = textBox(node.x, node.y, node.anchor, 'yellow'.length);
         expect(polygonsOverlap(cornersOf(text), symbolCorners(from, to))).toBe(false);
@@ -116,13 +118,13 @@ describe('LED・フォトダイオードの値は光の矢に重ならない', (
 
   test('leaves the value to circuitikz for symbols without light arrows', () => {
     // 矢の無い記号まで別ノードにすると、図が変わる (`a^` で重ならない)。
-    expect(generate('parts:', '  D1: diode 3,3 5,3 1N4148')).toContain('a^=$\\mathrm{1N4148}$');
+    expect(generate('parts:', '  D1: diode 3,3 5,3 1N4148')).toContain('a^=«1N4148»');
   });
 
   test('keeps the name on the side away from the arrows', () => {
     const tex = generate('parts:', '  D1: led 3,3 3,5 red');
 
-    expect(tex).toContain('\\draw (x3y3) to[leD, l_=$D_{1}$] (x3y5);');
+    expect(tex).toContain('\\draw (x3y3) to[leD, l_=«D1»] (x3y5);');
     expect(tex).not.toContain('a^=');
   });
 });
@@ -151,14 +153,14 @@ describe('DIP の型番はピンの番号に重ならない', () => {
 
       // 箱の中には何も書かない (番号の列の間に置くと掛かる)。
       expect(tex).toMatch(/\\node\[dipchip, num pins=16, font=\\scriptsize[^\]]*\] \(part-U1\) at \(x3y3\) \{\};/u);
-      const found = /\\node\[font=\\scriptsize, anchor=(\w+)\] at \(part-U1\.(\w+)\) \{\$\\mathrm\{CD74HC4094\}\$\}/u.exec(tex);
+      const found = /\\node\[font=\\scriptsize, anchor=(\w+)\] at \(part-U1\.(\w+)\) \{«CD74HC4094»\}/u.exec(tex);
       expect(found).not.toBeNull();
       // 掛けたアンカーは画面の下の縁 (番号は縁より内側にしか無い)。
       expect(onScreen(found?.[2] ?? '', rotate)).toEqual([0, -1]);
       // 字はそこから下へ伸びる (`anchor=north`) ので、縁より上の番号に届かない。
       expect(found?.[1]).toBe('north');
       // 名札は上 (型番と取り合わない)。
-      expect(tex).toMatch(/\\node\[anchor=south\] at \(part-U1\.\w+\) \{\$U_\{1\}\$\}/u);
+      expect(tex).toMatch(/\\node\[anchor=south\] at \(part-U1\.\w+\) \{«U1»\}/u);
     });
   }
 
@@ -166,7 +168,7 @@ describe('DIP の型番はピンの番号に重ならない', () => {
     // 寝かせた箱は長い辺が横になり、番号の列の間に 1 行ぶんの帯が空く。
     const tex = generate('parts:', '  U1: dip16 3,3 CD74HC4094 r90');
 
-    expect(tex).toContain('\\node[font=\\scriptsize] at (part-U1.center) {$\\mathrm{CD74HC4094}$};');
+    expect(tex).toContain('\\node[font=\\scriptsize] at (part-U1.center) {«CD74HC4094»};');
   });
 });
 
@@ -205,7 +207,7 @@ describe('機器の名前は反転してもピンの名前に重ならない', (
       const tex = generate(...DEVICE(turn));
       const { shape, halfWidth, nameArea } = boxOf(tex, 'PIR');
 
-      expect(tex).toContain('\\node[font=\\scriptsize] at (part-PIR.value) {$\\mathrm{PIR\\ module}$};');
+      expect(tex).toContain('\\node[font=\\scriptsize] at (part-PIR.value) {«PIR module»};');
       // 箱の中では字の場所の真ん中。画面では左右が入れ替わる。
       const x = -anchorX(tex, shape, 'value');
       const width = 'PIR module'.length * LABEL_CHAR;
@@ -228,7 +230,7 @@ describe('機器の名前は反転してもピンの名前に重ならない', (
   test('uses the same place for a pin header turned over', () => {
     const tex = generate('parts:', '  J1: sip4 3,3 UART mirror');
 
-    expect(tex).toContain('at (part-J1.value) {$\\mathrm{UART}$};');
+    expect(tex).toContain('at (part-J1.value) {«UART»};');
   });
 });
 

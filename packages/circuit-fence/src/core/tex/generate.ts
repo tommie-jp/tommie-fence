@@ -4,7 +4,7 @@ import type { Address } from '../model/address.ts';
 import { wireContacts } from '../model/circuit.ts';
 import type { Circuit } from '../model/circuit.ts';
 import {
-  DEVICE, DIP_SWITCHES, IC3, isTurned, laidOf, lookupPartType, optionsFor, optionsOf, partTypeOf, pinLabelText, pinPlaces, pinSideOf, SEG7_TYPES, seg7DeviceBox, symbolFor, symbolOf, tunableOptions, turnSide,
+  DEVICE, DIP_SWITCHES, IC3, isTurned, laidOf, optionsFor, optionsOf, partTypeOf, pinLabelText, pinPlaces, pinSideOf, SEG7_TYPES, seg7DeviceBox, symbolFor, symbolOf, tunableOptions, turnSide,
 } from '../parts.ts';
 import type { PartType, PinSide, SourceInner, Turn } from '../parts.ts';
 import { lookupBoardPart, lookupNamedChip } from 'fence-kit';
@@ -17,17 +17,16 @@ import type {
   WireSpec,
 } from '../types.ts';
 import {
-  MARK_COLOR_NAME, drawNote, drawStamp, drawTitle, listingOf, noteColorLines, noteNeeds, noteOverlays,
+  MARK_COLOR_NAME, drawNote, drawStamp, drawTitle, listingOf, noteColorLines, noteNeeds,
 } from './drawNotes.ts';
-import { NOTE_MARK_TEXT, noteFontTex, texColorOf } from '../notes.ts';
+import { NOTE_INK, noteColor, noteFontTex, notePt, texColorOf } from '../notes.ts';
 import { escapeTex, needsTextFont } from './escape.ts';
-import { valueMarkTex } from './valueMarks.ts';
-import { isMathLabel, mathInnerOf, mathLabelTex } from './mathLabel.ts';
+import { plainText, supplyText, unitText } from './figureText.ts';
+import { TEXT_PT, bareMark, boxedMark, takeOverlays } from './marks.ts';
+import { NO_UNIT, annotationOf, labelOf, supplyTex, unitOf } from './partText.ts';
 import { num } from './num.ts';
 import { besideStem, underAnchor } from './valueAnchor.ts';
 import { evenShiftOf, headerStepOf } from '../pinGrid.ts';
-import { readScaled } from '../values.ts';
-import type { ScaledValue } from '../values.ts';
 import {
   deviceBox, deviceShapeName, deviceShapeTex, dipSwitchShapeTex, dualGateFetShapeTex, optoShapeTex, regulatorShapeTex, relayShapeTex, tappedTransformerShapeTex,
   sipShapeTex, smaShapeTex, connectorShapeName, connectorShapeTex,
@@ -49,8 +48,9 @@ export type TexOutput = {
   /** 図は組めたが、そのときに伝えることがあれば (グリッドが広すぎるなど)。 */
   readonly messages: readonly string[];
   /**
-   * 描き上がった SVG に差し込む注釈の字。**書いた順**に、TeX が置いた目印へ当てる
-   * (render/noteText.ts)。書き出す `.tex` は字を TeX に組ませるので空。
+   * 描き上がった SVG に差し込む字。**目印を書いた順**に、TeX が置いた目印へ当てる
+   * (render/noteText.ts)。フェンスでは図の字の全部がここに入る (TeX は字を組まない。52 の docs/182)。
+   * 書き出す `.tex` は字を TeX に組ませるので空。
    */
   readonly notes: readonly NoteOverlay[];
 };
@@ -315,114 +315,6 @@ const FOOTER = ['\\end{circuitikz}', '\\end{document}'];
 export const standaloneTex = (tex: string, target: TexTarget): string =>
   `\\documentclass${target === 'latex' ? '[border=2mm]' : ''}{standalone}\n${tex}`;
 
-/**
- * 図に出る字を組む。**書き方は 2 通りで、置き場所は 3 つ** (ID の代わりの
- * `l=`、電流の `i=`、電圧の `v=`)。どこでも同じ読み方をする。
- *
- * - `$…$` で囲めば数式の部分集合。教科書と同じ綴りをそのまま書ける
- *   (`$\dot{E}$`)。**生の TeX は渡さず読み直して組み直す** (mathLabel.ts)
- * - 囲まなければ回路図の慣習どおり、先頭 1 文字が本体・残りが添字
- *   (`R1` → R の添字 1、`Rload` → R の添字 load)
- *
- * 読めない `$…$` はここまで来ない (model/circuit.ts が落として ID に戻す)。
- * それでも来たときのために**必ず `fallback` (部品 ID) に落とす** — ID は
- * 英数字と `_` `-` に限ってあるので、書き手の書いた TeX が図へ漏れる道が無い。
- * 落とし先をここに置いておけば、この関門は 1 つのファイルの中で閉じる。
- */
-function labelOf(written: string, fallback: string, target: TexTarget): string {
-  if (isMathLabel(written)) {
-    const read = mathLabelTex(mathInnerOf(written));
-    return read.ok ? `$${read.tex}$` : labelOf(fallback, fallback, target);
-  }
-
-  // 標準の TeX フォントに字形が無い字は、フェンスでは目印 (値と同じ。valueMarks.ts)、
-  // 書き出す `.tex` では積んだフォントの側で組む。数式で組むと例外ではなくプロセスごと落ちる。
-  if (needsTextFont(written)) return target === 'fence' ? valueMarkTex(written) : `\\circuittext{${escapeTex(written)}}`;
-
-  const [first = '', ...rest] = [...written];
-  const subscript = rest.join('');
-  return subscript.length === 0
-    ? `$${escapeTex(first)}$`
-    : `$${escapeTex(first)}_{${escapeTex(subscript)}}$`;
-}
-
-
-/** SI 接頭辞の siunitx での綴り。書き出す `.tex` でだけ使う。 */
-const SI_PREFIXES: Readonly<Record<string, string>> = {
-  k: '\\kilo', M: '\\mega', G: '\\giga', m: '\\milli', u: '\\micro', n: '\\nano', p: '\\pico',
-};
-
-/**
- * フェンスの TeX での SI 接頭辞。u だけは \\mu (数式のフォント cmmi10 の µ。斜体で出る)。
- * 字のまま \\mathrm{u} で出すと `1.5 uF` と読める図になる。立体の µ は textcomp の
- * フォントが要り、フェンスの TeX にあるかは確かめていない。
- */
-const texPrefix = (prefix: string): string => {
-  if (prefix === '') return '';
-  return prefix === 'u' ? '\\mu' : `\\mathrm{${prefix}}`;
-};
-
-/**
- * 数式の中で、数式のフォントの別の番号に組まれてしまう記号を、文字の組 (`\mbox{…}`) に入れる。
- *
- * - `-` は数式では引き算の − (cmsy の 0 番) になって前後が空く (`HC − SR04`)。
- *   型番の `-` はハイフン
- * - `.` と `/` は数式では cmmi (斜体) の 0x3A 番・0x3D 番で組まれる。描き上がった SVG には
- *   番号がそのまま `:` `=` の字で入るので、TeX のフォントを読まない描き手 (librsvg で焼いた
- *   PNG、フォントを埋めない SVG、字の検索) では `3.3` が `3:3`、`6V/12V` が `6V=12V` に見えた
- *
- * 文字の組に入れると cmr の字になり、番号が ASCII と同じになる。`+` `(` `)` `\%` は数式でも
- * cmr の ASCII と同じ番号に組まれるので触らない (図の見た目を動かさない)。
- */
-const asTextGlyphs = (tex: string): string => tex.replace(/[-./]/g, (char) => `\\mbox{${char}}`);
-
-/** 部品の種類から来る単位。書き出す `.tex` は siunitx に組ませる。 */
-type Unit = { readonly tex: string | null; readonly si: string | null };
-
-const NO_UNIT: Unit = { tex: null, si: null };
-
-/**
- * 種類から来る単位と、値の数の読み。**数 + SI 接頭辞 (+ 単位) に当てはまるときだけ**
- * 種類から単位を補う (`47pF` も `47p` と同じに読む。values.ts)。
- */
-const unitOf = (typeName: string, value: string): Unit & { readonly scaled: ScaledValue | null } => {
-  const type = lookupPartType(typeName);
-  if (type === null) return { ...NO_UNIT, scaled: null };
-  return { tex: type.unitTex, si: type.unitSi, scaled: type.unitTex === null ? null : readScaled(typeName, value) };
-};
-
-/**
- * 値に単位を補う。`10k` (抵抗) → 10 kΩ。
- * 当てはまらない書き方 (型番の `1N4148`、定格の `3A` など) は書かれたとおりに出す
- * (単位を勝手に足すと嘘になる)。数式モードに置くので、
- * そのままだと `1N4148` の N が変数扱いで斜体になる。立体で組む。
- */
-function annotationOf(
-  value: string,
-  unit: Unit & { readonly scaled?: ScaledValue | null },
-  target: TexTarget,
-): string {
-  // 標準の TeX フォントに字形が無い字。フェンスは字を TeX に渡さず、幅ぶんの目印を置いて
-  // 描き上がった SVG に字を差し込む (valueMarks.ts)。書き出す `.tex` は積んだフォントの側で組む。
-  // 数式で組んでしまうと、フォントが無いときに例外ではなくプロセスごと落ちる (実測)。
-  if (needsTextFont(value)) return target === 'fence' ? valueMarkTex(value) : `\\circuittext{${escapeTex(value)}}`;
-
-  const matched = unit.tex === null ? null : unit.scaled ?? null;
-  // 数式の中では空白が捨てられる (`Analog Discovery` が詰まった)。空白は `\ ` にする。
-  if (!matched) {
-    return `$\\mathrm{${asTextGlyphs(escapeTex(value).replaceAll(' ', '\\ '))}}$`;
-  }
-
-  const { digits, prefix } = matched;
-  // siunitx なら u が µ で出る。フェンスには siunitx が無いので、接頭辞は自前で組む。
-  if (target === 'latex' && unit.si !== null) {
-    return `\\qty{${digits}}{${SI_PREFIXES[prefix] ?? ''}${unit.si}}`;
-  }
-
-  const scale = texPrefix(prefix);
-  return `$${asTextGlyphs(digits)}\\,${scale}${unit.tex ?? ''}$`;
-}
-
 /** 図に出てくる交点それぞれに、そこへ集まっている端の数。使われた順に並ぶ。 */
 function cellsOf(circuit: Circuit): Map<string, { readonly address: Address; ends: number }> {
   const seen = new Map<string, { readonly address: Address; ends: number }>();
@@ -648,6 +540,19 @@ function sourceInner(inner: SourceInner, from: Point, to: Point): string[] {
  */
 const GRID_DOT_OPACITY = 0.35;
 
+/** 升目の番号の色。点と同じ `gray` で、描き上がった SVG でグリッドの色に塗り替わる (render/theme.ts)。 */
+const GRID_INK = 'gray';
+
+/**
+ * 計器とモータの丸の中の字 (parts.ts の `t={$…$}`)。フェンスでは目印に替え、字は SVG に差し込む。
+ * ほかのオプションはそのまま通す。
+ */
+const METER_TEXT = /^t=\{\$(.*)\$\}$/;
+const meterMarked = (option: string, target: TexTarget): string => {
+  const found = target === 'fence' ? METER_TEXT.exec(option) : null;
+  return found === null ? option : `t=${boxedMark(plainText(unitText(found[1] ?? '')), TEXT_PT.normal)}`;
+};
+
 /** 書かれた向き → circuitikz のオプション。綴りを知っているのはここだけ。 */
 const ORIENTATION_TEX: Readonly<Record<string, string>> = {
   '+up': 'noinv input up',
@@ -721,6 +626,7 @@ function drawGrid(
   style: StyleSpec,
   pitch: number,
   messages: string[],
+  target: TexTarget,
 ): string[] {
   const used = [...cells.values()].map((cell) => cell.address);
   const corner = style.gridTo;
@@ -756,13 +662,18 @@ function drawGrid(
   const labelColor = style.gridLabelColor === null ? 'gray' : texColorOf(style.gridLabelColor);
   const labelFont = style.gridLabelSize === null ? '\\scriptsize' : noteFontTex(style.gridLabelSize, false);
   const labelStyle = `${labelColor}, font=${labelFont}`;
+  // フェンスの番号は目印 (字は SVG に差し込む)。色は `gray` のまま差し込み、SVG でグリッドの色に塗り替わる。
+  const labelPt = style.gridLabelSize === null ? TEXT_PT.script : notePt(style.gridLabelSize);
+  const labelInk = style.gridLabelColor === null ? GRID_INK : noteColor(style.gridLabelColor) ?? NOTE_INK;
+  const labelOfNumber = (count: number): string =>
+    target === 'latex' ? String(count) : boxedMark(plainText(String(count)), labelPt, labelInk);
 
   const columnLabels = xs.map(
-    (x, col) => `\\node[${labelStyle}] at (${num(x)},${margin}) {${col + 1}};`,
+    (x, col) => `\\node[${labelStyle}] at (${num(x)},${margin}) {${labelOfNumber(col + 1)}};`,
   );
   const rowLabels = ys.map(
     (y, row) =>
-      `\\node[${labelStyle}, anchor=east] at (-${margin},${num(y)}) {${row + 1}};`,
+      `\\node[${labelStyle}, anchor=east] at (-${margin},${num(y)}) {${labelOfNumber(row + 1)}};`,
   );
 
   return [
@@ -782,7 +693,7 @@ function drawTwoTerminal(part: TwoTerminalPart, target: TexTarget, pitch: number
   const to = toPoint(part.to, pitch);
   const options = [
     symbolFor(part.type, target),
-    ...optionsFor(part.type, target),
+    ...optionsFor(part.type, target).map((option) => meterMarked(option, target)),
     ...tunableOptions(part.type, target, laidOf(to.x - from.x, to.y - from.y), standard),
   ];
   // ピンを指せる種類だけ、記号そのものに名前を付ける (`P1.w` の行き先になる)。
@@ -794,7 +705,10 @@ function drawTwoTerminal(part: TwoTerminalPart, target: TexTarget, pitch: number
   // 記号を描かない種類 (素の線) は、名前を出す先が無いので書かない。
   if (type?.nameless !== true) {
     const label = labelOf(part.label ?? part.id, part.id, target);
-    options.push(type?.mark === undefined ? `l_=${label}` : `l2_=${label} and ${type.mark}`);
+    const mark = type?.mark === undefined || target === 'latex'
+      ? type?.mark
+      : boxedMark(plainText(type.mark), TEXT_PT.normal);
+    options.push(mark === undefined ? `l_=${label}` : `l2_=${label} and ${mark}`);
   }
   // 光の矢のある記号は、値を `a^` に任せず矢の先より外に置く (`lightValueNode`)。
   const lightValue = part.value !== null && type?.lightArrows === true
@@ -890,7 +804,11 @@ function drawOneTerminal(part: OneTerminalPart, target: TexTarget): string {
     ...optionsFor(part.type, target),
     ...turnOptions(part.turn),
   ].join(', ');
-  const id = escapeTex(part.id);
+  const mark = (text: string): string => boxedMark(plainText(text), TEXT_PT.normal);
+  const id = target === 'latex' ? escapeTex(part.id) : mark(part.id);
+  const supply = part.supply === undefined
+    ? id
+    : target === 'latex' ? supplyTex(part.supply) : boxedMark(supplyText(part.supply), TEXT_PT.normal);
 
   // 名前の出し方は種類ごとに決まっている (parts.ts の idLabel)。
   // 端子は白丸の横に添え、電源レールは記号そのものの文字として出す。
@@ -900,7 +818,7 @@ function drawOneTerminal(part: OneTerminalPart, target: TexTarget): string {
       return `\\draw (${at}) node[${symbol}]{} node[above left]{${id}};`;
     case 'inside':
       // 電圧を書いたレールは、ID の代わりに電圧を出す (負は TeX の数式のマイナス)。
-      return `\\node[${symbol}] at (${at}) {${part.supply === undefined ? id : supplyTex(part.supply)}};`;
+      return `\\node[${symbol}] at (${at}) {${supply}};`;
     default:
       return `\\node[${symbol}] at (${at}) {};`;
   }
@@ -950,11 +868,6 @@ function markingsOf(direction: PortDirection, atStart: boolean): string[] {
 const markingsOption = (marks: readonly string[] | undefined): string =>
   marks === undefined ? '' : `[postaction={decorate}, decoration={markings, ${marks.join(', ')}}]`;
 
-/** 電源レールの電圧の字 (`+5V` / `-5V`)。マイナスは数式にして、ハイフンに見えないようにする。 */
-function supplyTex(supply: string): string {
-  return supply.startsWith('-') ? `$-$${escapeTex(supply.slice(1))}` : escapeTex(supply);
-}
-
 /**
  * 多端子部品。1 つの交点に記号を置き、ピンは circuitikz のアンカーに任せる。
  *
@@ -980,7 +893,11 @@ function drawMultiTerminal(part: MultiTerminalPart, target: TexTarget, pitch: nu
   options.push(...dipGridOptions(type, pitch));
   const at = texNameOfAddress(part.at);
   const name = nodeNameOf(part.id);
-  const annotation = part.value === null ? null : annotationOf(part.value, NO_UNIT, target);
+  // 箱の中の字の大きさは種類が決める (`font=\\scriptsize` を持つ箱)。目印の箱の幅を pt で書くのに要る。
+  const nodePt = options.includes('font=\\scriptsize') ? TEXT_PT.script : TEXT_PT.normal;
+  // 値の字。**置く所ごとに組む** — 字の大きさが所で違い、目印は置いた数だけ字を差し込む。
+  const valueAt = (pt: number): string => annotationOf(part.value ?? '', NO_UNIT, target, pt);
+  const hasValue = part.value !== null;
   // 箱で描く IC は型番を中に書く (回路図の慣習どおり)。ただし**回した箱の中の
   // 字は一緒に回る** (実機で確認。`r180` で逆さま) ので、向きが付いたら中心に
   // 立てた別ノードへ移す。向きを書いた図だけが変わる。
@@ -989,15 +906,18 @@ function drawMultiTerminal(part: MultiTerminalPart, target: TexTarget, pitch: nu
   // 寄るので真ん中が空いていて、そこが実物のチップの場所でもある。
   // 型番を書いてあればそれは箱の外へ回す (2 つを重ねない。実機で頼まれた)。
   const boardDef = lookupBoardPart(part.type);
-  const kind = boardDef === null ? null : escapeTex(boardDef.mark ?? part.type);
+  const kindName = boardDef === null ? null : boardDef.mark ?? part.type;
+  const kindAt = (pt: number): string =>
+    target === 'latex' ? escapeTex(kindName ?? '') : boxedMark(plainText(kindName ?? ''), pt);
+  const hasKind = kindName !== null;
   // **立てた DIP の型番は箱の下の外。** 番号の列の間に字の入る幅が無い
   // (`valueBelowUpright`)。中に書かない型番は、ほかの部品と同じ道で下に出る。
   const valueBelow = type?.valueBelowUpright === true && (part.turn.rotate === 0 || part.turn.rotate === 180);
   const valueInside = type?.valueInside === true && !valueBelow;
   // 回した箱の中の字を掛ける先。片側にピンが並ぶ箱はピンの名前の反対側 (`value`)。
   const inner = `${name}.${type?.turnedValueAnchor ?? 'center'}`;
-  const boxed = kind !== null || valueInside;
-  const inside = boxTurned ? '' : (kind ?? (valueInside ? (annotation ?? '') : ''));
+  const boxed = hasKind || valueInside;
+  const inside = boxTurned ? '' : hasKind ? kindAt(nodePt) : valueInside && hasValue ? valueAt(nodePt) : '';
   const node = `\\node[${options.join(', ')}] (${name}) at (${at}) {${inside}};`;
   // それ以外の型番は記号の下に来るアンカーに掛ける。`label=below:` はノードの
   // (空の) 文字を基準にするので、記号の体の上に字が乗る (実機で確認)。
@@ -1013,33 +933,35 @@ function drawMultiTerminal(part: MultiTerminalPart, target: TexTarget, pitch: nu
   const aside = free === null ? besideStem(part, type, name) : null;
   // 回した箱の中の字は一緒に回る (`r180` で逆さま) ので、向きが付いたら
   // 別ノードへ移す (掛け先は `inner`)。
-  const turnedInside = boxTurned && (kind ?? (valueInside ? annotation : null));
+  const turnedInside = !boxTurned
+    ? null
+    : hasKind ? kindAt(TEXT_PT.script) : valueInside && hasValue ? valueAt(TEXT_PT.script) : null;
   // 記号の外の辺に出す型番 (リレー)。画面でどの辺に来たかを見て、字をその外へ寄せる。
   const besideSide = valueInside && type?.turnedValueSide !== undefined ? turnSide(type.turnedValueSide, part.turn) : null;
   const besideAnchor = besideSide === null ? null : (OPPOSITE[ANCHOR_OF[besideSide] ?? 'west'] ?? null);
-  const number = annotation === null && turnedInside === null
+  const number = !hasValue && turnedInside === null
     ? []
-    : kind !== null
+    : hasKind
       // ボードは中が種類。型番は箱の外 (ピンの無い辺) へ。
       ? [
-        ...(boxTurned && turnedInside !== null && turnedInside !== ''
+        ...(turnedInside !== null
           ? [`\\node[font=\\scriptsize] at (${inner}) {${turnedInside}};`] : []),
-        ...(annotation === null
-          ? [] : [`\\node[font=\\scriptsize, anchor=${outward}] at (${name}.${place}) {${annotation}};`]),
+        ...(!hasValue
+          ? [] : [`\\node[font=\\scriptsize, anchor=${outward}] at (${name}.${place}) {${valueAt(TEXT_PT.script)}};`]),
       ]
       : valueInside
-        ? (boxTurned && annotation !== null
-          ? [`\\node[font=\\scriptsize${besideAnchor === null ? '' : `, anchor=${besideAnchor}`}] at (${inner}) {${annotation}};`]
+        ? (turnedInside !== null
+          ? [`\\node[font=\\scriptsize${besideAnchor === null ? '' : `, anchor=${besideAnchor}`}] at (${inner}) {${turnedInside}};`]
           : [])
-        : (annotation === null
-          ? [] : [`\\node[font=\\scriptsize, anchor=${aside?.anchor ?? outward}] at (${aside?.at ?? `${name}.${place}`}) {${annotation}};`]);
+        : (!hasValue
+          ? [] : [`\\node[font=\\scriptsize, anchor=${aside?.anchor ?? outward}] at (${aside?.at ?? `${name}.${place}`}) {${valueAt(TEXT_PT.script)}};`]);
   // 値がどちらの側に出ているか (名札はそこを避ける)。**箱の中の値は外を塞がない。**
   // **寄せの反対が字の出る側** — `anchor=south` なら点の上に出る。
-  const outside = annotation === null || (boxed && kind === null)
+  const outside = !hasValue || (boxed && !hasKind)
     ? null
     : (SIDE_OF[OPPOSITE[outward] ?? 'south'] ?? null);
-  const valueSide = besideSide !== null && boxTurned && annotation !== null ? besideSide : outside;
-  const named = nameNode(part, name, type, valueSide);
+  const valueSide = besideSide !== null && boxTurned && hasValue ? besideSide : outside;
+  const named = nameNode(part, name, type, valueSide, target);
   if (symbol === 'plain amp') return [node, ...number, named, ...amplifierSigns(name, part.turn)];
 
   return [node, ...number, named, ...pinNameNodes(part, name, type, target), ...gateNumberNodes(part, name, type, target)];
@@ -1078,11 +1000,15 @@ function gateNumberNodes(part: MultiTerminalPart, name: string, type: PartType |
     const side = places.find((place) => place.anchor === anchor)?.side;
     if (side === undefined) return [];
     const put = gateNumberPlace(side);
+    // 左のピンの番号はピンの先で終わり、それ以外はピンの先から右へ。
+    const mark = bareMark({
+      text, color: NOTE_INK, mono: false, bold: false, align: side === 'left' ? 'right' : 'left', rotate: 0,
+    });
     const options = [
       ...(target === 'latex' ? [] : [MARK_COLOR_NAME]),
       'font=\\scriptsize', `anchor=${put.anchor}`, put.shift, 'inner sep=0',
     ];
-    return [`\\node[${options.join(', ')}] at (${name}.${anchor}) {${target === 'latex' ? text : NOTE_MARK_TEXT}};`];
+    return [`\\node[${options.join(', ')}] at (${name}.${anchor}) {${target === 'latex' ? text : mark}};`];
   });
 }
 
@@ -1118,9 +1044,10 @@ const STACK: Readonly<Record<PinSide, string>> = {
  * **値のさらに外側**へ積む — 値の置き場は空くように選んであるので、
  * その 1 行外も空いている。
  */
-function nameNode(part: MultiTerminalPart, name: string, type: PartType | null, valueSide: PinSide | null): string {
-  // ID は英数字と `_` `-` だけなので、どちら向けでも同じ字になる。
-  const label = labelOf(part.id, part.id, 'latex');
+function nameNode(
+  part: MultiTerminalPart, name: string, type: PartType | null, valueSide: PinSide | null, target: TexTarget,
+): string {
+  const label = labelOf(part.id, part.id, target);
   if (type === null) return `\\node[anchor=south] at (${name}.north) {${label}};`;
   // 4 辺ともピンが出る箱は、左上の角の上 (上のピンは中心から右へ並ぶ)。
   if (type.nameAtCorner === true) return `\\node[anchor=south west] at (${name}.north west) {${label}};`;
@@ -1181,7 +1108,18 @@ function pinNameNodes(part: MultiTerminalPart, name: string, type: PartType | nu
       'inner sep=0',
     ];
     // 名前と番号は 1 つの字。番号の付く端は辺で決まる (`pinLabelText`)。
-    const text = target === 'latex' ? escapeTex(pinLabelText(type, index, place.side)) : NOTE_MARK_TEXT;
+    const label = pinLabelText(type, index, place.side);
+    const text = target === 'latex' ? escapeTex(label) : bareMark({
+      text: label,
+      color: NOTE_INK,
+      mono: false,
+      bold: false,
+      // 左の列は右へ、右の列は左へ伸ばす (TeX の `anchor` と揃える)。
+      align: place.side === 'right' ? 'right' : 'left',
+      // 上下の辺に来たピンは縦に読む。SVG の `rotate` は時計回りなので、上の辺 (下へ読む) が 90、下の辺 (上へ読む) が 270。
+      rotate: place.side === 'top' ? 90 : place.side === 'bottom' ? 270 : 0,
+      centered: place.side === 'top' || place.side === 'bottom',
+    });
     return `\\node[${options.join(', ')}] at (${name}.bpin ${index + 1}) {${text}};`;
   });
 }
@@ -1262,7 +1200,7 @@ export function generateTex(circuit: Circuit, options: GenerateOptions = {}): Te
   const byId = new Map(circuit.parts.map((part) => [part.id, part]));
 
   // グリッドは回路より先に描く (後から描くと部品の上に点が乗る)。
-  if (style.grid === true) lines.push(...drawGrid(cells, style, pitch, messages));
+  if (style.grid === true) lines.push(...drawGrid(cells, style, pitch, messages, target));
   // 書いても効かない指定は、黙って捨てずに伝える。
   if (style.grid !== true && style.gridTo !== null) {
     messages.push('grid-to は grid: on のときに効きます');
@@ -1315,10 +1253,7 @@ export function generateTex(circuit: Circuit, options: GenerateOptions = {}): Te
 
   lines.push(...FOOTER);
 
-  return {
-    tex: lines.join('\n'),
-    lineMap,
-    messages,
-    notes: noteOverlays(circuit, target, listing, style.stamp !== false),
-  };
+  // 目印に付けておいた札を抜き取る。差し込む字は、目印を書いた順に並ぶ (marks.ts)。
+  const taken = takeOverlays(lines.join('\n'));
+  return { tex: taken.tex, lineMap, messages, notes: taken.notes };
 }

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { compileCircuit } from './index.ts';
+import { markedText } from './tex/markedText.ts';
 import { gridMap } from './edit/map.ts';
 import { PART_NAMES, PART_PREFIXES, lookupPartType, lookupPin, partTypeOf } from './parts.ts';
 import { parseFence } from './parser/parseFence.ts';
@@ -9,6 +10,10 @@ import { parseFence } from './parser/parseFence.ts';
  * **ピンの名前と番号はブレッドボードとユニバーサル基板と同じ表** (fence-kit)。回路図では、リレーと
  * フォトカプラは記号で、7 セグは名前を刷った箱で描く。
  */
+
+/** 図の字を目印に差し込む字へ書き戻した TeX。 */
+const markedOf = (result: ReturnType<typeof compileCircuit>): string =>
+  markedText({ tex: result.tex ?? '', notes: result.notes });
 
 const circuit = (...rows: string[]): string => [...rows, ''].join('\n');
 
@@ -70,7 +75,7 @@ describe('4 桁の 7 セグ (seg7x4)', () => {
 
     expect(result.errors).toEqual([]);
     // 型番は箱に刷る (seg7 と同じく、書いたときだけ。箱の幅は書かなくても品名が入るだけ取る)。
-    expect(result.tex).toContain('OSL40562\\mbox{-}LR');
+    expect(markedOf(result)).toContain('«OSL40562-LR»');
     expect(compileCircuit(circuit('parts:', '  DS1: seg7x4 12,4')).tex).toContain('pgfdeclareshape{dev12w15n8}');
     expect(result.netlist.find((net) => net.refs.includes('R1.2'))?.refs).toContain('DS1.a');
     // 番号で書いても、ネットリストは名前で言う。
@@ -115,7 +120,7 @@ describe('図', () => {
 
     expect(result.errors).toEqual([]);
     expect(result.tex).toContain('pgfdeclareshape{opto4}');
-    expect(result.tex).toContain('{$\\mathrm{PC817}$}');
+    expect(markedOf(result)).toContain('{«PC817»}');
   });
 });
 
@@ -161,16 +166,16 @@ describe('リレーの型番', () => {
     ['r270', 'south'],
     ['mirror', 'east'],
   ] as const)('keeps the part number off the dashed link when turned %s', (turn, anchor) => {
-    const { tex } = compileCircuit(circuit('parts:', `  K1: relay 5,4 ${turn} G5V-2`));
+    const tex = markedOf(compileCircuit(circuit('parts:', `  K1: relay 5,4 ${turn} G5V-2`)));
 
-    expect(tex).not.toMatch(/at \(part-K1\.center\) \{\$\\mathrm\{G5V/);
-    expect(tex).toContain(`\\node[font=\\scriptsize, anchor=${anchor}] at (part-K1.value) {$\\mathrm{G5V\\mbox{-}2}$};`);
+    expect(tex).not.toMatch(/at \(part-K1\.center\) \{«G5V/);
+    expect(tex).toContain(`\\node[font=\\scriptsize, anchor=${anchor}] at (part-K1.value) {«G5V-2»};`);
   });
 
   test('puts the name on another side than the part number', () => {
-    const { tex } = compileCircuit(circuit('parts:', '  K1: relay 5,4 r180 G5V-2'));
+    const tex = markedOf(compileCircuit(circuit('parts:', '  K1: relay 5,4 r180 G5V-2')));
 
-    expect(tex).not.toMatch(/at \(part-K1\.east\) \{\$K_\{1\}\$\}/);
+    expect(tex).not.toMatch(/at \(part-K1\.east\) \{«K1»\}/);
   });
 
   test('declares the value anchor beyond the end of the dashed link', () => {

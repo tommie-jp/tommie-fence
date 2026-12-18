@@ -38,12 +38,12 @@
 \coordinate (x2y4) at (2,-6);
 \coordinate (x8y4) at (14,-6);
 \node[smacoax, draw, xscale=-1] (part-J1) at (x2y3) {}; % line 4
-\node[font=\scriptsize, anchor=south] at (part-J1.north) {$\mathrm{CH0}$}; % line 4
-\node[anchor=east] at (part-J1.east) {$J_{1}$}; % line 4
-\draw (x4y3) to[R, l_=$R_{1}$, a^=$0\,\Omega$] (x6y3); % line 5
+\node[font=\scriptsize, anchor=south] at (part-J1.north) {{\makebox[13.447pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 4
+\node[anchor=east] at (part-J1.east) {{\makebox[9.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 4
+\draw (x4y3) to[R, l_={\makebox[10.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}, a^={\makebox[15.37pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}] (x6y3); % line 5
 \node[smacoax, draw] (part-J2) at (x8y3) {}; % line 6
-\node[font=\scriptsize, anchor=south] at (part-J2.north) {$\mathrm{CH1}$}; % line 6
-\node[anchor=west] at (part-J2.east) {$J_{2}$}; % line 6
+\node[font=\scriptsize, anchor=south] at (part-J2.north) {{\makebox[13.447pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 6
+\node[anchor=west] at (part-J2.east) {{\makebox[9.79pt]{\makebox[0pt][l]{\textcolor[HTML]{FE00FE}{X}}}}}; % line 6
 \node[ground] at (x2y4) {}; % line 7
 \node[ground] at (x8y4) {}; % line 8
 \draw (part-J1.pin 1) -- (x4y3); % line 10
