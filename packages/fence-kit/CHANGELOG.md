@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.64.1] - 2026-12-18
+
 ### Fixed
 
 - **IC の部品カード (`*.part.yaml`) の `source:` を、ピンの表の行 (`PinoutRow`) まで運ぶ。** 今までは落としていて、
