@@ -8,13 +8,12 @@ import {
   DEFAULT_NOTE_ALIGN, DEFAULT_NOTE_SIZE, NOTE_ALIGNS, NOTE_BOX_SOLID, NOTE_COLOR_NAMES,
   NOTE_KINDS, NOTE_LEADINGS, NOTE_SIZE_NAMES, isNoteAlign, isNoteLeading, isNoteSize, noteColor,
 } from '../notes.ts';
-import type { NoteAlign, NoteLeading, NoteSize } from '../notes.ts';
 import { icLayoutModels, lookupIcPinout } from '../icLayouts.ts';
-import { DEVICE, IC, NO_TURN, closestPartType, lookupPartType, partTypeNames, resolvePartTypeName } from '../parts.ts';
-import type { PartTypeName, Turn } from '../parts.ts';
+import { DEVICE, IC, NO_TURN, closestPartType, lookupPartType, partTypeNames, resolvePartTypeName, type PartTypeName, type Turn } from '../parts.ts';
+import { wordsOf } from './words.ts';
 import { NOTE_CHARSET, describeChars, isNoteDrawable, unusableChars } from '../tex/escape.ts';
 import type { Endpoint, FenceError, NoteSpec, NoteTextStyle, PartSpec, PortDirection, Result, WireSpec } from '../types.ts';
-import { NOTE_MIRROR_WORD, isNoteRotation, noteRotationOf } from '../notes.ts';
+import { NOTE_MIRROR_WORD, isNoteRotation, noteRotationOf, type NoteAlign, type NoteLeading, type NoteSize } from '../notes.ts';
 
 /** 配線の演算子。TikZ と同じ 3 つだけ (学習コストを増やさない)。 */
 const WIRE_OPERATOR = /\s*(--|-\||\|-)\s*/;
@@ -177,8 +176,9 @@ export function parseCompactPart(
   line: number,
   points: Points = NO_POINTS,
 ): Result<PartSpec> {
-  const tokens = text.trim().split(/\s+/).filter((token) => token.length > 0);
-  const [written, ...rest] = tokens;
+  const words = wordsOf(text, `部品 ${safeToken(id)}`, line);
+  if (!words.ok) return words;
+  const [written, ...rest] = words.value;
 
   if (written === undefined) {
     return fail(`部品 ${safeToken(id)} の種類がありません (${typeList()} が使えます)`, line);

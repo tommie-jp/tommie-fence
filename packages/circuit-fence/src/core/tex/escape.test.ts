@@ -146,6 +146,19 @@ describe('unusableChars / describeChars', () => {
     expect(describeChars(['\t', '\u3000'])).toBe('(タブ)(全角の空白)');
   });
 
+  test('names every character a reader cannot see, so the quotes never look empty', () => {
+    // 以前はソフトハイフンが「」の中にそのまま入り、空に見えた (デスクトップ版からの報告)。
+    expect(describeChars(['\u00ad'])).toBe('(ソフトハイフン)');
+    expect(describeChars(['\u00a0'])).toBe('(改行しない空白)');
+    expect(describeChars(['\u200b'])).toBe('(ゼロ幅の空白)');
+    expect(describeChars(['\ufeff'])).toBe('(BOM)');
+    // 名前を持たせていない見えない字は、符号位置で言う。
+    expect(describeChars(['\u202e'])).toBe('(見えない字 U+202E)');
+    expect(describeChars(['\u0007'])).toBe('(見えない字 U+0007)');
+    // 見える字は今までどおり。
+    expect(describeChars(['한', '😀'])).toBe('「한」「😀」');
+  });
+
   test('stops after a few characters and says how many were left out', () => {
     const many = [...'=$\\^{}#&~'];
 

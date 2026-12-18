@@ -167,7 +167,19 @@ const CLASS_OF = {
 
 /** 「どの字がだめか」を言う字の名前。見えない字や紛らわしい字は名前で言う。 */
 const SPECIAL_NAMES: Readonly<Record<string, string>> = {
-  '\t': 'タブ', '\n': '改行', '\r': '復帰', '\u3000': '全角の空白', '\u00A0': '改行しない空白',
+  ' ': '空白', '\t': 'タブ', '\n': '改行', '\r': '復帰', '\u3000': '全角の空白', '\u00A0': '改行しない空白',
+  '\u00AD': 'ソフトハイフン', '\u200B': 'ゼロ幅の空白', '\u200C': 'ゼロ幅の非接合子', '\u200D': 'ゼロ幅の接合子',
+  '\uFEFF': 'BOM',
+};
+
+/** 見えない字 (制御文字・書式の字・空白の仲間)。名前の表に無い物は、符号位置で言う。 */
+const INVISIBLE = /^[\p{C}\p{Z}]$/u;
+
+const nameOf = (char: string): string | null => {
+  const name = SPECIAL_NAMES[char];
+  if (name !== undefined) return name;
+  if (!INVISIBLE.test(char)) return null;
+  return `見えない字 U+${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`;
 };
 
 /** お知らせに出す字の数の上限。長い文字列を丸ごと貼ると読めなくなる。 */
@@ -185,8 +197,8 @@ export function unusableChars(text: string, kind: keyof typeof CLASS_OF): readon
 /** `unusableChars` をお知らせに書く形にする (`「,」「$」`)。 */
 export function describeChars(chars: readonly string[]): string {
   const shown = chars.slice(0, SHOWN_CHARS).map((char) => {
-    const name = SPECIAL_NAMES[char];
-    return name === undefined ? `「${char}」` : `(${name})`;
+    const name = nameOf(char);
+    return name === null ? `「${char}」` : `(${name})`;
   });
   const rest = chars.length - shown.length;
   return rest > 0 ? `${shown.join('')} ほか ${rest} 字` : shown.join('');

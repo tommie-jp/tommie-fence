@@ -941,3 +941,26 @@ describe('端子の向き', () => {
     expect(messageOf('port 1,1 in out', 'IN').message).toContain('1 つ');
   });
 });
+
+describe('部品の 1 行の中の見えない空白 (デスクトップ版からの報告)', () => {
+  test('names a no-break space instead of reading it as a word break', () => {
+    // 以前は語の区切りとして読み、「resistor は「種類 番地 番地 …」で書きます」と的外れなエラーになった。
+    const value = messageOf('resistor 1,3 3,3 A\u00a0B');
+    expect(value.message).toContain('(改行しない空白)');
+    expect(value.message).toContain('部品 R1');
+    expect(value.line).toBe(2);
+
+    expect(messageOf('resistor 1,2 3,2 1k l=A\u00a0B').message).toContain('(改行しない空白)');
+    expect(messageOf('resistor\u00a01,2 3,2 1k').message).toContain('(改行しない空白)');
+  });
+
+  test('names the other invisible spaces too', () => {
+    expect(messageOf('resistor 1,2 3,2 1k\u2009').message).toContain('(見えない字 U+2009)');
+    expect(messageOf('resistor 1,2\ufeff 3,2 1k').message).toContain('(BOM)');
+  });
+
+  test('still reads a tab and a full-width space as a word break', () => {
+    // 全角の空白は IME の打ち間違いでよく入る。半角の空白と同じに読む (文法の「使える字と言語」)。
+    expect(partOf('resistor\t1,2 3,2\u30001k')).toMatchObject({ type: 'resistor', value: '1k' });
+  });
+});
