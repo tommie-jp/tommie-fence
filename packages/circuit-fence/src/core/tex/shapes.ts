@@ -102,25 +102,70 @@ export const deviceShapeName = (box: DeviceBox): string =>
 export const deviceShapeTex = (box: DeviceBox, step = STEP): string[] =>
   headerShapeTex(deviceShapeName(box), box.pins, box.halfWidth, box.nameArea, step);
 
+/** 点 (cm)。 */
+type CmPoint = readonly [number, number];
+
 /**
- * 片側にピンが並ぶ箱。ピンヘッダと機器が幅だけ違えて使う。`nameArea` は左の縁で
- * ピンの名前 (番号) が占める幅で、中の字 (値) はその右の残りの真ん中に置く。
+ * 片側にピンが並ぶ箱の寸法 (cm)。**TeX に書く数と同じ丸め** (`num` の 3 桁) にしてある —
+ * 自前の描き手 (draw/) もここを読むので、2 つの道でアンカーが 1 つも食い違わない。
  */
-function headerShapeTex(name: string, pins: number, halfWidth: number, nameArea: number, step: number): string[] {
+export type HeaderGeometry = {
+  /** ピンの先 (`pin K`)・箱の縁 (`bpin K`)・四辺 (`north` …)・中の字の真ん中 (`value`)・`center`。 */
+  readonly anchors: Readonly<Record<string, CmPoint>>;
+  /** 箱の左下と右上。 */
+  readonly corners: readonly [CmPoint, CmPoint];
+  /** ピンの線 (ピンの先 → 箱の縁)。 */
+  readonly leads: readonly (readonly [CmPoint, CmPoint])[];
+  /** 偶数本の箱を下へずらした量 (中の字の高さが要る)。 */
+  readonly dy: number;
+};
+
+const rounded = (value: number): number => Number(num(value));
+
+export function headerGeometry(pins: number, halfWidth: number, nameArea: number, step: number): HeaderGeometry {
   // **ピンは番地の刻みに乗せる** (52 の docs/128)。偶数本の箱は箱ごと半刻み下へずらし、
   // 上から `floor((n−1)/2)` 本目 (0 始まり) を中心の高さに置く (`pinGrid.ts`)。
   const dy = evenShiftOf(pins) * step;
   const half = halfHeightOf(pins, step);
   const legs = Array.from({ length: pins }, (_, index) => index + 1);
-  const yOf = (at: number): number => pinYOf(pins, at, step) + dy;
+  const yOf = (at: number): number => rounded(pinYOf(pins, at, step) + dy);
+  const point = (x: number, y: number): CmPoint => [rounded(x), rounded(y)];
+  return {
+    anchors: {
+      center: [0, 0],
+      // **その場所の真ん中そのもの。** 回した・反転した箱では字を別ノードに移すので
+      // (箱の中の字は一緒に回る)、掛け先がここになる。アンカーは節点ごと裏返るので、
+      // 反転した箱でもピンの名前の反対側を指す。`center` に掛けると、反転した
+      // 機器の名前がピンの名前に重なった (実機で焼いて見つけた)。
+      value: point(nameArea / 2, dy),
+      north: point(0, half + dy), south: point(0, -half + dy), east: point(halfWidth, dy), west: point(-halfWidth, dy),
+      ...Object.fromEntries(legs.flatMap((at) => [
+        [`pin ${at}`, [rounded(-halfWidth - LEAD), yOf(at)]],
+        [`bpin ${at}`, [rounded(-halfWidth), yOf(at)]],
+      ])),
+    },
+    corners: [point(-halfWidth, -half + dy), point(halfWidth, half + dy)],
+    leads: legs.map((at) => [[rounded(-halfWidth - LEAD), yOf(at)], [rounded(-halfWidth), yOf(at)]] as const),
+    dy,
+  };
+}
 
-  const anchors = legs.flatMap((at) => [
-    `  \\anchor{pin ${at}}{\\pgfpoint{${num(-halfWidth - LEAD)}cm}{${num(yOf(at))}cm}}`,
-    `  \\anchor{bpin ${at}}{\\pgfpoint{${num(-halfWidth)}cm}{${num(yOf(at))}cm}}`,
+const pgfPoint = ([x, y]: CmPoint): string => `\\pgfpoint{${num(x)}cm}{${num(y)}cm}`;
+
+/**
+ * 片側にピンが並ぶ箱。ピンヘッダと機器が幅だけ違えて使う。`nameArea` は左の縁で
+ * ピンの名前 (番号) が占める幅で、中の字 (値) はその右の残りの真ん中に置く。
+ */
+function headerShapeTex(name: string, pins: number, halfWidth: number, nameArea: number, step: number): string[] {
+  const shape = headerGeometry(pins, halfWidth, nameArea, step);
+  const { dy } = shape;
+  const at = (anchor: string): string => pgfPoint(shape.anchors[anchor] ?? [0, 0]);
+  const legs = Array.from({ length: pins }, (_, index) => index + 1);
+  const anchors = legs.flatMap((leg) => [
+    `  \\anchor{pin ${leg}}{${at(`pin ${leg}`)}}`,
+    `  \\anchor{bpin ${leg}}{${at(`bpin ${leg}`)}}`,
   ]);
-
-  const leads = legs.map((at) => `    \\pgfpathmoveto{\\pgfpoint{${num(-halfWidth - LEAD)}cm}{${num(yOf(at))}cm}}`
-    + `\\pgfpathlineto{\\pgfpoint{${num(-halfWidth)}cm}{${num(yOf(at))}cm}}`);
+  const leads = shape.leads.map(([from, to]) => `    \\pgfpathmoveto{${pgfPoint(from)}}\\pgfpathlineto{${pgfPoint(to)}}`);
 
   return [
     '\\makeatletter',
@@ -131,16 +176,14 @@ function headerShapeTex(name: string, pins: number, halfWidth: number, nameArea:
     // 置くとピンの名前に掛かった (実機で `HC-SR04` と `UART` を焼いて確かめた)。
     // 偶数本の箱は箱の真ん中が `dy` だけ下にある。
     `  \\anchor{text}{\\pgfpoint{${num(nameArea / 2)}cm-.5\\wd\\pgfnodeparttextbox}{${dy === 0 ? '' : `${num(dy)}cm`}-.5\\ht\\pgfnodeparttextbox}}`,
-    // **その場所の真ん中そのもの。** 回した・反転した箱では字を別ノードに移すので
-    // (箱の中の字は一緒に回る)、掛け先がここになる。アンカーは節点ごと裏返るので、
-    // 反転した箱でもピンの名前の反対側を指す。`center` に掛けると、反転した
-    // 機器の名前がピンの名前に重なった (実機で焼いて見つけた)。
-    `  \\anchor{value}{\\pgfpoint{${num(nameArea / 2)}cm}{${num(dy)}cm}}`,
-    ...edgeAnchors(halfWidth, half, dy),
+    `  \\anchor{value}{${at('value')}}`,
+    `  \\anchor{north}{${at('north')}}`,
+    `  \\anchor{south}{${at('south')}}`,
+    `  \\anchor{east}{${at('east')}}`,
+    `  \\anchor{west}{${at('west')}}`,
     ...anchors,
     '  \\backgroundpath{',
-    `    \\pgfpathrectanglecorners{\\pgfpoint{${num(-halfWidth)}cm}{${num(-half + dy)}cm}}`
-      + `{\\pgfpoint{${num(halfWidth)}cm}{${num(half + dy)}cm}}`,
+    `    \\pgfpathrectanglecorners{${pgfPoint(shape.corners[0])}}{${pgfPoint(shape.corners[1])}}`,
     ...leads,
     '  }',
     '}',

@@ -315,3 +315,24 @@ describe('多端子の部品 (TeX の図から取り出した形とアンカー)
     expect(draw('parts:\n  U1: nand 4,2\nstyle:\n  standard: jis')).not.toBeNull();
   });
 });
+
+describe('箱の部品 (機器)', () => {
+  const DEVICE = (turn: string): string => [
+    'parts:', '  M1:', '    type: device', '    at: 6,3', '    label: HC-SR04', '    pins: [VCC, TRIG, ECHO, GND]',
+    ...(turn === '' ? [] : [`    turn: ${turn}`]),
+    '  R1: resistor 1,2 3,2 1k', 'wires:', '  - 3,2 -- M1.TRIG', 'style:', '  stamp: off',
+  ].join('\n');
+
+  test('draws the box with the device name, the part name and the pin names in TeX order', () => {
+    const svg = draw(DEVICE('')) ?? '';
+    expect(texts(svg)).toEqual(['HC-SR04', 'M1', 'VCC', 'TRIG', 'ECHO', 'GND', 'R1', '1 kΩ']);
+  });
+
+  test('right-hand pin names end at the left edge of the TeX mark, and turned names are written upright to the pin', () => {
+    const mirrored = draw(DEVICE('mirror')) ?? '';
+    expect(mirrored).toMatch(/text-anchor="end">VCC</);
+    const turned = draw(DEVICE('r90')) ?? '';
+    expect(turned).toMatch(/transform="rotate\(90 [-\d.]+ [-\d.]+\)" dy="0.35em">VCC</);
+  });
+});
+

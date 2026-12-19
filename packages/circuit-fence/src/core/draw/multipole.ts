@@ -1,11 +1,9 @@
 import { gateNumbersOf } from '../gateNumbers.ts';
-import { toPoint } from '../model/address.ts';
-import { NOTE_INK } from '../notes.ts';
-import { isTurned, partTypeOf } from '../parts.ts';
+import { DEFAULT_PITCH, toPoint } from '../model/address.ts';
+import { DEVICE, isTurned, partTypeOf } from '../parts.ts';
 import type { PartType, Turn } from '../parts.ts';
 import type { Standard } from '../standard.ts';
 import { labelText, valueText } from '../tex/figureText.ts';
-import type { FigureText } from '../tex/figureText.ts';
 import { SIGN_BAR, SIGN_DX, SIGN_SHIFT } from '../tex/generate.ts';
 import { TEXT_PT as TEX_TEXT_PT } from '../tex/marks.ts';
 import { OPPOSITE, SIDE_OF, STACK_PT, awayFrom, namePlace } from '../tex/multiPlace.ts';
@@ -13,7 +11,10 @@ import { NO_UNIT } from '../tex/partText.ts';
 import { besideStemPlace, underAnchor } from '../tex/valueAnchor.ts';
 import type { MultiTerminalPart } from '../types.ts';
 import type { Canvas } from './canvas.ts';
-import { CAP_HEIGHT, DEG, INNER_SEP, PT_PER_CM } from './metrics.ts';
+import { DEG, PT_PER_CM } from './metrics.ts';
+import { placeOf, putNode } from './place.ts';
+import type { Place } from './place.ts';
+import { drawHeader, headerPinPoint, isDrawableHeader } from './header.ts';
 import type { Vec } from './metrics.ts';
 import { MULTIPOLES } from './multipoles.generated.ts';
 import type { CapturedMultipole } from './multipoles.generated.ts';
@@ -44,25 +45,14 @@ function multipoleOf(part: MultiTerminalPart, standard: Standard): CapturedMulti
  * 箱の中に字を書く物・ピンの名前を刷る物・飾り (光の矢) のある物は、まだ TeX に任せる。
  */
 export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard): boolean {
+  // 箱の部品 (機器) は寸法の関数から組む (header.ts)。
+  if (part.type === DEVICE) return isDrawableHeader(part, DEFAULT_PITCH);
   const type = partTypeOf(part);
   if (type === null || multipoleOf(part, standard) === null) return false;
   // ゲートのピンの番号 (`U1A: nand … 74HC00`) は、差し込む側が辺ごとに揃えて置く。まだ TeX に任せる。
   return type.valueInside !== true && type.pinLabels === undefined
     && type.ornament === undefined && type.nameAtCorner !== true && part.pinNames === undefined
     && gateNumbersOf(part).numbers.length === 0;
-}
-
-/** 記号の中の座標 (pt、y は下向き) を、図の座標 (pt、y は上向き) へ。順は「反転してから回す」(時計回り)。 */
-type Place = (x: number, y: number) => Vec;
-
-function placeOf(at: Vec, turn: Turn): Place {
-  const flip = turn.mirror ? -1 : 1;
-  const cos = Math.cos(turn.rotate * DEG);
-  const sin = Math.sin(turn.rotate * DEG);
-  return (x, y) => {
-    const [mx, my] = [flip * x, -y];
-    return { x: at.x + mx * cos + my * sin, y: at.y - mx * sin + my * cos };
-  };
 }
 
 const num = (value: number): string => String(Math.round(value * 1000) / 1000);
@@ -90,21 +80,6 @@ function placedPath(commands: readonly PathCommand[], place: Place, turn: Turn):
   return { d, points };
 }
 
-/**
- * TikZ のノードとして字を置く。`point` にノードの `anchor` (8 方位か真ん中) を掛け、`shift` だけずらす。
- * 箱は字の幅と `X` の高さに、余白 (3.333 pt) を足した物。外側の余白は線の太さの半分。
- */
-function putNode(canvas: Canvas, text: FigureText, size: number, point: Vec, anchor: string, wire: number, shift: Vec = { x: 0, y: 0 }): void {
-  const halfWidth = (text.em * size) / 2 + INNER_SEP;
-  const halfHeight = (CAP_HEIGHT * size) / 2 + INNER_SEP;
-  const outer = wire / 2;
-  const dx = anchor.includes('east') ? -(halfWidth + outer) : anchor.includes('west') ? halfWidth + outer : 0;
-  const dy = anchor.includes('north') ? -(halfHeight + outer) : anchor.includes('south') ? halfHeight + outer : 0;
-  const middle = { x: point.x + dx + shift.x, y: point.y + dy + shift.y };
-  canvas.text(text.markup, middle.x, middle.y - (CAP_HEIGHT * size) / 2, { size, color: NOTE_INK, align: 'center' });
-  canvas.hold({ left: middle.x - halfWidth, right: middle.x + halfWidth, bottom: middle.y - halfHeight, top: middle.y + halfHeight });
-}
-
 /** 名札を値の外へ逃がす向き (pt)。 */
 const STACK_SHIFT: Readonly<Record<string, Vec>> = {
   top: { x: 0, y: STACK_PT }, bottom: { x: 0, y: -STACK_PT }, left: { x: -STACK_PT, y: 0 }, right: { x: STACK_PT, y: 0 },
@@ -124,6 +99,7 @@ function valuePlace(part: MultiTerminalPart, type: PartType, anchorPoint: (name:
 
 /** ピンを指す線の端 (図の座標、pt)。描けない部品なら null。 */
 export function pinPoint(part: MultiTerminalPart, anchor: string, pitch: number, standard: Standard): Vec | null {
+  if (part.type === DEVICE) return headerPinPoint(part, anchor, pitch);
   const symbol = multipoleOf(part, standard);
   const at = symbol?.anchors[anchor];
   if (symbol === null || at === undefined) return null;
@@ -132,6 +108,10 @@ export function pinPoint(part: MultiTerminalPart, anchor: string, pitch: number,
 }
 
 export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: number, wire: number, standard: Standard): void {
+  if (part.type === DEVICE) {
+    drawHeader(canvas, part, pitch, wire);
+    return;
+  }
   const symbol = multipoleOf(part, standard);
   const type = partTypeOf(part);
   if (symbol === null || type === null) return;

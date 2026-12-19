@@ -26,7 +26,7 @@ import { TEXT_PT, bareMark, boxedMark, takeOverlays } from './marks.ts';
 import { NO_UNIT, annotationOf, labelOf, supplyTex, unitOf } from './partText.ts';
 import { num } from './num.ts';
 import { besideStem, underAnchor } from './valueAnchor.ts';
-import { ANCHOR_OF, OPPOSITE, SIDE_OF, STACK_PT, awayFrom, namePlace } from './multiPlace.ts';
+import { ANCHOR_OF, OPPOSITE, SIDE_OF, STACK_PT, awayFrom, namePlace, pinNamePlace } from './multiPlace.ts';
 import { evenShiftOf, headerStepOf } from '../pinGrid.ts';
 import {
   deviceBox, deviceShapeName, deviceShapeTex, dipSwitchShapeTex, dualGateFetShapeTex, optoShapeTex, regulatorShapeTex, relayShapeTex, tappedTransformerShapeTex,
@@ -1036,7 +1036,7 @@ function pinNameNodes(part: MultiTerminalPart, name: string, type: PartType | nu
       `anchor=${place.anchor}`,
       // 縁のすぐ内側へ。**`bpin` は枠の上のピン** (`pin` はピンの先) なので、
       // 線の太さぶんだけ逃がせば中に収まる。
-      place.shift,
+      place.shift.x !== 0 ? `xshift=${place.shift.x}pt` : `yshift=${place.shift.y}pt`,
       // **回すのは書き出す `.tex` のときだけ。** フェンスは目印を置くだけで、
       // 回すのは差し込む側 (`noteOverlays` の `rotate`)。両方で回すと
       // 二重になって字が逆さまになる (実機で焼いて見つけた)。
@@ -1058,27 +1058,6 @@ function pinNameNodes(part: MultiTerminalPart, name: string, type: PartType | nu
     });
     return `\\node[${options.join(', ')}] at (${name}.bpin ${index + 1}) {${text}};`;
   });
-}
-
-/**
- * ピンの名前を、**回した先の辺**に合わせて置く向き。
- *
- * 箱を回すとピンも回る (`pinPlaces` が辺を返す)。左右の辺なら横書きのまま
- * 内側へ、上下の辺なら**縦に回して**内側へ書く — 横のままだと、隣り合う
- * ピンの名前どうしが重なって読めない (40 本なら間隔は 1 文字ぶんも無い)。
- *
- * TeX の `rotate` は反時計回り。上の辺は下へ読ませたいので -90 度。
- */
-function pinNamePlace(type: PartType, turn: Turn, index: number): {
-  readonly anchor: string; readonly shift: string; readonly rotate: number; readonly side: PinSide;
-} {
-  const side = pinPlaces(type, turn).find((place) => place.anchor === `pin ${index + 1}`)?.side ?? 'left';
-  if (side === 'left') return { anchor: 'west', shift: 'xshift=2pt', rotate: 0, side };
-  if (side === 'right') return { anchor: 'east', shift: 'xshift=-2pt', rotate: 0, side };
-  // 上の辺: 字は下 (箱の中) へ読む。下の辺: 上へ読む。
-  // 上下は縁から 4pt 離す。2pt では縦書きの字の頭がピンの線の端に触れて読みにくかった。
-  if (side === 'top') return { anchor: 'west', shift: 'yshift=-4pt', rotate: -90, side };
-  return { anchor: 'west', shift: 'yshift=4pt', rotate: 90, side };
 }
 
 const drawPart = (part: PartSpec, target: TexTarget, pitch: number, standard: Standard): string[] =>
