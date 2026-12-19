@@ -79,8 +79,16 @@ describe('render', () => {
     expect(output.broken).toBe(false);
   });
 
-  test('circuit は図の代わりに TeX を返す (ブラウザでは描けない)', () => {
+  test('自前で描ける circuit は TeX を使わずに図を返す (52 の docs/185)', () => {
     const output = render('circuit', 'parts:\n  R1: resistor 1,1 2,1 10k\n');
+
+    expect(output.svg).toContain('<svg');
+    expect(output.tex).toContain('circuitikz');
+    expect(output.broken).toBe(false);
+  });
+
+  test('自前で描けない circuit は図の代わりに TeX を返す (図はブラウザの TeX で描く)', () => {
+    const output = render('circuit', 'parts:\n  RT1: thermistor-ntc 1,1 3,2 10k\n');
 
     expect(output.svg).toBe('');
     expect(output.tex).toContain('circuitikz');

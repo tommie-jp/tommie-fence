@@ -6,7 +6,7 @@ import { renderScope, errorText as scopeErrorText } from 'scope-fence/src/core';
 import { renderSpectrum, errorText as spectrumErrorText } from 'spectrum-fence/src/core';
 import { renderGraph, errorText as graphErrorText } from 'graph-fence/src/core';
 import { renderLogic, errorText as logicErrorText } from 'logic-fence/src/core';
-import { compileCircuit, errorLine, snippetLines } from 'circuit-fence/src/core';
+import { compileCircuit, errorLine, finishSvg, snippetLines } from 'circuit-fence/src/core';
 import type { FenceError } from 'circuit-fence/src/core';
 import type { Kind } from './kinds.ts';
 import type { Finishing } from './tex/index.ts';
@@ -19,14 +19,14 @@ export type DataSource = (name: string) => string | null;
  * 画面 (`main.ts`) は種類を渡すだけ。
  *
  * どのコアも DOM も Node も知らない同期の純関数なので、そのままブラウザで動く。
- * 例外は circuit の**図だけ** — 描くには WASM の TeX が要る。ここでは TeX まで
- * 組んで返し、図にするのは `tex/` (非同期。資材を落としてから描く)。
+ * 例外は circuit の**図だけ** — 自前で描けない物がある図は WASM の TeX が要る。ここでは TeX まで
+ * 組んで返し、図にするのは `tex/` (非同期。資材を落としてから描く)。自前で描ける図はここで仕上げて返す。
  */
 
 export type NetRow = { readonly name: string; readonly refs: readonly string[] };
 
 export type Output = {
-  /** それ自体で完結した SVG。組めなかったときと circuit は空。 */
+  /** それ自体で完結した SVG。組めなかったときと、TeX でしか描けない circuit は空。 */
   readonly svg: string;
   /** circuitikz の TeX。circuit 以外は null。 */
   readonly tex: string | null;
@@ -60,9 +60,11 @@ const circuitText = (error: FenceError): string =>
   [errorLine(error), ...snippetLines(error)].join('\n');
 
 function renderCircuit(source: string): Output {
-  const { tex, netlist, errors, notices, notes, theme, width } = compileCircuit(source);
+  const { tex, netlist, errors, notices, notes, theme, width, drawn } = compileCircuit(source, { draw: true });
+  // 自前で描ける図 (52 の docs/185) は TeX を落とさずにここで仕上げる。注釈の字はもう入っている。
+  const own = drawn ?? null;
   return {
-    svg: '',
+    svg: own === null ? '' : finishSvg(own, { notes: [], theme, width, fitToText: true }),
     tex,
     netlist: nets(netlist),
     readings: [],

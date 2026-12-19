@@ -22,6 +22,8 @@
    資材 8.5 MB は circuit の図を初めて描くときに取りに行き、
    breadboard と perfboard しか見ない人には落とさせない。
    後処理 (`finishSvg`) はコアのものを通すので、描き上がりは拡張と揃う。
+   **自前で描ける図 (52 の docs/185) は TeX を落とさない** — コアが SVG を組み (`draw: true`)、
+   `fences.ts` が仕上げて返す。TeX の資材を取りに行くのは、描けない物がある図のときだけ。
 3. **マップは iframe を webview の代わりにする。** 拡張では VS Code が
    webview を用意し、拡張ホストと `postMessage` で話す。その形をそのまま
    写したので、**殻 (fence-kit) も文法も 1 行も変えずに動く**。

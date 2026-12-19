@@ -152,7 +152,8 @@ export function paintFence(fence: DocFence | null, { open, hasDoc }: PaintOption
 
   // circuit だけは図が非同期で来る。**別のフェンスへ移った時点で番号を進めて**、
   // 描きかけの図が後から割り込まないようにする。
-  if (fence.kind === 'circuit') {
+  // 自前で描けた circuit の図 (52 の docs/185) は、もう上で貼ってある。
+  if (fence.kind === 'circuit' && output.svg === '') {
     paintCircuit(output);
   } else {
     drawing += 1;
