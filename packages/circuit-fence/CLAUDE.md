@@ -94,6 +94,8 @@ VS Code に出る拡張は `packages/tommie-fence` の 1 つで、このコア�
      部品を 1 つ置いた図から名札を消し、アンカーごとに赤い点を打って座標を読む。外枠も取り出す (弧は制御点まで数えられ、式からは出ない)。
      字 (型番と名札) の置き場の決め方は `tex/multiPlace.ts` と `tex/valueAnchor.ts` の `besideStemPlace` を TeX の道と共有する —
      **決め方を変えるときは両方の道が同じ関数を通る**ので、片方だけ直さない
+   - 自前で宣言した箱 (機器 `device`・働きで並べた IC `ic`) は取り出さずに、TeX の道と同じ寸法の関数
+     (`tex/shapes.ts` の `headerGeometry`・`tex/icShape.ts` の `icGeometry`) から組む (`draw/header.ts`)。数は TeX に書く数と同じに丸めてある
    - 外枠は TikZ と同じ数え方: 線は通る点から太さの半分だけ外まで、字と記号のノードは箱 (`draw/canvas.ts`)
    - **速さは `node scripts/draw-bench.mjs examples docs/01-syntax.md` で段ごとに測る** (組む・自前で描く・TeX・仕上げ・PNG、初回は別)。
      速さを人に言うときは「描く所の比」と「1 枚を仕上げるまでの比」を分けて言う。PNG に焼く所 (数十 ms) が残るので、

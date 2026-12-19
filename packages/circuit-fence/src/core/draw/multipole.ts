@@ -1,6 +1,6 @@
 import { gateNumbersOf } from '../gateNumbers.ts';
 import { DEFAULT_PITCH, toPoint } from '../model/address.ts';
-import { DEVICE, isTurned, partTypeOf } from '../parts.ts';
+import { isTurned, partTypeOf } from '../parts.ts';
 import type { PartType, Turn } from '../parts.ts';
 import type { Standard } from '../standard.ts';
 import { labelText, valueText } from '../tex/figureText.ts';
@@ -14,7 +14,7 @@ import type { Canvas } from './canvas.ts';
 import { DEG, PT_PER_CM } from './metrics.ts';
 import { hasPinFont, placeOf, putNode, putPinNames } from './place.ts';
 import type { Place } from './place.ts';
-import { drawHeader, headerPinPoint, isDrawableHeader } from './header.ts';
+import { drawHeader, headerPinPoint, isDrawableHeader, isHeaderType } from './header.ts';
 import type { Vec } from './metrics.ts';
 import { MULTIPOLES } from './multipoles.generated.ts';
 import type { CapturedMultipole } from './multipoles.generated.ts';
@@ -45,8 +45,8 @@ function multipoleOf(part: MultiTerminalPart, standard: Standard): CapturedMulti
  * 箱の中に字を書く物・飾り (光の矢) のある物は、まだ TeX に任せる。
  */
 export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard): boolean {
-  // 箱の部品 (機器) は寸法の関数から組む (header.ts)。
-  if (part.type === DEVICE) return isDrawableHeader(part, DEFAULT_PITCH);
+  // 自前で宣言した箱の部品 (機器・IC) は寸法の関数から組む (header.ts)。
+  if (isHeaderType(part.type)) return isDrawableHeader(part, DEFAULT_PITCH);
   const type = partTypeOf(part);
   const symbol = type === null ? null : multipoleOf(part, standard);
   if (type === null || symbol === null) return false;
@@ -103,7 +103,7 @@ function valuePlace(part: MultiTerminalPart, type: PartType, anchorPoint: (name:
 
 /** ピンを指す線の端 (図の座標、pt)。描けない部品なら null。 */
 export function pinPoint(part: MultiTerminalPart, anchor: string, pitch: number, standard: Standard): Vec | null {
-  if (part.type === DEVICE) return headerPinPoint(part, anchor, pitch);
+  if (isHeaderType(part.type)) return headerPinPoint(part, anchor, pitch);
   const symbol = multipoleOf(part, standard);
   const at = symbol?.anchors[anchor];
   if (symbol === null || at === undefined) return null;
@@ -112,7 +112,7 @@ export function pinPoint(part: MultiTerminalPart, anchor: string, pitch: number,
 }
 
 export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: number, wire: number, standard: Standard): void {
-  if (part.type === DEVICE) {
+  if (isHeaderType(part.type)) {
     drawHeader(canvas, part, pitch, wire);
     return;
   }

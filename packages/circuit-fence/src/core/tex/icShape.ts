@@ -107,7 +107,7 @@ export function icBox(pinout: IcPinout, step: number): IcBox {
 }
 
 /** ピンの先と、箱の縁の点 (cm)。 */
-function pinPoints(box: IcBox, place: IcPlace): { readonly tip: readonly [number, number]; readonly edge: readonly [number, number] } {
+function pinPoints(box: IcBox, place: IcPlace): { readonly tip: CmPoint; readonly edge: CmPoint } {
   const { halfWidth: w, halfHeight: h } = box;
   const a = place.along;
   if (place.side === 'left') return { tip: [-w - LEAD, a], edge: [-w, a] };
@@ -116,30 +116,53 @@ function pinPoints(box: IcBox, place: IcPlace): { readonly tip: readonly [number
   return { tip: [a, -h - LEAD], edge: [a, -h] };
 }
 
-const point = ([x, y]: readonly [number, number]): string => `\\pgfpoint{${num(x)}cm}{${num(y)}cm}`;
+type CmPoint = readonly [number, number];
+
+/** 形の寸法 (cm、TeX に書く数と同じに丸めたもの)。自前の描き手 (`draw/header.ts`) も同じ数から組む。 */
+export type IcGeometry = {
+  /** `center`・四辺・`north west`・ピンの先 (`pin K`)・箱の縁 (`bpin K`)。 */
+  readonly anchors: Readonly<Record<string, CmPoint>>;
+  /** 箱の左下と右上。 */
+  readonly corners: readonly [CmPoint, CmPoint];
+  /** ピンの線 (ピンの先 → 箱の縁)。並びは `places` と同じ。 */
+  readonly leads: readonly (readonly [CmPoint, CmPoint])[];
+};
+
+const rounded = ([x, y]: CmPoint): CmPoint => [Number(num(x)), Number(num(y))];
+
+export function icGeometry(box: IcBox): IcGeometry {
+  const { halfWidth: w, halfHeight: h } = box;
+  const legs = box.places.map((place) => ({ pin: place.pin, ...pinPoints(box, place) }));
+  return {
+    anchors: Object.fromEntries([
+      ['center', [0, 0]], ['north', [0, h]], ['south', [0, -h]], ['east', [w, 0]], ['west', [-w, 0]], ['north west', [-w, h]],
+      ...legs.flatMap((leg) => [[`pin ${leg.pin}`, leg.tip], [`bpin ${leg.pin}`, leg.edge]]),
+    ].map(([name, at]) => [name as string, rounded(at as CmPoint)])),
+    corners: [rounded([-w, -h]), rounded([w, h])],
+    leads: legs.map((leg) => [rounded(leg.tip), rounded(leg.edge)] as const),
+  };
+}
+
+const point = ([x, y]: CmPoint): string => `\\pgfpoint{${num(x)}cm}{${num(y)}cm}`;
 
 /** 形の宣言。**使う型番のぶんだけ**前口上に書く (機器の箱と同じ)。 */
 export function icShapeTex(box: IcBox): string[] {
-  const { halfWidth: w, halfHeight: h } = box;
-  const legs = box.places.map((place) => ({ pin: place.pin, ...pinPoints(box, place) }));
+  const { anchors, corners, leads } = icGeometry(box);
+  const at = (name: string): string => point(anchors[name] ?? [0, 0]);
   return [
     '\\makeatletter',
     `\\pgfdeclareshape{${box.name}}{`,
     '  \\anchor{center}{\\pgfpointorigin}',
     // 型番は箱の真ん中。`text` は字の左下を置く点なので半分ずつ戻す。
     '  \\anchor{text}{\\pgfpoint{-.5\\wd\\pgfnodeparttextbox}{-.5\\ht\\pgfnodeparttextbox}}',
-    `  \\anchor{north}{${point([0, h])}}`,
-    `  \\anchor{south}{${point([0, -h])}}`,
-    `  \\anchor{east}{${point([w, 0])}}`,
-    `  \\anchor{west}{${point([-w, 0])}}`,
-    `  \\anchor{north west}{${point([-w, h])}}`,
-    ...legs.flatMap((leg) => [
-      `  \\anchor{pin ${leg.pin}}{${point(leg.tip)}}`,
-      `  \\anchor{bpin ${leg.pin}}{${point(leg.edge)}}`,
+    ...['north', 'south', 'east', 'west', 'north west'].map((name) => `  \\anchor{${name}}{${at(name)}}`),
+    ...box.places.flatMap((place) => [
+      `  \\anchor{pin ${place.pin}}{${at(`pin ${place.pin}`)}}`,
+      `  \\anchor{bpin ${place.pin}}{${at(`bpin ${place.pin}`)}}`,
     ]),
     '  \\backgroundpath{',
-    `    \\pgfpathrectanglecorners{${point([-w, -h])}}{${point([w, h])}}`,
-    ...legs.map((leg) => `    \\pgfpathmoveto{${point(leg.tip)}}\\pgfpathlineto{${point(leg.edge)}}`),
+    `    \\pgfpathrectanglecorners{${point(corners[0])}}{${point(corners[1])}}`,
+    ...leads.map(([tip, edge]) => `    \\pgfpathmoveto{${point(tip)}}\\pgfpathlineto{${point(edge)}}`),
     '  }',
     '}',
     '\\makeatother',

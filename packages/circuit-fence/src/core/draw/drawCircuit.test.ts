@@ -348,3 +348,16 @@ describe('ピンの名前を刷る箱 (レギュレータ・3 ピンの IC)', ()
   });
 });
 
+
+describe('働きで並べた IC (ic)', () => {
+  test('draws the part number in the middle, the name on the top-left corner and the pin names on all four sides', () => {
+    const svg = draw('parts:\n  U1: ic 4,4 NE555\n  R1: resistor 1,1 1,4 10k\nwires:\n  - 1,4 -- U1.TRIG\nstyle:\n  stamp: off') ?? '';
+    expect(texts(svg)).toEqual(['NE555', 'U1', '1 GND', '2 TRIG', 'OUT 3', '4 RESET', '5 CONT', '6 THRES', '7 DISCH', '8 VCC', 'R1', '10 kΩ']);
+    // 上下の辺のピンの名前は縦書き。
+    expect(svg).toMatch(/transform="rotate\(90 [-\d.]+ [-\d.]+\)" dy="0.35em">8 VCC</);
+  });
+
+  test('leaves an IC whose part number has no pinout to TeX', () => {
+    expect(draw('parts:\n  U1: ic 4,4 XYZ123')).toBeNull();
+  });
+});
