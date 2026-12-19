@@ -1,4 +1,5 @@
 import { DEFAULT_PITCH, toPoint } from '../model/address.ts';
+import { headerStepOf } from '../pinGrid.ts';
 import { isTurned, partTypeOf, turnSide } from '../parts.ts';
 import type { PartType, PinSide, Turn } from '../parts.ts';
 import { lookupBoardPart } from 'fence-kit';
@@ -16,6 +17,7 @@ import type { Canvas } from './canvas.ts';
 import { CAP_HEIGHT, DEG, PT_PER_CM } from './metrics.ts';
 import { hasPinFont, placeOf, putGateNumbers, putNode, putPinNames } from './place.ts';
 import type { Place } from './place.ts';
+import { dipShape, isDip, putDipNumbers, showsDipNumbers } from './dip.ts';
 import { drawHeader, headerPinPoint, isDrawableHeader, isHeaderType } from './header.ts';
 import type { Vec } from './metrics.ts';
 import { MULTIPOLES } from './multipoles.generated.ts';
@@ -31,7 +33,22 @@ import type { PathCommand } from './symbols.generated.ts';
  */
 
 /** 表の鍵。± の向き (`+up`) で形が変わる記号は `種類|向き` (scripts/multipoles.mjs と同じ組み方)。 */
-const multipoleKey = (part: MultiTerminalPart): string => (part.orientation === null ? part.type : `${part.type}|${part.orientation}`);
+const multipoleKey = (part: MultiTerminalPart, pitch: number): string =>
+  `${part.orientation === null ? part.type : `${part.type}|${part.orientation}`}${stepSuffixOf(part, pitch)}`;
+
+/** ピンを番地の刻みに乗せる箱 (ボード・DIP の `dipchip` とピンヘッダ)。形が図の pitch の刻みで変わる。 */
+const isPitched = (type: PartType): boolean => type.symbol === 'dipchip' || /^sip\d+$/.test(type.symbol);
+
+/**
+ * 刻みで形の変わる箱の鍵の後ろ (`@0.48`。scripts/multipoles.mjs と同じ組み方)。既定の pitch と同じ刻みなら付けない。
+ * 取り出していない刻みの鍵は表に無いので、その図は TeX に任せる。
+ */
+function stepSuffixOf(part: MultiTerminalPart, pitch: number): string {
+  const type = partTypeOf(part);
+  if (type === null || !isPitched(type)) return '';
+  const step = headerStepOf(pitch);
+  return Math.abs(step - headerStepOf(DEFAULT_PITCH)) < 1e-9 ? '' : `@${Number(step.toFixed(3))}`;
+}
 
 /** 表を引く。載っていなければ undefined、載っていて null なら「その流儀ではまだ描けない」。 */
 function lookup(key: string, standard: Standard): CapturedMultipole | null | undefined {
@@ -50,8 +67,14 @@ type Placed = { readonly symbol: CapturedMultipole; readonly turn: Turn };
  * 取り出した記号と、それを置く向き。流儀で形の違う種類は、その流儀の形。まだ描けない種類は null。
  * **反転で形の変わる記号** (トランスの巻線) は反転して描かせた形を引き、反転は済んだ物として回すだけにする。
  */
-function multipoleOf(part: MultiTerminalPart, standard: Standard): Placed | null {
-  const key = multipoleKey(part);
+function multipoleOf(part: MultiTerminalPart, standard: Standard, pitch: number): Placed | null {
+  // DIP は型番の名前で箱の幅が変わるので、表に控えずに式で組む (dip.ts)。
+  if (isDip(part.type)) {
+    const type = partTypeOf(part);
+    const symbol = type === null ? null : dipShape(type, part.type, pitch);
+    return symbol === null ? null : { symbol, turn: part.turn };
+  }
+  const key = multipoleKey(part, pitch);
   const mirrored = part.turn.mirror ? lookup(`${key}${MIRRORED}`, standard) : undefined;
   if (mirrored !== undefined) return mirrored === null ? null : { symbol: mirrored, turn: { ...part.turn, mirror: false } };
   const symbol = lookup(key, standard);
@@ -63,16 +86,14 @@ function multipoleOf(part: MultiTerminalPart, standard: Standard): Placed | null
  */
 export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard, pitch: number = DEFAULT_PITCH): boolean {
   // 自前で宣言した箱の部品 (機器・IC) は寸法の関数から組む (header.ts)。
-  if (isHeaderType(part.type)) return isDrawableHeader(part, DEFAULT_PITCH);
+  if (isHeaderType(part.type)) return isDrawableHeader(part, pitch);
   const type = partTypeOf(part);
-  const symbol = type === null ? null : multipoleOf(part, standard)?.symbol ?? null;
+  const symbol = type === null ? null : multipoleOf(part, standard, pitch)?.symbol ?? null;
   if (type === null || symbol === null) return false;
   // ピンの名前を刷る箱は、名前を置く縁 (`bpin K`) を取り出してある種類だけ。
   const labelled = type.pinLabels === undefined
     || (hasPinFont(type) && type.pinLabels.every((_label, index) => Object.hasOwn(symbol.anchors, `bpin ${index + 1}`)));
-  // ピンを番地の刻みに乗せる箱 (ボード・DIP の `dipchip` とピンヘッダ) は、形が図の pitch で変わる。取り出したのは既定の pitch の形。
-  const fitsPitch = pitch === DEFAULT_PITCH || !(type.symbol === 'dipchip' || /^sip\d+$/.test(type.symbol));
-  return labelled && fitsPitch && type.ornament === undefined && type.nameAtCorner !== true;
+  return labelled && type.ornament === undefined && type.nameAtCorner !== true;
 }
 
 const num = (value: number): string => String(Math.round(value * 1000) / 1000);
@@ -179,7 +200,7 @@ function drawValues(canvas: Canvas, part: MultiTerminalPart, type: PartType, anc
 /** ピンを指す線の端 (図の座標、pt)。描けない部品なら null。 */
 export function pinPoint(part: MultiTerminalPart, anchor: string, pitch: number, standard: Standard): Vec | null {
   if (isHeaderType(part.type)) return headerPinPoint(part, anchor, pitch);
-  const placed = multipoleOf(part, standard);
+  const placed = multipoleOf(part, standard, pitch);
   const at = placed?.symbol.anchors[anchor];
   if (placed === null || at === undefined) return null;
   const point = toPoint(part.at, pitch);
@@ -191,7 +212,7 @@ export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: nu
     drawHeader(canvas, part, pitch, wire);
     return;
   }
-  const placedSymbol = multipoleOf(part, standard);
+  const placedSymbol = multipoleOf(part, standard, pitch);
   const type = partTypeOf(part);
   if (placedSymbol === null || type === null) return;
   const { symbol, turn } = placedSymbol;
@@ -214,6 +235,8 @@ export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: nu
     const at = symbol.anchors[name] ?? [0, 0];
     return place(at[0], at[1]);
   };
+  // circuitikz が記号の中に刷る DIP のピンの番号は、記号と一緒に (名札より前に) 置く。
+  if (isDip(part.type) && showsDipNumbers(type)) putDipNumbers(canvas, Object.keys(type.pinRow ?? {}).length, turn, anchorPoint);
   const valueSide = drawValues(canvas, part, type, anchorPoint, wire);
   const name = namePlace(type, part.turn, valueSide);
   putNode(

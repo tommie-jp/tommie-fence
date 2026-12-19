@@ -84,12 +84,27 @@ const TYPES = {
   ].map((type) => [type, anchorsOf(type)])),
 };
 
+/**
+ * ピンを番地の刻みに乗せる箱 (ボード・DIP の \`dipchip\` とピンヘッダ) は、形が図の pitch の刻み (\`headerStepOf\`) で変わる。
+ * 既定の pitch の刻み (0.5 cm) のほかに、教科書が多く使う刻みの形を \`種類@刻み\` の鍵で控える (描き手は \`stepSuffixOf\`)。
+ * 刻みごとに表が太るので、使う図の多い刻みだけ。鍵の値はその刻みになる pitch。
+ * DIP (\`dip8\` など) は型番の名前で幅も変わるので、ここでは取り出さずに式で組む (draw/dip.ts)。
+ */
+const STEPS = { '0.48': 1.2 };
+for (const [type, anchors] of Object.entries(TYPES)) {
+  const symbol = parts.lookupPartType(type.split('|')[0])?.symbol ?? '';
+  if (symbol !== 'dipchip' && !/^sip\d+$/.test(symbol)) continue;
+  for (const step of Object.keys(STEPS)) TYPES[`${type}@${step}`] = anchors;
+}
+
 /** エンジン (TeX → SVG) の外枠のずれ (pt)。draw/canvas.ts と同じ数。 */
 const ENGINE_SHIFT = 0.27;
 
 async function capture(key, anchors, standard) {
-  const [type, orientation] = key.split('|');
-  const source = `parts:\n  X1: ${type} 2,2${orientation === undefined ? '' : ` ${orientation}`}\nstyle:\n  stamp: off\n  standard: ${standard}\n`;
+  const [turned, step] = key.split('@');
+  const [type, orientation] = turned.split('|');
+  const pitch = step === undefined ? '' : `\n  pitch: ${STEPS[step]}`;
+  const source = `parts:\n  X1: ${type} 2,2${orientation === undefined ? '' : ` ${orientation}`}\nstyle:\n  stamp: off\n  standard: ${standard}${pitch}\n`;
   const compiled = core.compileCircuit(source);
   if (compiled.tex === null) throw new Error(`${type}: 組めなかった (${compiled.errors.map((error) => error.message).join(' / ')})`);
   const lines = compiled.tex.split('\n');

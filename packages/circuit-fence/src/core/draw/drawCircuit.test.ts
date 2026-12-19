@@ -235,7 +235,6 @@ describe('自前で描けない図は TeX に任せる', () => {
   test('a symbol it has not learned yet', () => {
     // 2 行の名札 (NTC) を刷る記号は、まだ TeX に任せる。
     expect(part('TH1: thermistor-ntc 3,1 5,1')).toBeNull();
-    expect(part('U1: dip8 4,2')).toBeNull();
     // 光の矢の飾りがある記号は、まだ TeX に任せる。
     expect(part('Q1: phototransistor 4,2')).toBeNull();
   });
@@ -255,7 +254,7 @@ describe('自前で描けない図は TeX に任せる', () => {
   });
 
   test('a wire that points at a pin of a part it cannot draw', () => {
-    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  U1: dip8 4,2\nwires:\n  - 3,1 -- U1.1')).toBeNull();
+    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  Q1: phototransistor 4,2\nwires:\n  - 3,1 -- Q1.collector')).toBeNull();
   });
 });
 
@@ -386,6 +385,34 @@ describe('TeX の図から取り出した箱の部品 (ボード・リレー・7
   test('a solar cell and a short are drawn, the short with no symbol of its own', () => {
     expect(texts(part('B1: solar 3,1 5,1'))).toEqual(['R1', 'B1']);
     expect(texts(part('W1: short 3,1 5,1'))).toEqual(['R1']);
+  });
+});
+
+describe('DIP の IC (circuitikz の式から組む形)', () => {
+  const part = (line: string, pitch = ''): string => draw(`parts:\n  ${line}\nstyle:\n  stamp: off${pitch}`) ?? '';
+
+  test('an unnamed DIP writes the pin numbers that circuitikz prints, in its order', () => {
+    expect(texts(part('U1: dip8 4,2'))).toEqual(['4', '5', '3', '6', '2', '7', '1', '8', 'U1']);
+  });
+
+  test('the numbers on the right column end a space short of the edge, so they read the same way as in TeX', () => {
+    const svg = part('U1: dip8 4,2');
+    const xOf = (text: string): number => Number(new RegExp(`x="([-\\d.]+)"[^>]*>${text}<`).exec(svg)?.[1]);
+    // 左の列は縁から空白 1 つ、右の列は数字 1 字と空白 1 つだけ縁の内側から始まる (cmr5)。箱の幅は 1.2 × 1.2 cm。
+    expect(xOf('8') - xOf('1')).toBeCloseTo(1.2 * 1.2 * 28.4528 - 2 * 2.36111 - 3.40278, 2);
+  });
+
+  test('a DIP whose part number has pin names hides the numbers and widens the box', () => {
+    const named = part('U1: dip8 4,2 NE555');
+    expect(texts(named)).not.toContain('4');
+    expect(named).toContain('TRIG');
+  });
+
+  test('a board and a DIP are drawn on the 1.2 grid too', () => {
+    expect(part('U1: pico2 6,4', '\n  pitch: 1.2')).not.toBe('');
+    expect(part('U1: dip16 6,4', '\n  pitch: 1.2')).not.toBe('');
+    // 取り出していない刻み (pitch 1.1 の 0.55) のボードは TeX に任せる。
+    expect(draw('parts:\n  U1: pico2 6,4\nstyle:\n  pitch: 1.1')).toBeNull();
   });
 });
 

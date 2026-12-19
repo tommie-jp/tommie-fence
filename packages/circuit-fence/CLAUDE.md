@@ -99,7 +99,10 @@ VS Code に出る拡張は `packages/tommie-fence` の 1 つで、このコア�
      描き手はそれを回すだけにする。
      **外枠は赤い点を打たない図から読む** (形の外にあるアンカー — リレーの `value` — の点が外枠を広げる)。
      箱の部品 (ボード・USB・端子台・リレー) はアンカーを `parts.ts` から引き (`anchorsOf`)、記号の中の字は消して描き手が刷る。
-     ボードと SIP は図の `pitch` で形が変わるので、自前で描くのは既定の `pitch` の図だけ
+     ボードと SIP は図の `pitch` の刻み (`headerStepOf`) で形が変わるので、既定の刻みのほかに教科書の多い刻み (pitch 1.2 の 0.48) の形を
+     `種類@刻み` の鍵で控える (`STEPS`)。ほかの刻みの図は TeX に任せる。
+     **DIP (`dip8` など) は取り出さずに circuitikz の式から組む** (`draw/dip.ts`) — 型番の名前で箱の幅が 0.1 刻みに変わるため。
+     型番の分からない DIP は circuitikz が番号を刷るので、描き手も同じ所に刷る (`putDipNumbers`)
      字 (型番と名札) の置き場の決め方は `tex/multiPlace.ts` と `tex/valueAnchor.ts` の `besideStemPlace` を TeX の道と共有する —
      **決め方を変えるときは両方の道が同じ関数を通る**ので、片方だけ直さない
    - 自前で宣言した箱 (機器 `device`・働きで並べた IC `ic`) は取り出さずに、TeX の道と同じ寸法の関数
