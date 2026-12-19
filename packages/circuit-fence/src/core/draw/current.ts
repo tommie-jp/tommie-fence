@@ -42,16 +42,23 @@ export function drawCurrent(
   if (part.current === null) return;
   const centre = { x: (from.x + leadEnd.x) / 2, y: (from.y + leadEnd.y) / 2 };
   // 矢の向き。`<` で書けば逆を向く (字の寄せは線の向きのまま)。
-  const angle = (part.currentReversed ? direction - 180 : direction) * DEG;
-  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-  const points = ARROW.map(([x, y]) => [centre.x + STEP * (x * cos - y * sin), centre.y + STEP * (x * sin + y * cos)] as const);
-  const d = points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${num(x)} ${num(-y)}`).join('');
-  canvas.shape(d, { width: wire, fill: 'ink' }, points);
+  drawArrowHead(canvas, centre, (part.currentReversed ? direction - 180 : direction) * DEG, wire);
 
   putNode(
     canvas, labelText(part.current, part.id), TEX_TEXT_PT.normal, centre, labelAnchorOf(direction), wire,
     undefined, CURRENT_LABEL_SEP,
   );
 }
+
+/** `currarrow` の矢じり。`centre` は矢じりの真ん中 (先は向きへ STEP だけ進んだ所)、`angle` はラジアン (反時計回り)。y は上向き。 */
+export function drawArrowHead(canvas: Canvas, centre: Vec, angle: number, wire: number): void {
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const points = ARROW.map(([x, y]) => [centre.x + STEP * (x * cos - y * sin), centre.y + STEP * (x * sin + y * cos)] as const);
+  const d = points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${num(x)} ${num(-y)}`).join('');
+  canvas.shape(d, { width: wire, fill: 'ink' }, points);
+}
+
+/** 矢じりの先から真ん中までの長さ (pt)。 */
+export const ARROW_TIP = STEP;
 
 const num = (value: number): string => String(Math.round(value * 1000) / 1000);

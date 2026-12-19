@@ -237,9 +237,9 @@ describe('自前で描けない図は TeX に任せる', () => {
     expect(part('TH1: thermistor-ntc 3,1 5,3')).toBeNull();
   });
 
-  test('a voltage arrow in the european and jis styles, and the voltage of a source', () => {
-    expect(draw('parts:\n  R1: resistor 1,1 3,1 v=V\nstyle:\n  standard: jis')).toBeNull();
-    expect(draw('parts:\n  R1: resistor 1,1 3,1 v=V\nstyle:\n  standard: european')).toBeNull();
+  test('a voltage arrow on a kind whose arrow it has not measured, and the american voltage of a source', () => {
+    expect(draw('parts:\n  D1: led 1,1 3,1 v=V\nstyle:\n  standard: european')).toBeNull();
+    expect(draw('parts:\n  D1: led 1,1 3,1 v=V\nstyle:\n  standard: jis')).toBeNull();
     expect(draw('parts:\n  B1: battery 1,1 3,1 v=V')).toBeNull();
   });
 
@@ -256,6 +256,20 @@ describe('自前で描けない図は TeX に任せる', () => {
   test('a wire that points at a pin of a part it cannot draw', () => {
     // 取り出していない刻み (pitch 1.1) のボードのピン。
     expect(draw('parts:\n  R1: resistor 1,1 3,1\n  U1: pico2 6,4\nwires:\n  - 3,1 -- U1.1\nstyle:\n  pitch: 1.1')).toBeNull();
+  });
+});
+
+describe('european と jis の電圧の矢', () => {
+  const arrow = (standard: string, written = 'v=V'): string => draw(`parts:\n  R1: resistor 1,1 3,1 ${written}\nstyle:\n  stamp: off\n  standard: ${standard}`) ?? '';
+
+  test('bends an arc over the symbol in european, and draws a straight arrow in jis', () => {
+    expect(arrow('european')).toMatch(/d="M[-\d. ]+C[-\d. ]+"/);
+    expect(arrow('jis')).not.toMatch(/d="M[-\d. ]+C[-\d. ]+"/);
+    expect(texts(arrow('jis'))).toContain('V');
+  });
+
+  test('turns the arc round when written with <', () => {
+    expect(arrow('european', 'v<=V')).not.toBe(arrow('european'));
   });
 });
 

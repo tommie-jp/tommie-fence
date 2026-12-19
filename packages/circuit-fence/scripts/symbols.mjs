@@ -219,6 +219,87 @@ async function captureVoltage(type) {
   return { sign: round(sign), label: round(axis - textAt(label).y - VOLTAGE_SEP - OUTER_SEP) };
 }
 
+/**
+ * european と jis の電圧の矢 (52 の docs/185)。circuitikz 1.0 の \`pgfcircvoltage.tex\` は、矢の両端を 2 通りに決める:
+ *
+ * - **ふつうの部品** (\`flat\`): 端から矢の長さ進んだ点と記号の体の端の 0.7 の所を、線から \`shift\` だけ離す (american の ± と同じ)。
+ *   弓 (european) の制御点は記号の真ん中から決まる (\`bump b\`)。jis はまっすぐな線で、制御点が無い
+ * - **電源の類** (\`fixed\`): 端も記号の真ん中から決まる (\`bump a\`)。線の長さで動かない
+ *
+ * 電圧の無い図との差のパスを矢の線と見なし、長さの違う 2 枚 (番地 2 つ・3 つ) を比べて見分ける。座標は記号の真ん中を原点に、
+ * 線の進む向きを x、その左を y (y は上向き)。値の置き場は描き手が決める (制御点の真ん中。線なら両端の真ん中)。
+ */
+const subpathsOf = (d) => {
+  const out = [];
+  for (const command of absolute(d)) {
+    if (command[0] === 'M') out.push([command]);
+    else out.at(-1)?.push(command);
+  }
+  return out;
+};
+
+async function arcOf(type, standard, cells) {
+  const at = `1,1 ${1 + cells},1`;
+  const base = core.compileCircuit(`parts:\n  X1: ${type} ${at}\nstyle:\n  stamp: off\n  standard: ${standard}\n`);
+  const withVoltage = core.compileCircuit(`parts:\n  X1: ${type} ${at} v=VV\nstyle:\n  stamp: off\n  standard: ${standard}\n`);
+  if (base.tex === null || withVoltage.tex === null) return null;
+  const pathsOf = async (tex) => elementsOf(await tex2svg(tex)).filter((element) => element.kind === 'path');
+  const [before, after] = [await pathsOf(base.tex), await pathsOf(withVoltage.tex)];
+  // 描くたびに外枠で原点が動くので、線の始点からの相対で比べる。
+  const keyOf = (paths) => (sub) => {
+    const [, x, y] = absolute(paths[0].look.d)[0];
+    return JSON.stringify(sub.map(([name, ...v]) => [name, ...v.map((value, index) => Math.round((value - (index % 2 === 0 ? x : y)) * 100))]));
+  };
+  const seen = new Set(before.flatMap((path) => subpathsOf(path.look.d).map(keyOf(before))));
+  const fresh = after.filter((path) => (path.look.fill ?? '') === 'none')
+    .flatMap((path) => subpathsOf(path.look.d).filter((sub) => !seen.has(keyOf(after)(sub))));
+  if (fresh.length !== 1) return null;
+  const [[, x0, y0], last] = fresh[0];
+  if (fresh[0].length !== 2 || (last[0] !== 'C' && last[0] !== 'L')) return null;
+  const lead = absolute(after[0].look.d);
+  const [, fromX, axis] = lead[0];
+  const cx = fromX + (cells * SPAN) / 4;
+  const rel = (x, y) => [round(x - cx), round(axis - y)];
+  let points = last[0] === 'C'
+    ? [rel(x0, y0), rel(last[1], last[2]), rel(last[3], last[4]), rel(last[5], last[6])]
+    : [rel(x0, y0), rel(last[1], last[2])];
+  if (points[0][0] > points.at(-1)[0]) points = points.reverse();
+  return { points, fromX, cx };
+}
+
+async function captureArc(type, standard) {
+  const [short, long] = [await arcOf(type, standard, 2), await arcOf(type, standard, 3)];
+  if (short === null || long === null || short.points.length !== long.points.length) return null;
+  const curve = short.points.length === 4 ? { c1: short.points[1], c2: short.points[2] } : {};
+  const same = (one, other) => Math.abs(one[0] - other[0]) < 0.02 && Math.abs(one[1] - other[1]) < 0.02;
+  // 制御点は記号の真ん中から決まるので、長さで動かない。
+  if (short.points.length === 4 && !(same(short.points[1], long.points[1]) && same(short.points[2], long.points[2]))) return null;
+  const [from, to] = [short.points[0], short.points.at(-1)];
+  if (same(from, long.points[0]) && same(to, long.points.at(-1))) return { kind: 'fixed', from, to, ...curve };
+  // 端が長さで動くなら、端からの距離 = k + t × (端から記号の体までの距離)。種類ごとに設定 (distance from node) が違うので、
+  // 2 つの長さから k と t を解き、出口の側でも同じ式になるかを確かめる。
+  const symbol = await capture(type, standard);
+  const reachOf = ({ points, fromX, cx }) => ({ d: points[0][0] + cx - fromX, body: cx + symbol.leadIn - fromX,
+    back: cx + (cx - fromX) - (points.at(-1)[0] + cx), bodyBack: (cx - fromX) - symbol.leadOut });
+  const [one, two] = [reachOf(short), reachOf(long)];
+  const t = (two.d - one.d) / (two.body - one.body);
+  const k = one.d - t * one.body;
+  const fits = (reach) => Math.abs(k + t * reach.bodyBack - reach.back) < 0.05;
+  if (!fits(one) || !fits(two) || Math.abs(from[1] - to[1]) > 0.02) return null;
+  return { kind: 'flat', shift: from[1], k: round(k), t: round(t), ...curve };
+}
+
+const arcs = [];
+for (const standard of process.argv.slice(2).length > 0 ? [] : ['european', 'jis']) {
+  const lines = [];
+  for (const type of ['resistor', 'capacitor', ...TYPES]) {
+    const arc = await captureArc(type, standard);
+    console.log(`${standard} ${type} の電圧の矢: ${arc === null ? '控えない (TeX に任せる)' : arc.kind}`);
+    if (arc !== null) lines.push(`    ${JSON.stringify(type)}: ${JSON.stringify(arc)},`);
+  }
+  arcs.push(`  ${standard}: {\n${lines.join('\n')}\n  },`);
+}
+
 const voltages = [];
 for (const type of process.argv.slice(2).length > 0 ? [] : ['resistor', 'capacitor', ...TYPES]) {
   const voltage = await captureVoltage(type);
@@ -295,6 +376,16 @@ ${blocks.join('\n')}
  */
 export const VOLTAGES: Readonly<Record<string, { readonly sign: number; readonly label: number }>> = {
 ${voltages.join('\n')}
+};
+
+/** european と jis の電圧の矢 (\`flat\` は端が線の長さで動く — 端からの距離が \`k + t ×\` 端から記号の体までの距離、\`fixed\` は記号の真ん中から決まる)。座標は真ん中から、線の向きを x、左を y (上向き)。 */
+export type VoltageArc =
+  | { readonly kind: 'flat'; readonly shift: number; readonly k: number; readonly t: number; readonly c1?: readonly [number, number]; readonly c2?: readonly [number, number] }
+  | { readonly kind: 'fixed'; readonly from: readonly [number, number]; readonly to: readonly [number, number];
+      readonly c1?: readonly [number, number]; readonly c2?: readonly [number, number] };
+
+export const VOLTAGE_ARCS: Readonly<Record<'european' | 'jis', Readonly<Record<string, VoltageArc>>>> = {
+${arcs.join('\n')}
 };
 `);
 console.log(`${KEYS.length} 種類を ${OUT.pathname} に書いた`);
