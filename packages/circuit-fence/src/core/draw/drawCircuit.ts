@@ -21,12 +21,15 @@ import {
 import { unitOf } from '../tex/partText.ts';
 import type { Standard } from '../standard.ts';
 import type {
-  ArrowNote, BoxNote, CircleNote, LineNote, OneTerminalPart, PartSpec, SourceNote, StyleSpec, TextNote, TwoTerminalPart,
+  ArrowNote, BoxNote, CircleNote, Endpoint, LineNote, OneTerminalPart, PartSpec, SourceNote, StyleSpec, TextNote, TwoTerminalPart,
 } from '../types.ts';
 import { STAMP_TEXT } from '../version.ts';
 import { createCanvas } from './canvas.ts';
 import type { Canvas } from './canvas.ts';
 import { placeLabel } from './labelPlace.ts';
+import { drawMultipole, isDrawableMultipole, pinPoint } from './multipole.ts';
+import { CAP_HEIGHT, CAP_WIDTH, DEG, INNER_SEP, PT_PER_CM, TEXT_PT } from './metrics.ts';
+import type { Vec } from './metrics.ts';
 import { CAPTURED } from './symbols.generated.ts';
 import type { CapturedSymbol, PathCommand } from './symbols.generated.ts';
 import type { PlacedLabel } from './labelPlace.ts';
@@ -44,20 +47,11 @@ import type { PlacedLabel } from './labelPlace.ts';
  * 座標は pt で、y は上向き (TeX と同じ)。裏返すのは canvas。
  */
 
-/** 1 cm の pt (TeX の pt)。 */
-const PT_PER_CM = 72.27 / 2.54;
 /** 2 端子の記号の長さ (pt)。記号の寸法はどれもこの長さとの比で決まる。 */
 const UNIT = BIPOLE_LENGTH * PT_PER_CM;
-/** 字の大きさ (pt)。部品まわりの字と、升目の番号。 */
-const TEXT_PT = 10;
 const GRID_LABEL_PT = 7;
-/** `X` の高さと幅 (字の大きさ 1 に対する比)。TeX は目印の `X` の箱で字の置き場を決めていた。 */
-const CAP_HEIGHT = 0.6833;
-const CAP_WIDTH = 0.734;
 /** 節点 (`circ`) と端子 (`ocirc`) の丸の半径。 */
 const NODE_RADIUS = 0.04 * UNIT;
-/** TikZ のノードの既定の余白 (`.3333em`)。 */
-const INNER_SEP = TEXT_PT / 3;
 /** 升目の色。描き上がったあとグリッドの色に塗り替わる。 */
 const GRAY = 'gray';
 const DEFAULT_STANDARD: Standard = 'american';
@@ -72,7 +66,6 @@ type Bipole = {
   readonly south: number;
   readonly draw: (canvas: Canvas, centre: Vec, along: Vec, across: Vec, wire: number) => void;
 };
-type Vec = { readonly x: number; readonly y: number };
 
 const at = (centre: Vec, along: Vec, across: Vec, a: number, b: number): readonly [number, number] =>
   [centre.x + along.x * a + across.x * b, centre.y + along.y * a + across.y * b];
@@ -114,8 +107,6 @@ const CAPACITOR: Bipole = {
     }
   },
 };
-
-const DEG = Math.PI / 180;
 
 /** 命令の並びを、記号の真ん中へ移して (回して) SVG の d にする。外枠に数える点も返す (y は上向き)。 */
 function placedPath(commands: readonly PathCommand[], centre: Vec, turn: number): { readonly d: string; readonly points: (readonly [number, number])[] } {
@@ -222,7 +213,14 @@ export function isDrawable(circuit: Circuit, style: StyleSpec): boolean {
   const wire = style.wireWidth ?? DEFAULT_WIRE_WIDTH;
   // 指し棒の矢じりは線の太さ 0.8 pt の形で控えてある。ほかの太さの図は TeX に任せる。
   if (wire !== DEFAULT_WIRE_WIDTH && circuit.notes.some((note) => note.kind === 'arrow')) return false;
-  if (circuit.wires.some((wire_) => wire_.from.kind !== 'cell' || wire_.to.kind !== 'cell')) return false;
+  // ピンを指す線は、自前で描ける多端子の部品のピンだけ。
+  const byId = new Map(circuit.parts.map((part) => [part.id, part]));
+  const reachable = (end: Endpoint): boolean => {
+    if (end.kind === 'cell') return true;
+    const part = byId.get(end.part);
+    return part?.kind === 'multi-terminal' && pinPoint(part, end.pin, DEFAULT_PITCH, standard) !== null;
+  };
+  if (circuit.wires.some((line) => !reachable(line.from) || !reachable(line.to))) return false;
 
   return circuit.parts.every((part) => {
     if (part.kind === 'two-terminal') {
@@ -232,7 +230,8 @@ export function isDrawable(circuit: Circuit, style: StyleSpec): boolean {
       // 回せるのはグラウンドだけ (文法がそう決めている)。
       return MONOPOLES.has(part.type) && (part.type === 'ground' || !isTurned(part.turn)) && part.direction === undefined;
     }
-    return false;
+    // 取り出した形は線の太さ 0.8 pt の形。
+    return wire === DEFAULT_WIRE_WIDTH && isDrawableMultipole(part, standard);
   });
 }
 
@@ -566,15 +565,24 @@ export function drawCircuit(circuit: Circuit, options: DrawOptions = {}): string
 
   if (style.grid === true) drawGrid(canvas, [...cells.values()].map((cell) => cell.address), style, pitch, wire);
 
+  const standard = style.standard ?? DEFAULT_STANDARD;
+  const byId = new Map(circuit.parts.map((part) => [part.id, part]));
   for (const part of circuit.parts) {
-    if (part.kind === 'two-terminal') drawTwoTerminal(canvas, part, pitch, wire, style.standard ?? DEFAULT_STANDARD);
+    if (part.kind === 'two-terminal') drawTwoTerminal(canvas, part, pitch, wire, standard);
     else if (part.kind === 'one-terminal') drawOneTerminal(canvas, part, pitch, wire);
+    else drawMultipole(canvas, part, pitch, wire, standard);
   }
 
+  // 線の端。番地か、多端子の部品のピン (アンカー)。
+  const endOf = (end: Endpoint): Vec | null => {
+    if (end.kind === 'cell') return cm(toPoint(end.address, pitch));
+    const part = byId.get(end.part);
+    return part?.kind === 'multi-terminal' ? pinPoint(part, end.pin, pitch, standard) : null;
+  };
   for (const line of circuit.wires) {
-    if (line.from.kind !== 'cell' || line.to.kind !== 'cell') continue;
-    const from = cm(toPoint(line.from.address, pitch));
-    const to = cm(toPoint(line.to.address, pitch));
+    const from = endOf(line.from);
+    const to = endOf(line.to);
+    if (from === null || to === null) continue;
     // `-|` は横へ出てから縦、`|-` は縦へ出てから横。
     const corner: readonly (readonly [number, number])[] = line.operator === '-|'
       ? [[to.x, from.y]] : line.operator === '|-' ? [[from.x, to.y]] : [];
@@ -588,7 +596,6 @@ export function drawCircuit(circuit: Circuit, options: DrawOptions = {}): string
   }
 
   const listing = listingOf(options.source ?? '');
-  const byId = new Map(circuit.parts.map((part) => [part.id, part]));
   for (const note of circuit.notes) {
     if (note.kind === 'text') drawTextNote(canvas, note, pitch, wire);
     else if (note.kind === 'source') drawSourceNote(canvas, note, pitch, listing, wire);

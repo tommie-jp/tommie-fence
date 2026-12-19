@@ -233,7 +233,9 @@ describe('自前で描けない図は TeX に任せる', () => {
 
   test('a symbol it has not learned yet', () => {
     expect(part('P1: potentiometer 3,1 5,1')).toBeNull();
-    expect(part('Q1: npn 4,2')).toBeNull();
+    expect(part('U1: opamp 4,2')).toBeNull();
+    // 光の矢の飾りがある記号は、まだ TeX に任せる。
+    expect(part('Q1: phototransistor 4,2')).toBeNull();
   });
 
   test('a current or a voltage arrow', () => {
@@ -251,7 +253,50 @@ describe('自前で描けない図は TeX に任せる', () => {
     expect(draw('parts:\n  R1: resistor 1,1 3,1\nnotes:\n  - arrow 5,1 4,1 red\nstyle:\n  wire-width: 1.2')).toBeNull();
   });
 
-  test('a wire that points at a pin', () => {
-    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  Q1: npn 4,2\nwires:\n  - 3,1 -- Q1.B')).toBeNull();
+  test('a wire that points at a pin of a part it cannot draw', () => {
+    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  U1: opamp 4,2\nwires:\n  - 3,1 -- U1.out')).toBeNull();
+  });
+});
+
+describe('多端子の部品 (TeX の図から取り出した形とアンカー)', () => {
+  const SMA = 'parts:\n  J1: sma 2,2 CH0\n  G1: ground 2,3\nwires:\n  - J1.2 -- 2,3\nstyle:\n  stamp: off';
+
+  test('draws a coaxial connector with its value above and its name on the free side', () => {
+    const svg = draw(SMA) ?? '';
+
+    // 型番が先、名札が後 (TeX の図の字の順)。
+    expect(texts(svg)).toEqual(['CH0', 'J1']);
+    // 型番は scriptsize。
+    expect(svg).toMatch(/font-size="7"[^>]*>CH0</);
+  });
+
+  test('a wire from a pin starts at the anchor taken from the TeX figure', () => {
+    const svg = draw(SMA) ?? '';
+    // 外皮のピン (2) は真ん中から 19.917 pt 下。番地 2,2 は (56.906, -56.906) pt、2,3 は 56.906 pt 下。
+    expect(svg).toContain('d="M56.906 76.823L56.906 113.811"');
+  });
+
+  test('a mirrored connector puts its name on the other side', () => {
+    const plain = draw(SMA) ?? '';
+    const mirrored = draw(SMA.replace('sma 2,2 CH0', 'sma 2,2 mirror CH0')) ?? '';
+    // 名札は添字を tspan で組むので、頭の字 `J` で探す。
+    const xOf = (svg: string): number => Number(/x="([-\d.]+)"[^>]*>J</.exec(svg)?.[1]);
+
+    expect(xOf(plain)).toBeGreaterThan(56.906);
+    expect(xOf(mirrored)).toBeLessThan(56.906);
+  });
+
+  test('draws transistors and FETs, turned or not', () => {
+    for (const type of ['npn', 'pnp', 'nmos', 'pmos', 'njfet', 'nmos-e', 'pmos-d']) {
+      for (const turn of ['', ' r90', ' mirror', ' r180 mirror']) {
+        expect(draw(`parts:\n  Q1: ${type} 4,2${turn} 2SC1815\n  R1: resistor 1,2 3,2\nwires:\n  - 3,2 -- Q1.${type.includes('npn') || type.includes('pnp') ? 'B' : 'G'}`), `${type}${turn}`).not.toBeNull();
+      }
+    }
+  });
+
+  test('a long part number beside the stem stays off the lower lead (besideStem)', () => {
+    const svg = draw('parts:\n  Q1: npn 4,2 2SC1815\nstyle:\n  stamp: off') ?? '';
+    // 型番は記号の下で、エミッタの縦線の x で終わる (右寄せの箱の右端が線)。
+    expect(texts(svg)).toEqual(['2SC1815', 'Q1']);
   });
 });

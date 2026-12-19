@@ -1,0 +1,148 @@
+#!/usr/bin/env node
+// 多端子の記号 (トランジスタ・FET・SMA) の形とアンカーを、TeX (circuitikz) に描かせた図から取り出して表にする
+// (52 の docs/185 の区切り 2c)。
+//
+//   npm run build --workspace=circuit-fence
+//   node packages/circuit-fence/scripts/multipoles.mjs
+//
+// 書き出す物は 1 つ。**生成物**で、手では直さない。
+//
+// - src/core/draw/multipoles.generated.ts — 種類ごとの、形 (パス)・アンカーの座標・外枠
+//
+// 2 端子 (symbols.mjs) と違い、多端子の記号は字の置き場もピンを指す線も **アンカー** (`Q1.base` `Q1.north`) で決まる。
+// アンカーの座標は circuitikz の中に式で書いてあるので、TeX に点を打たせて読む:
+//
+//   1. 部品を 1 つだけ置いた図を組み、名札のノードを消す (形だけが残る)
+//   2. 置いた番地と、アンカーごとに小さな丸を打つ (`\fill (part-X1.base) circle (...)`)
+//   3. 丸より前のパスが記号の形、丸の真ん中がアンカー、図の外枠が記号の外枠
+//
+// 座標は置いた番地を原点にした pt で、**y は下向き** (SVG の向き)。回していない横向きの形。
+// **線の太さは既定 (0.8 pt) で取り出す** (2 端子と同じ。既定でない図は自前で描かない)。
+
+import { writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { absolute, elementsOf, lookOf, moved, round } from './svgShapes.mjs';
+
+const require = createRequire(import.meta.url);
+const core = require('../dist/core.cjs');
+const tikz = require('node-tikzjax');
+const tex2svg = typeof tikz.default === 'function' ? tikz.default : tikz.default.default;
+
+const OUT = new URL('../src/core/draw/multipoles.generated.ts', import.meta.url);
+
+/** 四方の辺のアンカー。字の置き場が使う。 */
+const EDGES = ['north', 'south', 'east', 'west'];
+const BJT = ['base', 'collector', 'emitter'];
+const FET = ['gate', 'drain', 'source'];
+
+/** 取り出す種類と、その記号のピンのアンカー。 */
+const TYPES = {
+  sma: ['pin 1', 'pin 2'],
+  npn: BJT, pnp: BJT,
+  nmos: FET, pmos: FET, njfet: FET, pjfet: FET,
+  'nmos-e': FET, 'pmos-e': FET, 'nmos-d': FET, 'pmos-d': FET,
+};
+
+/** エンジン (TeX → SVG) の外枠のずれ (pt)。draw/canvas.ts と同じ数。 */
+const ENGINE_SHIFT = 0.27;
+
+/** 点の丸の半径 (pt)。線の太さの半分より小さく、外枠を広げない。 */
+const DOT = 0.05;
+
+/** 点の色。形のパスと見分ける (dvisvgm は同じ見た目の塗りを 1 本のパスにまとめるので、色で分ける)。 */
+const DOT_COLOR = 'red';
+
+/**
+ * 点のパスから、点ごとの真ん中を打った順に読む。まとめられたパスは \`M\` ごとに切る。
+ * 丸は横の端から始まる弧 2 本なので、終点の左右の真ん中と、その高さが真ん中。
+ */
+function dotCentres(paths) {
+  const commands = paths.flatMap((path) => absolute(path.look.d));
+  const pieces = [];
+  for (const command of commands) {
+    if (command[0] === 'M') pieces.push([]);
+    if (command[0] !== 'Z') pieces.at(-1)?.push(command.slice(-2));
+  }
+  return pieces.filter((ends) => ends.length > 1).map((ends) => {
+    const xs = ends.map(([x]) => x);
+    return [(Math.min(...xs) + Math.max(...xs)) / 2, ends[0][1]];
+  });
+}
+
+async function capture(type, anchors, standard) {
+  const source = `parts:\n  X1: ${type} 2,2\nstyle:\n  stamp: off\n  standard: ${standard}\n`;
+  const compiled = core.compileCircuit(source);
+  if (compiled.tex === null) throw new Error(`${type}: 組めなかった (${compiled.errors.map((error) => error.message).join(' / ')})`);
+  const lines = compiled.tex.split('\n');
+  const shapeLine = lines.find((line) => /^\\node\[.*\(part-X1\) at \(/.test(line));
+  if (shapeLine === undefined) throw new Error(`${type}: 記号のノードが見つからない`);
+  const origin = /\(part-X1\) at \(([^)]+)\)/.exec(shapeLine)[1];
+  // 記号に掛けた字のノード (名札) を消す。
+  const kept = lines.filter((line) => !/^\\node\[[^\]]*\] at \(part-X1\./.test(line));
+  const dots = [origin, ...anchors.map((anchor) => `part-X1.${anchor}`)].map((at) => `\\fill[red] (${at}) circle (${DOT}pt);`);
+  const end = kept.indexOf('\\end{circuitikz}');
+  const tex = [...kept.slice(0, end), ...dots, ...kept.slice(end)].join('\n');
+
+  const svg = await tex2svg(tex);
+  const elements = elementsOf(svg);
+  if (elements.some((element) => element.kind === 'text')) throw new Error(`${type}: 記号の中に字がある (まだ扱えない)`);
+  const paths = elements.filter((element) => element.kind === 'path');
+  const isDot = (path) => path.look.fill === DOT_COLOR;
+  const shape = paths.filter((path) => !isDot(path));
+  const [[ox, oy], ...points] = dotCentres(paths.filter(isDot));
+  if (points.length !== anchors.length) throw new Error(`${type}: 点の数が合わない (${points.length + 1}・${dots.length})`);
+
+  const viewBox = (/viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/.exec(svg) ?? []).slice(1).map(Number);
+  const [left, top, width, height] = viewBox;
+  return {
+    paths: shape.map((path) => ({ ...lookOf(path), d: moved(absolute(path.look.d), ox, oy) })),
+    anchors: Object.fromEntries(anchors.map((anchor, index) => [anchor, [round(points[index][0] - ox), round(points[index][1] - oy)]])),
+    // 外枠 (y は下向き。top が上の縁)。
+    // エンジンの図は外枠が右下へ 0.27 pt ずれている (draw/canvas.ts の ENGINE_SHIFT)。ずれを除いた本当の外枠を控える。
+    box: {
+      left: round(left - ENGINE_SHIFT - ox), right: round(left + width - ENGINE_SHIFT - ox),
+      top: round(top - ENGINE_SHIFT - oy), bottom: round(top + height - ENGINE_SHIFT - oy),
+    },
+  };
+}
+
+// 記号の流儀 (standard:) ごとに取り出す。american と同じ形の種類は控えない (表を太らせない)。
+const STANDARDS = ['american', 'european', 'jis'];
+const blocks = [];
+const american = new Map();
+for (const standard of STANDARDS) {
+  const lines = [];
+  for (const [type, pins] of Object.entries(TYPES)) {
+    const symbol = await capture(type, [...EDGES, ...pins], standard);
+    const spelled = JSON.stringify(symbol);
+    if (standard === 'american') american.set(type, spelled);
+    else if (american.get(type) === spelled) continue;
+    lines.push(`    ${JSON.stringify(type)}: ${spelled},`);
+    console.log(`${standard} ${type}: パス ${symbol.paths.length} 本、${pins.map((pin) => `${pin} ${symbol.anchors[pin].join(',')}`).join('・')}`);
+  }
+  blocks.push(`  ${standard}: {\n${lines.join('\n')}\n  },`);
+}
+
+writeFileSync(OUT, `// 生成物。手で直さない — node packages/circuit-fence/scripts/multipoles.mjs で作り直す。
+// circuitikz 1.0 (フェンスの TeX) に回さずに描かせた多端子の記号を、置いた番地を原点にして控えた物。座標は pt で **y は下向き** (SVG の向き)。
+
+import type { SymbolPath } from './symbols.generated.ts';
+
+export type CapturedMultipole = {
+  /** 記号の形。部品と一緒に回る。 */
+  readonly paths: readonly SymbolPath[];
+  /** アンカーの座標 (四方の辺とピン)。 */
+  readonly anchors: Readonly<Record<string, readonly [number, number]>>;
+  /** 記号の外枠 (線の太さを含む)。 */
+  readonly box: { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number };
+};
+
+/**
+ * 記号の流儀 (\`standard:\`) ごとの表。european と jis には、american と形の違う種類だけが載る
+ * (載っていない種類は american の形で描く)。
+ */
+export const MULTIPOLES: Readonly<Record<'american' | 'european' | 'jis', Readonly<Record<string, CapturedMultipole>>>> = {
+${blocks.join('\n')}
+};
+`);
+console.log(`${Object.keys(TYPES).length} 種類を ${OUT.pathname} に書いた`);

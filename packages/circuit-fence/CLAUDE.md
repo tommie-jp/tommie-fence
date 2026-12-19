@@ -90,6 +90,10 @@ VS Code に出る拡張は `packages/tommie-fence` の 1 つで、このコア�
      横向きに 1 つずつ描かせ、パスを記号の真ん中を原点にして控える。`standard:` ごとに取り出し、american と形の違う種類だけを別に持つ。
      **取り出すのは線の太さ 0.8 pt の形**なので、ほかの太さの図では使わない (抵抗とコンデンサの american だけは式にしてあり、太さを選ばない)。
      種類を足すときは `TYPES` に足して回し直し、8 方向に置いた図を `draw-diff.mjs` に掛ける
+   - **多端子の記号は形とアンカーと外枠を TeX の図から取り出す** (`scripts/multipoles.mjs` → `draw/multipoles.generated.ts`。生成物)。
+     部品を 1 つ置いた図から名札を消し、アンカーごとに赤い点を打って座標を読む。外枠も取り出す (弧は制御点まで数えられ、式からは出ない)。
+     字 (型番と名札) の置き場の決め方は `tex/multiPlace.ts` と `tex/valueAnchor.ts` の `besideStemPlace` を TeX の道と共有する —
+     **決め方を変えるときは両方の道が同じ関数を通る**ので、片方だけ直さない
    - 外枠は TikZ と同じ数え方: 線は通る点から太さの半分だけ外まで、字と記号のノードは箱 (`draw/canvas.ts`)
    - **速さは `node scripts/draw-bench.mjs examples docs/01-syntax.md` で段ごとに測る** (組む・自前で描く・TeX・仕上げ・PNG、初回は別)。
      速さを人に言うときは「描く所の比」と「1 枚を仕上げるまでの比」を分けて言う。PNG に焼く所 (数十 ms) が残るので、

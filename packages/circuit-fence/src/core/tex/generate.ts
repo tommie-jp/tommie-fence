@@ -4,7 +4,7 @@ import type { Address } from '../model/address.ts';
 import { wireContacts } from '../model/circuit.ts';
 import type { Circuit } from '../model/circuit.ts';
 import {
-  DEVICE, DIP_SWITCHES, IC3, isTurned, laidOf, optionsFor, optionsOf, partTypeOf, pinLabelText, pinPlaces, pinSideOf, SEG7_TYPES, seg7DeviceBox, symbolFor, symbolOf, tunableOptions, turnSide,
+  DEVICE, DIP_SWITCHES, IC3, isTurned, laidOf, optionsFor, optionsOf, partTypeOf, pinLabelText, pinPlaces, SEG7_TYPES, seg7DeviceBox, symbolFor, symbolOf, tunableOptions, turnSide,
 } from '../parts.ts';
 import type { PartType, PinSide, SourceInner, Turn } from '../parts.ts';
 import { lookupBoardPart, lookupNamedChip } from 'fence-kit';
@@ -26,6 +26,7 @@ import { TEXT_PT, bareMark, boxedMark, takeOverlays } from './marks.ts';
 import { NO_UNIT, annotationOf, labelOf, supplyTex, unitOf } from './partText.ts';
 import { num } from './num.ts';
 import { besideStem, underAnchor } from './valueAnchor.ts';
+import { ANCHOR_OF, OPPOSITE, SIDE_OF, STACK_PT, awayFrom, namePlace } from './multiPlace.ts';
 import { evenShiftOf, headerStepOf } from '../pinGrid.ts';
 import {
   deviceBox, deviceShapeName, deviceShapeTex, dipSwitchShapeTex, dualGateFetShapeTex, optoShapeTex, regulatorShapeTex, relayShapeTex, tappedTransformerShapeTex,
@@ -574,43 +575,6 @@ function turnOptions(turn: Turn): string[] {
 }
 
 /**
- * 反対の辺。2 つに使う:
- *
- * - **値を記号の上に出す**とき、下にピンがある部品 (レギュレータの GND) の
- *   逃がし先を決める
- * - 字を**外へ**向けるとき、掛けた辺の反対側に寄せる (`at (U.south)` に
- *   `anchor=north` で字が下に出る)。**回すと辺が変わる**ので、
- *   `north` の決め打ちだと回した部品で字が記号に重なる
- */
-const OPPOSITE: Readonly<Record<string, string>> = {
-  south: 'north', north: 'south', east: 'west', west: 'east',
-};
-
-/** 辺の名前を、TikZ のアンカー名に直す。 */
-const ANCHOR_OF: Readonly<Record<string, string>> = {
-  left: 'west', right: 'east', top: 'north', bottom: 'south',
-};
-
-/**
- * 値を**塞がっているピンの反対側**へ出すときの、点と寄せ。
- *
- * **点は記号の中の向きで、寄せは画面の向きで数える。** アンカーは節点ごと
- * 回るので、記号の中で「ピンの反対側」を指しておけば、回しても空いている側に
- * 付いてくる。字のほうは回らないので、**回した先でピンがどちら側にあるか**を
- * 見て、その反対へ押し出す (実機で 3 つの向きを焼いて確かめた)。
- */
-function awayFrom(type: PartType, anchor: string, turn: Turn): {
-  readonly place: string; readonly outward: string;
-} | null {
-  const inShape = pinSideOf(type, anchor);
-  const onScreen = pinSideOf(type, anchor, turn);
-  if (inShape === null || onScreen === null) return null;
-
-  const place = OPPOSITE[ANCHOR_OF[inShape] ?? 'south'] ?? 'north';
-  return { place, outward: ANCHOR_OF[onScreen] ?? 'north' };
-}
-
-/**
  * 部品を置ける位置を見せるグリッド。ブレッドボードと同じで、
  * 行は左に英字、列は上に数字を書く。
  *
@@ -1020,19 +984,6 @@ export function gateNumberPlace(side: PinSide): { readonly anchor: string; reado
   return { anchor: 'west', shift: side === 'bottom' ? 'xshift=2pt, yshift=2pt' : 'xshift=2pt' };
 }
 
-/** 辺の名前 (画面の側)。**アンカー名から辺へ**戻すとき使う。 */
-const SIDE_OF: Readonly<Record<string, PinSide>> = {
-  north: 'top', south: 'bottom', east: 'right', west: 'left',
-};
-
-/** 名札を出す辺を探す順。**上が第一希望** — 回路図で名札は記号の上に来る。 */
-const NAME_ORDER: readonly PinSide[] = ['top', 'bottom', 'left', 'right'];
-
-/** 名札を値の外側へ 1 行ぶん逃がすときの押し出し。 */
-const STACK: Readonly<Record<PinSide, string>> = {
-  top: 'yshift=9pt', bottom: 'yshift=-9pt', left: 'xshift=-9pt', right: 'xshift=9pt',
-};
-
 /**
  * 多端子部品の名札 (`Q1` `U2` `J1`)。**記号だけでは何番の部品か分からない**ので、
  * 2 端子の `l_=` と同じように図に出す。circuitikz は多端子の記号に名札を
@@ -1049,30 +1000,15 @@ function nameNode(
 ): string {
   const label = labelOf(part.id, part.id, target);
   if (type === null) return `\\node[anchor=south] at (${name}.north) {${label}};`;
-  // 4 辺ともピンが出る箱は、左上の角の上 (上のピンは中心から右へ並ぶ)。
-  if (type.nameAtCorner === true) return `\\node[anchor=south west] at (${name}.north west) {${label}};`;
-
-  const taken = new Set<PinSide>(pinPlaces(type, part.turn).map((place) => place.side));
-  if (valueSide !== null) taken.add(valueSide);
-  if (type.ornament !== undefined) taken.add(turnSide(type.ornament, part.turn));
-
-  const free = NAME_ORDER.find((side) => !taken.has(side));
-  const side = free ?? valueSide ?? 'top';
-  const options = [
-    `anchor=${OPPOSITE[ANCHOR_OF[side] ?? 'north'] ?? 'south'}`,
-    ...(free === undefined ? [STACK[side]] : []),
-  ];
-  return `\\node[${options.join(', ')}] at (${name}.${anchorAt(side, part.turn)}) {${label}};`;
+  const place = namePlace(type, part.turn, valueSide);
+  const options = [`anchor=${place.anchor}`, ...(place.stack === null ? [] : [STACK[place.stack]])];
+  return `\\node[${options.join(', ')}] at (${name}.${place.at}) {${label}};`;
 }
 
-/**
- * 画面のその側に来る**記号の中のアンカー**。アンカーは節点ごと回るので、
- * 回した部品で「画面の上」を指すには、回す前のどの辺が上へ来るかを引き戻す。
- */
-function anchorAt(side: PinSide, turn: Turn): string {
-  const inShape = NAME_ORDER.find((one) => turnSide(one, turn) === side) ?? side;
-  return ANCHOR_OF[inShape] ?? 'north';
-}
+/** 名札を値の外側へ 1 行ぶん逃がすときの押し出し。 */
+const STACK: Readonly<Record<PinSide, string>> = {
+  top: `yshift=${STACK_PT}pt`, bottom: `yshift=-${STACK_PT}pt`, left: `xshift=-${STACK_PT}pt`, right: `xshift=${STACK_PT}pt`,
+};
 
 /**
  * 箱のピンに書く名前 (マイコンボードだけ)。**左の列は右向き、右の列は左向き**に
