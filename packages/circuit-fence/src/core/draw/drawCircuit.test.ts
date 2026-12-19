@@ -259,6 +259,21 @@ describe('自前で描けない図は TeX に任せる', () => {
   });
 });
 
+describe('IEC の論理ゲート (standard: european)', () => {
+  const gate = (line: string): string | null => draw(`parts:\n  ${line}\nstyle:\n  stamp: off\n  standard: european`);
+
+  test('prints the sign inside the box, glyph by glyph where TeX put it', () => {
+    expect(texts(gate('U1: and 2,2') ?? '')).toEqual(['&amp;', 'U1']);
+    expect(texts(gate('U1: or 2,2') ?? '')).toEqual(['≥', '1', 'U1']);
+    expect(texts(gate('U1: xor 2,2') ?? '')).toEqual(['=', '1', 'U1']);
+  });
+
+  test('leaves a turned gate to TeX, since the signs were measured upright', () => {
+    expect(gate('U1: and 2,2 r90')).toBeNull();
+    expect(gate('U1: and 2,2 mirror')).toBeNull();
+  });
+});
+
 describe('多端子の部品 (TeX の図から取り出した形とアンカー)', () => {
   const SMA = 'parts:\n  J1: sma 2,2 CH0\n  G1: ground 2,3\nwires:\n  - J1.2 -- 2,3\nstyle:\n  stamp: off';
 
@@ -309,9 +324,9 @@ describe('多端子の部品 (TeX の図から取り出した形とアンカー)
     for (const turn of ['r90', 'r180 mirror']) expect(draw(`parts:\n  U1: opamp 4,2 ${turn} +down`)).not.toBeNull();
   });
 
-  test('draws logic gates, but leaves IEC gates to TeX', () => {
+  test('draws logic gates in every standard', () => {
     expect(draw('parts:\n  U1: nand 4,2\n  R1: resistor 1,1 3,1\nwires:\n  - 3,1 -- U1.in 1')).not.toBeNull();
-    expect(draw('parts:\n  U1: nand 4,2\nstyle:\n  standard: european')).toBeNull();
+    expect(draw('parts:\n  U1: nand 4,2\nstyle:\n  standard: european')).not.toBeNull();
     expect(draw('parts:\n  U1: nand 4,2\nstyle:\n  standard: jis')).not.toBeNull();
   });
 });

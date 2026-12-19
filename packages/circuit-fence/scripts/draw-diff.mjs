@@ -159,7 +159,8 @@ for (const path of paths) {
       if (one.text !== other.text) said.push(`字が違う: 「${one.text}」と「${other.text}」`);
       else if (one.anchor !== other.anchor) said.push(`「${one.text}」の寄せが違う (${one.anchor}・${other.anchor})`);
       else if (one.angle !== other.angle) said.push(`「${one.text}」の回し方が違う (${one.angle}°・${other.angle}°)`);
-      else if (Math.abs(one.size - other.size) > 0.01) said.push(`「${one.text}」の大きさが違う (${one.size}・${other.size})`);
+      // TeX が記号の中に刷る字 (IEC のゲートの `&`) は大きさを外の g から受け継ぎ、字に属性が無い (0 と読む)。そのときは比べない。
+      else if (one.size !== 0 && Math.abs(one.size - other.size) > 0.01) said.push(`「${one.text}」の大きさが違う (${one.size}・${other.size})`);
       const off = Math.max(Math.abs(one.x - other.x), Math.abs(one.y - other.y));
       if (off > LIMIT.text) said.push(`「${one.text}」が ${round(other.x - one.x)}, ${round(other.y - one.y)} pt ずれている`);
       worst = Math.max(worst, off);

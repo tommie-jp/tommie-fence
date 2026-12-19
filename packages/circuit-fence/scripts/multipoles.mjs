@@ -21,7 +21,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { DOT, DOT_COLOR, absolute, dotCentres, elementsOf, lookOf, moved, round } from './svgShapes.mjs';
+import { DOT, DOT_COLOR, absolute, dotCentres, elementsOf, glyphText, lookOf, moved, round, textAt } from './svgShapes.mjs';
 
 const require = createRequire(import.meta.url);
 // 部品の型は TS のまま読む (node の型の取り去り)。表の作りが描き手と同じになる。
@@ -123,8 +123,6 @@ async function capture(key, anchors, standard) {
 
   const svg = await tex2svg(tex);
   const elements = elementsOf(svg);
-  // 記号の中に字がある形 (IEC のゲートの `&`) は、まだ取り出せない。null で「この流儀では描けない」と控える。
-  if (elements.some((element) => element.kind === 'text')) return null;
   const paths = elements.filter((element) => element.kind === 'path');
   const isDot = (path) => path.look.fill === DOT_COLOR;
   const shape = paths.filter((path) => !isDot(path));
@@ -135,8 +133,15 @@ async function capture(key, anchors, standard) {
   const bare = await tex2svg([...kept.slice(0, end), ...dots.slice(0, 1), ...kept.slice(end)].join('\n'));
   const viewBox = (/viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/.exec(bare) ?? []).slice(1).map(Number);
   const [left, top, width, height] = viewBox;
+  // 記号の中の字 (IEC のゲートの `&` `≥1`)。TeX の 1 字ずつの左端と基線のまま控え、描き手が同じ所に刷る。
+  const texts = elements.filter((element) => element.kind === 'text').map((element) => {
+    const at = textAt(element);
+    const raw = element.text.replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>');
+    return { text: glyphText(element.look['font-family'] ?? '', raw), x: round(at.x - ox), y: round(at.y - oy), size: at.size };
+  });
   return {
     paths: shape.map((path) => ({ ...lookOf(path), d: moved(absolute(path.look.d), ox, oy) })),
+    ...(texts.length === 0 ? {} : { texts }),
     anchors: Object.fromEntries(anchors.map((anchor, index) => [anchor, [round(points[index][0] - ox), round(points[index][1] - oy)]])),
     // 外枠 (y は下向き。top が上の縁)。
     // エンジンの図は外枠が右下へ 0.27 pt ずれている (draw/canvas.ts の ENGINE_SHIFT)。ずれを除いた本当の外枠を控える。
@@ -156,12 +161,6 @@ for (const standard of STANDARDS) {
   for (const [type, pins] of Object.entries(TYPES)) {
     const symbol = await capture(type, [...EDGES, ...pins], standard);
     const spelled = JSON.stringify(symbol);
-    if (symbol === null) {
-      if (standard === 'american') throw new Error(`${type}: american の形に字がある (まだ扱えない)`);
-      lines.push(`    ${JSON.stringify(type)}: null,`);
-      console.log(`${standard} ${type}: 記号の中に字があるので描かない`);
-      continue;
-    }
     if (standard === 'american') american.set(type, spelled);
     else if (american.get(type) === spelled) continue;
     lines.push(`    ${JSON.stringify(type)}: ${spelled},`);
@@ -182,13 +181,15 @@ export type CapturedMultipole = {
   readonly anchors: Readonly<Record<string, readonly [number, number]>>;
   /** 記号の外枠 (線の太さを含む)。 */
   readonly box: { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number };
+  /** 記号の中の字 (IEC のゲートの \`&\` など)。TeX の 1 字ずつの左端と基線 (y は下向き)。回さない向きでだけ使う。 */
+  readonly texts?: readonly { readonly text: string; readonly x: number; readonly y: number; readonly size: number }[];
 };
 
 /**
  * 記号の流儀 (\`standard:\`) ごとの表。european と jis には、american と形の違う種類だけが載る
- * (載っていない種類は american の形で描く)。null は「その流儀では記号の中に字があり、まだ描けない」。
+ * (載っていない種類は american の形で描く)。
  */
-export const MULTIPOLES: Readonly<Record<'american' | 'european' | 'jis', Readonly<Record<string, CapturedMultipole | null>>>> = {
+export const MULTIPOLES: Readonly<Record<'american' | 'european' | 'jis', Readonly<Record<string, CapturedMultipole>>>> = {
 ${blocks.join('\n')}
 };
 `);

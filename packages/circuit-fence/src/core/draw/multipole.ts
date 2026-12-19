@@ -4,6 +4,7 @@ import { isTurned, partTypeOf, turnSide } from '../parts.ts';
 import type { PartType, PinSide, Turn } from '../parts.ts';
 import { lookupBoardPart } from 'fence-kit';
 import { NOTE_INK } from '../notes.ts';
+import { escapeHtml } from '../render/html.ts';
 import type { Standard } from '../standard.ts';
 import { labelText, plainText, valueText } from '../tex/figureText.ts';
 import type { FigureText } from '../tex/figureText.ts';
@@ -13,6 +14,7 @@ import { ANCHOR_OF, OPPOSITE, SIDE_OF, STACK_PT, awayFrom, namePlace } from '../
 import { NO_UNIT } from '../tex/partText.ts';
 import { besideStemPlace, underAnchor } from '../tex/valueAnchor.ts';
 import type { MultiTerminalPart } from '../types.ts';
+import { INK } from './canvas.ts';
 import type { Canvas } from './canvas.ts';
 import { CAP_HEIGHT, DEG, PT_PER_CM } from './metrics.ts';
 import { hasPinFont, placeOf, putGateNumbers, putNode, putPinNames } from './place.ts';
@@ -50,12 +52,9 @@ function stepSuffixOf(part: MultiTerminalPart, pitch: number): string {
   return Math.abs(step - headerStepOf(DEFAULT_PITCH)) < 1e-9 ? '' : `@${Number(step.toFixed(3))}`;
 }
 
-/** 表を引く。載っていなければ undefined、載っていて null なら「その流儀ではまだ描けない」。 */
-function lookup(key: string, standard: Standard): CapturedMultipole | null | undefined {
-  const own = MULTIPOLES[standard];
-  // 載っていて null なら、その流儀の形は記号の中に字があってまだ描けない (american の形で代えない)。
-  if (Object.hasOwn(own, key)) return own[key] ?? null;
-  return Object.hasOwn(MULTIPOLES.american, key) ? MULTIPOLES.american[key] ?? null : undefined;
+/** 表を引く。その流儀の形が無ければ american の形。どちらにも無ければ undefined。 */
+function lookup(key: string, standard: Standard): CapturedMultipole | undefined {
+  return MULTIPOLES[standard][key] ?? MULTIPOLES.american[key];
 }
 
 /** 反転して描かせた形の鍵の後ろ (scripts/multipoles.mjs と同じ)。 */
@@ -76,9 +75,9 @@ function multipoleOf(part: MultiTerminalPart, standard: Standard, pitch: number)
   }
   const key = multipoleKey(part, pitch);
   const mirrored = part.turn.mirror ? lookup(`${key}${MIRRORED}`, standard) : undefined;
-  if (mirrored !== undefined) return mirrored === null ? null : { symbol: mirrored, turn: { ...part.turn, mirror: false } };
+  if (mirrored !== undefined) return { symbol: mirrored, turn: { ...part.turn, mirror: false } };
   const symbol = lookup(key, standard);
-  return symbol === undefined || symbol === null ? null : { symbol, turn: part.turn };
+  return symbol === undefined ? null : { symbol, turn: part.turn };
 }
 
 /**
@@ -90,6 +89,8 @@ export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard,
   const type = partTypeOf(part);
   const symbol = type === null ? null : multipoleOf(part, standard, pitch)?.symbol ?? null;
   if (type === null || symbol === null) return false;
+  // 記号の中の字 (IEC のゲートの `&`) は回さない向きの置き場しか控えていない。回した物は TeX に任せる。
+  if (symbol.texts !== undefined && isTurned(part.turn)) return false;
   // ピンの名前を刷る箱は、名前を置く縁 (`bpin K`) を取り出してある種類だけ。
   const labelled = type.pinLabels === undefined
     || (hasPinFont(type) && type.pinLabels.every((_label, index) => Object.hasOwn(symbol.anchors, `bpin ${index + 1}`)));
@@ -235,6 +236,11 @@ export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: nu
     const at = symbol.anchors[name] ?? [0, 0];
     return place(at[0], at[1]);
   };
+  // 記号の中の字 (IEC のゲートの `&` `≥1`)。TeX の 1 字ずつの左端と基線に刷る。
+  for (const inner of symbol.texts ?? []) {
+    const at = place(inner.x, inner.y);
+    canvas.text(escapeHtml(inner.text), at.x, at.y, { size: inner.size, color: INK });
+  }
   // circuitikz が記号の中に刷る DIP のピンの番号は、記号と一緒に (名札より前に) 置く。
   if (isDip(part.type) && showsDipNumbers(type)) putDipNumbers(canvas, Object.keys(type.pinRow ?? {}).length, turn, anchorPoint);
   const valueSide = drawValues(canvas, part, type, anchorPoint, wire);
