@@ -18,6 +18,15 @@ export type FigureSource = {
   readonly enqueue: (hash: string, tex: string, lineMap: ReadonlyMap<number, number>) => void;
 };
 
+/** プラグインの選び。 */
+export type CircuitPluginOptions = {
+  /**
+   * 自前で描ける図を TeX を使わずに描くか (52 の docs/185)。既定は描く — 置き場も TeX も通さず、その場で図が出る。
+   * 描けない物が 1 つでもある図は今までどおり TeX に積む。`false` でどの図も TeX で描く (見比べるとき)。
+   */
+  readonly draw?: boolean;
+};
+
 const PENDING = '<p class="circuit-pending">図を描いています…</p>';
 
 /** 下書きの大きさ: マップの絵の 1 単位を何 em で出すか (TeX の図の部品の間とおおよそ揃う。実測で決めた)。 */
@@ -53,7 +62,7 @@ function draftOf(source: string, cards: CardTable | undefined): string {
  * 文字列の組み立ては core 側のエスケープを通ったものだけを使う。
  */
 export const circuitPlugin =
-  (figures: FigureSource, cards?: CardReader) =>
+  (figures: FigureSource, cards?: CardReader, { draw = true }: CircuitPluginOptions = {}) =>
   (md: MarkdownIt): MarkdownIt => {
     const fallback: RendererRule =
       md.renderer.rules.fence ?? ((tokens, index, options, _env, self) => self.renderToken(tokens, index, options));
@@ -72,7 +81,7 @@ export const circuitPlugin =
       // Markdown の行なので、フェンスが始まる位置ぶんずらして出す。
       const offset = token.map === null ? 0 : token.map[0] + 1;
       // 部品カード (52 の docs/158) は host が文書ごとに渡す。web 版は渡さない。
-      const { html, theme } = bodyOf(token.content, figures, offset, cards?.(env));
+      const { html, theme } = bodyOf(token.content, figures, offset, cards?.(env), draw);
 
       // 地の色をエディタに合わせるのは CSS の仕事なので、その目印を付ける
       // (テーマや地の色を書いてある図は、書いたとおりの色のままにする)。
@@ -84,19 +93,31 @@ export const circuitPlugin =
     return md;
   };
 
+/** TeX の図を置き場から引く。まだ無ければ描く順番に積む。 */
+function lookupOrEnqueue(
+  figures: FigureSource, tex: string, lineMap: ReadonlyMap<number, number>,
+): ReturnType<FigureSource['lookup']> {
+  const hash = hashOf(tex);
+  const figure = figures.lookup(hash);
+  if (figure === undefined) figures.enqueue(hash, tex, lineMap);
+  return figure;
+}
+
 /** フェンスの中の行番号を Markdown の行番号へ。 */
 function bodyOf(
   source: string,
   figures: FigureSource,
   offset: number,
   cards: CardTable | undefined,
+  draw: boolean,
 ): { readonly html: string; readonly theme: Theme } {
-  const { tex, lineMap, netlist, theme, width, notes, errors, notices, debug } = compileCircuit(source, cards === undefined ? {} : { cards });
+  const { tex, lineMap, netlist, theme, width, notes, errors, notices, debug, drawn } =
+    compileCircuit(source, { ...(cards === undefined ? {} : { cards }), draw });
   if (tex === null) return { html: renderErrorCard(shiftErrors(errors, offset)), theme };
 
-  const hash = hashOf(tex);
-  const figure = figures.lookup(hash);
-  if (figure === undefined) figures.enqueue(hash, tex, lineMap);
+  // 自前で描けた図 (52 の docs/185) は TeX を回さない。注釈の字はもう入っているので差し込まない。
+  const own = drawn ?? null;
+  const figure = own !== null ? { svg: own } : lookupOrEnqueue(figures, tex, lineMap);
 
   // 図は 1 回描いたものを使い回し、注釈の字と色と大きさだけここで当てる
   // (仕上げの順番は core/render/finish.ts が持っている)。こうするとテーマを
@@ -110,7 +131,7 @@ function bodyOf(
     figure === undefined
       ? draftOf(source, cards)
       : 'svg' in figure
-        ? finishSvg(figure.svg, { notes, theme, width, fitToText: true })
+        ? finishSvg(figure.svg, { notes: own !== null ? [] : notes, theme, width, fitToText: true })
         : '';
   // 描く道から返る行は core を通っていないので、中身はここで添える
   // (compileCircuit が返したものはもう添わっている)。

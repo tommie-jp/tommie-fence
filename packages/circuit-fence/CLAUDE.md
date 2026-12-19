@@ -82,7 +82,8 @@ VS Code に出る拡張は `packages/tommie-fence` の 1 つで、このコア�
    正は TeX (circuitikz) の図で、寸法・字の置き場・外枠・描く順は TeX の図を測って写す。
    - **描けない物が 1 つでもある図は描かない** (`isDrawable`)。一部だけ自前にすると、同じ図の中で記号の形が混ざる
    - **書き手には選ばせない。** CLI は既定で自前で描き、環境変数 `CIRCUIT_FENCE_DRAW=tex` のときだけどの図も TeX で描く。
-     ほかのホスト (VS Code のプレビュー・playground・MCP) はまだ TeX で描く
+     VS Code のプレビュー (`markdownItPlugin.ts`) も既定で自前で描き、置き場にも TeX にも積まない (`draw: false` で TeX)。
+     web 版の拡張でも、描ける図は出る。playground と MCP はまだ TeX で描く
    - **記号や字の置き方を足したら `node scripts/draw-diff.mjs examples docs/01-syntax.md` を回す。**
      同じフェンスを TeX と自前で描き、字の置き場・外枠・絵の重なりを数で突き合わせる。合った図も 1 度は PNG で見る (`--out <dir> --all`)
    - 字の置き場の決まりは circuitikz 1.0 の `pgfcirclabel.tex` の写し (`draw/labelPlace.ts`)。数を変えるときは TeX の図を測り直す

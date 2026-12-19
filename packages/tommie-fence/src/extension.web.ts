@@ -11,7 +11,8 @@ import { graphProblems, logicProblems, scopeProblems, spectrumProblems, vnaProbl
 /**
  * web 版 (vscode.dev / github.dev) の入口。
  * WASM の TeX は Node のファイル読み込みと jsdom に依存していて動かないので、
- * 図だけ描けない。検証・ネットリスト・行番号つきエラーはそのまま使える。
+ * TeX の要る回路図だけ描けない (自前で描ける図は TeX を通らないので出る。52 の docs/185)。
+ * 検証・ネットリスト・行番号つきエラーはそのまま使える。
  *
  * **「部品を動かす」もそのまま使える。** 書き換えは番地の綴りの差し替えで、
  * マップはパース済みモデルから組むので TeX を通らない。欠けるのは

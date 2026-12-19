@@ -11,7 +11,8 @@ const RC = '```circuit\nparts:\n  R1: resistor 1,1 3,1 10k\n```';
 /** 何も描けていない図の置き場。 */
 const emptySource = (): FigureSource => ({ lookup: () => undefined, enqueue: () => {} });
 
-const md = (figures: FigureSource = emptySource()) => new MarkdownIt().use(circuitPlugin(figures));
+/** TeX の道を見る試験の器 (自前で描ける図も TeX に積む)。自前の道は下の `drawing` の節で見る。 */
+const md = (figures: FigureSource = emptySource()) => new MarkdownIt().use(circuitPlugin(figures, undefined, { draw: false }));
 
 /** 本文と同じ TeX の鍵。プラグインが引く鍵と揃えるために core を通して作る。 */
 const hashFor = (fence: string): string => {
@@ -222,12 +223,35 @@ describe('circuitPlugin', () => {
 
   test('shows a draft drawn without TeX while the figure is pending (52 docs/163)', () => {
     // 置き場に無い図は待ちになる。待つ間は、マップと同じ自前の絵を下書きとして出す。
-    const md = new MarkdownIt().use(circuitPlugin({ lookup: () => undefined, enqueue: () => undefined }));
+    const md = new MarkdownIt().use(circuitPlugin({ lookup: () => undefined, enqueue: () => undefined }, undefined, { draw: false }));
     const html = md.render('```circuit\nparts:\n  R1: resistor 1,1 3,1 1k\n```\n');
     expect(html).toContain('class="circuit-draft"');
     expect(html).toContain('class="cf-map"');
     expect(html).toMatch(/<svg style="width:[\d.]+em"/);
     // 「描いています」の字も残す (下書きであることを言う)。
+    expect(html).toContain('circuit-pending');
+  });
+});
+
+describe('circuitPlugin drawing without TeX (52 docs/185)', () => {
+  test('shows a figure it can draw at once, without asking for TeX', () => {
+    const enqueue = vi.fn();
+    const lookup = vi.fn(() => undefined);
+    const html = new MarkdownIt().use(circuitPlugin({ lookup, enqueue })).render(RC);
+
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(lookup).not.toHaveBeenCalled();
+    expect(html).toContain('<svg');
+    expect(html).not.toContain('circuit-pending');
+    expect(html).toContain('R<tspan');
+  });
+
+  test('still asks TeX for a figure it cannot draw', () => {
+    const enqueue = vi.fn();
+    const slanted = '```circuit\nparts:\n  RT1: thermistor-ntc 1,1 3,2 10k\n```';
+    const html = new MarkdownIt().use(circuitPlugin({ lookup: () => undefined, enqueue })).render(slanted);
+
+    expect(enqueue).toHaveBeenCalledTimes(1);
     expect(html).toContain('circuit-pending');
   });
 });
