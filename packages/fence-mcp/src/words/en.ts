@@ -88,7 +88,7 @@ export const EN: Words = {
     description: [
       'Checks tommie-fence fences and then draws them, returning PNG images (default) or SVG text. The check result (the same text as fence_check) is returned with it.',
       ` At most ${LIMITS.images} figures are returned per call. For a document with many figures, draw one at a time with figure.`,
-      ' A schematic (circuit) runs TeX, so it takes a few seconds per figure.',
+      ' Most schematics (circuit) draw in about 0.1 s each; only those left to TeX (european or jis voltage arrows and the like) take a few seconds.',
       WORKFLOW,
     ].join(''),
     figure: `Which figure to draw (1-based). Omit it for the first ${LIMITS.images}`,

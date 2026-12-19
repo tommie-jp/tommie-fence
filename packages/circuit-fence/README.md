@@ -99,9 +99,11 @@ makes moving it a one-line edit (write `vin: 1,1` and `vin` works anywhere an
 address does). To sit between two grid points, write a decimal (`1.5,1` sits
 half a cell to the right of `1,1`, `1,1.5` half a cell below it).
 
-Diagrams are drawn by TeX (WASM), so there is no LaTeX to install. Each takes
-about a second, and a "drawing the diagram…" placeholder stands in until it
-lands. Finished diagrams are remembered, so you don't wait the second time.
+Diagrams are drawn straight as SVG, so there is no LaTeX to install and they
+appear as you type. Only a diagram with something the drawer cannot draw yet
+(european or jis voltage arrows and the like) goes to TeX (WASM): it takes about
+a second, and a "drawing the diagram…" placeholder stands in until it lands.
+Finished diagrams are remembered, so you don't wait the second time.
 
 ### From the command line
 

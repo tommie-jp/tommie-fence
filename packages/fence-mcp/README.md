@@ -477,7 +477,7 @@ The amount one call can hold is capped ([src/core/limits.ts](src/core/limits.ts)
 - The layout check (`layout`) returns up to 200 findings. Once it reaches that, it does not look at the
   remaining figures and says how many are left (findings grow with the square of the number of wires)
 
-A schematic (circuit) runs TeX, so it takes longer than the other figures (see "Measuring speed" below).
+A schematic (circuit) with something the drawer cannot draw yet runs TeX, so it takes longer than the other figures (see "Measuring speed" below).
 The same TeX is cached and reused.
 
 ## Measuring speed

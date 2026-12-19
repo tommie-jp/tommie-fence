@@ -70,7 +70,7 @@ SVG は画像として読めないので PNG に焼いてから見る。
 node <root>/packages/<x>-fence/dist/cli.cjs render <file.md> --out <tmp>
 node <root>/packages/<x>-fence/scripts/png.mjs <tmp>
 
-# circuit (TeX を回すので 1 枚 1 秒ほど。figures.mjs は SVG に地の色を焼き込んでから PNG にする)
+# circuit (ほとんどは TeX を回さず 1 枚 0.1 秒ほど。figures.mjs は SVG に地の色を焼き込んでから PNG にする)
 node <root>/packages/circuit-fence/dist/cli.cjs render <file.md> --out <tmp>
 node <root>/packages/circuit-fence/scripts/figures.mjs <file.md> <tmp>
 ```
