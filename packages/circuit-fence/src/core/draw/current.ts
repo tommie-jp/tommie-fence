@@ -24,7 +24,7 @@ const ARROW: readonly (readonly [number, number])[] = [[-0.7, 0], [-0.7, -0.8], 
  * 字のノードの寄せ。線の向き (度、反時計回り) を刻みで分ける (`\pgf@circ@drawcurrent` の表。小数は切り捨てる)。
  * 字は線の左 (`^`) に置くので、寄せる縁は線の右側を向く。
  */
-function labelAnchorOf(direction: number): string {
+export function labelAnchorOf(direction: number): string {
   const d = Math.trunc(direction);
   if (d > 4 && d < 86) return 'south east';
   if (d > 85 && d < 95) return 'east';

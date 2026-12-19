@@ -237,8 +237,10 @@ describe('自前で描けない図は TeX に任せる', () => {
     expect(part('TH1: thermistor-ntc 3,1 5,3')).toBeNull();
   });
 
-  test('a voltage arrow', () => {
-    expect(draw('parts:\n  R1: resistor 1,1 3,1 v=V')).toBeNull();
+  test('a voltage arrow in the european and jis styles, and the voltage of a source', () => {
+    expect(draw('parts:\n  R1: resistor 1,1 3,1 v=V\nstyle:\n  standard: jis')).toBeNull();
+    expect(draw('parts:\n  R1: resistor 1,1 3,1 v=V\nstyle:\n  standard: european')).toBeNull();
+    expect(draw('parts:\n  B1: battery 1,1 3,1 v=V')).toBeNull();
   });
 
   test('a captured symbol on a wire of another width, since its shape was taken at 0.8 pt', () => {
@@ -391,6 +393,16 @@ describe('フォトトランジスタ (光の矢は形と一緒に取り出す)'
   test('draws the light arrows and puts the part number on the side away from them', () => {
     const svg = draw('parts:\n  Q1: phototransistor 4,2 PT204-6C\nstyle:\n  stamp: off') ?? '';
     expect(texts(svg)).toEqual(['PT204-6C', 'Q1']);
+  });
+});
+
+describe('電圧 (v=。american の ± と値)', () => {
+  test('writes + on the first end, − on the second and the label, in TeX order', () => {
+    expect(texts(draw('parts:\n  D1: led 3,1 3,3 v=VF\nstyle:\n  stamp: off') ?? '')).toEqual(['D1', '+', '−', 'VF']);
+  });
+
+  test('v< swaps the signs', () => {
+    expect(texts(draw('parts:\n  C1: capacitor 1,1 3,1 v<=V\nstyle:\n  stamp: off') ?? '')).toEqual(['C1', '−', '+', 'V']);
   });
 });
 

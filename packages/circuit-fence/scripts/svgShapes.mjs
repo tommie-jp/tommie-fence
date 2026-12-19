@@ -136,3 +136,9 @@ export function dotCentres(paths) {
     return [(Math.min(...xs) + Math.max(...xs)) / 2, ends[0][1]];
   });
 }
+
+/** TeX の記号のフォントは、字を Unicode ではなくフォントの中の番号で持つ。出てくる物だけ字に直す。 */
+export const GLYPHS = { 'cmsy10:¡': '−', 'cmsy10:¸': '≥' };
+
+/** TeX の字を Unicode の字にする (フォントの中の番号で持つ字だけ直す)。 */
+export const glyphText = (font, text) => GLYPHS[`${font}:${text}`] ?? text;

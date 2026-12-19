@@ -20,6 +20,7 @@ import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'n
 import { createRequire } from 'node:module';
 import { basename, extname, join } from 'node:path';
 import '../../../scripts/png-fonts.mjs';
+import { glyphText } from './svgShapes.mjs';
 
 const require = createRequire(import.meta.url);
 const core = require('../dist/core.cjs');
@@ -64,7 +65,8 @@ function textsOf(svg) {
     const [cx, cy] = [Number(turn?.[2] ?? 0), Number(turn?.[3] ?? 0)];
     const [dx, dy] = [number('x') - cx, number('y') - cy];
     return {
-      text: inner.replace(/<[^>]*>/g, ''),
+      // TeX が自分で描く字 (american の電圧の −) は、フォントの中の番号を字に直して比べる。
+      text: glyphText(/font-family="([^"]+)"/.exec(attributes)?.[1] ?? '', inner.replace(/<[^>]*>/g, '')),
       x: cx + dx * Math.cos(angle) - dy * Math.sin(angle) + Number(move?.[1] ?? 0) - left,
       y: cy + dx * Math.sin(angle) + dy * Math.cos(angle) + Number(move?.[2] ?? 0) - top,
       // 同じ向きは 1 つの数にする (180 度と −180 度は同じ)。

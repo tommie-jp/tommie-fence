@@ -115,3 +115,48 @@ export const CAPTURED: Readonly<Record<'american' | 'european' | 'jis', Readonly
     "resistor-var|down": {"leadIn":-13.658,"leadOut":13.657,"extent":{"top":-12.75,"bottom":12.75},"north":13.145,"south":13.146,"paths":[{"width":2,"fill":"none","d":[["M",-13.658,-4.78],["L",13.657,-4.78],["L",13.657,4.78],["L",-13.658,4.78],["Z"],["M",6.828,11.95],["L",-4.566,-7.991]]},{"width":0,"fill":"ink","d":[["M",-6.829,-11.95],["C",-6.216,-10.112,-5.179,-6.766,-5.533,-3.938],["C",-4.661,-6.625,-3.342,-7.378,-0.584,-6.766],["C",-3.2,-7.897,-5.557,-10.489,-6.829,-11.95]]}]},
   },
 };
+
+/**
+ * american の電圧 (`v=`) の、線から ± のノードを掛ける点までの距離 (`sign`) と、値のノードを掛ける点までの距離 (`label`)。pt。
+ * 載っていない種類の電圧は TeX に任せる。
+ */
+export const VOLTAGES: Readonly<Record<string, { readonly sign: number; readonly label: number }>> = {
+  "resistor": {"sign":2.732,"label":6.828},
+  "capacitor": {"sign":2.733,"label":10.927},
+  "ecap": {"sign":2.733,"label":10.927},
+  "varicap": {"sign":2.732,"label":16.389},
+  "inductor": {"sign":2.732,"label":6.828},
+  "photoresistor": {"sign":2.733,"label":10.927},
+  "thermistor": {"sign":2.732,"label":8.576},
+  "varistor": {"sign":2.732,"label":8.576},
+  "crystal": {"sign":2.732,"label":12.291},
+  "diode": {"sign":2.732,"label":16.389},
+  "zener": {"sign":2.732,"label":16.389},
+  "schottky": {"sign":2.732,"label":16.389},
+  "diac": {"sign":2.732,"label":16.389},
+  "isource": {"sign":2.732,"label":16.389},
+  "switch": {"sign":2.732,"label":6.828},
+  "switch-nc": {"sign":2.732,"label":7.512},
+  "button": {"sign":2.732,"label":9.56},
+  "button-nc": {"sign":2.732,"label":16.389},
+  "reed": {"sign":2.732,"label":8.194},
+  "fuse": {"sign":2.732,"label":5.463},
+  "lamp": {"sign":2.733,"label":10.927},
+  "speaker": {"sign":2.732,"label":13.657},
+  "mic": {"sign":2.732,"label":19.12},
+  "tline": {"sign":2.732,"label":6.828},
+  "buzzer": {"sign":2.732,"label":13.657},
+  "earphone": {"sign":2.732,"label":13.657},
+  "motor": {"sign":2.732,"label":16.389},
+  "ammeter": {"sign":2.732,"label":16.389},
+  "voltmeter": {"sign":2.732,"label":16.389},
+  "ohmmeter": {"sign":2.732,"label":16.389},
+  "wattmeter": {"sign":2.732,"label":16.389},
+  "galvanometer": {"sign":2.732,"label":16.389},
+  "detector": {"sign":2.732,"label":16.389},
+  "led": {"sign":2.732,"label":16.389},
+  "photodiode": {"sign":2.732,"label":16.389},
+  "potentiometer": {"sign":2.732,"label":13.657},
+  "thyristor": {"sign":2.732,"label":16.389},
+  "triac": {"sign":2.732,"label":16.389},
+};

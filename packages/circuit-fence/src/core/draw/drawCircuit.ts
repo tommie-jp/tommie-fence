@@ -30,6 +30,7 @@ import { drawCurrent } from './current.ts';
 import { drawPortArrows, portArrowsOf } from './portArrow.ts';
 import type { Canvas } from './canvas.ts';
 import { isSlanted, placeLabel, placeStackedLabel } from './labelPlace.ts';
+import { canDrawVoltage, drawVoltage } from './voltage.ts';
 import { drawMultipole, isDrawableMultipole, pinPoint } from './multipole.ts';
 import { CAP_HEIGHT, CAP_WIDTH, DEG, INNER_SEP, PT_PER_CM, TEXT_PT } from './metrics.ts';
 import type { Vec } from './metrics.ts';
@@ -294,7 +295,9 @@ export function isDrawable(circuit: Circuit, style: StyleSpec): boolean {
     if (part.kind === 'two-terminal') {
       // 2 行の名札 (印の付く種類) は、斜めに置くと回して置く決まりが違う。測っていないので TeX に任せる。
       const marked = lookupPartType(part.type)?.mark !== undefined && isSlanted(directionOf(part));
-      return bipoleOf(part, standard, wire) !== null && part.voltage === null && !marked;
+      // 電圧は american の ± の字だけ、置き場を測ってある種類で描く (european と jis の矢は TeX に任せる)。
+      const voltage = part.voltage === null || (standard === 'american' && canDrawVoltage(part.type));
+      return bipoleOf(part, standard, wire) !== null && voltage && !marked;
     }
     if (part.kind === 'one-terminal') {
       // 回せるのはグラウンドだけ (文法がそう決めている)。
@@ -398,6 +401,10 @@ function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, w
   // 電流の矢は入り側の線の真ん中。素の線は記号が無いので線全体の真ん中。
   const [headX, headY] = at(centre, along, across, symbol.leadIn, 0);
   drawCurrent(canvas, part, from, type?.symbol === 'short' ? to : { x: headX, y: headY }, direction, wire);
+  if (standard === 'american') {
+    const [outX, outY] = at(centre, along, across, symbol.leadOut, 0);
+    drawVoltage(canvas, part, { from, to, bodyIn: { x: headX, y: headY }, bodyOut: { x: outX, y: outY } }, across, direction, wire);
+  }
   if (part.value !== null && type?.lightArrows === true) {
     // 光の矢のある記号の値は、矢の先より外に置く (tex/generate.ts の `lightValueNode` と同じ)。部品の線の後の別のノードなので、字の順も後。
     const unit = unitOf(part.type, part.value);

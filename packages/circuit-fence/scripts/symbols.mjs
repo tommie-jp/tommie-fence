@@ -22,7 +22,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { DOT, DOT_COLOR, WIRE, absolute, dotCentres, elementsOf, lookOf, moved, round, textAt } from './svgShapes.mjs';
+import { DOT, DOT_COLOR, WIRE, absolute, dotCentres, elementsOf, glyphText, lookOf, moved, round, textAt } from './svgShapes.mjs';
 
 const require = createRequire(import.meta.url);
 const core = require('../dist/core.cjs');
@@ -69,8 +69,6 @@ const SPAN = 4 * PT_PER_CM;
 const LABEL_SPACE = 3.229;
 const BELOW_DROP = LABEL_SPACE / 2 + 8.4;
 
-/** TeX の記号のフォントは、字を Unicode ではなくフォントの中の番号で持つ。出てくる物だけ字に直す。 */
-const GLYPHS = { 'cmsy10:¡': '−', 'cmsy10:¸': '≥' };
 
 /** エンジン (TeX → SVG) の外枠のずれ (pt)。draw/canvas.ts と同じ数。 */
 const ENGINE_SHIFT = 0.27;
@@ -154,7 +152,7 @@ async function capture(key, standard) {
   // 記号の中の字。目印の字は箱の真ん中に置かれ、circuitikz が描く字は左端から始まる。
   const inner = [
     ...noted.filter((one) => one !== below && one !== above).map((one) => ({ ...one, anchor: 'middle' })),
-    ...glyphs.map((glyph) => ({ ...textAt(glyph), text: GLYPHS[`${glyph.look['font-family']}:${glyph.text}`] ?? glyph.text, anchor: 'start', turns: true })),
+    ...glyphs.map((glyph) => ({ ...textAt(glyph), text: glyphText(glyph.look['font-family'], glyph.text), anchor: 'start', turns: true })),
   ].map((one) => ({
     text: one.text, x: round(one.x - cx), y: round(one.y - fromY), size: one.size, anchor: one.anchor,
     ...(one.turns === true ? { turns: true } : {}),
@@ -181,6 +179,51 @@ async function capture(key, standard) {
     ...(upright.length === 0 ? {} : { upright }),
     ...(inner.length === 0 ? {} : { inner }),
   };
+}
+
+/**
+ * american の電圧 (\`v=\`) の ± と値の置き場。circuitikz の \`\\pgf@circ@drawvoltagegeneric\` は、± を線に沿って
+ * 「始点から矢の長さ (記号の長さの 1/16) 進んだ点」と「記号の体の端」の 0.7 (フェンスの \`distance from node\`) の所に、
+ * 線から \`sign\` だけ離して置き、値はその真ん中からさらに持ち上げた所 (\`label\`) に置く。線からの距離は種類ごとの
+ * 高さや微調整で変わるので、横向きに描かせた図から測る。線に沿った置き場が式と合わない種類 (電源) は控えない。
+ */
+const ARROW_LENGTH = (1.2 * PT_PER_CM) / 16;
+const DISTANCE_FROM_NODE = 0.7;
+/** cmr10 の + の幅・深さ、ノードの外側の余白 (線の太さの半分)、値のノードの余白 (\`inner sep=2pt\`)。 */
+const SIGN_WIDTH = 7.7778;
+const SIGN_DEPTH = 0.8333;
+const OUTER_SEP = WIRE / 2;
+const VOLTAGE_SEP = 2;
+
+async function captureVoltage(type) {
+  const compiled = core.compileCircuit(`parts:\n  X1: ${type} 1,1 3,1 v=VV\nstyle:\n  stamp: off\n`);
+  if (compiled.tex === null) return null;
+  const elements = elementsOf(await tex2svg(compiled.tex));
+  const lead = absolute(elements.find((element) => element.kind === 'path').look.d);
+  const [, fromX, axis] = lead[0];
+  const cx = fromX + SPAN / 2;
+  const glyphOf = (text) => elements.find((element) => element.kind === 'text' && element.look.fill !== '#fe00fe'
+    && glyphText(element.look['font-family'], element.text) === text);
+  const plus = glyphOf('+');
+  const minus = glyphOf('−');
+  const marks = elements.filter((element) => element.kind === 'text' && element.look.fill === '#fe00fe');
+  const label = marks[compiled.notes.findIndex((note) => note.text === 'VV')];
+  if (plus === undefined || minus === undefined || label === undefined) return null;
+  const symbol = await capture(type, 'american');
+  const flat = (end, body) => end + Math.sign(body - end) * ARROW_LENGTH + DISTANCE_FROM_NODE * (body - end - Math.sign(body - end) * ARROW_LENGTH);
+  const centreOf = (glyph) => textAt(glyph).x + SIGN_WIDTH / 2;
+  // 線に沿った置き場が式どおりの種類だけ控える。
+  if (Math.abs(centreOf(plus) - flat(fromX, cx + symbol.leadIn)) > 0.05) return null;
+  if (Math.abs(centreOf(minus) - flat(fromX + SPAN, cx + symbol.leadOut)) > 0.05) return null;
+  const sign = axis - textAt(plus).y - SIGN_DEPTH - OUTER_SEP;
+  return { sign: round(sign), label: round(axis - textAt(label).y - VOLTAGE_SEP - OUTER_SEP) };
+}
+
+const voltages = [];
+for (const type of process.argv.slice(2).length > 0 ? [] : ['resistor', 'capacitor', ...TYPES]) {
+  const voltage = await captureVoltage(type);
+  console.log(`american ${type} の電圧: ${voltage === null ? '控えない (TeX に任せる)' : `± ${voltage.sign}・値 ${voltage.label}`}`);
+  if (voltage !== null) voltages.push(`  ${JSON.stringify(type)}: ${JSON.stringify(voltage)},`);
 }
 
 // 記号の流儀 (standard:) ごとに取り出す。american と同じ形の種類は控えない (表を太らせない)。
@@ -244,6 +287,14 @@ export type CapturedSymbol = {
  */
 export const CAPTURED: Readonly<Record<'american' | 'european' | 'jis', Readonly<Record<string, CapturedSymbol>>>> = {
 ${blocks.join('\n')}
+};
+
+/**
+ * american の電圧 (\`v=\`) の、線から ± のノードを掛ける点までの距離 (\`sign\`) と、値のノードを掛ける点までの距離 (\`label\`)。pt。
+ * 載っていない種類の電圧は TeX に任せる。
+ */
+export const VOLTAGES: Readonly<Record<string, { readonly sign: number; readonly label: number }>> = {
+${voltages.join('\n')}
 };
 `);
 console.log(`${KEYS.length} 種類を ${OUT.pathname} に書いた`);
