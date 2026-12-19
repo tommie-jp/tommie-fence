@@ -161,6 +161,16 @@ export const VOLTAGES: Readonly<Record<string, { readonly sign: number; readonly
   "triac": {"sign":2.732,"label":16.389},
 };
 
+/** 電源の類の american の ± の箱の真ん中 (記号の真ん中から、線の向きを x、左を y。y は上向き)。値は 2 つの真ん中に掛ける。 */
+export const SOURCE_SIGNS: Readonly<Record<string, { readonly plus: readonly [number, number]; readonly minus: readonly [number, number] }>> = {
+  "battery": {"plus":[-6.761,11.71],"minus":[6.76,11.71]},
+  "vsource": {"plus":[-7.807,13.52],"minus":[7.806,13.52]},
+  "sine": {"plus":[-7.807,13.52],"minus":[7.806,13.52]},
+  "square": {"plus":[-7.807,13.52],"minus":[7.806,13.52]},
+  "triangle": {"plus":[-7.807,13.52],"minus":[7.806,13.52]},
+  "solar": {"plus":[-7.807,13.52],"minus":[7.806,13.52]},
+};
+
 /** european と jis の電圧の矢 (`flat` は端が線の長さで動く — 端からの距離が `k + t ×` 端から記号の体までの距離、`fixed` は記号の真ん中から決まる)。座標は真ん中から、線の向きを x、左を y (上向き)。 */
 export type VoltageArc =
   | { readonly kind: 'flat'; readonly shift: number; readonly k: number; readonly t: number; readonly c1?: readonly [number, number]; readonly c2?: readonly [number, number] }

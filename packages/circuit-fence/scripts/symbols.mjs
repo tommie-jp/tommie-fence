@@ -192,6 +192,7 @@ const DISTANCE_FROM_NODE = 0.7;
 /** cmr10 の + の幅・深さ、ノードの外側の余白 (線の太さの半分)、値のノードの余白 (\`inner sep=2pt\`)。 */
 const SIGN_WIDTH = 7.7778;
 const SIGN_DEPTH = 0.8333;
+const SIGN_HEIGHT = 5.8333;
 const OUTER_SEP = WIRE / 2;
 const VOLTAGE_SEP = 2;
 
@@ -300,11 +301,47 @@ for (const standard of process.argv.slice(2).length > 0 ? [] : ['european', 'jis
   arcs.push(`  ${standard}: {\n${lines.join('\n')}\n  },`);
 }
 
+/**
+ * 電源の類の american の ± (circuitikz 1.0 の \`\\pgf@circ@drawvoltagegenerator\`)。± は記号の真ん中から決まる所
+ * (\`bump a\`) に、ノードの真ん中を合わせて置く。線の長さで動かないことを、長さの違う 2 枚で確かめる。
+ * 座標は記号の真ん中を原点に、線の進む向きを x、その左を y (y は上向き)。± の箱の真ん中。
+ */
+async function signsOf(type, cells) {
+  const compiled = core.compileCircuit(`parts:\n  X1: ${type} 1,1 ${1 + cells},1 v=VV\nstyle:\n  stamp: off\n`);
+  if (compiled.tex === null) return null;
+  const elements = elementsOf(await tex2svg(compiled.tex));
+  const [, fromX, axis] = absolute(elements.find((element) => element.kind === 'path').look.d)[0];
+  const cx = fromX + (cells * SPAN) / 4;
+  const centreOf = (text) => {
+    const glyph = elements.find((element) => element.kind === 'text' && element.look.fill !== '#fe00fe'
+      && glyphText(element.look['font-family'], element.text) === text);
+    if (glyph === undefined) return null;
+    const at = textAt(glyph);
+    return [round(at.x + SIGN_WIDTH / 2 - cx), round(axis - (at.y - (SIGN_HEIGHT - SIGN_DEPTH) / 2))];
+  };
+  const [plus, minus] = [centreOf('+'), centreOf('−')];
+  return plus === null || minus === null ? null : { plus, minus };
+}
+
+async function captureSourceSigns(type) {
+  const [short, long] = [await signsOf(type, 2), await signsOf(type, 3)];
+  if (short === null || long === null) return null;
+  const same = (one, other) => Math.abs(one[0] - other[0]) < 0.02 && Math.abs(one[1] - other[1]) < 0.02;
+  return same(short.plus, long.plus) && same(short.minus, long.minus) ? short : null;
+}
+
 const voltages = [];
+const sourceSigns = [];
 for (const type of process.argv.slice(2).length > 0 ? [] : ['resistor', 'capacitor', ...TYPES]) {
   const voltage = await captureVoltage(type);
   console.log(`american ${type} の電圧: ${voltage === null ? '控えない (TeX に任せる)' : `± ${voltage.sign}・値 ${voltage.label}`}`);
-  if (voltage !== null) voltages.push(`  ${JSON.stringify(type)}: ${JSON.stringify(voltage)},`);
+  if (voltage !== null) {
+    voltages.push(`  ${JSON.stringify(type)}: ${JSON.stringify(voltage)},`);
+    continue;
+  }
+  const signs = await captureSourceSigns(type);
+  console.log(`american ${type} の電源の ±: ${signs === null ? '控えない (TeX に任せる)' : `+ ${signs.plus.join(',')}・− ${signs.minus.join(',')}`}`);
+  if (signs !== null) sourceSigns.push(`  ${JSON.stringify(type)}: ${JSON.stringify(signs)},`);
 }
 
 // 記号の流儀 (standard:) ごとに取り出す。american と同じ形の種類は控えない (表を太らせない)。
@@ -376,6 +413,11 @@ ${blocks.join('\n')}
  */
 export const VOLTAGES: Readonly<Record<string, { readonly sign: number; readonly label: number }>> = {
 ${voltages.join('\n')}
+};
+
+/** 電源の類の american の ± の箱の真ん中 (記号の真ん中から、線の向きを x、左を y。y は上向き)。値は 2 つの真ん中に掛ける。 */
+export const SOURCE_SIGNS: Readonly<Record<string, { readonly plus: readonly [number, number]; readonly minus: readonly [number, number] }>> = {
+${sourceSigns.join('\n')}
 };
 
 /** european と jis の電圧の矢 (\`flat\` は端が線の長さで動く — 端からの距離が \`k + t ×\` 端から記号の体までの距離、\`fixed\` は記号の真ん中から決まる)。座標は真ん中から、線の向きを x、左を y (上向き)。 */

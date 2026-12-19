@@ -237,10 +237,14 @@ describe('自前で描けない図は TeX に任せる', () => {
     expect(part('TH1: thermistor-ntc 3,1 5,3')).toBeNull();
   });
 
-  test('a voltage arrow on a kind whose arrow it has not measured, and the american voltage of a source', () => {
+  test('a voltage arrow on a kind whose arrow it has not measured', () => {
     expect(draw('parts:\n  D1: led 1,1 3,1 v=V\nstyle:\n  standard: european')).toBeNull();
     expect(draw('parts:\n  D1: led 1,1 3,1 v=V\nstyle:\n  standard: jis')).toBeNull();
-    expect(draw('parts:\n  B1: battery 1,1 3,1 v=V')).toBeNull();
+    expect(draw('parts:\n  FB1: ferrite-bead 1,1 3,1 v=V')).toBeNull();
+  });
+
+  test('the american signs of a source, set from the middle of the symbol', () => {
+    expect(texts(draw('parts:\n  B1: battery 1,1 3,1 v=V\nstyle:\n  stamp: off') ?? '')).toEqual(['B1', '+', '−', 'V']);
   });
 
   test('a captured symbol on a wire of another width, since its shape was taken at 0.8 pt', () => {

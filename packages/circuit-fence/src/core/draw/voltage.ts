@@ -8,7 +8,7 @@ import { ARROW_TIP, drawArrowHead, labelAnchorOf } from './current.ts';
 import { PT_PER_CM } from './metrics.ts';
 import type { Vec } from './metrics.ts';
 import { putNode } from './place.ts';
-import { VOLTAGE_ARCS, VOLTAGES } from './symbols.generated.ts';
+import { SOURCE_SIGNS, VOLTAGE_ARCS, VOLTAGES } from './symbols.generated.ts';
 import { VOLTAGE_STYLE } from '../standard.ts';
 import type { Standard } from '../standard.ts';
 
@@ -30,14 +30,18 @@ const SIGN_PT = 10;
 const VOLTAGE_SEP = 2;
 
 /** その種類の電圧を自前で描けるか (TeX の図から置き場を測ってある種類)。 */
-export const canDrawVoltage = (type: string): boolean => Object.hasOwn(VOLTAGES, type);
+export const canDrawVoltage = (type: string): boolean => Object.hasOwn(VOLTAGES, type) || Object.hasOwn(SOURCE_SIGNS, type);
 
 export function drawVoltage(
   canvas: Canvas, part: TwoTerminalPart, ends: { readonly from: Vec; readonly to: Vec; readonly bodyIn: Vec; readonly bodyOut: Vec },
   across: Vec, direction: number, wire: number,
 ): void {
+  if (part.voltage === null) return;
   const placed = VOLTAGES[part.type];
-  if (part.voltage === null || placed === undefined) return;
+  if (placed === undefined) {
+    drawSourceSigns(canvas, part, ends, across, direction, wire);
+    return;
+  }
   // 端から記号の体へ、矢の長さ進んでから残りの 0.7。そこから線の左へ sign だけ離す。
   const flat = (end: Vec, body: Vec): Vec => {
     const length = Math.hypot(body.x - end.x, body.y - end.y) || 1;
@@ -54,6 +58,28 @@ export function drawVoltage(
   const lift = placed.label - placed.sign;
   const middle = { x: (start.x + end.x) / 2 + across.x * lift, y: (start.y + end.y) / 2 + across.y * lift };
   putNode(canvas, labelText(part.voltage, part.id), TEX_TEXT_PT.normal, middle, anchor, wire, undefined, VOLTAGE_SEP);
+}
+
+/**
+ * 電源の類の ± (`\\pgf@circ@drawvoltagegenerator`)。± は記号の真ん中から決まる所にノードの真ん中を合わせ、
+ * 値は 2 つの真ん中に、線の向きで決まる縁で掛ける (`SOURCE_SIGNS`)。先に書いた端の側が + (`<` なら −)。
+ */
+function drawSourceSigns(
+  canvas: Canvas, part: TwoTerminalPart, ends: { readonly from: Vec; readonly to: Vec }, across: Vec, direction: number, wire: number,
+): void {
+  const signs = SOURCE_SIGNS[part.type];
+  if (part.voltage === null || signs === undefined) return;
+  const centre = { x: (ends.from.x + ends.to.x) / 2, y: (ends.from.y + ends.to.y) / 2 };
+  const length = Math.hypot(ends.to.x - ends.from.x, ends.to.y - ends.from.y) || 1;
+  const along = { x: (ends.to.x - ends.from.x) / length, y: (ends.to.y - ends.from.y) / length };
+  const at = ([a, b]: readonly [number, number]): Vec =>
+    ({ x: centre.x + along.x * a + across.x * b, y: centre.y + along.y * a + across.y * b });
+  const [start, end] = [at(signs.plus), at(signs.minus)];
+  const [first, second] = part.voltageReversed ? ['−', '+'] : ['+', '−'];
+  putSign(canvas, first, start, 'center', wire);
+  putSign(canvas, second, end, 'center', wire);
+  const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+  putNode(canvas, labelText(part.voltage, part.id), TEX_TEXT_PT.normal, middle, labelAnchorOf(direction), wire, undefined, VOLTAGE_SEP);
 }
 
 /** ± の字。余白 0 のノードを `anchor` の縁で点に掛ける (外側の余白は線の太さの半分)。y は上向き。 */

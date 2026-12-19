@@ -10,6 +10,7 @@
 - **european の論理ゲート (箱の中に `&` `≥1` `=1` `1`) も TeX を使わずに描く。** 回した物は今までどおり TeX で描く
 - **european と jis の電圧の矢 (`v=`) も TeX を使わずに描く。** european は記号をまたぐ弓、jis はまっすぐな矢。
   置き場を測ってある種類 (european 36・jis 33 種類) だけで、残りは今までどおり TeX で描く
+- **電池と電源 (vsource・sine・square・triangle・solar) の american の電圧 (± と値) も TeX を使わずに描く。**
 
 ## [0.67.0] - 2026-12-19
 
