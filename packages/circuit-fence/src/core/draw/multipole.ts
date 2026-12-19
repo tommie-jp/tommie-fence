@@ -1,3 +1,4 @@
+import { gateNumbersOf } from '../gateNumbers.ts';
 import { toPoint } from '../model/address.ts';
 import { NOTE_INK } from '../notes.ts';
 import { isTurned, partTypeOf } from '../parts.ts';
@@ -19,7 +20,7 @@ import type { CapturedMultipole } from './multipoles.generated.ts';
 import type { PathCommand } from './symbols.generated.ts';
 
 /**
- * 多端子の部品 (トランジスタ・FET・SMA・オペアンプ) を描く (52 の docs/185 の区切り 2c)。
+ * 多端子の部品 (トランジスタ・FET・SMA・オペアンプ・論理ゲート) を描く (52 の docs/185 の区切り 2c)。
  *
  * 形とアンカーは TeX の図から取り出した表 (`multipoles.generated.ts`) を、部品の向きに回して置くだけ。
  * 字 (型番と名札) の置き場は TeX で描く道と同じ決め方 (`tex/multiPlace.ts`) を使い、TikZ のノードの箱の
@@ -33,6 +34,7 @@ const multipoleKey = (part: MultiTerminalPart): string => (part.orientation === 
 function multipoleOf(part: MultiTerminalPart, standard: Standard): CapturedMultipole | null {
   const key = multipoleKey(part);
   const own = MULTIPOLES[standard];
+  // 載っていて null なら、その流儀の形は記号の中に字があってまだ描けない (american の形で代えない)。
   if (Object.hasOwn(own, key)) return own[key] ?? null;
   return Object.hasOwn(MULTIPOLES.american, key) ? MULTIPOLES.american[key] ?? null : null;
 }
@@ -44,8 +46,10 @@ function multipoleOf(part: MultiTerminalPart, standard: Standard): CapturedMulti
 export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard): boolean {
   const type = partTypeOf(part);
   if (type === null || multipoleOf(part, standard) === null) return false;
+  // ゲートのピンの番号 (`U1A: nand … 74HC00`) は、差し込む側が辺ごとに揃えて置く。まだ TeX に任せる。
   return type.valueInside !== true && type.pinLabels === undefined
-    && type.ornament === undefined && type.nameAtCorner !== true && part.pinNames === undefined;
+    && type.ornament === undefined && type.nameAtCorner !== true && part.pinNames === undefined
+    && gateNumbersOf(part).numbers.length === 0;
 }
 
 /** 記号の中の座標 (pt、y は下向き) を、図の座標 (pt、y は上向き) へ。順は「反転してから回す」(時計回り)。 */

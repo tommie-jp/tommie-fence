@@ -36,6 +36,8 @@ const BJT = ['base', 'collector', 'emitter'];
 const FET = ['gate', 'drain', 'source'];
 
 const AMP = ['+', '-', 'out'];
+const GATE2 = ['in 1', 'in 2', 'out'];
+const GATE1 = ['in', 'out'];
 
 /**
  * 取り出す種類と、その記号のピンのアンカー。鍵は種類で、± の向き (\`+up\` \`+down\`) で形が変わる記号は
@@ -47,6 +49,7 @@ const TYPES = {
   nmos: FET, pmos: FET, njfet: FET, pjfet: FET,
   'nmos-e': FET, 'pmos-e': FET, 'nmos-d': FET, 'pmos-d': FET,
   opamp: AMP, 'opamp|+up': AMP, 'opamp|+down': AMP,
+  and: GATE2, or: GATE2, nand: GATE2, nor: GATE2, xor: GATE2, xnor: GATE2, not: GATE1, buffer: GATE1,
 };
 
 /** エンジン (TeX → SVG) の外枠のずれ (pt)。draw/canvas.ts と同じ数。 */
@@ -92,7 +95,8 @@ async function capture(key, anchors, standard) {
 
   const svg = await tex2svg(tex);
   const elements = elementsOf(svg);
-  if (elements.some((element) => element.kind === 'text')) throw new Error(`${type}: 記号の中に字がある (まだ扱えない)`);
+  // 記号の中に字がある形 (IEC のゲートの `&`) は、まだ取り出せない。null で「この流儀では描けない」と控える。
+  if (elements.some((element) => element.kind === 'text')) return null;
   const paths = elements.filter((element) => element.kind === 'path');
   const isDot = (path) => path.look.fill === DOT_COLOR;
   const shape = paths.filter((path) => !isDot(path));
@@ -122,6 +126,12 @@ for (const standard of STANDARDS) {
   for (const [type, pins] of Object.entries(TYPES)) {
     const symbol = await capture(type, [...EDGES, ...pins], standard);
     const spelled = JSON.stringify(symbol);
+    if (symbol === null) {
+      if (standard === 'american') throw new Error(`${type}: american の形に字がある (まだ扱えない)`);
+      lines.push(`    ${JSON.stringify(type)}: null,`);
+      console.log(`${standard} ${type}: 記号の中に字があるので描かない`);
+      continue;
+    }
     if (standard === 'american') american.set(type, spelled);
     else if (american.get(type) === spelled) continue;
     lines.push(`    ${JSON.stringify(type)}: ${spelled},`);
@@ -146,9 +156,9 @@ export type CapturedMultipole = {
 
 /**
  * 記号の流儀 (\`standard:\`) ごとの表。european と jis には、american と形の違う種類だけが載る
- * (載っていない種類は american の形で描く)。
+ * (載っていない種類は american の形で描く)。null は「その流儀では記号の中に字があり、まだ描けない」。
  */
-export const MULTIPOLES: Readonly<Record<'american' | 'european' | 'jis', Readonly<Record<string, CapturedMultipole>>>> = {
+export const MULTIPOLES: Readonly<Record<'american' | 'european' | 'jis', Readonly<Record<string, CapturedMultipole | null>>>> = {
 ${blocks.join('\n')}
 };
 `);

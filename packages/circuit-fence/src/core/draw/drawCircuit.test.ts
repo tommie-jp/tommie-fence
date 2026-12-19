@@ -233,7 +233,7 @@ describe('自前で描けない図は TeX に任せる', () => {
 
   test('a symbol it has not learned yet', () => {
     expect(part('P1: potentiometer 3,1 5,1')).toBeNull();
-    expect(part('U1: and 4,2')).toBeNull();
+    expect(part('U1: regulator 4,2')).toBeNull();
     // 光の矢の飾りがある記号は、まだ TeX に任せる。
     expect(part('Q1: phototransistor 4,2')).toBeNull();
   });
@@ -254,7 +254,7 @@ describe('自前で描けない図は TeX に任せる', () => {
   });
 
   test('a wire that points at a pin of a part it cannot draw', () => {
-    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  U1: and 4,2\nwires:\n  - 3,1 -- U1.out')).toBeNull();
+    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  U1: regulator 4,2\nwires:\n  - 3,1 -- U1.in')).toBeNull();
   });
 });
 
@@ -298,5 +298,20 @@ describe('多端子の部品 (TeX の図から取り出した形とアンカー)
     const svg = draw('parts:\n  Q1: npn 4,2 2SC1815\nstyle:\n  stamp: off') ?? '';
     // 型番は記号の下で、エミッタの縦線の x で終わる (右寄せの箱の右端が線)。
     expect(texts(svg)).toEqual(['2SC1815', 'Q1']);
+  });
+
+  test('draws op amps with the ± marks as straight lines, turned or not', () => {
+    const svg = draw('parts:\n  U1: opamp 4,2 +up TL071\nstyle:\n  stamp: off') ?? '';
+    expect(texts(svg)).toEqual(['TL071', 'U1']);
+    // 三角形 1 本と、± の棒 3 本 (+ は横と縦、− は横)。
+    expect(svg.match(/<path fill="none" stroke="#000" stroke-width="0.8" d="M[-\d.]+ [-\d.]+L[-\d.]+ [-\d.]+"/g)).toHaveLength(3);
+    for (const turn of ['r90', 'r180 mirror']) expect(draw(`parts:\n  U1: opamp 4,2 ${turn} +down`)).not.toBeNull();
+  });
+
+  test('draws logic gates, but leaves gates with IC pin numbers and IEC gates to TeX', () => {
+    expect(draw('parts:\n  U1: nand 4,2\n  R1: resistor 1,1 3,1\nwires:\n  - 3,1 -- U1.in 1')).not.toBeNull();
+    expect(draw('parts:\n  U1A: nand 4,2 74HC00')).toBeNull();
+    expect(draw('parts:\n  U1: nand 4,2\nstyle:\n  standard: european')).toBeNull();
+    expect(draw('parts:\n  U1: nand 4,2\nstyle:\n  standard: jis')).not.toBeNull();
   });
 });
