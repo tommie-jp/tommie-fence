@@ -9,6 +9,7 @@ import { normalizeNewlines } from './newlines.ts';
 import { parseFence } from './parser/parseFence.ts';
 import { resolveTheme } from './render/theme.ts';
 import type { Theme } from './render/theme.ts';
+import { drawCircuit } from './draw/drawCircuit.ts';
 import { generateTex } from './tex/generate.ts';
 import type { FenceError, NoteOverlay, TexTarget } from './types.ts';
 
@@ -28,6 +29,11 @@ export type CompileResult = {
    * (色を書かなかった注釈は黒で出て、そのあと recolorSvg が文字色に塗り替える)。
    */
   readonly notes: readonly NoteOverlay[];
+  /**
+   * TeX を使わずに描いた SVG (`draw: true` で組み、自前で描ける図のときだけ。52 の docs/185)。
+   * あれば TeX を回さずにこれを仕上げに通す (字はもう入っているので `notes` は当てない)。
+   */
+  readonly drawn?: string | null;
   /** 読めなかったところ。図が描けていても空とは限らない。 */
   readonly errors: readonly FenceError[];
   /**
@@ -78,6 +84,11 @@ export type CompileOptions = {
    * `circuit-fence check` から渡す。
    */
   readonly erc?: boolean;
+  /**
+   * 自前で描ける図は SVG も組むか (結果の `drawn`)。省略時は組まない。
+   * **試している間の口** — 自前で描ける種類が揃うまでは、呼ぶ側が明示したときだけ使う (52 の docs/185)。
+   */
+  readonly draw?: boolean;
   /**
    * 手元の部品カードの表 (52 の docs/158)。**組んでいる間だけ**型番の表の次に引く。
    * 表を引くのは TeX を書き出すまでの同期の部分なので、TeX の描画 (非同期) には要らない。
@@ -154,6 +165,9 @@ function compile(fence: string, options: CompileOptions): CompileResult {
     theme,
     width: doc.style.width,
     notes,
+    ...(options.draw === true && target === 'fence'
+      ? { drawn: drawCircuit(circuit, { style: doc.style, source: doc.source }) }
+      : {}),
     errors: said.errors,
     notices: said.notices,
     erc: said.erc,

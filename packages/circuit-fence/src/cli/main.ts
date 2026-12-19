@@ -130,6 +130,12 @@ function checkJob(job: Job): number {
 }
 
 /** 1 枚描く。図にできなかった数を返す。 */
+/**
+ * 自前で描ける図を TeX を使わずに描くか (試している間の口。52 の docs/185)。
+ * **書き手には選ばせない** (`style:` に口は無い) — 同じフェンスが環境で別の図になると、図の試験が揺れる。
+ */
+const DRAW_SVG = process.env['CIRCUIT_FENCE_DRAW'] === 'svg';
+
 async function runJob(job: Job, withFonts: boolean, compiled: CompileResult, store: FigureStore | null): Promise<number> {
   const { tex, lineMap, netlist, theme, width, notes, errors: raw, notices, debug } = compiled;
   const errors = shiftErrors(raw, job.line);
@@ -151,10 +157,14 @@ async function runJob(job: Job, withFonts: boolean, compiled: CompileResult, sto
 
   // 描画は 1 枚ずつ。node-tikzjax は同時に 2 枚描くと状態が壊れる。
   // 控えにあれば TeX を回さない (同じ TeX なら同じ SVG。52 の docs/163)。描けた図だけを控える。
+  // 自前で描けた図 (試している間の口。52 の docs/185) は TeX を回さない。字はもう入っているので差し込まない。
+  const drawn = compiled.drawn ?? null;
   const hash = hashOf(tex);
-  const kept = store?.get(hash);
-  const outcome = kept === undefined ? await renderTex(tex) : { ok: true as const, svg: kept };
-  if (kept === undefined && outcome.ok) store?.put(hash, outcome.svg);
+  const kept = drawn === null ? store?.get(hash) : undefined;
+  const outcome = drawn !== null
+    ? { ok: true as const, svg: drawn }
+    : kept === undefined ? await renderTex(tex) : { ok: true as const, svg: kept };
+  if (drawn === null && kept === undefined && outcome.ok) store?.put(hash, outcome.svg);
   if (!outcome.ok) {
     const failures = shiftErrors(
       attachSourceText(
@@ -174,7 +184,7 @@ async function runJob(job: Job, withFonts: boolean, compiled: CompileResult, sto
   // プレビューと同じ注釈・色・大きさを当ててから書き出す (仕上げの順番は
   // core/render/finish.ts が持っている)。auto のときの線は currentColor の
   // ままで、単体で開けば地の文字色 (黒) になる。
-  const finished = finishSvg(outcome.svg, { notes, theme, width });
+  const finished = finishSvg(outcome.svg, { notes: drawn === null ? notes : [], theme, width });
   // フォントを埋め込むと、プレビューの外で開いても Ω や µ が化けない (core/render/fonts.ts)。
   const svg = withFonts ? embedFonts(finished, loadTexFonts(texFontFamilies(finished), texFontDir())) : finished;
   writeFileSync(svgPath, `${svg}\n`);
@@ -245,7 +255,7 @@ async function main(argv: readonly string[]): Promise<number> {
           failed += value + strictOf(job, used);
         } else {
           // TeX の描画は非同期なので、組むところ (compileCircuit) にだけカードを渡す。
-          const { value, used } = withCardsUsed(table, () => compileCircuit(job.source));
+          const { value, used } = withCardsUsed(table, () => compileCircuit(job.source, { draw: DRAW_SVG }));
           failed += strictOf(job, used) + await runJob(job, withFonts, value, store);
         }
       }

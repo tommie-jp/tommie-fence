@@ -68,7 +68,7 @@ export type GenerateOptions = {
 };
 
 /** 既定の線の太さ (pt)。実機コンパイルを確認した値。 */
-const DEFAULT_WIRE_WIDTH = 0.8;
+export const DEFAULT_WIRE_WIDTH = 0.8;
 
 /** 既定の記号の流儀。実機で検証したのは american のほう。鍵への写しは standard.ts。 */
 const DEFAULT_STANDARD: Standard = 'american';
@@ -107,7 +107,7 @@ const SOURCE_SYMBOLS: ReadonlySet<string> = new Set(['esource', 'battery1', 'pvs
  * 2 端子の記号の長さ (cm)。丸い電源の中身を描くのにも要るので定数にしてある
  * (circuitikz の記号の大きさはこの長さに対する割合で決まる)。
  */
-const BIPOLE_LENGTH = 1.2;
+export const BIPOLE_LENGTH = 1.2;
 
 /**
  * グラウンドの記号の中の、横棒 3 本の間隔 (pt)。**記号の側で決め打ち**で、
@@ -135,7 +135,7 @@ const GROUND_BAR_GAP = 1.1;
  * 線が太いほど棒が相対的に細くなり、記号だけ痩せて見える。
  * 大きさを変えるほうが、線の太さによらず同じ形で出る。
  */
-const groundScale = (wireWidth: number): number => {
+export const groundScale = (wireWidth: number): number => {
   const wanted = (GROUND_BAR_THICKNESS * wireWidth + GROUND_BAR_GAP) / GROUND_BAR_SPACING;
   return Math.max(1, Math.round(wanted * 100) / 100);
 };
@@ -316,7 +316,7 @@ export const standaloneTex = (tex: string, target: TexTarget): string =>
   `\\documentclass${target === 'latex' ? '[border=2mm]' : ''}{standalone}\n${tex}`;
 
 /** 図に出てくる交点それぞれに、そこへ集まっている端の数。使われた順に並ぶ。 */
-function cellsOf(circuit: Circuit): Map<string, { readonly address: Address; ends: number }> {
+export function cellsOf(circuit: Circuit): Map<string, { readonly address: Address; ends: number }> {
   const seen = new Map<string, { readonly address: Address; ends: number }>();
   const add = (address: Address): void => {
     const name = formatAddress(address);
@@ -375,7 +375,7 @@ function cellsOf(circuit: Circuit): Map<string, { readonly address: Address; end
  * 2 つは通過か曲がりなので打たない (打つと線がただ太って見える)。
  * circuitikz は線が交わっただけでは黒丸を出さないので、こちらで置く。
  */
-const JUNCTION_ENDS = 3;
+export const JUNCTION_ENDS = 3;
 
 /**
  * `plain amp` に書き足す ± の大きさ (TikZ の単位) と、アンカーからのずらし。
@@ -538,7 +538,7 @@ function sourceInner(inner: SourceInner, from: Point, to: Point): string[] {
  * グリッドの点の濃さ。行と列の番号は同じ色をそのまま (濃く) 使うので、
  * 点だけをこのぶん薄める。図の主役は回路で、点は位置の目安でしかない。
  */
-const GRID_DOT_OPACITY = 0.35;
+export const GRID_DOT_OPACITY = 0.35;
 
 /** 升目の番号の色。点と同じ `gray` で、描き上がった SVG でグリッドの色に塗り替わる (render/theme.ts)。 */
 const GRID_INK = 'gray';

@@ -1,0 +1,121 @@
+import type { NoteAlign } from '../notes.ts';
+import { svgTextAnchorOf } from '../notes.ts';
+
+/**
+ * 図を積む土台。**座標は pt で y は上向き** (TeX の図と同じ向き)。SVG に書くときにここで裏返す。
+ *
+ * 外枠は TikZ と同じ数え方にする — 線は通る点だけ (太さは数えない)、字と記号は呼ぶ側が渡す箱。
+ * TeX に描かせていた図と外枠が同じになれば、題と刻印の置き場も同じになる。
+ */
+
+export type Box = { readonly left: number; readonly right: number; readonly bottom: number; readonly top: number };
+
+const round = (value: number): string => String(Math.round(value * 1000) / 1000);
+
+/** 図に出る字のフォント。読み手の環境のゴシック (TeX のフォントには字形が無い字も出す)。 */
+export const TEXT_FAMILY = "'Noto Sans CJK JP','Noto Sans JP','Hiragino Sans','Yu Gothic',sans-serif";
+/** 元のフェンスの書き出しは等幅で組む。 */
+export const MONO_FAMILY = "'Noto Sans Mono CJK JP',ui-monospace,'SFMono-Regular',Consolas,'Liberation Mono',monospace";
+
+/**
+ * エンジン (TeX → SVG) の図は、外枠が右下へ 0.27pt ずれている (1 インチを 72.27pt と 72pt で数える差。実測)。
+ * 大きさは外枠のまま。同じだけずらして、図の中の物の置き場を揃える。
+ */
+const ENGINE_SHIFT = 0.27;
+/** SVG の外寸 (px) は pt の 4/3 倍。エンジンと同じ。 */
+const PX_PER_PT = 4 / 3;
+
+export type TextLook = {
+  readonly size: number;
+  readonly color: string;
+  readonly align?: NoteAlign;
+  readonly bold?: boolean;
+  readonly mono?: boolean;
+  /** 時計回りの角度。字の置き場 (x, 基線) を軸に回す (`about` があればそこを軸に)。 */
+  readonly rotate?: number;
+  readonly about?: { readonly x: number; readonly y: number };
+  /** 回した字を、字の高さの半分だけずらす (IC の上下の辺のピンの名前)。 */
+  readonly centred?: boolean;
+};
+
+export type Canvas = {
+  /** 外枠を広げる。 */
+  readonly hold: (box: Box) => void;
+  /** 折れ線。`points` は通る点。外枠にも数える。 */
+  readonly line: (points: readonly (readonly [number, number])[], width: number, look?: { readonly join?: 'bevel'; readonly color?: string; readonly dash?: boolean }) => void;
+  /** 丸。`filled` は塗り (`paper` は地の色)。外枠には `reach` (真ん中からの距離) を数える。 */
+  readonly circle: (x: number, y: number, radius: number, look: { readonly fill: 'ink' | 'paper' | 'none'; readonly stroke: number; readonly reach?: number; readonly color?: string; readonly opacity?: number }) => void;
+  /** 字。`markup` は組んだ中身 (書き手の字はエスケープ済み)。外枠は呼ぶ側が `hold` で渡す。 */
+  readonly text: (markup: string, x: number, baseline: number, look: TextLook) => void;
+  /** 今の外枠 (まだ何も無ければ null)。 */
+  readonly bounds: () => Box | null;
+  /** SVG にする。 */
+  readonly svg: () => string;
+};
+
+/** 線と記号の色。描き上がったあと、テーマの色に塗り替わる (render/theme.ts)。 */
+export const INK = '#000';
+const PAPER = '#fff';
+
+export function createCanvas(): Canvas {
+  const items: string[] = [];
+  let box: Box | null = null;
+
+  const hold = (next: Box): void => {
+    box = box === null
+      ? next
+      : {
+        left: Math.min(box.left, next.left), right: Math.max(box.right, next.right),
+        bottom: Math.min(box.bottom, next.bottom), top: Math.max(box.top, next.top),
+      };
+  };
+
+  return {
+    hold,
+    line: (points, width, look = {}) => {
+      if (points.length < 2) return;
+      for (const [x, y] of points) hold({ left: x, right: x, bottom: y, top: y });
+      const d = points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${round(x)} ${round(-y)}`).join('');
+      const join = look.join === undefined ? '' : ` stroke-linejoin="${look.join}"`;
+      const dash = look.dash === true ? ' stroke-dasharray="3 3"' : '';
+      items.push(`<path fill="none" stroke="${look.color ?? INK}" stroke-width="${round(width)}"${join}${dash} d="${d}"/>`);
+    },
+    circle: (x, y, radius, look) => {
+      const reach = look.reach ?? radius;
+      hold({ left: x - reach, right: x + reach, bottom: y - reach, top: y + reach });
+      const color = look.color ?? INK;
+      const fill = look.fill === 'none' ? 'none' : look.fill === 'paper' ? PAPER : color;
+      const stroke = look.stroke === 0 ? ' stroke="none"' : ` stroke="${color}" stroke-width="${round(look.stroke)}"`;
+      const opacity = look.opacity === undefined ? '' : ` opacity="${round(look.opacity)}"`;
+      items.push(`<circle cx="${round(x)}" cy="${round(-y)}" r="${round(radius)}" fill="${fill}"${stroke}${opacity}/>`);
+    },
+    text: (markup, x, baseline, look) => {
+      const anchor = svgTextAnchorOf(look.align ?? 'left');
+      const sx = round(x);
+      const sy = round(-baseline);
+      const attributes = [
+        `x="${sx}"`, `y="${sy}"`, `fill="${look.color}"`, 'stroke="none"',
+        `font-family="${look.mono === true ? MONO_FAMILY : TEXT_FAMILY}"`, `font-size="${round(look.size)}"`,
+        ...(look.bold === true ? ['font-weight="bold"'] : []),
+        ...(anchor === null ? [] : [`text-anchor="${anchor}"`]),
+        ...(look.rotate === undefined || look.rotate === 0
+          ? []
+          : [`transform="rotate(${round(look.rotate)} ${look.about === undefined ? `${sx} ${sy}` : `${round(look.about.x)} ${round(-look.about.y)}`})"`]),
+        ...(look.centred === true && look.rotate !== undefined && look.rotate !== 0 ? ['dy="0.35em"'] : []),
+        ...(look.mono === true ? ['xml:space="preserve"'] : []),
+      ];
+      items.push(`<text ${attributes.join(' ')}>${markup}</text>`);
+    },
+    bounds: () => box,
+    svg: () => {
+      const held = box ?? { left: 0, right: 0, bottom: 0, top: 0 };
+      const left = held.left + ENGINE_SHIFT;
+      const top = -held.top + ENGINE_SHIFT;
+      const width = held.right - held.left;
+      const height = held.top - held.bottom;
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="${round(width * PX_PER_PT)}" height="${round(height * PX_PER_PT)}"`
+        + ` viewBox="${round(left)} ${round(top)} ${round(width)} ${round(height)}">`
+        + `<g stroke-miterlimit="10">${items.join('')}</g></svg>`;
+    },
+  };
+}

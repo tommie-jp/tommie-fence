@@ -78,7 +78,16 @@ VS Code に出る拡張は `packages/tommie-fence` の 1 つで、このコア�
      目印が書いた順のまま SVG に出るか、差し込んだあとに目印が残らないかを実機で見る
      (同じノードに並んだ目印はエンジンが 1 つの器にまとめる。試験は TeX を回さないので、これでしか見つからない)
 
-8. **webview の中で動くものは `src/webview/` に置く**: 掴む・置く・消すの
+8. **自前の描き手 (`src/core/draw/`) は、TeX の図と同じ図を描く** (52 の docs/185。TeX を外す道筋の段 2)。
+   正は TeX (circuitikz) の図で、寸法・字の置き場・外枠・描く順は TeX の図を測って写す。
+   - **描けない物が 1 つでもある図は描かない** (`isDrawable`)。一部だけ自前にすると、同じ図の中で記号の形が混ざる
+   - **書き手には選ばせない。** 切り替えは環境変数 `CIRCUIT_FENCE_DRAW=svg` だけで、既定は TeX のまま。
+     自前で描ける種類が揃うまでは、同じフェンスが環境で別の図にならないようにする
+   - **記号や字の置き方を足したら `node scripts/draw-diff.mjs examples docs/01-syntax.md` を回す。**
+     同じフェンスを TeX と自前で描き、字の置き場・外枠・絵の重なりを数で突き合わせる。合った図も 1 度は PNG で見る (`--out <dir> --all`)
+   - 字の置き場の決まりは circuitikz 1.0 の `pgfcirclabel.tex` の写し (`draw/labelPlace.ts`)。数を変えるときは TeX の図を測り直す
+
+9. **webview の中で動くものは `src/webview/` に置く**: 掴む・置く・消すの
    決め事は `mapState.ts` に**純関数**で書き (DOM も vscode も知らないので
    node のテストに掛かる)、DOM を触る側は `map.ts` に薄く保つ。esbuild が
    `dist/map.js` へ束ね、パネルは `asWebviewUri` で読み込む。
