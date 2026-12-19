@@ -91,6 +91,9 @@ VS Code に出る拡張は `packages/tommie-fence` の 1 つで、このコア�
      **取り出すのは線の太さ 0.8 pt の形**なので、ほかの太さの図では使わない (抵抗とコンデンサの american だけは式にしてあり、太さを選ばない)。
      種類を足すときは `TYPES` に足して回し直し、8 方向に置いた図を `draw-diff.mjs` に掛ける
    - 外枠は TikZ と同じ数え方: 線は通る点から太さの半分だけ外まで、字と記号のノードは箱 (`draw/canvas.ts`)
+   - **速さは `node scripts/draw-bench.mjs examples docs/01-syntax.md` で段ごとに測る** (組む・自前で描く・TeX・仕上げ・PNG、初回は別)。
+     速さを人に言うときは「描く所の比」と「1 枚を仕上げるまでの比」を分けて言う。PNG に焼く所 (数十 ms) が残るので、
+     PNG までの比は描く所の比よりずっと小さい (52 の docs/182)
 
 9. **webview の中で動くものは `src/webview/` に置く**: 掴む・置く・消すの
    決め事は `mapState.ts` に**純関数**で書き (DOM も vscode も知らないので
