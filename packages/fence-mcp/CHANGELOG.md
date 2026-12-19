@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-19
+
 ### Changed
 
 - **`fence_render` は回路図を、描ける物なら TeX を使わずに描く** (circuit-fence の自前の描き手)。教科書の図はすべてこの道で、

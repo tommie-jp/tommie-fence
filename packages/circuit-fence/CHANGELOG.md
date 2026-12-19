@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.67.0] - 2026-12-19
+
 ### Changed
 
 - **CLI は回路図を既定で TeX を使わずに描く。** 0.66.0 で `CIRCUIT_FENCE_DRAW=svg` のときだけ使えた描き手を既定にした。
