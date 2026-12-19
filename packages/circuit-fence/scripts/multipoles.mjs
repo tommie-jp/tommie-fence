@@ -38,6 +38,7 @@ const FET = ['gate', 'drain', 'source'];
 const AMP = ['+', '-', 'out'];
 const GATE2 = ['in 1', 'in 2', 'out'];
 const GATE1 = ['in', 'out'];
+const BOX3 = ['pin 1', 'pin 2', 'pin 3', 'bpin 1', 'bpin 2', 'bpin 3'];
 
 /**
  * 取り出す種類と、その記号のピンのアンカー。鍵は種類で、± の向き (\`+up\` \`+down\`) で形が変わる記号は
@@ -50,6 +51,8 @@ const TYPES = {
   'nmos-e': FET, 'pmos-e': FET, 'nmos-d': FET, 'pmos-d': FET,
   opamp: AMP, 'opamp|+up': AMP, 'opamp|+down': AMP,
   and: GATE2, or: GATE2, nand: GATE2, nor: GATE2, xor: GATE2, xnor: GATE2, not: GATE1, buffer: GATE1,
+  // ピンの名前を刷る箱 (名前は描き手が `bpin` に置く)。ic3 はレギュレータと同じ形。
+  regulator: BOX3, ic3: BOX3,
 };
 
 /** エンジン (TeX → SVG) の外枠のずれ (pt)。draw/canvas.ts と同じ数。 */

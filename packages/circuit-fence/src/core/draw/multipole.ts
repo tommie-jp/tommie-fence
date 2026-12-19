@@ -12,7 +12,7 @@ import { besideStemPlace, underAnchor } from '../tex/valueAnchor.ts';
 import type { MultiTerminalPart } from '../types.ts';
 import type { Canvas } from './canvas.ts';
 import { DEG, PT_PER_CM } from './metrics.ts';
-import { placeOf, putNode } from './place.ts';
+import { hasPinFont, placeOf, putNode, putPinNames } from './place.ts';
 import type { Place } from './place.ts';
 import { drawHeader, headerPinPoint, isDrawableHeader } from './header.ts';
 import type { Vec } from './metrics.ts';
@@ -42,16 +42,20 @@ function multipoleOf(part: MultiTerminalPart, standard: Standard): CapturedMulti
 
 /**
  * 自前で描ける多端子の部品か。**型番だけを外に書く素直な記号**に限る —
- * 箱の中に字を書く物・ピンの名前を刷る物・飾り (光の矢) のある物は、まだ TeX に任せる。
+ * 箱の中に字を書く物・飾り (光の矢) のある物は、まだ TeX に任せる。
  */
 export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard): boolean {
   // 箱の部品 (機器) は寸法の関数から組む (header.ts)。
   if (part.type === DEVICE) return isDrawableHeader(part, DEFAULT_PITCH);
   const type = partTypeOf(part);
-  if (type === null || multipoleOf(part, standard) === null) return false;
+  const symbol = type === null ? null : multipoleOf(part, standard);
+  if (type === null || symbol === null) return false;
+  // ピンの名前を刷る箱は、名前を置く縁 (`bpin K`) を取り出してある種類だけ。
+  const labelled = type.pinLabels === undefined
+    || (hasPinFont(type) && type.pinLabels.every((_label, index) => Object.hasOwn(symbol.anchors, `bpin ${index + 1}`)));
   // ゲートのピンの番号 (`U1A: nand … 74HC00`) は、差し込む側が辺ごとに揃えて置く。まだ TeX に任せる。
-  return type.valueInside !== true && type.pinLabels === undefined
-    && type.ornament === undefined && type.nameAtCorner !== true && part.pinNames === undefined
+  return type.valueInside !== true && labelled
+    && type.ornament === undefined && type.nameAtCorner !== true
     && gateNumbersOf(part).numbers.length === 0;
 }
 
@@ -144,6 +148,7 @@ export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: nu
     canvas, labelText(part.id, part.id), TEX_TEXT_PT.normal, anchorPoint(name.at), name.anchor, wire,
     name.stack === null ? undefined : STACK_SHIFT[name.stack],
   );
+  putPinNames(canvas, type, part.turn, anchorPoint, wire);
   if (type.symbol === 'plain amp') drawAmplifierSigns(canvas, part, anchorPoint, wire);
 }
 

@@ -1,8 +1,12 @@
 import { NOTE_INK } from '../notes.ts';
-import type { Turn } from '../parts.ts';
+import { pinLabelText } from '../parts.ts';
+import type { PartType, Turn } from '../parts.ts';
+import { escapeHtml } from '../render/html.ts';
+import { TEXT_PT as TEX_TEXT_PT } from '../tex/marks.ts';
+import { pinNamePlace } from '../tex/multiPlace.ts';
 import type { FigureText } from '../tex/figureText.ts';
 import type { Canvas } from './canvas.ts';
-import { CAP_HEIGHT, DEG, INNER_SEP } from './metrics.ts';
+import { CAP_HEIGHT, CAP_WIDTH, DEG, INNER_SEP } from './metrics.ts';
 import type { Vec } from './metrics.ts';
 
 /** 多端子の部品 (multipole.ts) と箱の部品 (header.ts) が使う、置き方の道具。 */
@@ -33,4 +37,41 @@ export function putNode(canvas: Canvas, text: FigureText, size: number, point: V
   const middle = { x: point.x + dx + shift.x, y: point.y + dy + shift.y };
   canvas.text(text.markup, middle.x, middle.y - (CAP_HEIGHT * size) / 2, { size, color: NOTE_INK, align: 'center' });
   canvas.hold({ left: middle.x - halfWidth, right: middle.x + halfWidth, bottom: middle.y - halfHeight, top: middle.y + halfHeight });
+}
+
+/** ピンの名前の字の大きさ (pt)。種類の `pinFont` (TeX の字の大きさの名前) から。 */
+const FONT_PT: Readonly<Record<string, number>> = { '\\tiny': TEX_TEXT_PT.tiny, '\\scriptsize': TEX_TEXT_PT.script };
+/**
+ * 目印の `X` の幅 (pt)。**字の大きさに比例しない** — TeX は小さい字ほど字形を太く広く作る (5 pt の字は 5 pt 用の字形)。
+ * TeX に余白 0 のノードで `X` を描かせて測った。右の列のピンの名前は、この幅の左端から左へ伸びる。
+ */
+const MARK_WIDTH: Readonly<Record<number, number>> = { [TEX_TEXT_PT.tiny]: 4.903, [TEX_TEXT_PT.script]: 5.903 };
+/** 同じく `X` の高さ (pt)。 */
+const MARK_HEIGHT: Readonly<Record<number, number>> = { [TEX_TEXT_PT.tiny]: 3.399, [TEX_TEXT_PT.script]: 4.783 };
+
+/** その種類のピンの名前の字の大きさを知っているか。 */
+export const hasPinFont = (type: PartType): boolean => Object.hasOwn(FONT_PT, type.pinFont ?? '\\tiny');
+
+/**
+ * ピンの名前 (tex/generate.ts の `pinNameNodes` と同じ置き方)。目印は余白 0 のノードの `X` で、
+ * 差し込む字は `X` の左端から (右の列は左へ) 伸びる。上下の辺の名前は目印の点を軸に回す。
+ */
+export function putPinNames(canvas: Canvas, type: PartType, turn: Turn, anchorPoint: (name: string) => Vec, wire: number): void {
+  const size = FONT_PT[type.pinFont ?? '\\tiny'] ?? TEX_TEXT_PT.tiny;
+  const markWidth = MARK_WIDTH[size] ?? CAP_WIDTH * size;
+  const markHeight = MARK_HEIGHT[size] ?? CAP_HEIGHT * size;
+  (type.pinLabels ?? []).forEach((_label, index) => {
+    const placed = pinNamePlace(type, turn, index);
+    const pin = anchorPoint(`bpin ${index + 1}`);
+    const at = { x: pin.x + placed.shift.x, y: pin.y + placed.shift.y };
+    const outer = wire / 2;
+    const left = placed.anchor === 'east' ? at.x - outer - markWidth : at.x + outer;
+    const baseline = at.y - markHeight / 2;
+    canvas.text(escapeHtml(pinLabelText(type, index, placed.side)), left, baseline, {
+      size, color: NOTE_INK, align: placed.side === 'right' ? 'right' : 'left',
+      rotate: placed.side === 'top' ? 90 : placed.side === 'bottom' ? 270 : 0,
+      centred: placed.side === 'top' || placed.side === 'bottom',
+    });
+    canvas.hold({ left, right: left + markWidth, bottom: baseline, top: baseline + markHeight });
+  });
 }

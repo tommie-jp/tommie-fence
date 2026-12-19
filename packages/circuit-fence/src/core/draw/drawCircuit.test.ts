@@ -233,7 +233,7 @@ describe('自前で描けない図は TeX に任せる', () => {
 
   test('a symbol it has not learned yet', () => {
     expect(part('P1: potentiometer 3,1 5,1')).toBeNull();
-    expect(part('U1: regulator 4,2')).toBeNull();
+    expect(part('U1: dip8 4,2')).toBeNull();
     // 光の矢の飾りがある記号は、まだ TeX に任せる。
     expect(part('Q1: phototransistor 4,2')).toBeNull();
   });
@@ -254,7 +254,7 @@ describe('自前で描けない図は TeX に任せる', () => {
   });
 
   test('a wire that points at a pin of a part it cannot draw', () => {
-    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  U1: regulator 4,2\nwires:\n  - 3,1 -- U1.in')).toBeNull();
+    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  U1: dip8 4,2\nwires:\n  - 3,1 -- U1.1')).toBeNull();
   });
 });
 
@@ -333,6 +333,18 @@ describe('箱の部品 (機器)', () => {
     expect(mirrored).toMatch(/text-anchor="end">VCC</);
     const turned = draw(DEVICE('r90')) ?? '';
     expect(turned).toMatch(/transform="rotate\(90 [-\d.]+ [-\d.]+\)" dy="0.35em">VCC</);
+  });
+});
+
+describe('ピンの名前を刷る箱 (レギュレータ・3 ピンの IC)', () => {
+  test('draws the part number above, the name stacked over it, and the pin names inside', () => {
+    const svg = draw('parts:\n  U1: regulator 4,2 7805\nstyle:\n  stamp: off') ?? '';
+    expect(texts(svg)).toEqual(['7805', 'U1', 'IN', 'GND', 'OUT']);
+  });
+
+  test('draws a 3-pin IC with the pin names it was given', () => {
+    const svg = draw('parts:\n  U1:\n    type: ic3\n    at: 4,2\n    label: LM317\n    pins: [ADJ, OUT, IN]\nstyle:\n  stamp: off') ?? '';
+    expect(texts(svg)).toEqual(['LM317', 'U1', 'ADJ', 'OUT', 'IN']);
   });
 });
 
