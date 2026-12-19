@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.66.0] - 2026-12-19
+
 ### Added
 
 - **TeX を使わずに回路図を描く描き手 (試している間の口)。** CLI を環境変数 `CIRCUIT_FENCE_DRAW=svg` で動かしたときだけ、
