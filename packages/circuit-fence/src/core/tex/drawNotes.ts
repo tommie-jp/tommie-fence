@@ -9,6 +9,7 @@
  * どう描くかを決めるのがここ)。
  */
 
+import { gateNumbersOf } from '../gateNumbers.ts';
 import { toPoint } from '../model/address.ts';
 import type { Point } from '../model/address.ts';
 import { noteAnchorCell, resolveNoteTarget } from '../model/circuit.ts';
@@ -431,7 +432,9 @@ export function noteColorLines(
       || circuit.title !== null
       || circuit.notes.some((note) => note.kind === 'text' || note.kind === 'source')
       // ピンの名前も目印で置く (マイコンボード)。
-      || circuit.parts.some((part) => partTypeOf(part)?.pinLabels !== undefined));
+      || circuit.parts.some((part) => partTypeOf(part)?.pinLabels !== undefined)
+      // ゲートのピンの番号も目印で置く。刻印を消した図でも、番号だけで宣言が要る (無いと TeX が止まる)。
+      || circuit.parts.some((part) => gateNumbersOf(part).numbers.length > 0));
   return marked
     ? [...palette, `\\definecolor{${MARK_COLOR_NAME}}{HTML}{${hexDigits(NOTE_MARK_COLOR)}}`]
     : palette;

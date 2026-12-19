@@ -980,6 +980,13 @@ describe('generateTex のバージョン刻印', () => {
     expect(notes.map((note) => note.text)).toEqual(['R1']);
   });
 
+  test('still defines the mark colour for gate pin numbers when the stamp is turned off', () => {
+    // 番号は目印の色のノード。宣言が無いと TeX が止まる (刻印も題も無い図で起きた)。
+    const { tex } = raw('parts:', '  U1A: nand 4,4 74HC00', 'style:', '  stamp: off');
+
+    expect(tex).toContain('\\definecolor{circuitnotemark}');
+  });
+
   test('stamps the version of the tool that generated the figure', () => {
     // フェンスでは字を TeX に渡さず、描き上がった SVG に差し込む (題と同じ道)。
     expect(generate(...STAMPED).notes.at(-1)).toMatchObject({ text: `circuit-fence ${VERSION}` });
