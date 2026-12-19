@@ -67,7 +67,8 @@ function textsOf(svg) {
       text: inner.replace(/<[^>]*>/g, ''),
       x: cx + dx * Math.cos(angle) - dy * Math.sin(angle) + Number(move?.[1] ?? 0) - left,
       y: cy + dx * Math.sin(angle) + dy * Math.cos(angle) + Number(move?.[2] ?? 0) - top,
-      angle: Math.round(Number(turn?.[1] ?? 0)),
+      // 同じ向きは 1 つの数にする (180 度と −180 度は同じ)。
+      angle: ((Math.round(Number(turn?.[1] ?? 0)) % 360) + 360) % 360,
       anchor: /text-anchor="(\w+)"/.exec(attributes)?.[1] ?? 'start',
       size: number('font-size'),
       rotated: /rotate\(/.test(attributes),

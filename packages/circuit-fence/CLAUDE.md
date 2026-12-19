@@ -86,6 +86,11 @@ VS Code に出る拡張は `packages/tommie-fence` の 1 つで、このコア�
    - **記号や字の置き方を足したら `node scripts/draw-diff.mjs examples docs/01-syntax.md` を回す。**
      同じフェンスを TeX と自前で描き、字の置き場・外枠・絵の重なりを数で突き合わせる。合った図も 1 度は PNG で見る (`--out <dir> --all`)
    - 字の置き場の決まりは circuitikz 1.0 の `pgfcirclabel.tex` の写し (`draw/labelPlace.ts`)。数を変えるときは TeX の図を測り直す
+   - **記号の形は TeX の図から機械で取り出す** (`scripts/symbols.mjs` → `draw/symbols.generated.ts`。生成物なので手で直さない)。
+     横向きに 1 つずつ描かせ、パスを記号の真ん中を原点にして控える。`standard:` ごとに取り出し、american と形の違う種類だけを別に持つ。
+     **取り出すのは線の太さ 0.8 pt の形**なので、ほかの太さの図では使わない (抵抗とコンデンサの american だけは式にしてあり、太さを選ばない)。
+     種類を足すときは `TYPES` に足して回し直し、8 方向に置いた図を `draw-diff.mjs` に掛ける
+   - 外枠は TikZ と同じ数え方: 線は通る点から太さの半分だけ外まで、字と記号のノードは箱 (`draw/canvas.ts`)
 
 9. **webview の中で動くものは `src/webview/` に置く**: 掴む・置く・消すの
    決め事は `mapState.ts` に**純関数**で書き (DOM も vscode も知らないので

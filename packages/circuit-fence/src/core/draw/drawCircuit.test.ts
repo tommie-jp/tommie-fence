@@ -139,11 +139,100 @@ describe('題と刻印', () => {
   });
 });
 
+describe('TeX の図から取り出した記号', () => {
+  const one = (line: string, style = ''): string | null => draw(`parts:\n  ${line}\nstyle:\n  stamp: off${style}`);
+
+  test('draws a diode from the captured shape, turned along the part', () => {
+    const across = one('D1: diode 1,1 3,1') ?? '';
+    const down = one('D1: diode 1,1 1,3') ?? '';
+
+    // 横向きの三角形の先は真ん中の 6.829 pt 先。縦向きでは同じ形が 90 度回る。
+    expect(across).toContain('63.734 0');
+    expect(down).toContain('0 63.734');
+  });
+
+  test('stops the leads where the body of the symbol begins', () => {
+    expect(one('D1: diode 1,1 3,1')).toContain('d="M0 0L50.077 0"');
+  });
+
+  test('keeps the letter of a meter upright whichever way the meter runs', () => {
+    const down = one('M1: voltmeter 1,1 1,3') ?? '';
+
+    // 字は記号の真ん中 (x = 0、取り出しの丸めで 0.001 ずれる) に、回さずに置く。
+    expect(down).toMatch(/<text x="-?0(\.00\d)?" y="[\d.]+"[^>]*text-anchor="middle">V<\/text>/);
+    expect(down).not.toMatch(/rotate\([^)]*\)">V</);
+  });
+
+  test('turns the letter circuitikz draws inside a varistor with the symbol', () => {
+    expect(one('R1: varistor 1,1 1,3')).toMatch(/transform="rotate\(90 [^)]*\)">U</);
+  });
+
+  test('draws the signs of a dc source along the part, plus on the side written first', () => {
+    const up = one('V1: vsource 1,3 1,1') ?? '';
+
+    // 先に書いた番地 (下) が + 側。+ は横棒と縦棒、− は横棒だけ。
+    const bars = [...up.matchAll(/d="M([-\d.]+) ([-\d.]+)L([-\d.]+) ([-\d.]+)"/g)]
+      .map(([, x1, y1, x2, y2]) => [Number(x1), Number(y1), Number(x2), Number(y2)])
+      .filter(([x1 = 0, y1 = 0, x2 = 0, y2 = 0]) => Math.hypot(x2 - x1, y2 - y1) < 6);
+    expect(bars).toHaveLength(3);
+    expect(bars.filter(([x1, , x2]) => x1 === x2)).toHaveLength(1);
+  });
+
+  test('draws the box resistor of the european and jis standards', () => {
+    const boxed = one('R1: resistor 1,1 3,1', '\n  standard: jis') ?? '';
+
+    expect(boxed).not.toContain('stroke-linejoin="bevel"');
+    expect(boxed).toContain('Z"');
+  });
+
+  test('sets the value of an led beyond its light arrows', () => {
+    const svg = one('D1: led 1,1 3,1 red') ?? '';
+
+    // 矢の先 0.6 cm + 間 0.2 cm の外。ふつうの値 (縁から 3.2 pt) よりずっと遠い。
+    const y = Number(/<text x="56\.906" y="(-[\d.]+)"[^>]*>red</.exec(svg)?.[1]);
+    expect(y).toBeLessThan(-22);
+  });
+});
+
+describe('形の注釈と回した記号', () => {
+  const noted = (note: string): string =>
+    draw(`parts:\n  R1: resistor 1,1 3,1\nnotes:\n  - ${note}\nstyle:\n  stamp: off`) ?? '';
+
+  test('rings a part in the colour of the note', () => {
+    expect(noted('circle R1 red')).toContain('<circle cx="56.906" cy="0" r="25.607" fill="none" stroke="#e5534b"');
+  });
+
+  test('frames an area with a dashed round-cornered box, and a solid one when asked', () => {
+    expect(noted('box 1,2 3,3 blue')).toMatch(/stroke="#4c8eda"[^>]*stroke-dasharray="3 3"/);
+    expect(noted('box 1,2 3,3 blue solid')).not.toContain('stroke-dasharray');
+  });
+
+  test('stops the line of an arrow short of its tip, and the tip at what it points to', () => {
+    const svg = noted('arrow 5,1 4,1 red');
+
+    // 指し先は x = 170.717。線は 5.485 手前で止まり、矢じりの先は 0.895 手前。
+    expect(svg).toContain('L176.202 0"');
+    expect(svg).toContain('fill="#e5534b"');
+    expect(svg).toContain('M171.612 0');
+  });
+
+  test('draws a plain line without a tip', () => {
+    expect(noted('line 5,1 4,1 blue')).not.toContain('fill="#4c8eda"');
+  });
+
+  test('turns a ground about its terminal', () => {
+    const svg = draw('parts:\n  G1: ground 1,1 r90\nstyle:\n  stamp: off') ?? '';
+
+    // 時計回りに 90 度: 線は左へ伸びる。
+    expect(svg).toContain('d="M0 0L-13.93 0"');
+  });
+});
+
 describe('自前で描けない図は TeX に任せる', () => {
   const part = (line: string): string | null => draw(`parts:\n  R1: resistor 1,1 3,1\n  ${line}`);
 
   test('a symbol it has not learned yet', () => {
-    expect(part('D1: diode 3,1 5,1')).toBeNull();
+    expect(part('P1: potentiometer 3,1 5,1')).toBeNull();
     expect(part('Q1: npn 4,2')).toBeNull();
   });
 
@@ -152,15 +241,17 @@ describe('自前で描けない図は TeX に任せる', () => {
     expect(draw('parts:\n  R1: resistor 1,1 3,1 v=V')).toBeNull();
   });
 
-  test('a turned ground', () => {
-    expect(part('G1: ground 3,1 r90')).toBeNull();
+  test('a captured symbol on a wire of another width, since its shape was taken at 0.8 pt', () => {
+    expect(draw('parts:\n  D1: diode 1,1 3,1\nstyle:\n  wire-width: 1.2')).toBeNull();
+    expect(draw('parts:\n  R1: resistor 1,1 3,1\nstyle:\n  wire-width: 1.2')).not.toBeNull();
+    expect(draw('parts:\n  R1: resistor 1,1 3,1\nstyle:\n  wire-width: 1.2\n  standard: jis')).toBeNull();
   });
 
-  test('a note that is a shape', () => {
-    expect(draw('parts:\n  R1: resistor 1,1 3,1\nnotes:\n  - circle R1 red')).toBeNull();
+  test('an arrow note on a wire of another width', () => {
+    expect(draw('parts:\n  R1: resistor 1,1 3,1\nnotes:\n  - arrow 5,1 4,1 red\nstyle:\n  wire-width: 1.2')).toBeNull();
   });
 
-  test('another standard of symbols', () => {
-    expect(draw('parts:\n  R1: resistor 1,1 3,1\nstyle:\n  standard: european')).toBeNull();
+  test('a wire that points at a pin', () => {
+    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  Q1: npn 4,2\nwires:\n  - 3,1 -- Q1.B')).toBeNull();
   });
 });

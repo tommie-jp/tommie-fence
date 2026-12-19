@@ -4,7 +4,7 @@ import { svgTextAnchorOf } from '../notes.ts';
 /**
  * 図を積む土台。**座標は pt で y は上向き** (TeX の図と同じ向き)。SVG に書くときにここで裏返す。
  *
- * 外枠は TikZ と同じ数え方にする — 線は通る点だけ (太さは数えない)、字と記号は呼ぶ側が渡す箱。
+ * 外枠は TikZ と同じ数え方にする — 線は通る点から太さの半分だけ外まで (実測)、字と記号は呼ぶ側が渡す箱。
  * TeX に描かせていた図と外枠が同じになれば、題と刻印の置き場も同じになる。
  */
 
@@ -45,6 +45,11 @@ export type Canvas = {
   readonly line: (points: readonly (readonly [number, number])[], width: number, look?: { readonly join?: 'bevel'; readonly color?: string; readonly dash?: boolean }) => void;
   /** 丸。`filled` は塗り (`paper` は地の色)。外枠には `reach` (真ん中からの距離) を数える。 */
   readonly circle: (x: number, y: number, radius: number, look: { readonly fill: 'ink' | 'paper' | 'none'; readonly stroke: number; readonly reach?: number; readonly color?: string; readonly opacity?: number }) => void;
+  /**
+   * 組み上がったパス。`d` は **SVG の向き (y は下向き)** の座標で書いた物をそのまま入れる。
+   * 外枠に数える点 (`points`。こちらは y が上向き) は呼ぶ側が渡す。
+   */
+  readonly shape: (d: string, look: { readonly width: number; readonly fill: 'none' | 'ink' | 'paper'; readonly join?: string; readonly cap?: string; readonly color?: string; readonly dash?: boolean }, points: readonly (readonly [number, number])[]) => void;
   /** 字。`markup` は組んだ中身 (書き手の字はエスケープ済み)。外枠は呼ぶ側が `hold` で渡す。 */
   readonly text: (markup: string, x: number, baseline: number, look: TextLook) => void;
   /** 今の外枠 (まだ何も無ければ null)。 */
@@ -74,20 +79,31 @@ export function createCanvas(): Canvas {
     hold,
     line: (points, width, look = {}) => {
       if (points.length < 2) return;
-      for (const [x, y] of points) hold({ left: x, right: x, bottom: y, top: y });
+      for (const [x, y] of points) hold({ left: x - width / 2, right: x + width / 2, bottom: y - width / 2, top: y + width / 2 });
       const d = points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${round(x)} ${round(-y)}`).join('');
       const join = look.join === undefined ? '' : ` stroke-linejoin="${look.join}"`;
       const dash = look.dash === true ? ' stroke-dasharray="3 3"' : '';
       items.push(`<path fill="none" stroke="${look.color ?? INK}" stroke-width="${round(width)}"${join}${dash} d="${d}"/>`);
     },
     circle: (x, y, radius, look) => {
-      const reach = look.reach ?? radius;
+      const reach = look.reach ?? radius + look.stroke / 2;
       hold({ left: x - reach, right: x + reach, bottom: y - reach, top: y + reach });
       const color = look.color ?? INK;
       const fill = look.fill === 'none' ? 'none' : look.fill === 'paper' ? PAPER : color;
       const stroke = look.stroke === 0 ? ' stroke="none"' : ` stroke="${color}" stroke-width="${round(look.stroke)}"`;
       const opacity = look.opacity === undefined ? '' : ` opacity="${round(look.opacity)}"`;
       items.push(`<circle cx="${round(x)}" cy="${round(-y)}" r="${round(radius)}" fill="${fill}"${stroke}${opacity}/>`);
+    },
+    shape: (d, look, points) => {
+      const pad = look.width / 2;
+      for (const [x, y] of points) hold({ left: x - pad, right: x + pad, bottom: y - pad, top: y + pad });
+      const color = look.color ?? INK;
+      const fill = look.fill === 'none' ? 'none' : look.fill === 'paper' ? PAPER : color;
+      const stroke = look.width === 0 ? ' stroke="none"' : ` stroke="${color}" stroke-width="${round(look.width)}"`;
+      const join = look.join === undefined ? '' : ` stroke-linejoin="${look.join}"`;
+      const cap = look.cap === undefined ? '' : ` stroke-linecap="${look.cap}"`;
+      const dash = look.dash === true ? ' stroke-dasharray="3 3"' : '';
+      items.push(`<path fill="${fill}"${stroke}${join}${cap}${dash} d="${d}"/>`);
     },
     text: (markup, x, baseline, look) => {
       const anchor = svgTextAnchorOf(look.align ?? 'left');

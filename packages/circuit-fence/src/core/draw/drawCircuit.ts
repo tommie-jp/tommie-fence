@@ -1,27 +1,34 @@
 import { LIMITS } from '../limits.ts';
 import { DEFAULT_PITCH, toPoint } from '../model/address.ts';
 import type { Address } from '../model/address.ts';
-import type { Circuit } from '../model/circuit.ts';
+import { noteAnchorCell, resolveNoteTarget } from '../model/circuit.ts';
+import type { Circuit, NoteAnchor } from '../model/circuit.ts';
 import {
   DEFAULT_NOTE_SIZE, NOTE_INK, noteBoldWidth, noteColor, noteLine, noteMonoWidth, notePt, noteSourceLine, noteSpan,
   noteWidth,
 } from '../notes.ts';
 import type { NoteSize } from '../notes.ts';
-import { isTurned, partTypeOf } from '../parts.ts';
+import { isTurned, lookupPartType, partTypeOf } from '../parts.ts';
 import { EMPTY_STYLE } from '../parser/style.ts';
 import { escapeHtml } from '../render/html.ts';
-import { listingOf } from '../tex/drawNotes.ts';
+import { BOX_CORNER, BOX_PAD, NOTE_RADIUS, arrowGap, listingOf, trimSegment } from '../tex/drawNotes.ts';
 import { labelText, plainText, supplyText, valueText } from '../tex/figureText.ts';
 import type { FigureText } from '../tex/figureText.ts';
 import {
-  BIPOLE_LENGTH, DEFAULT_WIRE_WIDTH, GRID_DOT_OPACITY, JUNCTION_ENDS, cellsOf, groundScale,
+  BIPOLE_LENGTH, DEFAULT_WIRE_WIDTH, GRID_DOT_OPACITY, JUNCTION_ENDS, LIGHT_ARROW_REACH, LIGHT_VALUE_GAP, anchorFacing, cellsOf,
+  groundScale,
 } from '../tex/generate.ts';
 import { unitOf } from '../tex/partText.ts';
-import type { OneTerminalPart, SourceNote, StyleSpec, TextNote, TwoTerminalPart } from '../types.ts';
+import type { Standard } from '../standard.ts';
+import type {
+  ArrowNote, BoxNote, CircleNote, LineNote, OneTerminalPart, PartSpec, SourceNote, StyleSpec, TextNote, TwoTerminalPart,
+} from '../types.ts';
 import { STAMP_TEXT } from '../version.ts';
 import { createCanvas } from './canvas.ts';
 import type { Canvas } from './canvas.ts';
 import { placeLabel } from './labelPlace.ts';
+import { CAPTURED } from './symbols.generated.ts';
+import type { CapturedSymbol, PathCommand } from './symbols.generated.ts';
 import type { PlacedLabel } from './labelPlace.ts';
 
 /**
@@ -53,11 +60,16 @@ const NODE_RADIUS = 0.04 * UNIT;
 const INNER_SEP = TEXT_PT / 3;
 /** 升目の色。描き上がったあとグリッドの色に塗り替わる。 */
 const GRAY = 'gray';
+const DEFAULT_STANDARD: Standard = 'american';
 
 /** 自前で描ける 2 端子の記号。体の半分の長さ・字を掛ける縁までの距離・描き方。 */
 type Bipole = {
-  readonly half: number;
-  readonly reach: number;
+  /** 両端の線が体に届く所 (真ん中からの距離。入り側は負)。 */
+  readonly leadIn: number;
+  readonly leadOut: number;
+  /** 字を掛ける縁までの距離 (進む向きの左が north、右が south)。 */
+  readonly north: number;
+  readonly south: number;
   readonly draw: (canvas: Canvas, centre: Vec, along: Vec, across: Vec, wire: number) => void;
 };
 type Vec = { readonly x: number; readonly y: number };
@@ -70,8 +82,10 @@ const at = (centre: Vec, along: Vec, across: Vec, a: number, b: number): readonl
  * circuitikz 1.0 は線の太さの半分だけ体を長く取り、ジグザグ全体を進む向きへ同じだけずらして描く (実測)。
  */
 const RESISTOR: Bipole = {
-  half: 0.4 * UNIT,
-  reach: 1.1 * 0.15 * UNIT,
+  leadIn: -0.4 * UNIT,
+  leadOut: 0.4 * UNIT,
+  north: 1.1 * 0.15 * UNIT,
+  south: 1.1 * 0.15 * UNIT,
   draw: (canvas, centre, along, across, wire) => {
     const shift = wire / 2;
     const half = 0.4 * UNIT + shift;
@@ -87,8 +101,10 @@ const RESISTOR: Bipole = {
 
 /** コンデンサ (平行な 2 枚の極板)。極板の間は記号の長さの 0.2 倍、極板の長さは 0.6 倍。 */
 const CAPACITOR: Bipole = {
-  half: 0.1 * UNIT,
-  reach: 1.1 * 0.3 * UNIT,
+  leadIn: -0.1 * UNIT,
+  leadOut: 0.1 * UNIT,
+  north: 1.1 * 0.3 * UNIT,
+  south: 1.1 * 0.3 * UNIT,
   draw: (canvas, centre, along, across, wire) => {
     for (const side of [-1, 1]) {
       canvas.line(
@@ -99,7 +115,100 @@ const CAPACITOR: Bipole = {
   },
 };
 
-const BIPOLES: Readonly<Record<string, Bipole>> = { resistor: RESISTOR, capacitor: CAPACITOR };
+const DEG = Math.PI / 180;
+
+/** 命令の並びを、記号の真ん中へ移して (回して) SVG の d にする。外枠に数える点も返す (y は上向き)。 */
+function placedPath(commands: readonly PathCommand[], centre: Vec, turn: number): { readonly d: string; readonly points: (readonly [number, number])[] } {
+  const cos = Math.cos(turn * DEG);
+  const sin = Math.sin(turn * DEG);
+  const points: (readonly [number, number])[] = [];
+  // 控えた座標は y が下向き。回してから、図の座標 (SVG では y を裏返した所) へ移す。
+  const point = (x: number, y: number): string => {
+    const px = centre.x + x * cos - y * sin;
+    const py = -centre.y + x * sin + y * cos;
+    points.push([px, -py]);
+    return `${num(px)} ${num(py)}`;
+  };
+  const d = commands.map(([name, ...v]) => {
+    if (name === 'Z') return 'Z';
+    if (name === 'A') return `A${num(v[0] ?? 0)} ${num(v[1] ?? 0)} ${num((v[2] ?? 0) + turn)} ${v[3]} ${v[4]} ${point(v[5] ?? 0, v[6] ?? 0)}`;
+    const pairs: string[] = [];
+    for (let index = 0; index < v.length; index += 2) pairs.push(point(v[index] ?? 0, v[index + 1] ?? 0));
+    return `${name}${pairs.join(' ')}`;
+  }).join('');
+  return { d, points };
+}
+
+const num = (value: number): string => String(Math.round(value * 1000) / 1000);
+
+/**
+ * TeX の図から取り出した記号 (symbols.generated.ts) を、手で書いた記号と同じ形にする。
+ * 形は線の太さ 0.8 pt で取り出してあるので、その太さの図でだけ使う (`isDrawable`)。
+ */
+const capturedBipole = (symbol: CapturedSymbol): Bipole => ({
+  leadIn: symbol.leadIn,
+  leadOut: symbol.leadOut,
+  north: symbol.north,
+  south: symbol.south,
+  draw: (canvas, centre, along, _across, wire) => {
+    // 部品の向き (y が上向きで反時計回り) を、SVG の向き (時計回り) に直す。
+    const turn = -Math.atan2(along.y, along.x) / DEG;
+    for (const path of symbol.paths) {
+      const placed = placedPath(path.d, centre, turn);
+      canvas.shape(placed.d, { ...path, width: path.width * wire }, placed.points);
+    }
+    // 回さない形 (丸い電源の中の波) と、記号の中の字 (計器の V)。
+    for (const path of symbol.upright ?? []) {
+      const placed = placedPath(path.d, centre, 0);
+      canvas.shape(placed.d, { ...path, width: path.width * wire }, placed.points);
+    }
+    for (const inner of symbol.inner ?? []) {
+      const look = { size: inner.size, color: NOTE_INK, align: inner.anchor === 'middle' ? 'center' as const : 'left' as const };
+      // 記号と一緒に回る字は、記号の真ん中を軸に回す。
+      canvas.text(escapeHtml(inner.text), centre.x + inner.x, centre.y - inner.y,
+        inner.turns === true && turn !== 0 ? { ...look, rotate: turn, about: centre } : look);
+    }
+  },
+});
+
+/** 直流電源の丸の中の + と −。**先に書いた番地が + 側**で、棒は図にまっすぐ描く (tex/generate.ts の `directCurrentSigns` と同じ)。 */
+const DC_REACH = 0.6 * 0.3 * UNIT;
+const DC_BAR = DC_REACH * 0.75;
+const DC_GAP = DC_REACH - DC_BAR / 2;
+
+function directCurrentSource(circle: Bipole): Bipole {
+  return {
+    ...circle,
+    draw: (canvas, centre, along, across, wire) => {
+      circle.draw(canvas, centre, along, across, wire);
+      const plus = { x: centre.x - along.x * DC_GAP, y: centre.y - along.y * DC_GAP };
+      const minus = { x: centre.x + along.x * DC_GAP, y: centre.y + along.y * DC_GAP };
+      const half = DC_BAR / 2;
+      canvas.line([[plus.x - half, plus.y], [plus.x + half, plus.y]], wire);
+      canvas.line([[plus.x, plus.y - half], [plus.x, plus.y + half]], wire);
+      canvas.line([[minus.x - half, minus.y], [minus.x + half, minus.y]], wire);
+    },
+  };
+}
+
+/** 手で式にした記号 (american の抵抗とコンデンサ)。線の太さが変わっても同じ形で描ける。 */
+const HAND_DRAWN: Readonly<Record<string, Bipole>> = { resistor: RESISTOR, capacitor: CAPACITOR };
+
+/**
+ * その種類の記号。流儀 (`standard:`) で形の違う種類は、その流儀の形で描く。まだ描けない種類は null。
+ * 取り出した記号は線の太さ 0.8 pt の形なので、ほかの太さの図では使わない (TeX に任せる)。
+ */
+function bipoleOf(type: string, standard: Standard, wire: number): Bipole | null {
+  if (standard === 'american' && Object.hasOwn(HAND_DRAWN, type)) return HAND_DRAWN[type] ?? null;
+  if (wire !== DEFAULT_WIRE_WIDTH) return null;
+  const own = CAPTURED[standard];
+  const symbol = Object.hasOwn(own, type) ? own[type] : Object.hasOwn(CAPTURED.american, type) ? CAPTURED.american[type] : undefined;
+  if (symbol === undefined) return null;
+  // 直流電源だけは、丸の中の符号を部品の向きに合わせて描き足す (取り出した横向きの符号は使わない)。
+  if (type === 'vsource') return directCurrentSource(capturedBipole({ ...symbol, upright: [] }));
+  // 光の矢のある記号の値は別の所に置かれるので、取り出した「上の縁」は当てにならない。下と同じにする。
+  return capturedBipole(lookupPartType(type)?.lightArrows === true ? { ...symbol, north: symbol.south } : symbol);
+}
 
 /** 自前で描ける 1 端子の記号。 */
 const MONOPOLES: ReadonlySet<string> = new Set(['port', 'ground', 'vcc']);
@@ -109,17 +218,19 @@ const MONOPOLES: ReadonlySet<string> = new Set(['port', 'ground', 'vcc']);
  * 同じ図の中で記号の形が混ざる。描けない理由は返さない (呼ぶ側は黙って TeX に描かせる)。
  */
 export function isDrawable(circuit: Circuit, style: StyleSpec): boolean {
-  if ((style.standard ?? 'american') !== 'american') return false;
-  // 字の注釈と書き出しだけ。丸・枠・指し棒は次の区切りで足す。
-  if (circuit.notes.some((note) => note.kind !== 'text' && note.kind !== 'source')) return false;
-  if (circuit.wires.some((wire) => wire.from.kind !== 'cell' || wire.to.kind !== 'cell')) return false;
+  const standard = style.standard ?? DEFAULT_STANDARD;
+  const wire = style.wireWidth ?? DEFAULT_WIRE_WIDTH;
+  // 指し棒の矢じりは線の太さ 0.8 pt の形で控えてある。ほかの太さの図は TeX に任せる。
+  if (wire !== DEFAULT_WIRE_WIDTH && circuit.notes.some((note) => note.kind === 'arrow')) return false;
+  if (circuit.wires.some((wire_) => wire_.from.kind !== 'cell' || wire_.to.kind !== 'cell')) return false;
 
   return circuit.parts.every((part) => {
     if (part.kind === 'two-terminal') {
-      return Object.hasOwn(BIPOLES, part.type) && part.current === null && part.voltage === null;
+      return bipoleOf(part.type, standard, wire) !== null && part.current === null && part.voltage === null;
     }
     if (part.kind === 'one-terminal') {
-      return MONOPOLES.has(part.type) && !isTurned(part.turn) && part.direction === undefined;
+      // 回せるのはグラウンドだけ (文法がそう決めている)。
+      return MONOPOLES.has(part.type) && (part.type === 'ground' || !isTurned(part.turn)) && part.direction === undefined;
     }
     return false;
   });
@@ -137,9 +248,26 @@ function putLabel(canvas: Canvas, text: FigureText, placed: PlacedLabel): void {
   canvas.hold(placed.box);
 }
 
-function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, wire: number): void {
-  const symbol = BIPOLES[part.type];
-  if (symbol === undefined) return;
+/**
+ * 記号の横に、ふつうのノードとして置く字 (光の矢のある記号の値)。記号の真ん中から `across` の向きへ `reach` 離れた点に、
+ * その向きの反対側の縁 (8 方位) で掛ける。ノードの余白は内側 3.333 pt・外側は線の太さの半分。
+ */
+function putBeside(canvas: Canvas, text: FigureText, centre: Vec, across: Vec, reach: number, wire: number): void {
+  const anchor = anchorFacing(-across.x, -across.y);
+  const halfWidth = (text.em * TEXT_PT) / 2 + INNER_SEP;
+  const halfHeight = (CAP_HEIGHT * TEXT_PT) / 2 + INNER_SEP;
+  const outer = wire / 2;
+  // 掛ける縁から、箱の真ん中までのずれ。
+  const dx = anchor.includes('east') ? -(halfWidth + outer) : anchor.includes('west') ? halfWidth + outer : 0;
+  const dy = anchor.includes('north') ? -(halfHeight + outer) : anchor.includes('south') ? halfHeight + outer : 0;
+  const middle = { x: centre.x + across.x * reach + dx, y: centre.y + across.y * reach + dy };
+  canvas.text(ink(text), middle.x, middle.y - (CAP_HEIGHT * TEXT_PT) / 2, { size: TEXT_PT, color: NOTE_INK, align: 'center' });
+  canvas.hold({ left: middle.x - halfWidth, right: middle.x + halfWidth, bottom: middle.y - halfHeight, top: middle.y + halfHeight });
+}
+
+function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, wire: number, standard: Standard): void {
+  const symbol = bipoleOf(part.type, standard, wire);
+  if (symbol === null) return;
   const from = cm(toPoint(part.from, pitch));
   const to = cm(toPoint(part.to, pitch));
   const length = Math.hypot(to.x - from.x, to.y - from.y);
@@ -152,13 +280,15 @@ function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, w
 
   // 両端は線の太さの半分だけ外枠を広げる (TeX の図の外枠がそうなっている。実測)。
   for (const end of [from, to]) canvas.hold({ left: end.x - wire / 2, right: end.x + wire / 2, bottom: end.y - wire / 2, top: end.y + wire / 2 });
-  canvas.line([[from.x, from.y], at(centre, along, across, -symbol.half, 0)], wire);
-  canvas.line([at(centre, along, across, symbol.half, 0), [to.x, to.y]], wire);
+  canvas.line([[from.x, from.y], at(centre, along, across, symbol.leadIn, 0)], wire);
+  canvas.line([at(centre, along, across, symbol.leadOut, 0), [to.x, to.y]], wire);
   symbol.draw(canvas, centre, along, across, wire);
   // 記号の箱は、体の高さに線の太さを、長さに線の太さの 2 倍を足した所まで外枠に数える (実測)。
-  for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) {
-    const [x, y] = at(centre, along, across, a * (symbol.half + 2 * wire), b * (symbol.reach / 1.1 + wire));
-    canvas.hold({ left: x, right: x, bottom: y, top: y });
+  for (const a of [symbol.leadIn - 2 * wire, symbol.leadOut + 2 * wire]) {
+    for (const b of [symbol.north / 1.1 + wire, -(symbol.south / 1.1 + wire)]) {
+      const [x, y] = at(centre, along, across, a, b);
+      canvas.hold({ left: x, right: x, bottom: y, top: y });
+    }
   }
 
   const direction = ((Math.atan2(along.y, along.x) * 180) / Math.PI + 360) % 360;
@@ -166,12 +296,16 @@ function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, w
   // 名札は進む向きの右 (`l_`)、値は左 (`a^`)。
   if (type?.nameless !== true) {
     const text = labelText(part.label ?? part.id, part.id);
-    putLabel(canvas, text, placeLabel(centre, direction, symbol.reach, 'below', text.em * TEXT_PT));
+    putLabel(canvas, text, placeLabel(centre, direction, symbol.south, 'below', text.em * TEXT_PT));
   }
-  if (part.value !== null) {
+  if (part.value !== null && type?.lightArrows === true) {
+    // 光の矢のある記号の値は、矢の先より外に置く (tex/generate.ts の `lightValueNode` と同じ)。
+    const unit = unitOf(part.type, part.value);
+    putBeside(canvas, valueText(part.value, unit.tex, unit.scaled), centre, across, (LIGHT_ARROW_REACH + LIGHT_VALUE_GAP) * PT_PER_CM, wire);
+  } else if (part.value !== null) {
     const unit = unitOf(part.type, part.value);
     const text = valueText(part.value, unit.tex, unit.scaled);
-    putLabel(canvas, text, placeLabel(centre, direction, symbol.reach, 'above', text.em * TEXT_PT));
+    putLabel(canvas, text, placeLabel(centre, direction, symbol.north, 'above', text.em * TEXT_PT));
   }
 }
 
@@ -194,18 +328,24 @@ function drawOneTerminal(canvas: Canvas, part: OneTerminalPart, pitch: number, w
 
   if (part.type === 'ground') {
     // 縦の線と、だんだん短くなる 3 本の横棒。線が太いと棒がくっつくので、記号ごと広げる (groundScale)。
+    // 回した記号は、端子の点を軸に時計回りに回す (反転は左右を入れ替える)。
     const scale = groundScale(wire);
     const stem = 0.3 * UNIT * scale;
-    canvas.line([[x, y], [x, y - stem]], wire);
+    const turn = -part.turn.rotate * DEG;
+    const flip = part.turn.mirror ? -1 : 1;
+    const put = (dx: number, dy: number): readonly [number, number] =>
+      [x + flip * dx * Math.cos(turn) - dy * Math.sin(turn), y + flip * dx * Math.sin(turn) + dy * Math.cos(turn)];
+    canvas.line([put(0, 0), put(0, -stem)], wire);
     [0.15, 0.1, 0.0625].forEach((half, index) => {
-      const barY = y - stem - index * 0.05 * UNIT * scale;
-      canvas.line([[x - half * UNIT * scale, barY], [x + half * UNIT * scale, barY]], 2 * wire);
+      const barY = -stem - index * 0.05 * UNIT * scale;
+      canvas.line([put(-half * UNIT * scale, barY), put(half * UNIT * scale, barY)], 2 * wire);
     });
     // 記号の箱は、棒の外側に線の太さぶん (上は半分) 広い (実測)。
-    canvas.hold({
-      left: x - 0.15 * UNIT * scale - wire, right: x + 0.15 * UNIT * scale + wire,
-      bottom: y - stem - 0.1 * UNIT * scale - wire, top: y + wire / 2,
-    });
+    const reach = 0.15 * UNIT * scale + wire;
+    for (const [dx, dy] of [[-reach, wire / 2], [reach, wire / 2], [-reach, -stem - 0.1 * UNIT * scale - wire], [reach, -stem - 0.1 * UNIT * scale - wire]] as const) {
+      const [px, py] = put(dx, dy);
+      canvas.hold({ left: px, right: px, bottom: py, top: py });
+    }
     return;
   }
 
@@ -264,6 +404,11 @@ const holdCm = (canvas: Canvas, left: number, right: number, bottom: number, top
   canvas.hold({ left: left * PT_PER_CM, right: right * PT_PER_CM, bottom: bottom * PT_PER_CM, top: top * PT_PER_CM });
 };
 
+/** TeX が字の代わりに置いていた目印 (`X` 1 文字) の箱。左端が x、高さの真ん中が y。 */
+const holdMark = (canvas: Canvas, x: number, y: number, size: number): void => {
+  canvas.hold({ left: x, right: x + CAP_WIDTH * size, bottom: y - (CAP_HEIGHT * size) / 2, top: y + (CAP_HEIGHT * size) / 2 });
+};
+
 /** 字の注釈。番地が字の端 (寄せで決まる) で、高さは字の真ん中。場所の取り方は tex/drawNotes.ts と同じ。 */
 function drawTextNote(canvas: Canvas, note: TextNote, pitch: number, wire: number): void {
   const point = toPoint(note.at, pitch);
@@ -274,6 +419,8 @@ function drawTextNote(canvas: Canvas, note: TextNote, pitch: number, wire: numbe
     size, color: noteColor(note.color) ?? NOTE_INK, align: note.align, bold: note.bold, rotate: note.rotate,
   });
 
+  // 目印の `X` の箱も外枠に数える (1 文字の注釈では、見積もった字の幅より `X` の方が広い。教科書の図で 2 pt ずれて見つけた)。
+  holdMark(canvas, x + wire / 2, y, size);
   const half = noteLine(note.size);
   const width = noteWidth(note.text, note.size);
   if (note.rotate === 90 || note.rotate === 270) {
@@ -297,12 +444,71 @@ function drawSourceNote(canvas: Canvas, note: SourceNote, pitch: number, lines: 
     canvas.text(escapeHtml(text), x + wire / 2, y - (CAP_HEIGHT * size) / 2, {
       size, color: noteColor(note.color) ?? NOTE_INK, align: note.align, bold: note.bold, mono: true,
     });
+    holdMark(canvas, x + wire / 2, y, size);
   });
 
   const margin = noteLine(note.size);
   const width = Math.max(0, ...lines.map((text) => noteMonoWidth(text, note.size)));
   const span = noteSpan(point.x, width, note.align);
   holdCm(canvas, span.from, span.to, point.y - step * (lines.length - 1) - margin, point.y + margin);
+}
+
+/** 指し棒の矢じり (`Stealth[length=3mm, width=3mm]`) の形。TeX の図から測った (線の太さ 0.8 pt)。 */
+const TIP = { start: 0.895, back: 6.543, notch: 4.39, half: 3.288, cut: 5.485 };
+
+/** 形の注釈 (丸・枠・指し棒・線)。置き方は tex/drawNotes.ts と同じ。 */
+function drawShapeNote(
+  canvas: Canvas, note: CircleNote | BoxNote | ArrowNote | LineNote, circuit: Circuit,
+  byId: ReadonlyMap<string, PartSpec>, pitch: number, wire: number,
+): void {
+  const color = noteColor(note.color) ?? NOTE_INK;
+  const centreOf = (anchor: NoteAnchor): Vec => cm(toPoint(noteAnchorCell(anchor), pitch));
+
+  if (note.kind === 'circle') {
+    const anchor = resolveNoteTarget(note.target, byId, circuit.points);
+    if (anchor === null) return;
+    const { x, y } = centreOf(anchor);
+    canvas.circle(x, y, NOTE_RADIUS * PT_PER_CM, { fill: 'none', stroke: wire, color });
+    return;
+  }
+
+  if (note.kind === 'box') {
+    // 角の番地の外側に余白を取って囲む。角は丸め、実線と書かなければ破線。
+    const from = cm(toPoint(note.from, pitch));
+    const to = cm(toPoint(note.to, pitch));
+    const pad = BOX_PAD * PT_PER_CM;
+    const [left, right] = [Math.min(from.x, to.x) - pad, Math.max(from.x, to.x) + pad];
+    const [bottom, top] = [Math.min(from.y, to.y) - pad, Math.max(from.y, to.y) + pad];
+    const r = BOX_CORNER;
+    const d = `M${num(left)} ${num(-bottom - r)}V${num(-top + r)}a${r} ${r} 0 0 1 ${r} ${-r}H${num(right - r)}a${r} ${r} 0 0 1 ${r} ${r}`
+      + `V${num(-bottom - r)}a${r} ${r} 0 0 1 ${-r} ${r}H${num(left + r)}a${r} ${r} 0 0 1 ${-r} ${-r}Z`;
+    canvas.shape(d, { width: wire, fill: 'none', color, dash: !note.solid }, [[left, bottom], [right, top]]);
+    return;
+  }
+
+  const from = resolveNoteTarget(note.from, byId, circuit.points);
+  const to = resolveNoteTarget(note.to, byId, circuit.points);
+  if (from === null || to === null) return;
+  const [start, end] = trimSegment(
+    toPoint(noteAnchorCell(from), pitch), toPoint(noteAnchorCell(to), pitch), arrowGap(from), arrowGap(to),
+  ).map(cm) as [Vec, Vec];
+  if (note.kind === 'line') {
+    canvas.line([[start.x, start.y], [end.x, end.y]], wire, { color });
+    return;
+  }
+
+  // 指し棒。線は矢じりの手前で止め、矢じりは先が指し先に届くように置く。
+  const length = Math.hypot(end.x - start.x, end.y - start.y) || 1;
+  const along = { x: (end.x - start.x) / length, y: (end.y - start.y) / length };
+  const across = { x: -along.y, y: along.x };
+  const back = (distance: number, side = 0): readonly [number, number] =>
+    [end.x - along.x * distance + across.x * side, end.y - along.y * distance + across.y * side];
+  canvas.line([[start.x, start.y], back(TIP.cut)], wire, { color });
+  const tip = [back(TIP.start), back(TIP.back, TIP.half), back(TIP.notch), back(TIP.back, -TIP.half)];
+  canvas.shape(
+    `${tip.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${num(x)} ${num(-y)}`).join('')}Z`,
+    { width: wire, fill: 'ink', color }, [...tip, [end.x, end.y]],
+  );
 }
 
 const TITLE_SIZE: NoteSize = 'large';
@@ -361,7 +567,7 @@ export function drawCircuit(circuit: Circuit, options: DrawOptions = {}): string
   if (style.grid === true) drawGrid(canvas, [...cells.values()].map((cell) => cell.address), style, pitch, wire);
 
   for (const part of circuit.parts) {
-    if (part.kind === 'two-terminal') drawTwoTerminal(canvas, part, pitch, wire);
+    if (part.kind === 'two-terminal') drawTwoTerminal(canvas, part, pitch, wire, style.standard ?? DEFAULT_STANDARD);
     else if (part.kind === 'one-terminal') drawOneTerminal(canvas, part, pitch, wire);
   }
 
@@ -382,9 +588,11 @@ export function drawCircuit(circuit: Circuit, options: DrawOptions = {}): string
   }
 
   const listing = listingOf(options.source ?? '');
+  const byId = new Map(circuit.parts.map((part) => [part.id, part]));
   for (const note of circuit.notes) {
     if (note.kind === 'text') drawTextNote(canvas, note, pitch, wire);
     else if (note.kind === 'source') drawSourceNote(canvas, note, pitch, listing, wire);
+    else drawShapeNote(canvas, note, circuit, byId, pitch, wire);
   }
 
   if (circuit.title !== null) drawTitle(canvas, circuit.title, wire);

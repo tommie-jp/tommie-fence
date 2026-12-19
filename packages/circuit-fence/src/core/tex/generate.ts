@@ -758,7 +758,7 @@ export const LIGHT_ARROW_REACH = 0.6;
  * 光の矢の先から値のノードまでの間 (cm)。矢の先にノードを掛けるだけ (間は inner sep の
  * 0.12 cm ほど) だと、縦に置いた LED で字が矢に食い込んで見えた (プレビューで指摘)。
  */
-const LIGHT_VALUE_GAP = 0.2;
+export const LIGHT_VALUE_GAP = 0.2;
 
 /**
  * 光の矢のある 2 端子の値。**矢の先より外に、別ノードで置く。**
@@ -786,7 +786,7 @@ export function lightValueNode(from: Point, to: Point, text: string): string {
 }
 
 /** その向き (単位ベクトル) を指すアンカー。8 方位に丸める。 */
-function anchorFacing(x: number, y: number): string {
+export function anchorFacing(x: number, y: number): string {
   const EDGE = Math.sin(Math.PI / 8);
   const vertical = y > EDGE ? 'north' : y < -EDGE ? 'south' : '';
   const horizontal = x > EDGE ? 'east' : x < -EDGE ? 'west' : '';

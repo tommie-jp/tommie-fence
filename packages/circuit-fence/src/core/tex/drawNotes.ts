@@ -36,7 +36,7 @@ import { LIMITS } from '../limits.ts';
  * (2 端子の記号は `bipoles/length=1.2cm` で、番地の間隔がいくつでも変わらない)。
  * 長い部品を端から端まで囲うと、印というより枠になって図が読みにくくなる。
  */
-const NOTE_RADIUS = 0.9;
+export const NOTE_RADIUS = 0.9;
 
 /**
  * 枠 (`box`) が角の番地の外側に取る余白 (cm)。丸の半径と同じ考え方で、
@@ -44,10 +44,10 @@ const NOTE_RADIUS = 0.9;
  * 縁に置いた記号が枠に噛む。記号そのものだけでなく、その上下に出る
  * ID と値のラベルまで抜ける値にしてある (実機で図を見て決めた)。
  */
-const BOX_PAD = 0.7;
+export const BOX_PAD = 0.7;
 
 /** 枠の角の丸み (pt)。回路の線と見分けが付く程度に落とす。 */
-const BOX_CORNER = 3;
+export const BOX_CORNER = 3;
 
 /**
  * 指し棒の先端。細い既定の矢印だと、線の太さに対して見えないほど小さい。
@@ -220,13 +220,13 @@ function drawBoxNote(note: BoxNote, pitch: number): string[] {
  * 先端が記号の下に隠れて、何を指しているのか分からなくなる。
  * 番地を指したときはその点が指し先そのものなので、削らない。
  */
-const arrowGap = (anchor: NoteAnchor): number => (anchor.kind === 'part' ? NOTE_RADIUS : 0);
+export const arrowGap = (anchor: NoteAnchor): number => (anchor.kind === 'part' ? NOTE_RADIUS : 0);
 
 /**
  * 両端を手前で止めた線分。**削りすぎて裏返らない**よう、削る量の合計は
  * 線の長さの半分までに抑える (短い矢印は削る量のほうが長さより大きくなる)。
  */
-function trimSegment(from: Point, to: Point, fromGap: number, toGap: number): readonly [Point, Point] {
+export function trimSegment(from: Point, to: Point, fromGap: number, toGap: number): readonly [Point, Point] {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const length = Math.hypot(dx, dy);
