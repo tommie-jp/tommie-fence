@@ -92,19 +92,55 @@ export function placeLabel(centre: Vec, direction: number, reach: number, side: 
   const position = side === 'above' ? 90 : -90;
   // 字を掛ける点 (記号の縁)。記号は向きごと回っている。
   const out = (direction + position) * DEG;
-  let anchorAt: Vec = { x: centre.x + Math.cos(out) * reach, y: centre.y + Math.sin(out) * reach };
+  const anchorAt: Vec = { x: centre.x + Math.cos(out) * reach, y: centre.y + Math.sin(out) * reach };
 
   // 斜めの部品の字は回して置く (circuitikz の `label/align = smart`)。
-  const slant = Math.round(mod(direction, 90));
-  if (slant > 20 && slant < 70) return placeRotated(anchorAt, direction, side, width);
+  if (isSlanted(direction)) return placeRotated(anchorAt, direction, side, width);
 
+  return placeBox(anchorAt, direction, side, width / 2 + INNER_SEP, STRUT_HEIGHT + INNER_SEP, STRUT_DEPTH + INNER_SEP);
+}
+
+/** 斜めの部品か (字を部品に沿って回して置く)。 */
+export const isSlanted = (direction: number): boolean => {
+  const slant = Math.round(mod(direction, 90));
+  return slant > 20 && slant < 70;
+};
+
+/**
+ * 2 行の名札 (`l2_=名札 and 印`。circuitikz の `l2base`)。中身は 2 行の左寄せの tabular (列の余白 2 pt) で、
+ * 数式の軸 (基線から 2.5 pt 上) を真ん中に、上下へ行の strut 1 つぶん (8.4 + 3.6 pt) ずつ伸びる。
+ * 置き場の決め方は 1 行の名札と同じ。斜めの部品は扱わない (呼ぶ側が TeX に任せる)。
+ * 返すのは行ごとの「字の真ん中の x と基線の y」と、箱。
+ */
+const TABCOLSEP = 2;
+const MATH_AXIS = 2.5;
+const ROW = STRUT_HEIGHT + STRUT_DEPTH;
+export function placeStackedLabel(
+  centre: Vec, direction: number, reach: number, side: LabelSide, widths: readonly [number, number],
+): { readonly rows: readonly [Vec, Vec]; readonly box: PlacedLabel['box'] } {
+  const position = side === 'above' ? 90 : -90;
+  const out = (direction + position) * DEG;
+  const anchorAt: Vec = { x: centre.x + Math.cos(out) * reach, y: centre.y + Math.sin(out) * reach };
+  const inner = Math.max(...widths) + 2 * TABCOLSEP;
+  const placed = placeBox(anchorAt, direction, side, inner / 2 + INNER_SEP, MATH_AXIS + ROW + INNER_SEP, ROW - MATH_AXIS + INNER_SEP);
+  const firstBaseline = placed.at.y + MATH_AXIS + ROW - STRUT_HEIGHT;
+  const left = placed.at.x - inner / 2 + TABCOLSEP;
+  return {
+    rows: [
+      { x: left + widths[0] / 2, y: firstBaseline },
+      { x: left + widths[1] / 2, y: firstBaseline - ROW },
+    ],
+    box: placed.box,
+  };
+}
+
+/** 回さずに置く字の箱。`top` `bottom` は基線から箱の上端・下端まで (余白を含む)。 */
+function placeBox(hook: Vec, direction: number, side: LabelSide, halfWidth: number, top: number, bottom: number): PlacedLabel {
+  let anchorAt = hook;
+  const position = side === 'above' ? 90 : -90;
   const labanc = mod(Math.round(direction - 90) + (position < 0 ? 180 : 0), 360);
   const turned = mod(labanc + 90, 180);
   const lean = turned > 135 ? turned - 180 : turned;
-
-  const halfWidth = width / 2 + INNER_SEP;
-  const top = STRUT_HEIGHT + INNER_SEP;
-  const bottom = STRUT_DEPTH + INNER_SEP;
   // 箱の中の「字の真ん中・基線」から見た、掛ける点 (anchor) の位置。
   let anchor: Vec;
 

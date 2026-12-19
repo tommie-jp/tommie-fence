@@ -82,7 +82,7 @@ function multipoleOf(part: MultiTerminalPart, standard: Standard, pitch: number)
 }
 
 /**
- * 自前で描ける多端子の部品か。飾り (光の矢) のある物・名札を角に置く物は、まだ TeX に任せる。
+ * 自前で描ける多端子の部品か。名札を角に置く物は、まだ TeX に任せる。光の矢 (フォトトランジスタ) は形と一緒に取り出してある。
  */
 export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard, pitch: number = DEFAULT_PITCH): boolean {
   // 自前で宣言した箱の部品 (機器・IC) は寸法の関数から組む (header.ts)。
@@ -93,7 +93,7 @@ export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard,
   // ピンの名前を刷る箱は、名前を置く縁 (`bpin K`) を取り出してある種類だけ。
   const labelled = type.pinLabels === undefined
     || (hasPinFont(type) && type.pinLabels.every((_label, index) => Object.hasOwn(symbol.anchors, `bpin ${index + 1}`)));
-  return labelled && type.ornament === undefined && type.nameAtCorner !== true;
+  return labelled && type.nameAtCorner !== true;
 }
 
 const num = (value: number): string => String(Math.round(value * 1000) / 1000);

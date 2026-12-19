@@ -63,6 +63,8 @@ function anchorsOf(type) {
 const TYPES = {
   sma: ['pin 1', 'pin 2'],
   npn: BJT, pnp: BJT,
+  // フォトトランジスタは光の矢 (`photo`) が記号の形に入り、ベースの線は無い (`nobase`)。
+  phototransistor: ['collector', 'emitter'],
   nmos: FET, pmos: FET, njfet: FET, pjfet: FET,
   'nmos-e': FET, 'pmos-e': FET, 'nmos-d': FET, 'pmos-d': FET,
   opamp: AMP, 'opamp|+up': AMP, 'opamp|+down': AMP,

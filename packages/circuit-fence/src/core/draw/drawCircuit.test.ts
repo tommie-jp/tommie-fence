@@ -233,10 +233,8 @@ describe('自前で描けない図は TeX に任せる', () => {
   const part = (line: string): string | null => draw(`parts:\n  R1: resistor 1,1 3,1\n  ${line}`);
 
   test('a symbol it has not learned yet', () => {
-    // 2 行の名札 (NTC) を刷る記号は、まだ TeX に任せる。
-    expect(part('TH1: thermistor-ntc 3,1 5,1')).toBeNull();
-    // 光の矢の飾りがある記号は、まだ TeX に任せる。
-    expect(part('Q1: phototransistor 4,2')).toBeNull();
+    // 斜めに置いた 2 行の名札 (NTC) は、まだ TeX に任せる。
+    expect(part('TH1: thermistor-ntc 3,1 5,3')).toBeNull();
   });
 
   test('a voltage arrow', () => {
@@ -254,7 +252,8 @@ describe('自前で描けない図は TeX に任せる', () => {
   });
 
   test('a wire that points at a pin of a part it cannot draw', () => {
-    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  Q1: phototransistor 4,2\nwires:\n  - 3,1 -- Q1.collector')).toBeNull();
+    // 取り出していない刻み (pitch 1.1) のボードのピン。
+    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  U1: pico2 6,4\nwires:\n  - 3,1 -- U1.1\nstyle:\n  pitch: 1.1')).toBeNull();
   });
 });
 
@@ -385,6 +384,22 @@ describe('TeX の図から取り出した箱の部品 (ボード・リレー・7
   test('a solar cell and a short are drawn, the short with no symbol of its own', () => {
     expect(texts(part('B1: solar 3,1 5,1'))).toEqual(['R1', 'B1']);
     expect(texts(part('W1: short 3,1 5,1'))).toEqual(['R1']);
+  });
+});
+
+describe('フォトトランジスタ (光の矢は形と一緒に取り出す)', () => {
+  test('draws the light arrows and puts the part number on the side away from them', () => {
+    const svg = draw('parts:\n  Q1: phototransistor 4,2 PT204-6C\nstyle:\n  stamp: off') ?? '';
+    expect(texts(svg)).toEqual(['PT204-6C', 'Q1']);
+  });
+});
+
+describe('2 行の名札 (NTC・PTC サーミスタ)', () => {
+  test('writes the part name and the mark on two left-aligned rows, 12 pt apart', () => {
+    const svg = draw('parts:\n  TH1: thermistor-ntc 1,1 3,1 10k\nstyle:\n  stamp: off') ?? '';
+    expect(texts(svg)).toEqual(['TH1', 'NTC', '10 kΩ']);
+    const [first = 0, second = 0] = [...svg.matchAll(/<text\b[^>]*\sy="([-\d.]+)"/g)].map(([, y]) => Number(y));
+    expect(second - first).toBeCloseTo(12, 2);
   });
 });
 

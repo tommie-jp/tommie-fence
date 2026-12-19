@@ -29,7 +29,7 @@ import { createCanvas } from './canvas.ts';
 import { drawCurrent } from './current.ts';
 import { drawPortArrows, portArrowsOf } from './portArrow.ts';
 import type { Canvas } from './canvas.ts';
-import { placeLabel } from './labelPlace.ts';
+import { isSlanted, placeLabel, placeStackedLabel } from './labelPlace.ts';
 import { drawMultipole, isDrawableMultipole, pinPoint } from './multipole.ts';
 import { CAP_HEIGHT, CAP_WIDTH, DEG, INNER_SEP, PT_PER_CM, TEXT_PT } from './metrics.ts';
 import type { Vec } from './metrics.ts';
@@ -194,6 +194,9 @@ const SHORT: Bipole = { leadIn: 0, leadOut: 0, north: 0, south: 0, draw: () => u
 /** 手で式にした記号 (american の抵抗とコンデンサ)。線の太さが変わっても同じ形で描ける。 */
 const HAND_DRAWN: Readonly<Record<string, Bipole>> = { resistor: RESISTOR, capacitor: CAPACITOR };
 
+/** 名札の下に印 (`NTC`) を足すだけで、記号は同じ種類。 */
+const SAME_SHAPE: Readonly<Record<string, string>> = { 'thermistor-ntc': 'thermistor', 'thermistor-ptc': 'thermistor' };
+
 /**
  * その種類の記号。流儀 (`standard:`) で形の違う種類は、その流儀の形で描く。まだ描けない種類は null。
  * 取り出した記号は線の太さ 0.8 pt の形なので、ほかの太さの図では使わない (TeX に任せる)。
@@ -205,7 +208,9 @@ function bipoleOf(part: TwoTerminalPart, standard: Standard, wire: number): Bipo
   if (standard === 'american' && Object.hasOwn(HAND_DRAWN, type)) return HAND_DRAWN[type] ?? null;
   if (wire !== DEFAULT_WIRE_WIDTH) return null;
   // 可変の矢のある記号は、置いた向きで形が違う (矢を右上へ向ける `mirror` `invert`)。向きごとに控えた形を引く。
-  const key = lookupPartType(type)?.tunable === undefined ? type : `${type}|${laidOfPart(part)}`;
+  // 印の付く種類 (NTC サーミスタ) は、印の無い種類と同じ記号 (名札が 2 行になるだけ)。
+  const shape = SAME_SHAPE[type] ?? type;
+  const key = lookupPartType(type)?.tunable === undefined ? shape : `${shape}|${laidOfPart(part)}`;
   const own = CAPTURED[standard];
   const symbol = Object.hasOwn(own, key) ? own[key] : Object.hasOwn(CAPTURED.american, key) ? CAPTURED.american[key] : undefined;
   if (symbol === undefined) return null;
@@ -213,6 +218,13 @@ function bipoleOf(part: TwoTerminalPart, standard: Standard, wire: number): Bipo
   if (type === 'vsource') return directCurrentSource(capturedBipole({ ...symbol, upright: [] }));
   // 光の矢のある記号の値は別の所に置かれるので、取り出した「上の縁」は当てにならない。下と同じにする。
   return capturedBipole(lookupPartType(type)?.lightArrows === true ? { ...symbol, north: symbol.south } : symbol);
+}
+
+/** 2 端子の from → to の向き (度。0 が右、反時計回り、0〜360)。drawTwoTerminal と同じ数え方。 */
+function directionOf(part: TwoTerminalPart): number {
+  const from = toPoint(part.from, DEFAULT_PITCH);
+  const to = toPoint(part.to, DEFAULT_PITCH);
+  return ((Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI + 360) % 360;
 }
 
 /** 2 端子を置いた向き (tex/generate.ts と同じく、図の座標の差で決める)。 */
@@ -274,7 +286,9 @@ export function isDrawable(circuit: Circuit, style: StyleSpec): boolean {
 
   return circuit.parts.every((part) => {
     if (part.kind === 'two-terminal') {
-      return bipoleOf(part, standard, wire) !== null && part.voltage === null;
+      // 2 行の名札 (印の付く種類) は、斜めに置くと回して置く決まりが違う。測っていないので TeX に任せる。
+      const marked = lookupPartType(part.type)?.mark !== undefined && isSlanted(directionOf(part));
+      return bipoleOf(part, standard, wire) !== null && part.voltage === null && !marked;
     }
     if (part.kind === 'one-terminal') {
       // 回せるのはグラウンドだけ (文法がそう決めている)。
@@ -343,7 +357,16 @@ function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, w
   const direction = ((Math.atan2(along.y, along.x) * 180) / Math.PI + 360) % 360;
   const type = partTypeOf(part);
   // 名札は進む向きの右 (`l_`)、値は左 (`a^`)。
-  if (type?.nameless !== true) {
+  if (type?.nameless !== true && type?.mark !== undefined) {
+    // 記号だけでは見分けの付かない種類は、名札の下に印をもう 1 行 (`l2_`)。
+    const lines = [labelText(part.label ?? part.id, part.id), plainText(type.mark)] as const;
+    const placed = placeStackedLabel(centre, direction, symbol.south, 'below', [lines[0].em * TEXT_PT, lines[1].em * TEXT_PT]);
+    lines.forEach((line, index) => {
+      const row = placed.rows[index] ?? placed.rows[0];
+      canvas.text(ink(line), row.x, row.y, { size: TEXT_PT, color: NOTE_INK, align: 'center' });
+    });
+    canvas.hold(placed.box);
+  } else if (type?.nameless !== true) {
     const text = labelText(part.label ?? part.id, part.id);
     putLabel(canvas, text, placeLabel(centre, direction, symbol.south, 'below', text.em * TEXT_PT));
   }

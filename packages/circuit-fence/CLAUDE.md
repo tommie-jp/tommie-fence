@@ -103,6 +103,7 @@ VS Code に出る拡張は `packages/tommie-fence` の 1 つで、このコア�
      `種類@刻み` の鍵で控える (`STEPS`)。ほかの刻みの図は TeX に任せる。
      **DIP (`dip8` など) は取り出さずに circuitikz の式から組む** (`draw/dip.ts`) — 型番の名前で箱の幅が 0.1 刻みに変わるため。
      型番の分からない DIP は circuitikz が番号を刷るので、描き手も同じ所に刷る (`putDipNumbers`)
+   - 印の付く 2 端子 (NTC・PTC サーミスタ) は印の無い種類と同じ記号で、名札だけが 2 行 (`l2_`。`placeStackedLabel`)。斜めに置いた物は TeX に任せる
      字 (型番と名札) の置き場の決め方は `tex/multiPlace.ts` と `tex/valueAnchor.ts` の `besideStemPlace` を TeX の道と共有する —
      **決め方を変えるときは両方の道が同じ関数を通る**ので、片方だけ直さない
    - 自前で宣言した箱 (機器 `device`・働きで並べた IC `ic`) は取り出さずに、TeX の道と同じ寸法の関数
