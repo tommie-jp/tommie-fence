@@ -26,7 +26,7 @@ import { TEXT_PT, bareMark, boxedMark, takeOverlays } from './marks.ts';
 import { NO_UNIT, annotationOf, labelOf, supplyTex, unitOf } from './partText.ts';
 import { num } from './num.ts';
 import { besideStem, underAnchor } from './valueAnchor.ts';
-import { ANCHOR_OF, OPPOSITE, SIDE_OF, STACK_PT, awayFrom, namePlace, pinNamePlace } from './multiPlace.ts';
+import { ANCHOR_OF, OPPOSITE, SIDE_OF, STACK_PT, awayFrom, gateNumberPlace, namePlace, pinNamePlace } from './multiPlace.ts';
 import { evenShiftOf, headerStepOf } from '../pinGrid.ts';
 import {
   deviceBox, deviceShapeName, deviceShapeTex, dipSwitchShapeTex, dualGateFetShapeTex, optoShapeTex, regulatorShapeTex, relayShapeTex, tappedTransformerShapeTex,
@@ -85,7 +85,7 @@ const DEFAULT_STANDARD: Standard = 'american';
  * **部品の線 (`to[...]`) の中だけ**に効かせる。図全体 (`\ctikzset`) に掛けると、同じ
  * `currarrow` で描くトランジスタと FET の矢まで膨らむ (実測)。
  */
-const CURRENT_ARROW_SCALE = 8;
+export const CURRENT_ARROW_SCALE = 8;
 
 /**
  * 電源の電圧の矢を丸から離す量 (circuitikz の `voltage/bump a`。既定 1.2)。電源の矢は
@@ -99,7 +99,7 @@ const SOURCE_VOLTAGE_BUMP = 2.5;
  * それより背が高く、大きくした矢では字が三角に触れた (実測)。3・5・7 を焼いて比べ、触れずに
  * 離れすぎない 5 にした。
  */
-const CURRENT_LABEL_SEP = 5;
+export const CURRENT_LABEL_SEP = 5;
 
 /** 電源として電圧を描く記号 (circuitikz の `bipole/is voltage`)。電圧の矢の置き方が違う。 */
 const SOURCE_SYMBOLS: ReadonlySet<string> = new Set(['esource', 'battery1', 'pvsource']);
@@ -792,12 +792,12 @@ function drawOneTerminal(part: OneTerminalPart, target: TexTarget): string {
  * 端子の向きの矢を置く位置 (端子から線に沿って測る、cm)。白丸と名前の字を避けて少し離す。
  * 双方向は 2 つの矢を少しずらして並べる。
  */
-const PORT_ARROW_AT = 0.45;
-const PORT_INOUT_AT = [0.2, 0.9] as const;
+export const PORT_ARROW_AT = 0.45;
+export const PORT_INOUT_AT = [0.2, 0.9] as const;
 /** 矢じりの大きさ。線の太さのままだと小さく、向きが読みにくかった (実測)。 */
 const PORT_TIP = '[scale=1.5]{latex}';
 
-const touches = (end: Endpoint, at: { readonly row: number; readonly col: number }): boolean =>
+export const touches = (end: Endpoint, at: { readonly row: number; readonly col: number }): boolean =>
   end.kind === 'cell' && end.address.row === at.row && end.address.col === at.col;
 
 /**
@@ -964,25 +964,22 @@ function gateNumberNodes(part: MultiTerminalPart, name: string, type: PartType |
     const side = places.find((place) => place.anchor === anchor)?.side;
     if (side === undefined) return [];
     const put = gateNumberPlace(side);
+    const shift = [
+      ...(put.shift.x === 0 ? [] : [`xshift=${put.shift.x}pt`]),
+      ...(put.shift.y === 0 ? [] : [`yshift=${put.shift.y}pt`]),
+    ].join(', ');
     // 左のピンの番号はピンの先で終わり、それ以外はピンの先から右へ。
     const mark = bareMark({
       text, color: NOTE_INK, mono: false, bold: false, align: side === 'left' ? 'right' : 'left', rotate: 0,
     });
     const options = [
       ...(target === 'latex' ? [] : [MARK_COLOR_NAME]),
-      'font=\\scriptsize', `anchor=${put.anchor}`, put.shift, 'inner sep=0',
+      'font=\\scriptsize', `anchor=${put.anchor}`, shift, 'inner sep=0',
     ];
     return [`\\node[${options.join(', ')}] at (${name}.${anchor}) {${target === 'latex' ? text : mark}};`];
   });
 }
 
-/** 番号を置く辺ごとの寄せ。左右のピンは線の上 (左のピンは左へ、右のピンは右へ伸ばす)、上下のピンは線の右。 */
-export function gateNumberPlace(side: PinSide): { readonly anchor: string; readonly shift: string } {
-  if (side === 'left') return { anchor: 'south west', shift: 'xshift=-1pt, yshift=1pt' };
-  if (side === 'right') return { anchor: 'south west', shift: 'xshift=1pt, yshift=1pt' };
-  // 上下のピンは線の脇。下のピンだけ 2pt 胴の側へ寄せる (ピンの先に置くと下の型番に触れる)。
-  return { anchor: 'west', shift: side === 'bottom' ? 'xshift=2pt, yshift=2pt' : 'xshift=2pt' };
-}
 
 /**
  * 多端子部品の名札 (`Q1` `U2` `J1`)。**記号だけでは何番の部品か分からない**ので、

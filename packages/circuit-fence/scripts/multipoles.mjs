@@ -21,7 +21,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { absolute, elementsOf, lookOf, moved, round } from './svgShapes.mjs';
+import { DOT, DOT_COLOR, absolute, dotCentres, elementsOf, lookOf, moved, round } from './svgShapes.mjs';
 
 const require = createRequire(import.meta.url);
 const core = require('../dist/core.cjs');
@@ -38,11 +38,14 @@ const FET = ['gate', 'drain', 'source'];
 const AMP = ['+', '-', 'out'];
 const GATE2 = ['in 1', 'in 2', 'out'];
 const GATE1 = ['in', 'out'];
+const TRANSFORMER = ['A1', 'A2', 'B1', 'B2'];
+const SPDT = ['in', 'out 1', 'out 2'];
 const BOX3 = ['pin 1', 'pin 2', 'pin 3', 'bpin 1', 'bpin 2', 'bpin 3'];
 
 /**
  * 取り出す種類と、その記号のピンのアンカー。鍵は種類で、± の向き (\`+up\` \`+down\`) で形が変わる記号は
- * \`種類|向き\` の鍵で別に控える (描き手は \`multipoleKey\` で同じ鍵を組む)。
+ * \`種類|向き\` の鍵で別に控える (描き手は \`multipoleKey\` で同じ鍵を組む)。反転で形が変わる記号は
+ * \`種類|mirror\` の鍵に、反転して描かせた形をそのまま控える (描き手は反転を済んだ物として回すだけ)。
  */
 const TYPES = {
   sma: ['pin 1', 'pin 2'],
@@ -53,33 +56,14 @@ const TYPES = {
   and: GATE2, or: GATE2, nand: GATE2, nor: GATE2, xor: GATE2, xnor: GATE2, not: GATE1, buffer: GATE1,
   // ピンの名前を刷る箱 (名前は描き手が `bpin` に置く)。ic3 はレギュレータと同じ形。
   regulator: BOX3, ic3: BOX3,
+  // トランス (鉄芯の 2 本入り) と切り替えスイッチ。スライドスイッチは回路図では同じ記号。
+  // **反転すると巻線を描き直す** (ふくらみが外を向く。鏡写しにならない) ので、反転した形も別に控える。
+  transformer: TRANSFORMER, 'transformer|mirror': TRANSFORMER,
+  spdt: SPDT, 'slide-switch': SPDT,
 };
 
 /** エンジン (TeX → SVG) の外枠のずれ (pt)。draw/canvas.ts と同じ数。 */
 const ENGINE_SHIFT = 0.27;
-
-/** 点の丸の半径 (pt)。線の太さの半分より小さく、外枠を広げない。 */
-const DOT = 0.05;
-
-/** 点の色。形のパスと見分ける (dvisvgm は同じ見た目の塗りを 1 本のパスにまとめるので、色で分ける)。 */
-const DOT_COLOR = 'red';
-
-/**
- * 点のパスから、点ごとの真ん中を打った順に読む。まとめられたパスは \`M\` ごとに切る。
- * 丸は横の端から始まる弧 2 本なので、終点の左右の真ん中と、その高さが真ん中。
- */
-function dotCentres(paths) {
-  const commands = paths.flatMap((path) => absolute(path.look.d));
-  const pieces = [];
-  for (const command of commands) {
-    if (command[0] === 'M') pieces.push([]);
-    if (command[0] !== 'Z') pieces.at(-1)?.push(command.slice(-2));
-  }
-  return pieces.filter((ends) => ends.length > 1).map((ends) => {
-    const xs = ends.map(([x]) => x);
-    return [(Math.min(...xs) + Math.max(...xs)) / 2, ends[0][1]];
-  });
-}
 
 async function capture(key, anchors, standard) {
   const [type, orientation] = key.split('|');

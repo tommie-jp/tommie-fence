@@ -22,7 +22,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { WIRE, absolute, elementsOf, lookOf, moved, round, textAt } from './svgShapes.mjs';
+import { DOT, DOT_COLOR, WIRE, absolute, dotCentres, elementsOf, lookOf, moved, round, textAt } from './svgShapes.mjs';
 
 const require = createRequire(import.meta.url);
 const core = require('../dist/core.cjs');
@@ -38,7 +38,29 @@ const TYPES = process.argv.slice(2).length > 0 ? process.argv.slice(2) : [
   'switch', 'switch-nc', 'button', 'button-nc', 'reed', 'fuse', 'ferrite-bead', 'lamp', 'speaker', 'mic', 'tline',
   'buzzer', 'earphone', 'motor', 'ammeter', 'voltmeter', 'ohmmeter', 'wattmeter', 'galvanometer', 'detector',
   'vsource', 'sine', 'square', 'triangle', 'led', 'photodiode',
+  'potentiometer', 'thyristor', 'triac',
 ];
+
+/**
+ * 3 本目のピンを持つ 2 端子の記号と、そのアンカー (線が \`P1.w\` を指す先)。赤い点を打って座標を読む (multipoles.mjs と同じ)。
+ */
+const ANCHORS = { potentiometer: ['wiper'], thyristor: ['gate'], triac: ['gate'] };
+
+/**
+ * 可変の矢のある記号。矢を右上へ向けるため、置いた向き (laid) で \`mirror\` \`invert\` が付く (parts.ts の \`tunableOptions\`)。
+ * 向きごとに \`種類|向き\` の鍵で控える。描かせるのはどれも横向きで、その向きで付くオプションに差し替える
+ * (オプションは部品と一緒に回る記号の中の変換なので、横向きで描かせて回しても同じ形になる)。
+ */
+const TUNABLE = ['resistor-var', 'capacitor-var'];
+/** 置いた向きと、その向きになる番地 (y は下へ増える)。 */
+const LAID = { right: '1,1 3,1', left: '3,1 1,1', up: '1,3 1,1', down: '1,1 1,3' };
+const KEYS = [...TYPES, ...(process.argv.slice(2).length > 0 ? [] : TUNABLE.flatMap((type) => Object.keys(LAID).map((laid) => `${type}|${laid}`)))];
+
+/** その向きに置いたときの、記号名の後ろのオプション (\`, mirror, invert\`)。 */
+function laidOptions(type, laid, standard) {
+  const compiled = core.compileCircuit(`parts:\n  X1: ${type} ${LAID[laid]} QQ\nstyle:\n  stamp: off\n  standard: ${standard}\n`);
+  return /to\[[^,\]]+((?:, (?:mirror|invert))*)/.exec(compiled.tex ?? '')?.[1] ?? '';
+}
 
 /** 1 cm の pt と、描かせる部品の長さ (番地 2 つぶん = 4 cm)。 */
 const PT_PER_CM = 72.27 / 2.54;
@@ -50,11 +72,23 @@ const BELOW_DROP = LABEL_SPACE / 2 + 8.4;
 /** TeX の記号のフォントは、字を Unicode ではなくフォントの中の番号で持つ。出てくる物だけ字に直す。 */
 const GLYPHS = { 'cmsy10:¡': '−', 'cmsy10:¸': '≥' };
 
-async function capture(type, standard) {
+async function capture(key, standard) {
+  const [type, laid] = key.split('|');
   const source = `parts:\n  X1: ${type} 1,1 3,1 QQ\nstyle:\n  stamp: off\n  standard: ${standard}\n`;
   const compiled = core.compileCircuit(source);
   if (compiled.tex === null) throw new Error(`${type}: 組めなかった (${compiled.errors.map((error) => error.message).join(' / ')})`);
-  const elements = elementsOf(await tex2svg(compiled.tex));
+  // 向きの鍵なら、横向きに付いたオプションを、その向きで付くオプションに差し替える。
+  const tex = laid === undefined
+    ? compiled.tex
+    : compiled.tex.replace(/(to\[[^,\]]+)((?:, (?:mirror|invert))*)/, (_all, head) => `${head}${laidOptions(type, laid, standard)}`);
+  // ピンのアンカーに赤い点を打つ。点は形から外して、座標だけ読む。
+  const anchors = ANCHORS[type] ?? [];
+  const dotted = tex.replace('\\end{circuitikz}', `${anchors.map((anchor) => `\\fill[${DOT_COLOR}] (part-X1.${anchor}) circle (${DOT}pt);`).join('\n')}\n\\end{circuitikz}`);
+  const drawn = elementsOf(await tex2svg(dotted));
+  const dots = drawn.filter((element) => element.kind === 'path' && element.look.fill === DOT_COLOR);
+  const elements = drawn.filter((element) => !dots.includes(element));
+  const points = dotCentres(dots);
+  if (points.length !== anchors.length) throw new Error(`${type}: 点の数が合わない (${points.length}・${anchors.length})`);
   const paths = elements.filter((element) => element.kind === 'path');
   // 目印の字 (こちらが差し込む字の場所) と、circuitikz が記号の中に自分で描く字 (バリスタの U) を分ける。
   const isMark = (element) => element.look.fill === '#fe00fe';
@@ -112,6 +146,9 @@ async function capture(type, standard) {
     north: round(fromY - above.y - LABEL_SPACE),
     south: round(below.y - fromY - BELOW_DROP),
     paths: symbol,
+    ...(anchors.length === 0 ? {} : {
+      anchors: Object.fromEntries(anchors.map((anchor, index) => [anchor, [round(points[index][0] - cx), round(points[index][1] - fromY)]])),
+    }),
     ...(upright.length === 0 ? {} : { upright }),
     ...(inner.length === 0 ? {} : { inner }),
   };
@@ -124,7 +161,7 @@ const blocks = [];
 const american = new Map();
 for (const standard of STANDARDS) {
   const lines = [];
-  for (const type of standard === 'american' ? TYPES : ['resistor', 'capacitor', ...TYPES]) {
+  for (const type of standard === 'american' ? KEYS : ['resistor', 'capacitor', ...KEYS]) {
     const symbol = await capture(type, standard);
     const spelled = JSON.stringify(symbol);
     if (standard === 'american') american.set(type, spelled);
@@ -160,6 +197,8 @@ export type CapturedSymbol = {
   readonly south: number;
   /** 記号の形。部品と一緒に回る。 */
   readonly paths: readonly SymbolPath[];
+  /** 3 本目のピンのアンカー (ポテンショメータの \`wiper\`、サイリスタの \`gate\`)。部品と一緒に回る。 */
+  readonly anchors?: Readonly<Record<string, readonly [number, number]>>;
   /** 回さずに置く形 (丸い電源の中の波)。 */
   readonly upright?: readonly SymbolPath[];
   /** 記号の中の字。計器の V は回さずに置き、バリスタの U は記号と一緒に回る (turns)。x は寄せ (anchor) の点、y は基線。 */
@@ -174,4 +213,4 @@ export const CAPTURED: Readonly<Record<'american' | 'european' | 'jis', Readonly
 ${blocks.join('\n')}
 };
 `);
-console.log(`${TYPES.length} 種類を ${OUT.pathname} に書いた`);
+console.log(`${KEYS.length} 種類を ${OUT.pathname} に書いた`);

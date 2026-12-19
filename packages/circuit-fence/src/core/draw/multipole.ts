@@ -1,4 +1,3 @@
-import { gateNumbersOf } from '../gateNumbers.ts';
 import { DEFAULT_PITCH, toPoint } from '../model/address.ts';
 import { isTurned, partTypeOf } from '../parts.ts';
 import type { PartType, Turn } from '../parts.ts';
@@ -12,7 +11,7 @@ import { besideStemPlace, underAnchor } from '../tex/valueAnchor.ts';
 import type { MultiTerminalPart } from '../types.ts';
 import type { Canvas } from './canvas.ts';
 import { DEG, PT_PER_CM } from './metrics.ts';
-import { hasPinFont, placeOf, putNode, putPinNames } from './place.ts';
+import { hasPinFont, placeOf, putGateNumbers, putNode, putPinNames } from './place.ts';
 import type { Place } from './place.ts';
 import { drawHeader, headerPinPoint, isDrawableHeader, isHeaderType } from './header.ts';
 import type { Vec } from './metrics.ts';
@@ -31,13 +30,29 @@ import type { PathCommand } from './symbols.generated.ts';
 /** 表の鍵。± の向き (`+up`) で形が変わる記号は `種類|向き` (scripts/multipoles.mjs と同じ組み方)。 */
 const multipoleKey = (part: MultiTerminalPart): string => (part.orientation === null ? part.type : `${part.type}|${part.orientation}`);
 
-/** 取り出した記号。流儀で形の違う種類は、その流儀の形。まだ描けない種類は null。 */
-function multipoleOf(part: MultiTerminalPart, standard: Standard): CapturedMultipole | null {
-  const key = multipoleKey(part);
+/** 表を引く。載っていなければ undefined、載っていて null なら「その流儀ではまだ描けない」。 */
+function lookup(key: string, standard: Standard): CapturedMultipole | null | undefined {
   const own = MULTIPOLES[standard];
   // 載っていて null なら、その流儀の形は記号の中に字があってまだ描けない (american の形で代えない)。
   if (Object.hasOwn(own, key)) return own[key] ?? null;
-  return Object.hasOwn(MULTIPOLES.american, key) ? MULTIPOLES.american[key] ?? null : null;
+  return Object.hasOwn(MULTIPOLES.american, key) ? MULTIPOLES.american[key] ?? null : undefined;
+}
+
+/** 反転して描かせた形の鍵の後ろ (scripts/multipoles.mjs と同じ)。 */
+const MIRRORED = '|mirror';
+
+type Placed = { readonly symbol: CapturedMultipole; readonly turn: Turn };
+
+/**
+ * 取り出した記号と、それを置く向き。流儀で形の違う種類は、その流儀の形。まだ描けない種類は null。
+ * **反転で形の変わる記号** (トランスの巻線) は反転して描かせた形を引き、反転は済んだ物として回すだけにする。
+ */
+function multipoleOf(part: MultiTerminalPart, standard: Standard): Placed | null {
+  const key = multipoleKey(part);
+  const mirrored = part.turn.mirror ? lookup(`${key}${MIRRORED}`, standard) : undefined;
+  if (mirrored !== undefined) return mirrored === null ? null : { symbol: mirrored, turn: { ...part.turn, mirror: false } };
+  const symbol = lookup(key, standard);
+  return symbol === undefined || symbol === null ? null : { symbol, turn: part.turn };
 }
 
 /**
@@ -48,15 +63,12 @@ export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard)
   // 自前で宣言した箱の部品 (機器・IC) は寸法の関数から組む (header.ts)。
   if (isHeaderType(part.type)) return isDrawableHeader(part, DEFAULT_PITCH);
   const type = partTypeOf(part);
-  const symbol = type === null ? null : multipoleOf(part, standard);
+  const symbol = type === null ? null : multipoleOf(part, standard)?.symbol ?? null;
   if (type === null || symbol === null) return false;
   // ピンの名前を刷る箱は、名前を置く縁 (`bpin K`) を取り出してある種類だけ。
   const labelled = type.pinLabels === undefined
     || (hasPinFont(type) && type.pinLabels.every((_label, index) => Object.hasOwn(symbol.anchors, `bpin ${index + 1}`)));
-  // ゲートのピンの番号 (`U1A: nand … 74HC00`) は、差し込む側が辺ごとに揃えて置く。まだ TeX に任せる。
-  return type.valueInside !== true && labelled
-    && type.ornament === undefined && type.nameAtCorner !== true
-    && gateNumbersOf(part).numbers.length === 0;
+  return type.valueInside !== true && labelled && type.ornament === undefined && type.nameAtCorner !== true;
 }
 
 const num = (value: number): string => String(Math.round(value * 1000) / 1000);
@@ -104,11 +116,11 @@ function valuePlace(part: MultiTerminalPart, type: PartType, anchorPoint: (name:
 /** ピンを指す線の端 (図の座標、pt)。描けない部品なら null。 */
 export function pinPoint(part: MultiTerminalPart, anchor: string, pitch: number, standard: Standard): Vec | null {
   if (isHeaderType(part.type)) return headerPinPoint(part, anchor, pitch);
-  const symbol = multipoleOf(part, standard);
-  const at = symbol?.anchors[anchor];
-  if (symbol === null || at === undefined) return null;
+  const placed = multipoleOf(part, standard);
+  const at = placed?.symbol.anchors[anchor];
+  if (placed === null || at === undefined) return null;
   const point = toPoint(part.at, pitch);
-  return placeOf({ x: point.x * PT_PER_CM, y: point.y * PT_PER_CM }, part.turn)(at[0], at[1]);
+  return placeOf({ x: point.x * PT_PER_CM, y: point.y * PT_PER_CM }, placed.turn)(at[0], at[1]);
 }
 
 export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: number, wire: number, standard: Standard): void {
@@ -116,14 +128,16 @@ export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: nu
     drawHeader(canvas, part, pitch, wire);
     return;
   }
-  const symbol = multipoleOf(part, standard);
+  const placedSymbol = multipoleOf(part, standard);
   const type = partTypeOf(part);
-  if (symbol === null || type === null) return;
+  if (placedSymbol === null || type === null) return;
+  const { symbol, turn } = placedSymbol;
   const point = toPoint(part.at, pitch);
-  const place = placeOf({ x: point.x * PT_PER_CM, y: point.y * PT_PER_CM }, part.turn);
+  // 形とアンカーは置く向き (反転を済ませた形なら回すだけ)。字の置き場の決め方は書いた向きのまま (TeX の道と同じ)。
+  const place = placeOf({ x: point.x * PT_PER_CM, y: point.y * PT_PER_CM }, turn);
 
   for (const path of symbol.paths) {
-    const placed = placedPath(path.d, place, part.turn);
+    const placed = placedPath(path.d, place, turn);
     canvas.shape(placed.d, { ...path, width: path.width * wire }, placed.points);
   }
   // 記号の外枠 (取り出した箱を、向きのぶん回す)。
@@ -149,6 +163,7 @@ export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: nu
     name.stack === null ? undefined : STACK_SHIFT[name.stack],
   );
   putPinNames(canvas, type, part.turn, anchorPoint, wire);
+  putGateNumbers(canvas, part, type, anchorPoint, wire);
   if (type.symbol === 'plain amp') drawAmplifierSigns(canvas, part, anchorPoint, wire);
 }
 

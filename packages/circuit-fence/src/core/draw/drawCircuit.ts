@@ -8,7 +8,8 @@ import {
   noteWidth,
 } from '../notes.ts';
 import type { NoteSize } from '../notes.ts';
-import { isTurned, lookupPartType, partTypeOf } from '../parts.ts';
+import { isTurned, laidOf, lookupPartType, partTypeOf } from '../parts.ts';
+import type { Laid } from '../parts.ts';
 import { EMPTY_STYLE } from '../parser/style.ts';
 import { escapeHtml } from '../render/html.ts';
 import { BOX_CORNER, BOX_PAD, NOTE_RADIUS, arrowGap, listingOf, trimSegment } from '../tex/drawNotes.ts';
@@ -25,6 +26,8 @@ import type {
 } from '../types.ts';
 import { STAMP_TEXT } from '../version.ts';
 import { createCanvas } from './canvas.ts';
+import { drawCurrent } from './current.ts';
+import { drawPortArrows, portArrowsOf } from './portArrow.ts';
 import type { Canvas } from './canvas.ts';
 import { placeLabel } from './labelPlace.ts';
 import { drawMultipole, isDrawableMultipole, pinPoint } from './multipole.ts';
@@ -64,6 +67,8 @@ type Bipole = {
   /** 字を掛ける縁までの距離 (進む向きの左が north、右が south)。 */
   readonly north: number;
   readonly south: number;
+  /** 3 本目のピン (ポテンショメータの `wiper`)。真ん中からの距離 (進む向き・y は下向き)。 */
+  readonly anchors?: Readonly<Record<string, readonly [number, number]>>;
   readonly draw: (canvas: Canvas, centre: Vec, along: Vec, across: Vec, wire: number) => void;
 };
 
@@ -141,6 +146,7 @@ const capturedBipole = (symbol: CapturedSymbol): Bipole => ({
   leadOut: symbol.leadOut,
   north: symbol.north,
   south: symbol.south,
+  ...(symbol.anchors === undefined ? {} : { anchors: symbol.anchors }),
   draw: (canvas, centre, along, _across, wire) => {
     // 部品の向き (y が上向きで反時計回り) を、SVG の向き (時計回り) に直す。
     const turn = -Math.atan2(along.y, along.x) / DEG;
@@ -189,11 +195,14 @@ const HAND_DRAWN: Readonly<Record<string, Bipole>> = { resistor: RESISTOR, capac
  * その種類の記号。流儀 (`standard:`) で形の違う種類は、その流儀の形で描く。まだ描けない種類は null。
  * 取り出した記号は線の太さ 0.8 pt の形なので、ほかの太さの図では使わない (TeX に任せる)。
  */
-function bipoleOf(type: string, standard: Standard, wire: number): Bipole | null {
+function bipoleOf(part: TwoTerminalPart, standard: Standard, wire: number): Bipole | null {
+  const { type } = part;
   if (standard === 'american' && Object.hasOwn(HAND_DRAWN, type)) return HAND_DRAWN[type] ?? null;
   if (wire !== DEFAULT_WIRE_WIDTH) return null;
+  // 可変の矢のある記号は、置いた向きで形が違う (矢を右上へ向ける `mirror` `invert`)。向きごとに控えた形を引く。
+  const key = lookupPartType(type)?.tunable === undefined ? type : `${type}|${laidOfPart(part)}`;
   const own = CAPTURED[standard];
-  const symbol = Object.hasOwn(own, type) ? own[type] : Object.hasOwn(CAPTURED.american, type) ? CAPTURED.american[type] : undefined;
+  const symbol = Object.hasOwn(own, key) ? own[key] : Object.hasOwn(CAPTURED.american, key) ? CAPTURED.american[key] : undefined;
   if (symbol === undefined) return null;
   // 直流電源だけは、丸の中の符号を部品の向きに合わせて描き足す (取り出した横向きの符号は使わない)。
   if (type === 'vsource') return directCurrentSource(capturedBipole({ ...symbol, upright: [] }));
@@ -201,8 +210,43 @@ function bipoleOf(type: string, standard: Standard, wire: number): Bipole | null
   return capturedBipole(lookupPartType(type)?.lightArrows === true ? { ...symbol, north: symbol.south } : symbol);
 }
 
+/** 2 端子を置いた向き (tex/generate.ts と同じく、図の座標の差で決める)。 */
+function laidOfPart(part: TwoTerminalPart): Laid {
+  const from = toPoint(part.from, DEFAULT_PITCH);
+  const to = toPoint(part.to, DEFAULT_PITCH);
+  return laidOf(to.x - from.x, to.y - from.y);
+}
+
+/** 2 端子の部品の 3 本目のピン (`P1.w`) の点 (pt、y は上向き)。描けない部品・知らないピンなら null。 */
+function bipolePinPoint(part: TwoTerminalPart, anchor: string, pitch: number, standard: Standard, wire: number): Vec | null {
+  const offset = bipoleOf(part, standard, wire)?.anchors?.[anchor];
+  if (offset === undefined) return null;
+  const from = cm(toPoint(part.from, pitch));
+  const to = cm(toPoint(part.to, pitch));
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  if (length === 0) return null;
+  const along = { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
+  const [x, y] = at({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, along, { x: -along.y, y: along.x }, offset[0], -offset[1]);
+  return { x, y };
+}
+
+/**
+ * アンテナ (circuitikz の `antenna`。TeX の図で測った)。縦の線の上に、太さ 2 倍の逆三角。
+ * 線は点から太さの半分だけ左に寄る (形が `4 刻み − 線の太さの半分` から描き始める)。
+ */
+const ANTENNA_HEIGHT = 51.215;
+const ANTENNA_HALF = 8.536;
+const ANTENNA_DROP = 17.072;
+
+function drawAntenna(canvas: Canvas, x: number, y: number, wire: number): void {
+  const stem = x - wire / 2;
+  const top = y + ANTENNA_HEIGHT;
+  canvas.line([[stem, y], [stem, top]], wire);
+  canvas.line([[stem, top], [stem + ANTENNA_HALF, top], [stem, top - ANTENNA_DROP], [stem - ANTENNA_HALF, top], [stem, top]], 2 * wire);
+}
+
 /** 自前で描ける 1 端子の記号。 */
-const MONOPOLES: ReadonlySet<string> = new Set(['port', 'ground', 'vcc']);
+const MONOPOLES: ReadonlySet<string> = new Set(['port', 'antenna', 'ground', 'vcc', 'vee']);
 
 /**
  * この図を自前で描けるか。**描けない物が 1 つでもあれば描かない** — 一部だけ自前にすると、
@@ -213,22 +257,23 @@ export function isDrawable(circuit: Circuit, style: StyleSpec): boolean {
   const wire = style.wireWidth ?? DEFAULT_WIRE_WIDTH;
   // 指し棒の矢じりは線の太さ 0.8 pt の形で控えてある。ほかの太さの図は TeX に任せる。
   if (wire !== DEFAULT_WIRE_WIDTH && circuit.notes.some((note) => note.kind === 'arrow')) return false;
-  // ピンを指す線は、自前で描ける多端子の部品のピンだけ。
+  // ピンを指す線は、自前で描ける部品のピン (多端子の部品と、3 本目のピンのある 2 端子) だけ。
   const byId = new Map(circuit.parts.map((part) => [part.id, part]));
   const reachable = (end: Endpoint): boolean => {
     if (end.kind === 'cell') return true;
     const part = byId.get(end.part);
+    if (part?.kind === 'two-terminal') return bipolePinPoint(part, end.pin, DEFAULT_PITCH, standard, wire) !== null;
     return part?.kind === 'multi-terminal' && pinPoint(part, end.pin, DEFAULT_PITCH, standard) !== null;
   };
   if (circuit.wires.some((line) => !reachable(line.from) || !reachable(line.to))) return false;
 
   return circuit.parts.every((part) => {
     if (part.kind === 'two-terminal') {
-      return bipoleOf(part.type, standard, wire) !== null && part.current === null && part.voltage === null;
+      return bipoleOf(part, standard, wire) !== null && part.voltage === null;
     }
     if (part.kind === 'one-terminal') {
       // 回せるのはグラウンドだけ (文法がそう決めている)。
-      return MONOPOLES.has(part.type) && (part.type === 'ground' || !isTurned(part.turn)) && part.direction === undefined;
+      return MONOPOLES.has(part.type) && (part.type === 'ground' || !isTurned(part.turn));
     }
     // 取り出した形は線の太さ 0.8 pt の形。
     return wire === DEFAULT_WIRE_WIDTH && isDrawableMultipole(part, standard);
@@ -265,7 +310,7 @@ function putBeside(canvas: Canvas, text: FigureText, centre: Vec, across: Vec, r
 }
 
 function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, wire: number, standard: Standard): void {
-  const symbol = bipoleOf(part.type, standard, wire);
+  const symbol = bipoleOf(part, standard, wire);
   if (symbol === null) return;
   const from = cm(toPoint(part.from, pitch));
   const to = cm(toPoint(part.to, pitch));
@@ -297,23 +342,28 @@ function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, w
     const text = labelText(part.label ?? part.id, part.id);
     putLabel(canvas, text, placeLabel(centre, direction, symbol.south, 'below', text.em * TEXT_PT));
   }
-  if (part.value !== null && type?.lightArrows === true) {
-    // 光の矢のある記号の値は、矢の先より外に置く (tex/generate.ts の `lightValueNode` と同じ)。
-    const unit = unitOf(part.type, part.value);
-    putBeside(canvas, valueText(part.value, unit.tex, unit.scaled), centre, across, (LIGHT_ARROW_REACH + LIGHT_VALUE_GAP) * PT_PER_CM, wire);
-  } else if (part.value !== null) {
+  if (part.value !== null && type?.lightArrows !== true) {
     const unit = unitOf(part.type, part.value);
     const text = valueText(part.value, unit.tex, unit.scaled);
     putLabel(canvas, text, placeLabel(centre, direction, symbol.north, 'above', text.em * TEXT_PT));
+  }
+  // 電流の矢は入り側の線の真ん中。素の線は記号が無いので線全体の真ん中。
+  const [headX, headY] = at(centre, along, across, symbol.leadIn, 0);
+  drawCurrent(canvas, part, from, type?.symbol === 'short' ? to : { x: headX, y: headY }, direction, wire);
+  if (part.value !== null && type?.lightArrows === true) {
+    // 光の矢のある記号の値は、矢の先より外に置く (tex/generate.ts の `lightValueNode` と同じ)。部品の線の後の別のノードなので、字の順も後。
+    const unit = unitOf(part.type, part.value);
+    putBeside(canvas, valueText(part.value, unit.tex, unit.scaled), centre, across, (LIGHT_ARROW_REACH + LIGHT_VALUE_GAP) * PT_PER_CM, wire);
   }
 }
 
 function drawOneTerminal(canvas: Canvas, part: OneTerminalPart, pitch: number, wire: number): void {
   const { x, y } = cm(toPoint(part.at, pitch));
 
-  if (part.type === 'port') {
-    // 白丸と、左上に添える名前 (`above left`)。
-    canvas.circle(x, y, NODE_RADIUS, { fill: 'paper', stroke: wire, reach: NODE_RADIUS + wire / 2 });
+  if (part.type === 'port' || part.type === 'antenna') {
+    // 白丸 (アンテナは線と逆三角) と、左上に添える名前 (`above left`)。
+    if (part.type === 'port') canvas.circle(x, y, NODE_RADIUS, { fill: 'paper', stroke: wire, reach: NODE_RADIUS + wire / 2 });
+    else drawAntenna(canvas, x, y, wire);
     const text = plainText(part.id);
     const width = text.em * TEXT_PT;
     const gap = wire / 2 + INNER_SEP;
@@ -348,16 +398,24 @@ function drawOneTerminal(canvas: Canvas, part: OneTerminalPart, pitch: number, w
     return;
   }
 
-  // 電源レール。上向きの矢と、その上の字 (書いた電圧か ID)。
+  // 電源レール。`vcc` は上向きの矢とその上の字 (書いた電圧か ID)、`vee` はそれを上下に返した形 (circuitikz の形がそうなっている)。
+  const up = part.type === 'vee' ? -1 : 1;
   const stem = 0.3 * UNIT;
-  canvas.line([[x - 0.1 * UNIT, y + 0.16 * UNIT], [x, y + stem], [x + 0.1 * UNIT, y + 0.16 * UNIT]], 2 * wire);
-  canvas.line([[x, y], [x, y + stem]], wire);
+  canvas.line([[x - 0.1 * UNIT, y + up * 0.16 * UNIT], [x, y + up * stem], [x + 0.1 * UNIT, y + up * 0.16 * UNIT]], 2 * wire);
+  canvas.line([[x, y], [x, y + up * stem]], wire);
   const text = part.supply === undefined ? plainText(part.id) : supplyText(part.supply);
-  const baseline = y + stem + CAP_HEIGHT * TEXT_PT;
-  canvas.text(ink(text), x, baseline, { size: TEXT_PT, color: NOTE_INK, align: 'center' });
-  // 字の箱は字の幅だけ (余白なし)。上は字の高さの 1.5 倍まで (実測)。
+  const cap = CAP_HEIGHT * TEXT_PT;
+  // 字の箱は字の幅だけ (余白なし)。外の縁は字の高さの 1.5 倍まで (実測)。
   const half = (text.em * TEXT_PT) / 2;
-  canvas.hold({ left: x - half, right: x + half, bottom: y, top: baseline + 1.5 * CAP_HEIGHT * TEXT_PT });
+  if (up === 1) {
+    const baseline = y + stem + cap;
+    canvas.text(ink(text), x, baseline, { size: TEXT_PT, color: NOTE_INK, align: 'center' });
+    canvas.hold({ left: x - half, right: x + half, bottom: y, top: baseline + 1.5 * cap });
+    return;
+  }
+  const baseline = y - stem - 2 * cap;
+  canvas.text(ink(text), x, baseline, { size: TEXT_PT, color: NOTE_INK, align: 'center' });
+  canvas.hold({ left: x - half, right: x + half, bottom: baseline - 0.5 * cap, top: y });
 }
 
 /** 升目の点と番号。決まりは tex/generate.ts の `drawGrid` と同じ (広すぎる升目は描かない)。 */
@@ -573,12 +631,14 @@ export function drawCircuit(circuit: Circuit, options: DrawOptions = {}): string
     else drawMultipole(canvas, part, pitch, wire, standard);
   }
 
-  // 線の端。番地か、多端子の部品のピン (アンカー)。
+  // 線の端。番地か、部品のピン (アンカー)。
   const endOf = (end: Endpoint): Vec | null => {
     if (end.kind === 'cell') return cm(toPoint(end.address, pitch));
     const part = byId.get(end.part);
+    if (part?.kind === 'two-terminal') return bipolePinPoint(part, end.pin, pitch, standard, wire);
     return part?.kind === 'multi-terminal' ? pinPoint(part, end.pin, pitch, standard) : null;
   };
+  const portArrows = portArrowsOf(circuit);
   for (const line of circuit.wires) {
     const from = endOf(line.from);
     const to = endOf(line.to);
@@ -586,7 +646,10 @@ export function drawCircuit(circuit: Circuit, options: DrawOptions = {}): string
     // `-|` は横へ出てから縦、`|-` は縦へ出てから横。
     const corner: readonly (readonly [number, number])[] = line.operator === '-|'
       ? [[to.x, from.y]] : line.operator === '|-' ? [[from.x, to.y]] : [];
-    canvas.line([[from.x, from.y], ...corner, [to.x, to.y]], wire);
+    const points: readonly (readonly [number, number])[] = [[from.x, from.y], ...corner, [to.x, to.y]];
+    canvas.line(points, wire);
+    // 端子の向きの矢は、その線の上 (TeX の道は線の postaction で描く)。
+    drawPortArrows(canvas, points, portArrows.get(line) ?? []);
   }
 
   for (const cell of cells.values()) {

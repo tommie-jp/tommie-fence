@@ -109,3 +109,14 @@ export function pinNamePlace(type: PartType, turn: Turn, index: number): {
   if (side === 'top') return { anchor: 'west', shift: { x: 0, y: -4 }, rotate: -90, side };
   return { anchor: 'west', shift: { x: 0, y: 4 }, rotate: 90, side };
 }
+
+/**
+ * ゲートのピンの番号 (`gateNumbers.ts`) を置く辺ごとの寄せとずらし (pt)。左右のピンは線の上
+ * (左のピンは左へ、右のピンは右へ伸ばす)、上下のピンは線の右。
+ */
+export function gateNumberPlace(side: PinSide): { readonly anchor: string; readonly shift: { readonly x: number; readonly y: number } } {
+  if (side === 'left') return { anchor: 'south west', shift: { x: -1, y: 1 } };
+  if (side === 'right') return { anchor: 'south west', shift: { x: 1, y: 1 } };
+  // 上下のピンは線の脇。下のピンだけ 2pt 胴の側へ寄せる (ピンの先に置くと下の型番に触れる)。
+  return { anchor: 'west', shift: { x: 2, y: side === 'bottom' ? 2 : 0 } };
+}

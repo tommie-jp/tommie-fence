@@ -111,3 +111,26 @@ export const lookOf = ({ look }) => ({
   ...(look['stroke-linejoin'] === undefined ? {} : { join: look['stroke-linejoin'] }),
   ...(look['stroke-linecap'] === undefined ? {} : { cap: look['stroke-linecap'] }),
 });
+
+/** 点の丸の半径 (pt)。線の太さの半分より小さく、外枠を広げない。 */
+export const DOT = 0.05;
+
+/** 点の色。形のパスと見分ける (dvisvgm は同じ見た目の塗りを 1 本のパスにまとめるので、色で分ける)。 */
+export const DOT_COLOR = 'red';
+
+/**
+ * 点のパスから、点ごとの真ん中を打った順に読む。まとめられたパスは `M` ごとに切る。
+ * 丸は横の端から始まる弧 2 本なので、終点の左右の真ん中と、その高さが真ん中。
+ */
+export function dotCentres(paths) {
+  const commands = paths.flatMap((path) => absolute(path.look.d));
+  const pieces = [];
+  for (const command of commands) {
+    if (command[0] === 'M') pieces.push([]);
+    if (command[0] !== 'Z') pieces.at(-1)?.push(command.slice(-2));
+  }
+  return pieces.filter((ends) => ends.length > 1).map((ends) => {
+    const xs = ends.map(([x]) => x);
+    return [(Math.min(...xs) + Math.max(...xs)) / 2, ends[0][1]];
+  });
+}

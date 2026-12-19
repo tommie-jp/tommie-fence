@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { MULTIPOLES } from './multipoles.generated.ts';
 import { compileCircuit } from '../index.ts';
 
 /** 自前で描いた SVG (描けない図は null)。 */
@@ -232,14 +233,13 @@ describe('自前で描けない図は TeX に任せる', () => {
   const part = (line: string): string | null => draw(`parts:\n  R1: resistor 1,1 3,1\n  ${line}`);
 
   test('a symbol it has not learned yet', () => {
-    expect(part('P1: potentiometer 3,1 5,1')).toBeNull();
+    expect(part('B1: solar 3,1 5,1')).toBeNull();
     expect(part('U1: dip8 4,2')).toBeNull();
     // 光の矢の飾りがある記号は、まだ TeX に任せる。
     expect(part('Q1: phototransistor 4,2')).toBeNull();
   });
 
-  test('a current or a voltage arrow', () => {
-    expect(draw('parts:\n  R1: resistor 1,1 3,1 i=I')).toBeNull();
+  test('a voltage arrow', () => {
     expect(draw('parts:\n  R1: resistor 1,1 3,1 v=V')).toBeNull();
   });
 
@@ -308,11 +308,36 @@ describe('多端子の部品 (TeX の図から取り出した形とアンカー)
     for (const turn of ['r90', 'r180 mirror']) expect(draw(`parts:\n  U1: opamp 4,2 ${turn} +down`)).not.toBeNull();
   });
 
-  test('draws logic gates, but leaves gates with IC pin numbers and IEC gates to TeX', () => {
+  test('draws logic gates, but leaves IEC gates to TeX', () => {
     expect(draw('parts:\n  U1: nand 4,2\n  R1: resistor 1,1 3,1\nwires:\n  - 3,1 -- U1.in 1')).not.toBeNull();
-    expect(draw('parts:\n  U1A: nand 4,2 74HC00')).toBeNull();
     expect(draw('parts:\n  U1: nand 4,2\nstyle:\n  standard: european')).toBeNull();
     expect(draw('parts:\n  U1: nand 4,2\nstyle:\n  standard: jis')).not.toBeNull();
+  });
+});
+
+describe('ゲートのピンの番号', () => {
+  test('writes the IC pin numbers by the pins, the left one ending at the pin', () => {
+    const svg = draw('parts:\n  U1B: nand 4,2 74HC00\nstyle:\n  stamp: off') ?? '';
+    // 2 つ目の回路 (B) は 4・5 → 6。
+    expect(texts(svg)).toEqual(['74HC00', 'U1B', '4', '5', '6']);
+    expect(svg).toMatch(/text-anchor="end">4</);
+  });
+});
+
+describe('トランスと切り替えスイッチ', () => {
+  test('draws a transformer, and its mirrored coils as TeX redraws them', () => {
+    const plain = draw('parts:\n  T1: transformer 4,4 1:10\nstyle:\n  stamp: off') ?? '';
+    const mirrored = draw('parts:\n  T1: transformer 4,4 mirror 1:10\nstyle:\n  stamp: off') ?? '';
+    expect(texts(plain)).toEqual(['1:10', 'T1']);
+    expect(mirrored).not.toBe('');
+    // 反転した形は鏡写しではない (巻線のふくらみが外を向く) ので、反転して描かせた形を別に控えてある。
+    expect(MULTIPOLES.american['transformer|mirror']).toBeDefined();
+  });
+
+  test('draws a changeover switch and a slide switch with the same symbol', () => {
+    const spdt = draw('parts:\n  S1: spdt 4,4 r90\nstyle:\n  stamp: off');
+    expect(spdt).not.toBeNull();
+    expect(draw('parts:\n  S1: slide-switch 4,4 r90\nstyle:\n  stamp: off')).toBe(spdt);
   });
 });
 
@@ -359,5 +384,67 @@ describe('働きで並べた IC (ic)', () => {
 
   test('leaves an IC whose part number has no pinout to TeX', () => {
     expect(draw('parts:\n  U1: ic 4,4 XYZ123')).toBeNull();
+  });
+});
+
+describe('電流の矢 (i=)', () => {
+  /** 塗った矢じりの、尻と先の x。 */
+  const arrows = (svg: string): (readonly [number, number])[] =>
+    [...svg.matchAll(/<path fill="#000" stroke="#000" stroke-width="0.8" d="M([-\d.]+) [-\d.]+L[-\d.]+ [-\d.]+L([-\d.]+) /g)]
+      .map((match) => [Number(match[1]), Number(match[2])] as const);
+
+  test('draws a filled arrow on the lead before the symbol, and the name after the value', () => {
+    const svg = draw('parts:\n  R1: resistor 1,1 3,1 1k i=I\nstyle:\n  stamp: off') ?? '';
+    expect(texts(svg)).toEqual(['R1', '1 kΩ', 'I']);
+    // 矢は 1 本で、右 (後の番地) を向く。大きさは記号の長さの 1/8 の 1.7 倍。
+    const [[tail = 0, tip = 0] = []] = arrows(svg);
+    expect(arrows(svg)).toHaveLength(1);
+    expect(tip - tail).toBeCloseTo((1.2 * 28.4528 / 8) * 1.7, 2);
+  });
+
+  test('turns the arrow back with i<=', () => {
+    const [[tail = 0, tip = 0] = []] = arrows(draw('parts:\n  R1: resistor 1,1 3,1 i<=I') ?? '');
+    expect(tip).toBeLessThan(tail);
+  });
+});
+
+describe('可変の記号と、3 本目のピンのある 2 端子', () => {
+  test('draws the tunable arrow turned the way TeX turns it for each direction', () => {
+    const shapes = ['1,1 3,1', '3,1 1,1', '1,3 1,1', '1,1 1,3']
+      .map((at) => draw(`parts:\n  VR1: resistor-var ${at}\nstyle:\n  stamp: off\n  standard: jis`));
+    for (const svg of shapes) expect(svg).not.toBeNull();
+  });
+
+  test('wires reach the wiper of a potentiometer', () => {
+    const svg = draw('parts:\n  P1: potentiometer 2,2 4,2 10k\nwires:\n  - 3,4 -- P1.w\nstyle:\n  stamp: off') ?? '';
+    expect(svg).not.toBe('');
+    expect(texts(svg)).toEqual(['P1', '10 kΩ']);
+  });
+});
+
+describe('1 端子の記号 (端子の向き・vee・アンテナ)', () => {
+  test('puts the port arrow on the first wire that touches the port, pointing away for in and toward for out', () => {
+    // 矢じりは塗りの曲線 (`C`)。先は端子から 0.45 cm の点で、尻は先から 7.8 pt 戻った所。
+    const tipAndBack = (direction: string): readonly [number, number] => {
+      const match = /<path fill="#000" stroke="none" d="M([-\d.]+) [-\d.]+C[-\d. ]+ ([-\d.]+) /.exec(
+        draw(`parts:\n  P1: port 1,1 ${direction}\nwires:\n  - 1,1 -- 5,1`) ?? '',
+      ) ?? [];
+      return [Number(match[1]), Number(match[2])];
+    };
+    const [inTip, inBack] = tipAndBack('in');
+    const [outTip, outBack] = tipAndBack('out');
+    expect(inTip).toBeCloseTo(outTip, 3);
+    expect(inTip - inBack).toBeCloseTo(7.8, 2);
+    expect(outBack - outTip).toBeCloseTo(7.8, 2);
+  });
+
+  test('draws vee upside down from vcc, with the voltage below', () => {
+    const svg = draw('parts:\n  E1: vee 2,2 5V\nstyle:\n  stamp: off') ?? '';
+    expect(texts(svg)).toEqual(['−5V']);
+  });
+
+  test('draws an antenna with its name above left', () => {
+    const svg = draw('parts:\n  A1: antenna 2,2\nstyle:\n  stamp: off') ?? '';
+    expect(texts(svg)).toEqual(['A1']);
   });
 });

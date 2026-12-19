@@ -1,9 +1,11 @@
 import { NOTE_INK } from '../notes.ts';
-import { pinLabelText } from '../parts.ts';
+import { gateNumbersOf } from '../gateNumbers.ts';
+import { pinLabelText, pinPlaces } from '../parts.ts';
 import type { PartType, Turn } from '../parts.ts';
 import { escapeHtml } from '../render/html.ts';
 import { TEXT_PT as TEX_TEXT_PT } from '../tex/marks.ts';
-import { pinNamePlace } from '../tex/multiPlace.ts';
+import { gateNumberPlace, pinNamePlace } from '../tex/multiPlace.ts';
+import type { MultiTerminalPart } from '../types.ts';
 import type { FigureText } from '../tex/figureText.ts';
 import type { Canvas } from './canvas.ts';
 import { CAP_HEIGHT, CAP_WIDTH, DEG, INNER_SEP } from './metrics.ts';
@@ -26,11 +28,14 @@ export function placeOf(at: Vec, turn: Turn): Place {
 
 /**
  * TikZ のノードとして字を置く。`point` にノードの `anchor` (8 方位か真ん中) を掛け、`shift` だけずらす。
- * 箱は字の幅と `X` の高さに、余白 (3.333 pt) を足した物。外側の余白は線の太さの半分。
+ * 箱は字の幅と `X` の高さに、余白 (`innerSep`。既定は TikZ の 3.333 pt) を足した物。外側の余白は線の太さの半分。
  */
-export function putNode(canvas: Canvas, text: FigureText, size: number, point: Vec, anchor: string, wire: number, shift: Vec = { x: 0, y: 0 }): void {
-  const halfWidth = (text.em * size) / 2 + INNER_SEP;
-  const halfHeight = (CAP_HEIGHT * size) / 2 + INNER_SEP;
+export function putNode(
+  canvas: Canvas, text: FigureText, size: number, point: Vec, anchor: string, wire: number,
+  shift: Vec = { x: 0, y: 0 }, innerSep: number = INNER_SEP,
+): void {
+  const halfWidth = (text.em * size) / 2 + innerSep;
+  const halfHeight = (CAP_HEIGHT * size) / 2 + innerSep;
   const outer = wire / 2;
   const dx = anchor.includes('east') ? -(halfWidth + outer) : anchor.includes('west') ? halfWidth + outer : 0;
   const dy = anchor.includes('north') ? -(halfHeight + outer) : anchor.includes('south') ? halfHeight + outer : 0;
@@ -74,4 +79,29 @@ export function putPinNames(canvas: Canvas, type: PartType, turn: Turn, anchorPo
     });
     canvas.hold({ left, right: left + markWidth, bottom: baseline, top: baseline + markHeight });
   });
+}
+
+/**
+ * ゲートのピンの番号 (tex/generate.ts の `gateNumberNodes` と同じ置き方)。目印は余白 0 のノードの `X` (`\\scriptsize`) で、
+ * 左のピンの番号は `X` の左端で終わり、ほかは左端から右へ伸びる。
+ */
+export function putGateNumbers(
+  canvas: Canvas, part: MultiTerminalPart, type: PartType, anchorPoint: (name: string) => Vec, wire: number,
+): void {
+  const size = TEX_TEXT_PT.script;
+  const markWidth = MARK_WIDTH[size] ?? CAP_WIDTH * size;
+  const markHeight = MARK_HEIGHT[size] ?? CAP_HEIGHT * size;
+  const places = pinPlaces(type, part.turn);
+  for (const { anchor, text } of gateNumbersOf(part).numbers) {
+    const side = places.find((place) => place.anchor === anchor)?.side;
+    if (side === undefined) continue;
+    const put = gateNumberPlace(side);
+    const pin = anchorPoint(anchor);
+    const outer = wire / 2;
+    const left = pin.x + put.shift.x + outer;
+    // `south west` は箱の左下 (外側の余白の内)、`west` は箱の左の辺の真ん中。
+    const baseline = put.anchor === 'south west' ? pin.y + put.shift.y + outer : pin.y + put.shift.y - markHeight / 2;
+    canvas.text(escapeHtml(text), left, baseline, { size, color: NOTE_INK, align: side === 'left' ? 'right' : 'left' });
+    canvas.hold({ left, right: left + markWidth, bottom: baseline, top: baseline + markHeight });
+  }
 }
