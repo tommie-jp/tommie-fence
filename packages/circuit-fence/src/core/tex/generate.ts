@@ -383,15 +383,15 @@ export const JUNCTION_ENDS = 3;
  * 実物の回路図 (三角形の高さに対して控えめ、左辺から離して内側に置く) に
  * 寄せた値。縮めても読める下限でもある。
  */
-const SIGN_BAR = 0.28;
-const SIGN_DX = 0.44;
+export const SIGN_BAR = 0.28;
+export const SIGN_DX = 0.44;
 
 /**
  * ± を置く高さ。ピンのアンカーから、**もう一方のピンのほうへ**この割合だけ寄せる。
  * 外へ寄せると三角形の縁とピンの線に挟まれて、どちらのピンの印か読めなくなる。
  * 割合で書くのは、向き (`+up`) でピンが入れ替わっても付いていくため。
  */
-const SIGN_SHIFT = 0.22;
+export const SIGN_SHIFT = 0.22;
 
 /**
  * オペアンプの ± を線で描く。

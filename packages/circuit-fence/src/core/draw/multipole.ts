@@ -1,10 +1,11 @@
 import { toPoint } from '../model/address.ts';
 import { NOTE_INK } from '../notes.ts';
-import { partTypeOf } from '../parts.ts';
+import { isTurned, partTypeOf } from '../parts.ts';
 import type { PartType, Turn } from '../parts.ts';
 import type { Standard } from '../standard.ts';
 import { labelText, valueText } from '../tex/figureText.ts';
 import type { FigureText } from '../tex/figureText.ts';
+import { SIGN_BAR, SIGN_DX, SIGN_SHIFT } from '../tex/generate.ts';
 import { TEXT_PT as TEX_TEXT_PT } from '../tex/marks.ts';
 import { OPPOSITE, SIDE_OF, STACK_PT, awayFrom, namePlace } from '../tex/multiPlace.ts';
 import { NO_UNIT } from '../tex/partText.ts';
@@ -18,28 +19,32 @@ import type { CapturedMultipole } from './multipoles.generated.ts';
 import type { PathCommand } from './symbols.generated.ts';
 
 /**
- * 多端子の部品 (トランジスタ・FET・SMA) を描く (52 の docs/185 の区切り 2c)。
+ * 多端子の部品 (トランジスタ・FET・SMA・オペアンプ) を描く (52 の docs/185 の区切り 2c)。
  *
  * 形とアンカーは TeX の図から取り出した表 (`multipoles.generated.ts`) を、部品の向きに回して置くだけ。
  * 字 (型番と名札) の置き場は TeX で描く道と同じ決め方 (`tex/multiPlace.ts`) を使い、TikZ のノードの箱の
  * 数え方 (余白・外側の余白・寄せ) で字を置く。
  */
 
+/** 表の鍵。± の向き (`+up`) で形が変わる記号は `種類|向き` (scripts/multipoles.mjs と同じ組み方)。 */
+const multipoleKey = (part: MultiTerminalPart): string => (part.orientation === null ? part.type : `${part.type}|${part.orientation}`);
+
 /** 取り出した記号。流儀で形の違う種類は、その流儀の形。まだ描けない種類は null。 */
-function multipoleOf(type: string, standard: Standard): CapturedMultipole | null {
+function multipoleOf(part: MultiTerminalPart, standard: Standard): CapturedMultipole | null {
+  const key = multipoleKey(part);
   const own = MULTIPOLES[standard];
-  if (Object.hasOwn(own, type)) return own[type] ?? null;
-  return Object.hasOwn(MULTIPOLES.american, type) ? MULTIPOLES.american[type] ?? null : null;
+  if (Object.hasOwn(own, key)) return own[key] ?? null;
+  return Object.hasOwn(MULTIPOLES.american, key) ? MULTIPOLES.american[key] ?? null : null;
 }
 
 /**
  * 自前で描ける多端子の部品か。**型番だけを外に書く素直な記号**に限る —
- * 箱の中に字を書く物・ピンの名前を刷る物・飾り (光の矢) のある物・± の向きを持つ物は、まだ TeX に任せる。
+ * 箱の中に字を書く物・ピンの名前を刷る物・飾り (光の矢) のある物は、まだ TeX に任せる。
  */
 export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard): boolean {
   const type = partTypeOf(part);
-  if (type === null || multipoleOf(part.type, standard) === null) return false;
-  return part.orientation === null && type.valueInside !== true && type.pinLabels === undefined
+  if (type === null || multipoleOf(part, standard) === null) return false;
+  return type.valueInside !== true && type.pinLabels === undefined
     && type.ornament === undefined && type.nameAtCorner !== true && part.pinNames === undefined;
 }
 
@@ -115,7 +120,7 @@ function valuePlace(part: MultiTerminalPart, type: PartType, anchorPoint: (name:
 
 /** ピンを指す線の端 (図の座標、pt)。描けない部品なら null。 */
 export function pinPoint(part: MultiTerminalPart, anchor: string, pitch: number, standard: Standard): Vec | null {
-  const symbol = multipoleOf(part.type, standard);
+  const symbol = multipoleOf(part, standard);
   const at = symbol?.anchors[anchor];
   if (symbol === null || at === undefined) return null;
   const point = toPoint(part.at, pitch);
@@ -123,7 +128,7 @@ export function pinPoint(part: MultiTerminalPart, anchor: string, pitch: number,
 }
 
 export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: number, wire: number, standard: Standard): void {
-  const symbol = multipoleOf(part.type, standard);
+  const symbol = multipoleOf(part, standard);
   const type = partTypeOf(part);
   if (symbol === null || type === null) return;
   const point = toPoint(part.at, pitch);
@@ -155,4 +160,42 @@ export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: nu
     canvas, labelText(part.id, part.id), TEX_TEXT_PT.normal, anchorPoint(name.at), name.anchor, wire,
     name.stack === null ? undefined : STACK_SHIFT[name.stack],
   );
+  if (type.symbol === 'plain amp') drawAmplifierSigns(canvas, part, anchorPoint, wire);
+}
+
+/**
+ * オペアンプの ± (tex/generate.ts の `amplifierSigns` と同じ描き方)。**記号と一緒には回らない** — 棒は図にまっすぐ描く。
+ * 置き場はピンからもう一方のピンへ SIGN_SHIFT だけ寄せた点。立った記号は そこから右へ、回した記号は
+ * ピンを結ぶ線に直角な向きへ SIGN_DX だけ入った点を真ん中に描く。
+ */
+function drawAmplifierSigns(canvas: Canvas, part: MultiTerminalPart, anchorPoint: (name: string) => Vec, wire: number): void {
+  const [bar, dx] = [SIGN_BAR * PT_PER_CM, SIGN_DX * PT_PER_CM];
+  const plusPin = anchorPoint('+');
+  const minusPin = anchorPoint('-');
+  const toward = (from: Vec, to: Vec, part_: number): Vec => ({ x: from.x + (to.x - from.x) * part_, y: from.y + (to.y - from.y) * part_ });
+  const plus = toward(plusPin, minusPin, SIGN_SHIFT);
+  const minus = toward(minusPin, plusPin, SIGN_SHIFT);
+  const horizontal = (centre: Vec): void => canvas.line([[centre.x - bar / 2, centre.y], [centre.x + bar / 2, centre.y]], wire);
+  const vertical = (centre: Vec): void => canvas.line([[centre.x, centre.y - bar / 2], [centre.x, centre.y + bar / 2]], wire);
+
+  if (!isTurned(part.turn)) {
+    // 立った記号: 点から右へ dx 離して、長さ bar の棒。+ は縦の棒も。
+    const plusAt = { x: plus.x + dx + bar / 2, y: plus.y };
+    horizontal(plusAt);
+    vertical(plusAt);
+    horizontal({ x: minus.x + dx + bar / 2, y: minus.y });
+    return;
+  }
+  // 回した記号: `($from!dx!角度:(toward)$)` — from から toward へ向かう向きを角度 (反時計回り) だけ回し、dx 進んだ点。
+  const hand = part.turn.mirror ? 1 : -1;
+  const into = (from: Vec, to: Vec, quarter: number): Vec => {
+    const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+    const angle = quarter * hand * DEG;
+    const [ux, uy] = [(to.x - from.x) / length, (to.y - from.y) / length];
+    return { x: from.x + dx * (ux * Math.cos(angle) - uy * Math.sin(angle)), y: from.y + dx * (ux * Math.sin(angle) + uy * Math.cos(angle)) };
+  };
+  const plusIn = into(plus, minusPin, 90);
+  horizontal(plusIn);
+  vertical(plusIn);
+  horizontal(into(minus, plusPin, -90));
 }

@@ -233,7 +233,7 @@ describe('自前で描けない図は TeX に任せる', () => {
 
   test('a symbol it has not learned yet', () => {
     expect(part('P1: potentiometer 3,1 5,1')).toBeNull();
-    expect(part('U1: opamp 4,2')).toBeNull();
+    expect(part('U1: and 4,2')).toBeNull();
     // 光の矢の飾りがある記号は、まだ TeX に任せる。
     expect(part('Q1: phototransistor 4,2')).toBeNull();
   });
@@ -254,7 +254,7 @@ describe('自前で描けない図は TeX に任せる', () => {
   });
 
   test('a wire that points at a pin of a part it cannot draw', () => {
-    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  U1: opamp 4,2\nwires:\n  - 3,1 -- U1.out')).toBeNull();
+    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  U1: and 4,2\nwires:\n  - 3,1 -- U1.out')).toBeNull();
   });
 });
 

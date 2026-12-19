@@ -35,12 +35,18 @@ const EDGES = ['north', 'south', 'east', 'west'];
 const BJT = ['base', 'collector', 'emitter'];
 const FET = ['gate', 'drain', 'source'];
 
-/** 取り出す種類と、その記号のピンのアンカー。 */
+const AMP = ['+', '-', 'out'];
+
+/**
+ * 取り出す種類と、その記号のピンのアンカー。鍵は種類で、± の向き (\`+up\` \`+down\`) で形が変わる記号は
+ * \`種類|向き\` の鍵で別に控える (描き手は \`multipoleKey\` で同じ鍵を組む)。
+ */
 const TYPES = {
   sma: ['pin 1', 'pin 2'],
   npn: BJT, pnp: BJT,
   nmos: FET, pmos: FET, njfet: FET, pjfet: FET,
   'nmos-e': FET, 'pmos-e': FET, 'nmos-d': FET, 'pmos-d': FET,
+  opamp: AMP, 'opamp|+up': AMP, 'opamp|+down': AMP,
 };
 
 /** エンジン (TeX → SVG) の外枠のずれ (pt)。draw/canvas.ts と同じ数。 */
@@ -69,16 +75,17 @@ function dotCentres(paths) {
   });
 }
 
-async function capture(type, anchors, standard) {
-  const source = `parts:\n  X1: ${type} 2,2\nstyle:\n  stamp: off\n  standard: ${standard}\n`;
+async function capture(key, anchors, standard) {
+  const [type, orientation] = key.split('|');
+  const source = `parts:\n  X1: ${type} 2,2${orientation === undefined ? '' : ` ${orientation}`}\nstyle:\n  stamp: off\n  standard: ${standard}\n`;
   const compiled = core.compileCircuit(source);
   if (compiled.tex === null) throw new Error(`${type}: 組めなかった (${compiled.errors.map((error) => error.message).join(' / ')})`);
   const lines = compiled.tex.split('\n');
   const shapeLine = lines.find((line) => /^\\node\[.*\(part-X1\) at \(/.test(line));
   if (shapeLine === undefined) throw new Error(`${type}: 記号のノードが見つからない`);
   const origin = /\(part-X1\) at \(([^)]+)\)/.exec(shapeLine)[1];
-  // 記号に掛けた字のノード (名札) を消す。
-  const kept = lines.filter((line) => !/^\\node\[[^\]]*\] at \(part-X1\./.test(line));
+  // 記号に掛けた字のノード (名札) と、描き手が自分で描き足す線 (オペアンプの ±) を消す。
+  const kept = lines.filter((line) => !/^\\node\[[^\]]*\] at \(part-X1\./.test(line) && !/^\\draw \(\$.*part-X1\./.test(line));
   const dots = [origin, ...anchors.map((anchor) => `part-X1.${anchor}`)].map((at) => `\\fill[red] (${at}) circle (${DOT}pt);`);
   const end = kept.indexOf('\\end{circuitikz}');
   const tex = [...kept.slice(0, end), ...dots, ...kept.slice(end)].join('\n');
