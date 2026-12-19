@@ -7,6 +7,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- **外の AI から試す手順** ([docs/testing.ja.md](docs/testing.ja.md))。本物のクライアントの AI (Claude Duet、VS Code の Claude Code) に
+  貼って使うプロンプトつき。道具の見え方、結果と図の届き方、図に書ける字と長さの範囲を、番号つきの表で報告させる
+
 ## [0.9.3] - 2026-12-20
 
 ### Fixed
