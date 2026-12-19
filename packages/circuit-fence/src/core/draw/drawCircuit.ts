@@ -69,6 +69,8 @@ type Bipole = {
   readonly south: number;
   /** 3 本目のピン (ポテンショメータの `wiper`)。真ん中からの距離 (進む向き・y は下向き)。 */
   readonly anchors?: Readonly<Record<string, readonly [number, number]>>;
+  /** TeX の図から読んだ記号の上下の外枠 (y は下向き。軸からの距離)。手で式にした記号には無い。 */
+  readonly extent?: { readonly top: number; readonly bottom: number };
   readonly draw: (canvas: Canvas, centre: Vec, along: Vec, across: Vec, wire: number) => void;
 };
 
@@ -146,6 +148,7 @@ const capturedBipole = (symbol: CapturedSymbol): Bipole => ({
   leadOut: symbol.leadOut,
   north: symbol.north,
   south: symbol.south,
+  extent: symbol.extent,
   ...(symbol.anchors === undefined ? {} : { anchors: symbol.anchors }),
   draw: (canvas, centre, along, _across, wire) => {
     // 部品の向き (y が上向きで反時計回り) を、SVG の向き (時計回り) に直す。
@@ -167,6 +170,9 @@ const capturedBipole = (symbol: CapturedSymbol): Bipole => ({
     }
   },
 });
+
+/** 形を描いても外枠を広げない画面 (外枠は呼ぶ側が TeX の図から読んだ数で広げる)。 */
+const quiet = (canvas: Canvas): Canvas => ({ ...canvas, shape: (d, look) => canvas.shape(d, look, []), hold: () => undefined });
 
 /** 直流電源の丸の中の + と −。**先に書いた番地が + 側**で、棒は図にまっすぐ描く (tex/generate.ts の `directCurrentSigns` と同じ)。 */
 const DC_REACH = 0.6 * 0.3 * UNIT;
@@ -345,12 +351,26 @@ function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, w
   for (const end of [from, to]) canvas.hold({ left: end.x - wire / 2, right: end.x + wire / 2, bottom: end.y - wire / 2, top: end.y + wire / 2 });
   canvas.line([[from.x, from.y], at(centre, along, across, symbol.leadIn, 0)], wire);
   canvas.line([at(centre, along, across, symbol.leadOut, 0), [to.x, to.y]], wire);
-  symbol.draw(canvas, centre, along, across, wire);
-  // 記号の箱は、体の高さに線の太さを、長さに線の太さの 2 倍を足した所まで外枠に数える (実測)。素の線には箱が無い。
-  for (const a of symbol === SHORT ? [] : [symbol.leadIn - 2 * wire, symbol.leadOut + 2 * wire]) {
-    for (const b of [symbol.north / 1.1 + wire, -(symbol.south / 1.1 + wire)]) {
-      const [x, y] = at(centre, along, across, a, b);
-      canvas.hold({ left: x, right: x, bottom: y, top: y });
+  // 縦か横に置いた記号で、TeX の図から外枠を読んである物は、その外枠を数える (形の点からは数えない)。
+  const { extent } = symbol;
+  const square = Math.abs(along.x) < 1e-9 || Math.abs(along.y) < 1e-9;
+  if (extent !== undefined && square) {
+    symbol.draw(quiet(canvas), centre, along, across, wire);
+    for (const a of [symbol.leadIn - 2 * wire, symbol.leadOut + 2 * wire]) {
+      // 控えた外枠は y が下向き (下が正)。across は進む向きの左。
+      for (const b of [-extent.top, -extent.bottom]) {
+        const [x, y] = at(centre, along, across, a, b);
+        canvas.hold({ left: x, right: x, bottom: y, top: y });
+      }
+    }
+  } else {
+    symbol.draw(canvas, centre, along, across, wire);
+    // 記号の箱は、体の高さに線の太さを、長さに線の太さの 2 倍を足した所まで外枠に数える (実測)。素の線には箱が無い。
+    for (const a of symbol === SHORT ? [] : [symbol.leadIn - 2 * wire, symbol.leadOut + 2 * wire]) {
+      for (const b of [symbol.north / 1.1 + wire, -(symbol.south / 1.1 + wire)]) {
+        const [x, y] = at(centre, along, across, a, b);
+        canvas.hold({ left: x, right: x, bottom: y, top: y });
+      }
     }
   }
 

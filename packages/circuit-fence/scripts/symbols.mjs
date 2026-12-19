@@ -72,6 +72,25 @@ const BELOW_DROP = LABEL_SPACE / 2 + 8.4;
 /** TeX の記号のフォントは、字を Unicode ではなくフォントの中の番号で持つ。出てくる物だけ字に直す。 */
 const GLYPHS = { 'cmsy10:¡': '−', 'cmsy10:¸': '≥' };
 
+/** エンジン (TeX → SVG) の外枠のずれ (pt)。draw/canvas.ts と同じ数。 */
+const ENGINE_SHIFT = 0.27;
+
+/** to[...] の中の、名札と値のオプション (\`, l_={…}\` \`, a^={…}\`) を消す。中の括弧は釣り合わせて読む。 */
+function withoutLabels(tex) {
+  let out = tex;
+  for (;;) {
+    const start = out.search(/, (?:l_|a\^)=\{/);
+    if (start === -1) return out;
+    let depth = 0;
+    let end = out.indexOf('{', start);
+    for (; end < out.length; end += 1) {
+      if (out[end] === '{') depth += 1;
+      else if (out[end] === '}' && --depth === 0) break;
+    }
+    out = out.slice(0, start) + out.slice(end + 1);
+  }
+}
+
 async function capture(key, standard) {
   const [type, laid] = key.split('|');
   const source = `parts:\n  X1: ${type} 1,1 3,1 QQ\nstyle:\n  stamp: off\n  standard: ${standard}\n`;
@@ -141,8 +160,18 @@ async function capture(key, standard) {
     ...(one.turns === true ? { turns: true } : {}),
   }));
 
+  // 記号の上下の外枠 (y は下向き。軸からの距離)。名札と値と、記号の横に置く字のノードを抜いた図から読む —
+  // TeX は記号の線の太さを外枠に足したり足さなかったりする (光の矢じりは足し、サーミスタの斜めの線の端は足さない) ので、式にせず控える。
+  const bare = await tex2svg(withoutLabels(tex).split('\n').filter((line) => !/^\\node\[/.test(line)).join('\n'));
+  const [, top, , height] = (/viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/.exec(bare) ?? []).slice(1).map(Number);
+  // 図の原点は外枠で変わるので、軸の高さはこの図の両端の線から読み直す。
+  const bareLead = absolute(elementsOf(bare).find((element) => element.kind === 'path').look.d);
+  const axis = bareLead[0][2];
+  const extent = { top: round(top - ENGINE_SHIFT - axis), bottom: round(top + height - ENGINE_SHIFT - axis) };
+
   return {
     leadIn, leadOut,
+    extent,
     north: round(fromY - above.y - LABEL_SPACE),
     south: round(below.y - fromY - BELOW_DROP),
     paths: symbol,
@@ -197,6 +226,8 @@ export type CapturedSymbol = {
   /** 字を掛ける縁までの距離 (進む向きの左が north、右が south)。 */
   readonly north: number;
   readonly south: number;
+  /** 記号の上下の外枠 (y は下向き。軸からの距離。名札と値を抜いた TeX の図から読んだ物)。 */
+  readonly extent: { readonly top: number; readonly bottom: number };
   /** 記号の形。部品と一緒に回る。 */
   readonly paths: readonly SymbolPath[];
   /** 3 本目のピンのアンカー (ポテンショメータの \`wiper\`、サイリスタの \`gate\`)。部品と一緒に回る。 */
