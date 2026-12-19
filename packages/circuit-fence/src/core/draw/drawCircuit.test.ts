@@ -233,7 +233,8 @@ describe('自前で描けない図は TeX に任せる', () => {
   const part = (line: string): string | null => draw(`parts:\n  R1: resistor 1,1 3,1\n  ${line}`);
 
   test('a symbol it has not learned yet', () => {
-    expect(part('B1: solar 3,1 5,1')).toBeNull();
+    // 2 行の名札 (NTC) を刷る記号は、まだ TeX に任せる。
+    expect(part('TH1: thermistor-ntc 3,1 5,1')).toBeNull();
     expect(part('U1: dip8 4,2')).toBeNull();
     // 光の矢の飾りがある記号は、まだ TeX に任せる。
     expect(part('Q1: phototransistor 4,2')).toBeNull();
@@ -358,6 +359,33 @@ describe('箱の部品 (機器)', () => {
     expect(mirrored).toMatch(/text-anchor="end">VCC</);
     const turned = draw(DEVICE('r90')) ?? '';
     expect(turned).toMatch(/transform="rotate\(90 [-\d.]+ [-\d.]+\)" dy="0.35em">VCC</);
+  });
+});
+
+describe('TeX の図から取り出した箱の部品 (ボード・リレー・7 セグ・端子台)', () => {
+  const part = (line: string): string => draw(`parts:\n  R1: resistor 1,1 3,1\n  ${line}\nstyle:\n  stamp: off`) ?? '';
+
+  test('a relay keeps the dashed link of its contacts and writes the part number inside', () => {
+    const svg = part('K1: relay 5,3 G5V-1');
+    expect(texts(svg)).toEqual(['R1', 'G5V-1', 'K1']);
+    expect(svg).toContain('stroke-dasharray');
+  });
+
+  test('a board writes its name and the pin names with their numbers', () => {
+    const names = texts(part('U1: pico2 6,4'));
+    expect(names.slice(0, 4)).toEqual(['R1', 'pico2', 'U1', '01 GP0']);
+    expect(names.at(-1)).toBe('VBUS 40');
+  });
+
+  test('a 7-segment display, a USB socket and a terminal block write their pin names', () => {
+    expect(texts(part('D1: seg7 6,3'))).toEqual(['R1', 'D1', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'dp', 'COM1', 'COM2']);
+    expect(texts(part('J1: usb-c 6,3'))).toEqual(['R1', 'J1', 'VBUS', 'GND', 'D+', 'D-', 'CC1', 'CC2']);
+    expect(texts(part('J1: terminal3 6,3'))).toEqual(['R1', 'J1', '1', '2', '3']);
+  });
+
+  test('a solar cell and a short are drawn, the short with no symbol of its own', () => {
+    expect(texts(part('B1: solar 3,1 5,1'))).toEqual(['R1', 'B1']);
+    expect(texts(part('W1: short 3,1 5,1'))).toEqual(['R1']);
   });
 });
 

@@ -49,7 +49,7 @@ export type Canvas = {
    * 組み上がったパス。`d` は **SVG の向き (y は下向き)** の座標で書いた物をそのまま入れる。
    * 外枠に数える点 (`points`。こちらは y が上向き) は呼ぶ側が渡す。
    */
-  readonly shape: (d: string, look: { readonly width: number; readonly fill: 'none' | 'ink' | 'paper'; readonly join?: string; readonly cap?: string; readonly color?: string; readonly dash?: boolean }, points: readonly (readonly [number, number])[]) => void;
+  readonly shape: (d: string, look: { readonly width: number; readonly fill: 'none' | 'ink' | 'paper'; readonly join?: string; readonly cap?: string; readonly color?: string; readonly dash?: boolean | string }, points: readonly (readonly [number, number])[]) => void;
   /** 字。`markup` は組んだ中身 (書き手の字はエスケープ済み)。外枠は呼ぶ側が `hold` で渡す。 */
   readonly text: (markup: string, x: number, baseline: number, look: TextLook) => void;
   /** 今の外枠 (まだ何も無ければ null)。 */
@@ -102,7 +102,7 @@ export function createCanvas(): Canvas {
       const stroke = look.width === 0 ? ' stroke="none"' : ` stroke="${color}" stroke-width="${round(look.width)}"`;
       const join = look.join === undefined ? '' : ` stroke-linejoin="${look.join}"`;
       const cap = look.cap === undefined ? '' : ` stroke-linecap="${look.cap}"`;
-      const dash = look.dash === true ? ' stroke-dasharray="3 3"' : '';
+      const dash = look.dash === true ? ' stroke-dasharray="3 3"' : typeof look.dash === 'string' ? ` stroke-dasharray="${look.dash}"` : '';
       items.push(`<path fill="${fill}"${stroke}${join}${cap}${dash} d="${d}"/>`);
     },
     text: (markup, x, baseline, look) => {

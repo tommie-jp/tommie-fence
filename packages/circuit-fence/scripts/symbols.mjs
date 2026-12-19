@@ -38,7 +38,7 @@ const TYPES = process.argv.slice(2).length > 0 ? process.argv.slice(2) : [
   'switch', 'switch-nc', 'button', 'button-nc', 'reed', 'fuse', 'ferrite-bead', 'lamp', 'speaker', 'mic', 'tline',
   'buzzer', 'earphone', 'motor', 'ammeter', 'voltmeter', 'ohmmeter', 'wattmeter', 'galvanometer', 'detector',
   'vsource', 'sine', 'square', 'triangle', 'led', 'photodiode',
-  'potentiometer', 'thyristor', 'triac',
+  'potentiometer', 'thyristor', 'triac', 'solar',
 ];
 
 /**
@@ -185,6 +185,8 @@ export type SymbolPath = {
   readonly fill: 'none' | 'ink' | 'paper';
   readonly join?: string;
   readonly cap?: string;
+  /** 点線の模様 (SVG の \`stroke-dasharray\`)。 */
+  readonly dash?: string;
   readonly d: readonly PathCommand[];
 };
 

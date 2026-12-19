@@ -188,6 +188,9 @@ function directCurrentSource(circle: Bipole): Bipole {
   };
 }
 
+/** 素の線 (`short`)。記号が無く、両端の線が真ん中でつながるだけ。 */
+const SHORT: Bipole = { leadIn: 0, leadOut: 0, north: 0, south: 0, draw: () => undefined };
+
 /** 手で式にした記号 (american の抵抗とコンデンサ)。線の太さが変わっても同じ形で描ける。 */
 const HAND_DRAWN: Readonly<Record<string, Bipole>> = { resistor: RESISTOR, capacitor: CAPACITOR };
 
@@ -197,6 +200,8 @@ const HAND_DRAWN: Readonly<Record<string, Bipole>> = { resistor: RESISTOR, capac
  */
 function bipoleOf(part: TwoTerminalPart, standard: Standard, wire: number): Bipole | null {
   const { type } = part;
+  // 素の線は流儀も太さも選ばない。値の字は置き場を測っていないので TeX に任せる。
+  if (type === 'short') return part.value === null ? SHORT : null;
   if (standard === 'american' && Object.hasOwn(HAND_DRAWN, type)) return HAND_DRAWN[type] ?? null;
   if (wire !== DEFAULT_WIRE_WIDTH) return null;
   // 可変の矢のある記号は、置いた向きで形が違う (矢を右上へ向ける `mirror` `invert`)。向きごとに控えた形を引く。
@@ -276,7 +281,7 @@ export function isDrawable(circuit: Circuit, style: StyleSpec): boolean {
       return MONOPOLES.has(part.type) && (part.type === 'ground' || !isTurned(part.turn));
     }
     // 取り出した形は線の太さ 0.8 pt の形。
-    return wire === DEFAULT_WIRE_WIDTH && isDrawableMultipole(part, standard);
+    return wire === DEFAULT_WIRE_WIDTH && isDrawableMultipole(part, standard, style.pitch ?? DEFAULT_PITCH);
   });
 }
 
@@ -327,8 +332,8 @@ function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, w
   canvas.line([[from.x, from.y], at(centre, along, across, symbol.leadIn, 0)], wire);
   canvas.line([at(centre, along, across, symbol.leadOut, 0), [to.x, to.y]], wire);
   symbol.draw(canvas, centre, along, across, wire);
-  // 記号の箱は、体の高さに線の太さを、長さに線の太さの 2 倍を足した所まで外枠に数える (実測)。
-  for (const a of [symbol.leadIn - 2 * wire, symbol.leadOut + 2 * wire]) {
+  // 記号の箱は、体の高さに線の太さを、長さに線の太さの 2 倍を足した所まで外枠に数える (実測)。素の線には箱が無い。
+  for (const a of symbol === SHORT ? [] : [symbol.leadIn - 2 * wire, symbol.leadOut + 2 * wire]) {
     for (const b of [symbol.north / 1.1 + wire, -(symbol.south / 1.1 + wire)]) {
       const [x, y] = at(centre, along, across, a, b);
       canvas.hold({ left: x, right: x, bottom: y, top: y });

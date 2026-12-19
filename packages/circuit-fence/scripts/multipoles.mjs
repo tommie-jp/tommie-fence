@@ -24,6 +24,8 @@ import { createRequire } from 'node:module';
 import { DOT, DOT_COLOR, absolute, dotCentres, elementsOf, lookOf, moved, round } from './svgShapes.mjs';
 
 const require = createRequire(import.meta.url);
+// 部品の型は TS のまま読む (node の型の取り去り)。表の作りが描き手と同じになる。
+const parts = await import('../src/core/parts.ts');
 const core = require('../dist/core.cjs');
 const tikz = require('node-tikzjax');
 const tex2svg = typeof tikz.default === 'function' ? tikz.default : tikz.default.default;
@@ -41,6 +43,17 @@ const GATE1 = ['in', 'out'];
 const TRANSFORMER = ['A1', 'A2', 'B1', 'B2'];
 const SPDT = ['in', 'out 1', 'out 2'];
 const BOX3 = ['pin 1', 'pin 2', 'pin 3', 'bpin 1', 'bpin 2', 'bpin 3'];
+
+/** 部品の型から、ピンのアンカー (重なりは 1 つ) と、ピンの名前を置く縁 (\`bpin K\`)。 */
+function anchorsOf(type) {
+  const part = parts.lookupPartType(type);
+  if (part === null) throw new Error(`${type}: 種類が無い`);
+  const pins = [...new Set(Object.values(part.pins ?? {}))];
+  const edges = (part.pinLabels ?? []).map((_label, index) => `bpin ${index + 1}`).filter((edge) => !pins.includes(edge));
+  // 箱の中の字を置く所 (立てた箱はノードの中の字、回した箱は別のノード)。
+  const inner = [...new Set(['center', part.turnedValueAnchor ?? 'center'])];
+  return [...pins, ...edges, ...inner];
+}
 
 /**
  * 取り出す種類と、その記号のピンのアンカー。鍵は種類で、± の向き (\`+up\` \`+down\`) で形が変わる記号は
@@ -60,6 +73,15 @@ const TYPES = {
   // **反転すると巻線を描き直す** (ふくらみが外を向く。鏡写しにならない) ので、反転した形も別に控える。
   transformer: TRANSFORMER, 'transformer|mirror': TRANSFORMER,
   spdt: SPDT, 'slide-switch': SPDT,
+  // ここから下はアンカーを部品の型 (parts.ts) から引く: ピン (\`pins\` の行き先)・ピンの名前を置く縁 (\`bpin K\`)・箱の中の字の点。
+  // 7 セグは型番の長さで箱の幅が変わるので取り出さない (機器と同じく寸法の関数から組む。draw/header.ts)。
+  ...Object.fromEntries([
+    'nigbt', 'pigbt', 'transformer-ct', 'transformer-ct2', 'nmos-dg', 'ceramic-filter',
+    'sip2', 'sip3', 'sip4', 'sip5', 'sip6', 'sip8', 'sip10', 'sip20', 'sip40',
+    'usb-a', 'usb-c', 'terminal2', 'terminal3', 'terminal4',
+    'pico', 'pico-w', 'pico2', 'pico2-w', 'tang-nano-9k', 'tang-nano-20k',
+    'relay', 'photocoupler', 'photocoupler6', 'dip-switch4', 'dip-switch8',
+  ].map((type) => [type, anchorsOf(type)])),
 };
 
 /** エンジン (TeX → SVG) の外枠のずれ (pt)。draw/canvas.ts と同じ数。 */
@@ -74,8 +96,10 @@ async function capture(key, anchors, standard) {
   const shapeLine = lines.find((line) => /^\\node\[.*\(part-X1\) at \(/.test(line));
   if (shapeLine === undefined) throw new Error(`${type}: 記号のノードが見つからない`);
   const origin = /\(part-X1\) at \(([^)]+)\)/.exec(shapeLine)[1];
+  // 記号のノードの中の字 (ボードの種類・箱の中の型番の目印) は描き手が置くので消す。形は字の大きさで変わらない。
+  const blank = (line) => (line === shapeLine ? line.replace(/^(\\node\[.*\(part-X1\) at \([^)]+\) )\{.*\};/, '$1{};') : line);
   // 記号に掛けた字のノード (名札) と、描き手が自分で描き足す線 (オペアンプの ±) を消す。
-  const kept = lines.filter((line) => !/^\\node\[[^\]]*\] at \(part-X1\./.test(line) && !/^\\draw \(\$.*part-X1\./.test(line));
+  const kept = lines.filter((line) => !/^\\node\[[^\]]*\] at \(part-X1\./.test(line) && !/^\\draw \(\$.*part-X1\./.test(line)).map(blank);
   const dots = [origin, ...anchors.map((anchor) => `part-X1.${anchor}`)].map((at) => `\\fill[red] (${at}) circle (${DOT}pt);`);
   const end = kept.indexOf('\\end{circuitikz}');
   const tex = [...kept.slice(0, end), ...dots, ...kept.slice(end)].join('\n');
@@ -90,7 +114,9 @@ async function capture(key, anchors, standard) {
   const [[ox, oy], ...points] = dotCentres(paths.filter(isDot));
   if (points.length !== anchors.length) throw new Error(`${type}: 点の数が合わない (${points.length + 1}・${dots.length})`);
 
-  const viewBox = (/viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/.exec(svg) ?? []).slice(1).map(Number);
+  // 外枠は点を打たない図から読む。形の外にあるアンカー (リレーの \`value\`) の点が外枠を広げる。
+  const bare = await tex2svg([...kept.slice(0, end), ...dots.slice(0, 1), ...kept.slice(end)].join('\n'));
+  const viewBox = (/viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/.exec(bare) ?? []).slice(1).map(Number);
   const [left, top, width, height] = viewBox;
   return {
     paths: shape.map((path) => ({ ...lookOf(path), d: moved(absolute(path.look.d), ox, oy) })),

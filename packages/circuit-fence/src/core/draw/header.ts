@@ -1,7 +1,7 @@
 import { boxPinoutOf } from '../icLayouts.ts';
 import { toPoint } from '../model/address.ts';
 import { NOTE_INK } from '../notes.ts';
-import { DEVICE, IC, isMapForm, isTurned, partTypeOf } from '../parts.ts';
+import { DEVICE, IC, SEG7_TYPES, isMapForm, isTurned, partTypeOf, seg7DeviceBox } from '../parts.ts';
 import type { PartType } from '../parts.ts';
 import { headerStepOf } from '../pinGrid.ts';
 import { labelText, valueText } from '../tex/figureText.ts';
@@ -36,13 +36,18 @@ function headerOf(part: MultiTerminalPart, pitch: number): Header | null {
     const pinout = boxPinoutOf(part.type, part.value);
     return pinout === null ? null : { type, shape: icGeometry(icBox(pinout, icStepOf(pitch))) };
   }
+  // 7 セグは機器と同じ箱 (幅は刷る型番から)。
+  if (SEG7_TYPES.includes(part.type)) {
+    const box = seg7DeviceBox(part.type, part.value);
+    return { type, shape: headerGeometry(box.pins, box.halfWidth, box.nameArea, headerStepOf(pitch)) };
+  }
   if (part.type !== DEVICE || !isMapForm(part)) return null;
   const box = deviceBox(part.pinNames, part.value);
   return { type, shape: headerGeometry(box.pins, box.halfWidth, box.nameArea, headerStepOf(pitch)) };
 }
 
-/** 自前で宣言した箱の種類か (機器・働きで並べた IC)。 */
-export const isHeaderType = (type: string): boolean => type === DEVICE || type === IC;
+/** 自前で宣言した箱の種類か (機器・働きで並べた IC・7 セグ)。 */
+export const isHeaderType = (type: string): boolean => type === DEVICE || type === IC || SEG7_TYPES.includes(type);
 
 export const isDrawableHeader = (part: MultiTerminalPart, pitch: number): boolean => {
   const header = headerOf(part, pitch);

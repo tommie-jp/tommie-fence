@@ -110,6 +110,8 @@ export const lookOf = ({ look }) => ({
   fill: look.fill === 'none' ? 'none' : look.fill === '#fff' ? 'paper' : 'ink',
   ...(look['stroke-linejoin'] === undefined ? {} : { join: look['stroke-linejoin'] }),
   ...(look['stroke-linecap'] === undefined ? {} : { cap: look['stroke-linecap'] }),
+  // 点線 (リレーの連動の線)。TeX は親の \`<g>\` に模様を書く。
+  ...(look['stroke-dasharray'] === undefined ? {} : { dash: look['stroke-dasharray'] }),
 });
 
 /** 点の丸の半径 (pt)。線の太さの半分より小さく、外枠を広げない。 */

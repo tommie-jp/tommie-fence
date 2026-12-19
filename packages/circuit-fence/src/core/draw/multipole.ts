@@ -1,16 +1,19 @@
 import { DEFAULT_PITCH, toPoint } from '../model/address.ts';
-import { isTurned, partTypeOf } from '../parts.ts';
-import type { PartType, Turn } from '../parts.ts';
+import { isTurned, partTypeOf, turnSide } from '../parts.ts';
+import type { PartType, PinSide, Turn } from '../parts.ts';
+import { lookupBoardPart } from 'fence-kit';
+import { NOTE_INK } from '../notes.ts';
 import type { Standard } from '../standard.ts';
-import { labelText, valueText } from '../tex/figureText.ts';
+import { labelText, plainText, valueText } from '../tex/figureText.ts';
+import type { FigureText } from '../tex/figureText.ts';
 import { SIGN_BAR, SIGN_DX, SIGN_SHIFT } from '../tex/generate.ts';
 import { TEXT_PT as TEX_TEXT_PT } from '../tex/marks.ts';
-import { OPPOSITE, SIDE_OF, STACK_PT, awayFrom, namePlace } from '../tex/multiPlace.ts';
+import { ANCHOR_OF, OPPOSITE, SIDE_OF, STACK_PT, awayFrom, namePlace } from '../tex/multiPlace.ts';
 import { NO_UNIT } from '../tex/partText.ts';
 import { besideStemPlace, underAnchor } from '../tex/valueAnchor.ts';
 import type { MultiTerminalPart } from '../types.ts';
 import type { Canvas } from './canvas.ts';
-import { DEG, PT_PER_CM } from './metrics.ts';
+import { CAP_HEIGHT, DEG, PT_PER_CM } from './metrics.ts';
 import { hasPinFont, placeOf, putGateNumbers, putNode, putPinNames } from './place.ts';
 import type { Place } from './place.ts';
 import { drawHeader, headerPinPoint, isDrawableHeader, isHeaderType } from './header.ts';
@@ -56,10 +59,9 @@ function multipoleOf(part: MultiTerminalPart, standard: Standard): Placed | null
 }
 
 /**
- * 自前で描ける多端子の部品か。**型番だけを外に書く素直な記号**に限る —
- * 箱の中に字を書く物・飾り (光の矢) のある物は、まだ TeX に任せる。
+ * 自前で描ける多端子の部品か。飾り (光の矢) のある物・名札を角に置く物は、まだ TeX に任せる。
  */
-export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard): boolean {
+export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard, pitch: number = DEFAULT_PITCH): boolean {
   // 自前で宣言した箱の部品 (機器・IC) は寸法の関数から組む (header.ts)。
   if (isHeaderType(part.type)) return isDrawableHeader(part, DEFAULT_PITCH);
   const type = partTypeOf(part);
@@ -68,7 +70,9 @@ export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard)
   // ピンの名前を刷る箱は、名前を置く縁 (`bpin K`) を取り出してある種類だけ。
   const labelled = type.pinLabels === undefined
     || (hasPinFont(type) && type.pinLabels.every((_label, index) => Object.hasOwn(symbol.anchors, `bpin ${index + 1}`)));
-  return type.valueInside !== true && labelled && type.ornament === undefined && type.nameAtCorner !== true;
+  // ピンを番地の刻みに乗せる箱 (ボード・DIP の `dipchip` とピンヘッダ) は、形が図の pitch で変わる。取り出したのは既定の pitch の形。
+  const fitsPitch = pitch === DEFAULT_PITCH || !(type.symbol === 'dipchip' || /^sip\d+$/.test(type.symbol));
+  return labelled && fitsPitch && type.ornament === undefined && type.nameAtCorner !== true;
 }
 
 const num = (value: number): string => String(Math.round(value * 1000) / 1000);
@@ -113,6 +117,65 @@ function valuePlace(part: MultiTerminalPart, type: PartType, anchorPoint: (name:
   return { at: { x: anchorPoint(aside.stem).x, y: anchorPoint(aside.under).y }, anchor: aside.anchor, outward };
 }
 
+/** 字の大きさ (pt)。箱の中の字は種類が `font=\\scriptsize` を持てば小さい字。 */
+const nodePtOf = (type: PartType): number => ((type.options ?? []).includes('font=\\scriptsize') ? TEX_TEXT_PT.script : TEX_TEXT_PT.normal);
+
+/**
+ * 字をノードの中の字として置く。寄せは真ん中、基線は `X` の高さの半分下。
+ * **リレーの形だけは字が点から右へ伸びる** — 形の `text` アンカーが「`value` の点から右へ」になっている
+ * (tex/shapes.ts の `relayShapeTex`)。差し込む字は目印の箱の真ん中に来るので、字の幅の半分だけ右が真ん中。
+ */
+const RIGHTWARD_INSIDE: ReadonlySet<string> = new Set(['relay2c']);
+
+function putInside(canvas: Canvas, text: FigureText, size: number, at: Vec, symbol: string): void {
+  const x = RIGHTWARD_INSIDE.has(symbol) ? at.x + (text.em * size) / 2 : at.x;
+  canvas.text(text.markup, x, at.y - (CAP_HEIGHT * size) / 2, { size, color: NOTE_INK, align: 'center' });
+}
+
+/**
+ * 箱の中の字・型番を置き、型番が出た側 (名札が避ける側) を返す。tex/generate.ts の `drawMultiTerminal` と同じ決め方:
+ *
+ * - ボード (`pico2`) は箱の中に種類の名前、型番は箱の外
+ * - 中に型番を書く箱 (`valueInside`) は箱の中。立てた DIP は番号の列の間に入らないので下の外 (`valueBelowUpright`)
+ * - **回した箱の中の字は一緒に回る**ので、回したら字は別のノードにして立てる (掛け先は `turnedValueAnchor`)
+ * - ほかは型番を記号の外 (`valuePlace`)
+ */
+function drawValues(canvas: Canvas, part: MultiTerminalPart, type: PartType, anchorPoint: (name: string) => Vec, wire: number): PinSide | null {
+  const board = lookupBoardPart(part.type);
+  const kind = board === null ? null : plainText(board.mark ?? part.type);
+  const value = part.value === null ? null : valueText(part.value, NO_UNIT.tex, null);
+  const turned = isTurned(part.turn);
+  const below = type.valueBelowUpright === true && (part.turn.rotate === 0 || part.turn.rotate === 180);
+  const inside = type.valueInside === true && !below;
+  const inner = type.turnedValueAnchor ?? 'center';
+
+  // 立てた箱のノードの中の字 (種類か、中に書く型番)。
+  const content = kind ?? (inside ? value : null);
+  if (!turned && content !== null) putInside(canvas, content, nodePtOf(type), anchorPoint(inner), type.symbol);
+  const turnedInside = turned ? content : null;
+
+  if (kind !== null) {
+    if (turnedInside !== null) putNode(canvas, turnedInside, TEX_TEXT_PT.script, anchorPoint(inner), 'center', wire);
+    if (value === null) return null;
+    // ボードの型番は箱の外 (ピンの無い辺)。
+    const placed = valuePlace(part, type, anchorPoint);
+    putNode(canvas, value, TEX_TEXT_PT.script, placed.at, placed.outward, wire);
+    return SIDE_OF[OPPOSITE[placed.outward] ?? 'south'] ?? null;
+  }
+  if (inside) {
+    // 回した箱の型番。外の辺に出す種類 (リレー) は、その辺の外へ寄せる。
+    const besideSide = type.turnedValueSide === undefined ? null : turnSide(type.turnedValueSide, part.turn);
+    const besideAnchor = besideSide === null ? null : OPPOSITE[ANCHOR_OF[besideSide] ?? 'west'] ?? null;
+    if (turnedInside !== null) putNode(canvas, turnedInside, TEX_TEXT_PT.script, anchorPoint(inner), besideAnchor ?? 'center', wire);
+    // **箱の中の値は外を塞がない。** 回して外の辺に出した型番だけ、名札が避ける。
+    return besideSide !== null && turned && value !== null ? besideSide : null;
+  }
+  if (value === null) return null;
+  const placed = valuePlace(part, type, anchorPoint);
+  putNode(canvas, value, TEX_TEXT_PT.script, placed.at, placed.anchor, wire);
+  return SIDE_OF[OPPOSITE[placed.outward] ?? 'south'] ?? null;
+}
+
 /** ピンを指す線の端 (図の座標、pt)。描けない部品なら null。 */
 export function pinPoint(part: MultiTerminalPart, anchor: string, pitch: number, standard: Standard): Vec | null {
   if (isHeaderType(part.type)) return headerPinPoint(part, anchor, pitch);
@@ -151,12 +214,7 @@ export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: nu
     const at = symbol.anchors[name] ?? [0, 0];
     return place(at[0], at[1]);
   };
-  // 型番 (scriptsize) が先、名札が後 (TeX の図の字の順)。
-  const value = part.value === null ? null : valuePlace(part, type, anchorPoint);
-  if (value !== null && part.value !== null) {
-    putNode(canvas, valueText(part.value, NO_UNIT.tex, null), TEX_TEXT_PT.script, value.at, value.anchor, wire);
-  }
-  const valueSide = value === null ? null : SIDE_OF[OPPOSITE[value.outward] ?? 'south'] ?? null;
+  const valueSide = drawValues(canvas, part, type, anchorPoint, wire);
   const name = namePlace(type, part.turn, valueSide);
   putNode(
     canvas, labelText(part.id, part.id), TEX_TEXT_PT.normal, anchorPoint(name.at), name.anchor, wire,
