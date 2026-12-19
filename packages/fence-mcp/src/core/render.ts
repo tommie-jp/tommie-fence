@@ -88,7 +88,7 @@ export type RenderResult = { readonly content: readonly Content[]; readonly repo
 
 const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-/** その 1 枚の SVG (circuit は TeX を回して仕上げる)。描けなければ、言うことだけ返す。 */
+/** その 1 枚の SVG (circuit は自前で描くか、描けなければ TeX を回して仕上げる)。描けなければ、言うことだけ返す。 */
 async function svgOf(figure: Figure, drawers: Drawers): Promise<{ readonly svg: string | null; readonly said: readonly string[] }> {
   const { ran, label, kind } = figure;
   if (kind !== 'circuit') {
@@ -97,6 +97,9 @@ async function svgOf(figure: Figure, drawers: Drawers): Promise<{ readonly svg: 
   }
   // 組めなかった理由は、確かめた段でもう言ってある。
   if (ran.circuit === null) return { svg: null, said: [] };
+  // 自前で描けた図 (52 の docs/185) は TeX を回さない。
+  const own = ran.circuit.compiled.drawn ?? null;
+  if (own !== null) return { svg: finishCircuit(ran.circuit, own), said: [] };
   const outcome = await drawers.tex(ran.circuit.tex);
   if (!outcome.ok) return { svg: null, said: [`circuit: ${label}: 図を描けませんでした`, ...texFailureLines(ran.circuit, outcome)] };
   return { svg: finishCircuit(ran.circuit, outcome.svg), said: [] };

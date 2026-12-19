@@ -30,6 +30,8 @@ const tool = (tools: readonly Tool[], name: string): Tool => {
 const said = (result: ToolResult): string => result.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
 
 const PERF = ['```perf', 'board:', '  size: 12x6', 'parts:', '  R1: resistor c3 c7 330', '```'].join('\n');
+/** 自前では描けず TeX に任せる回路図 (斜めに置いたサーミスタの 2 行の名札。52 の docs/185)。 */
+const TEX_ONLY = ['```circuit', 'parts:', '  RT1: thermistor-ntc 1,1 3,2 10k', '```'].join('\n');
 const example = (kind: 'circuit' | 'perfboard', index = 0): string => library[kind].examples[index]?.text ?? '';
 
 describe('道具の表', () => {
@@ -70,9 +72,16 @@ describe('道具の表', () => {
     expect((await tool(tools, 'fence_guide').run({ kind: 'logic', doc: 'nope' })).isError).toBe(true);
   });
 
-  it('fence_render: 文面の後に画像を返す。回路図は TeX を回す', async () => {
+  it('fence_render: 自前で描ける回路図は TeX を回さない (52 の docs/185)', async () => {
     drawn.length = 0;
     const result = await tool(tools, 'fence_render').run({ markdown: example('circuit'), figure: 1 });
+    expect(result.content.map(({ type }) => type)).toEqual(['text', 'image']);
+    expect(drawn).toHaveLength(0);
+  });
+
+  it('fence_render: 文面の後に画像を返す。自前で描けない回路図は TeX を回す', async () => {
+    drawn.length = 0;
+    const result = await tool(tools, 'fence_render').run({ markdown: TEX_ONLY, figure: 1 });
     expect(result.content.map(({ type }) => type)).toEqual(['text', 'image']);
     expect(drawn).toHaveLength(1);
     expect(said(result)).toMatch(/図 1: PNG 20×20/);
@@ -114,11 +123,11 @@ describe('道具の表', () => {
       },
     });
     const render = tool(standalone, 'fence_render');
-    const plain = said(await render.run({ markdown: example('circuit'), figure: 1, format: 'svg' }));
+    const plain = said(await render.run({ markdown: TEX_ONLY, figure: 1, format: 'svg' }));
     expect(plain).toContain('currentColor');
     expect(fonts).toEqual([]);
 
-    const alone = said(await render.run({ markdown: example('circuit'), figure: 1, format: 'svg', standalone: true }));
+    const alone = said(await render.run({ markdown: TEX_ONLY, figure: 1, format: 'svg', standalone: true }));
     expect(alone).not.toContain('currentColor');
     expect(alone).toMatch(/<svg[^>]*><rect x="0" y="0" width="10" height="10" fill="#[0-9a-f]+"\/>/i);
     expect(alone).toContain('<!--fonts-->');

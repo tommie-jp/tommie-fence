@@ -19,7 +19,7 @@ export type CircuitDrawing = {
   readonly tex: string;
   readonly source: string;
   readonly offset: number;
-  readonly compiled: Pick<CompileResult, 'lineMap' | 'notes' | 'theme' | 'width'>;
+  readonly compiled: Pick<CompileResult, 'lineMap' | 'notes' | 'theme' | 'width' | 'drawn'>;
 };
 
 /** 読めなかった行 1 件 (CLI の `reportErrors` の 1 件ぶん)。 */
@@ -34,7 +34,7 @@ const checkHeading = (label: string, unread: number): string =>
   (unread === 0 ? `${label}: 読めました` : `${label}: ${unread} 件読めませんでした`);
 
 export function runCircuit(source: string, label: string, offset: number): Ran {
-  const compiled = compileCircuit(source, { erc: true });
+  const compiled = compileCircuit(source, { erc: true, draw: true });
   const errors = shiftErrors(compiled.errors, offset).map(errorEntry);
   const base = { svg: '', readings: [], errors };
 
@@ -74,9 +74,16 @@ export function texFailureLines(drawing: CircuitDrawing, outcome: Exclude<Render
   return failures.length > 0 ? failures : ['  TeX が図を描けませんでした'];
 }
 
-/** 描けた SVG に、プレビューと同じ注釈・色・大きさを当てる。 */
+/**
+ * 描けた SVG に、プレビューと同じ注釈・色・大きさを当てる。自前で描いた図 (`drawn`。52 の docs/185) は
+ * 注釈の字がもう入っているので差し込まない。
+ */
 export const finishCircuit = (drawing: CircuitDrawing, svg: string): string =>
-  finishSvg(svg, { notes: drawing.compiled.notes, theme: drawing.compiled.theme, width: drawing.compiled.width });
+  finishSvg(svg, {
+    notes: (drawing.compiled.drawn ?? null) === null ? drawing.compiled.notes : [],
+    theme: drawing.compiled.theme,
+    width: drawing.compiled.width,
+  });
 
 const ROOT_TAG = /<svg\b[^>]*\sviewBox="([-\d.]+)\s+([-\d.]+)\s+([\d.]+)\s+([\d.]+)"[^>]*>/;
 

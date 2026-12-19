@@ -171,6 +171,8 @@ describe('束ねたサーバー (stdio)', () => {
   });
 });
 
+/** 自前では描けず TeX に任せる回路図 (斜めに置いたサーミスタの 2 行の名札。52 の docs/185)。 */
+const TEX_ONLY = 'parts:\n  RT1: thermistor-ntc 1,1 3,2 10k\n';
 const CIRCUIT = ['parts:', '  V1: vsource 1,1 1,3 5', '  R1: resistor 1,1 3,1 470', '  D1: led 3,1 3,3 green', '  G1: ground 1,3', 'wires:', '  - 1,3 -- 3,3'].join('\n');
 
 describe('束ねたサーバー (公開版・Streamable HTTP)', () => {
@@ -195,7 +197,7 @@ describe('束ねたサーバー (公開版・Streamable HTTP)', () => {
   it('回路図を別のスレッドの本物の TeX で描く。描いているあいだも、ほかの要求に答える', async () => {
     let healthAt = 0;
     let drawnAt = 0;
-    const drawing = remote.callTool({ name: 'fence_render', arguments: { kind: 'circuit', source: CIRCUIT } }).then((result) => {
+    const drawing = remote.callTool({ name: 'fence_render', arguments: { kind: 'circuit', source: TEX_ONLY } }).then((result) => {
       drawnAt = performance.now();
       return result as unknown as Result;
     });
