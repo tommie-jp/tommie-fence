@@ -480,6 +480,14 @@ The amount one call can hold is capped ([src/core/limits.ts](src/core/limits.ts)
 A schematic (circuit) with something the drawer cannot draw yet runs TeX, so it takes longer than the other figures (see "Measuring speed" below).
 The same TeX is cached and reused.
 
+## Testing from an outside AI
+
+[docs/testing.ja.md](docs/testing.ja.md) (Japanese) is a procedure for having the AI in a real client
+(Claude Duet, Claude Code in VS Code and so on) call the tools, with a prompt to paste into that AI. It makes
+the AI report, in a numbered table, whether the tools are visible, whether results and pictures reach the AI,
+and the range of characters and lengths a figure accepts (accepted and refused characters, invisible
+characters, the 24- and 60-character boundaries).
+
 ## Measuring speed
 
 ```sh
