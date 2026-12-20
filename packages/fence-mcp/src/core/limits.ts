@@ -39,7 +39,7 @@ export const LIMITS = {
   maxTokens: 4784,
   /** 文字で返す SVG の字数。 */
   svgChars: 120_000,
-  /** 単体で見られる SVG (`standalone`) の字数。TeX のフォントを埋めるので、1 つで数万字ずつ増える。 */
+  /** 単体で見られる SVG (`standalone`) の字数。 */
   standaloneSvgChars: 600_000,
   /**
    * 確かめた結果の長さ。1 枚の図の 1 種類の指摘 (読めなかった所・お知らせ・検査・読み値) の件数、
