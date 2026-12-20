@@ -17,7 +17,7 @@ VS Code 拡張・CLI・ブラウザの playground は、どれもこの関数を
 
 | フェンス | パッケージ | 描くもの | 描き方 |
 | --- | --- | --- | --- |
-| ` ```circuit ` | circuit-fence | 回路図 | circuitikz の TeX を組み、WASM の TeX で SVG にする |
+| ` ```circuit ` | circuit-fence | 回路図 | 自前の描き手 (`src/core/draw/`) が記号の表と線から SVG を組む |
 | ` ```bread ` | breadboard-fence | ブレッドボードの実体配線図 | SVG を自分で組む |
 | ` ```perf ` | perfboard-fence | ユニバーサル基板の実体配線図 | SVG を自分で組む |
 | ` ```copper ` | copper-fence | 銅張り基板の寸法図 (mm) | SVG を自分で組む |
@@ -70,7 +70,6 @@ package "共通" {
 
 node "外部の依存" {
   [yaml] as yaml
-  [node-tikzjax\n(WASM の TeX)] as tikz
 }
 
 ext --> circuit
@@ -96,7 +95,6 @@ graph --> kit
 logic --> kit
 card --> kit
 
-circuit --> tikz
 circuit --> yaml
 bread --> yaml
 vna --> yaml
@@ -115,8 +113,7 @@ vna --> yaml
   重複したものだけ (フェンスの取り出し・エスケープ・部品の胴とパッケージ・
   抵抗のカラーコード・ネットリストの組み立て・周波数の読み書き・波の計算・
   複数枚 (`sheets:`) の分け方・`expect:` など)
-- **実行時の外部依存は `yaml` と `node-tikzjax` だけ。** node-tikzjax を使うのは
-  circuit だけ
+- **実行時の外部依存は `yaml` だけ。** TeX は使わない (circuit も自前の描き手で SVG を組む)
 
 各コアのパッケージは同じ形をしている。
 
@@ -216,10 +213,11 @@ d --> s
   fence-check がこれを見て、胴の重なり・線の横切り・十字・名札の衝突 (重なりと、つながって読める並び) を数える。
   図そのもの (SVG) を読み直さずに崩れを数えるための別の出口
 
-## 5. 回路図 (circuit) — TeX を経由する唯一のフェンス
+## 5. 回路図 (circuit) — 記号の表から SVG を組む
 
-circuit だけは SVG を自分で組まない。`compileCircuit` が返すのは **TeX の原稿**で、
-SVG にするのは WASM の TeX (node-tikzjax) の仕事になる。
+circuit の SVG は、自前の描き手 (`src/core/draw/`) が記号の表と線から組む
+(かつては circuitikz の TeX を WASM の TeX で SVG にしていたが、外した。52 の docs/182・docs/185)。
+描き手は同期の純関数なので、markdown-it の差し替えも**同期**で図を返せる。
 
 ```plantuml
 @startuml circuit-compile
@@ -231,65 +229,37 @@ start
 if (ERC を頼まれた? (check のとき)) then (はい)
   :checkErc\nつないでも動かない所\n(model/erc.ts);
 endif
-:generateTex\ncircuitikz の原稿と行の対応表\n(tex/generate.ts);
-:CompileResult\n{ tex, lineMap, netlist, erc, errors, notices };
+:drawCircuit\n記号の表と線から SVG を組む\n(draw/drawCircuit.ts);
+:CompileResult\n{ drawn, netlist, erc, errors, notices };
 stop
 @enduml
 ```
 
-TeX → SVG は 1 枚 0.8 秒ほど掛かる。ところが markdown-it の差し替えは**同期**で
-返さなければならない。そこで circuit の口だけは 2 回に分けて描く。1 回目は、
-控えに図が無ければ描く順番に積み、下書きを返す。図が描き上がるとプレビューに
-描き直させ、2 回目で控えから図を出す。
+(内部には、TeX の文字列を組む段 (`tex/generate.ts`) と使える字の表がまだ残っている。外すのは次の段で、図には影響しない。)
+
+プレビューは、控えも順番待ちも要らない。
 
 ```plantuml
-@startuml circuit-async
+@startuml circuit-sync
 skinparam defaultFontName "Noto Sans CJK JP"
 participant "VS Code\nプレビュー" as prev
 participant "circuitPlugin\n(markdownItPlugin.ts)" as plug
-participant "RenderQueue\n(host/renderQueue.ts)" as q
-participant "ディスクの控え\n(host/texCache.ts)" as disk
-participant "Worker\n(host/texSvgWorker.ts)\nnode-tikzjax" as w
-participant "previewRefresher" as ref
 
 prev -> plug : md.render(文書)
-plug -> plug : compileCircuit → tex\nhash = hashOf(tex)
-plug -> q : lookup(hash)
-q --> plug : 無い
-plug -> q : enqueue(hash, tex, lineMap)
-plug --> prev : 下書き (マップの SVG を薄く)\n+「図を描いています…」
-
-q -> disk : get(hash)
-alt 控えにある
-  disk --> q : svg
-else 無い
-  q -> w : TeX を描く (1 枚ずつ)
-  w --> q : svg (0.8 秒ほど)
-  q -> disk : put(hash, svg)
-end
-q -> ref : onDrawn()
-ref -> prev : markdown.preview.refresh\n(まとめて 1 回)
-
-prev -> plug : md.render(文書) 2 回目
-plug -> q : lookup(hash)
-q --> plug : svg
+plug -> plug : compileCircuit (draw: true)\n→ drawn (SVG)
 plug -> plug : finishSvg\n色の塗り替え・大きさ・注釈
 plug --> prev : 図
 @enduml
 ```
 
-この段取りで押さえておく点は 5 つある。
+押さえておく点は 3 つある。
 
-- **1 枚ずつ描く。** node-tikzjax はグローバルを書き換えるシングルトンなので、
-  2 枚を同時に描くと壊れる。打ち切りも置かない (待つのをやめても WASM は止まらない)
-- **控えは 2 段。** メモリ (既定 100 枚) とディスク (拡張の globalStorage の `tex/`。
-  鍵は TeX の字のハッシュ、置き場は処理系の版ごと)。CLI も `--cache` で同じ控えを使う
-- **下書きはマップの絵。** マップのエディタが使う自前の SVG (TeX を使わない) を
-  薄く出すので、待つ間も部品の位置とつながりは見える
-- **色は後から塗り替える。** TeX は黒で描き、`finishSvg` / `recolorSvg` がテーマの色に
+- **描けない物が 1 つでもある図は描かない。** 一部だけ描くと記号の形が混ざるので、
+  描き手は図ごとに「描けるか」を先に見て (`isDrawable`)、描けなければ読めなかった所と同じ帯で知らせる
+- **色は後から塗り替える。** 描き手は黒で描き、`finishSvg` / `recolorSvg` がテーマの色に
   塗り替える。エディタの地の色に追従するのは CSS (`circuit-auto` のクラス)
-- **web 版は描けない。** `extension.web.ts` は「描けない」と返すスタブの renderer を
-  渡す。playground は WASM の TeX 一式 (8.5 MB) を初めて circuit を描くときに取りに行く
+- **どのホストも同じ描き手を呼ぶ。** デスクトップも web 版の拡張も CLI も MCP も playground も同じ図が出る。
+  web 版に無いのは、隣のファイルを読む `data:` と部品カードだけ
 
 ## 6. 計器の画面とグラフ (vna・scope・spectrum・graph・logic)
 
@@ -349,14 +319,12 @@ package "packages/tommie-fence/src" {
 
 [VS Code の\nMarkdown プレビュー] as vsprev
 [9 つのコアの\nmarkdownItPlugin] as plugins
-[circuit-fence/queue\ntex-worker / tex-cache] as queue
 [fence-kit/shell\nsession・webview] as shell
 
-act --> aw : render (Worker)\nfigureStore (ディスク)\ncards・readers
+act --> aw : cards・readers
 act --> prob
 act --> ed
 act --> cards
-aw --> queue
 aw --> all : extendMarkdownIt
 vsprev --> all : md.use(...)
 all --> plugins
@@ -378,7 +346,7 @@ ed --> shell
 ## 8. マップ (殻) — ドラッグで直すエディタ
 
 マップのある 4 つのフェンスは、図とは別の**升目の絵 (マップ)** を出し、部品を
-ドラッグするとフェンスの字を書き換える。図そのもの (TeX の SVG) は意味の構造が
+ドラッグするとフェンスの字を書き換える。図そのもの (SVG) は意味の構造が
 残らず、クリック位置から番地を引けないので、掴ませるのはマップの方。
 
 殻 (fence-kit の `session.ts` と webview) は**フェンスの文法を知らない**。
@@ -411,7 +379,7 @@ fe --> ses : FenceView { map, issues, erc }
 ses -> wv : postMessage(map)
 note over doc
   プレビューは文書の変更で描き直る
-  (circuit は TeX の 2 回描き)
+  (どのフェンスも同期で描く)
 end note
 @enduml
 ```
@@ -467,7 +435,7 @@ with --> core
 
 ```bash
 circuit-fence check  <ファイルかディレクトリ...>   # 読めなかった行・ネットリスト・ERC を出す。図は描かない
-circuit-fence render <ファイルかディレクトリ...> --out <出力先>   # .svg (circuit は .tex も) を書き出す
+circuit-fence render <ファイルかディレクトリ...> --out <出力先>   # .svg を書き出す
 ```
 
 `check` の役目は、**図を見なくても意図と突き合わせられる物** (ネットリスト・読み値・寸法)
@@ -479,7 +447,7 @@ circuit-fence render <ファイルかディレクトリ...> --out <出力先>   
 ブラウザだけで 9 つのフェンスを試す静的なページ (GitHub Pages)。
 
 - 9 つのコアを直に呼ぶ。描画の決め事は持たない
-- circuit は WASM の TeX をブラウザで走らせる (要るときだけ資材を落とす)
+- circuit も自前の描き手でその場で描く (TeX の資材は無い)
 - マップは **iframe を webview の代わりにする**。拡張と同じ `postMessage` の形を
   写したので、殻も文法も 1 行も変えずに動く。頁が肩代わりするのは送り口
   (`acquireVsCodeApi`)・色の変数 (`--vscode-*`)・カーソルの 3 つ
@@ -500,7 +468,7 @@ circuit / breadboard / perfboard の `scenesOf*` が返す幾何を見て、図�
   同じ並びをこちらで組み、例 107 本とエラー例の全部で CLI と突き合わせる試験を持つ
 - 手引きと例は、束ねるときに各フェンスの `docs/` と `examples/` から集めて 1 つの JSON にする。
   描き方の流儀 (`drawing`) は別のリポジトリ electronics-drawing-skills の本文で、コミットを決めた開発用の依存から取る
-- 回路図は CLI と同じ `renderTex` で描く。PNG は sharp で焼く (TeX のフォントが見えるように、
+- 回路図は CLI と同じ自前の描き手で描く。PNG は sharp で焼く (`sans-serif` が Noto Sans CJK JP を向くように、
   起動のときに fontconfig の設定を書く)
 - 突き合わせ (`fence_compare`) は fence-check の `compareFigures` を、図の崩れ (`fence_check` の `layout`) は
   fence-check の検査を、そのまま呼ぶ。部品の表 (`fence_parts`) は part-card の表を引く
@@ -571,8 +539,8 @@ stop
 | 全体と約束 | `CLAUDE.md`・`README.ja.md` |
 | 1 つのフェンスの文法 | `packages/<名前>-fence/docs/02-cheatsheet.md` |
 | 盤面の図の描き方 | `packages/breadboard-fence/src/core/index.ts` の `renderOneSheet` |
-| 回路図の TeX の組み方 | `packages/circuit-fence/src/core/index.ts` の `compileCircuit` → `tex/generate.ts` |
-| 回路図の非同期の描画 | `packages/circuit-fence/src/markdownItPlugin.ts` → `host/renderQueue.ts` |
+| 回路図の組み方 | `packages/circuit-fence/src/core/index.ts` の `compileCircuit` → `draw/drawCircuit.ts` |
+| 回路図のプレビューの描画 | `packages/circuit-fence/src/markdownItPlugin.ts` |
 | 計器の画面の計算 | `packages/vna-fence/src/core/index.ts` の `renderVna` |
 | 拡張の組み立て | `packages/tommie-fence/src/extension.ts` → `activate.ts` → `markdownItPlugin.ts` |
 | マップの殻 | `packages/fence-kit/src/editor/fenceEditor.ts` (型) → `session.ts` |

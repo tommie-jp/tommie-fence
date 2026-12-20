@@ -32,8 +32,7 @@ claude.ai のコネクタ (公開版) と Claude Code での使い方は
 
 ## 同梱物のライセンス
 
-`.mcpb` は依存を中に入れて配る。その中に **GPL-3.0** (dvi2html)・**LGPL-3.0-or-later** (libvips)・
-**LPPL-1.3c** (node-tikzjax) などの物がある。一覧とライセンスの全文・ソースの在りかは
+`.mcpb` は依存を中に入れて配る。その中に **LGPL-3.0-or-later** (libvips) などの物がある。一覧とライセンスの全文・ソースの在りかは
 [README の「同梱物のライセンス」](https://github.com/tommie-jp/tommie-fence/blob/{{TAG}}/packages/fence-mcp/README.ja.md#同梱物のライセンス)。
 
 落としたファイルの確かめは `sha256sum -c SHA256SUMS`。

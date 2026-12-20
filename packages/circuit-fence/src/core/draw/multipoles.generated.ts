@@ -1,4 +1,5 @@
-// 生成物。手で直さない — node packages/circuit-fence/scripts/multipoles.mjs で作り直す。
+// TeX の図から機械で取り出した表 (取り出す台本 scripts/multipoles.mjs は TeX と一緒に外した。52 の docs/182 の段 3)。
+// もう作り直せないので、記号を足すときは手で書き足す (形は既にある記号に合わせる)。
 // circuitikz 1.0 (フェンスの TeX) に回さずに描かせた多端子の記号を、置いた番地を原点にして控えた物。座標は pt で **y は下向き** (SVG の向き)。
 
 import type { SymbolPath } from './symbols.generated.ts';

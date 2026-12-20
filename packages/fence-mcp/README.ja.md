@@ -98,7 +98,7 @@ Claude Desktop (`claude_desktop_config.json`):
 }
 ```
 
-`node_modules` の `node-tikzjax` (TeX) と `sharp` (PNG) は束に入れていない。
+`node_modules` の `sharp` (PNG) は束に入れていない。
 `dist/` だけを別の場所へ写すと動かないので、リポジトリの中のまま指す
 (依存ごと 1 つにまとめた物が要るときは、下の「デスクトップ拡張」)。
 
@@ -245,9 +245,6 @@ fence-mcp.example.com {
 - 相手は住所で見分ける。IPv6 は先頭の 64 ビットで 1 人と数える
 - 道具は受け口とは別のスレッドで動かす。返事が 20 秒途絶えたら、スレッドごと止めて「打ち切りました」と返し、次の呼び出しで立て直す
   (その間も `/healthz` は答える)。順番を待てる呼び出しは 32 個までで、越えた分は「混んでいます」と返す
-- 回路図 (TeX) は**同時に 1 枚**。順番を待てるのは 8 枚までで、越えた図は「混んでいます」と返す
-  (要求そのものは 200 で返る。描いたことのある図は、混んでいても覚えから返す)
-- 回路図 1 枚に 60 秒。越えたら TeX のスレッドごと止めて、その図だけ「打ち切りました」と返す
 - 要求を受け取りきるまで 30 秒、ヘッダーまで 10 秒 (ゆっくり送り続ける相手を切る)
 
 ### 記録に書く物
@@ -277,8 +274,8 @@ docker run -d --name fence-mcp --restart unless-stopped --memory=1536m \
 中では一般ユーザー (`node`) で走り、何も書き込まない (書くのは一時フォルダの fontconfig の設定と覚えだけ)。
 日本語の字のために Noto Sans CJK を入れてある。
 
-メモリは、起きた直後に約 95 MB、回路図を 1 枚描くと約 430 MB (TeX のエンジンを読み込むため)、
-違う回路図を 120 枚続けて描いて約 760 MB、例の全部を描いた直後に約 880 MB だった (x86-64 の Linux で測った)。
+メモリは、起きた直後に約 95 MB だった。以下は TeX を外す前の測定で (x86-64 の Linux)、回路図を 1 枚描くと約 430 MB、
+違う回路図を 120 枚続けて描いて約 760 MB、例の全部を描いた直後に約 880 MB だった。今は TeX のエンジンを読み込まないので小さいはずだが、測り直していない。
 `--memory` は 1.5 GB を目安にする。
 
 ## 配り方
@@ -313,7 +310,7 @@ claude plugin validate .                           # 棚の検査
 
 Claude Desktop に、ファイル 1 つで手元版を入れるための束。中身は `manifest.json`
 ([mcpb/manifest.json](mcpb/manifest.json)) と `server/server.cjs` と、束に入らない依存
-(`node-tikzjax` と `sharp`、その先の依存) の全部。図は相手の機械の中で描き、外へは何も送らない。
+(`sharp` とその先の依存) の全部。図は相手の機械の中で描き、外へは何も送らない。
 
 #### 入れ方
 
@@ -385,9 +382,6 @@ fence-mcp そのものは MIT ([LICENSE](LICENSE))。ただしデスクトップ
 
 | 同梱物 | ライセンス | 何に使うか |
 | --- | --- | --- |
-| [`@prinsss/dvi2html`](https://www.npmjs.com/package/@prinsss/dvi2html) | GPL-3.0 | TeX の出力 (DVI) を SVG にする。node-tikzjax が使う |
-| [`node-tikzjax`](https://www.npmjs.com/package/node-tikzjax) | LPPL-1.3c | 回路図の TeX を回す。TeX の本体 (WASM) と TeX のパッケージを中に持ち、それぞれに元のライセンスがある |
-| BaKoMa フォント (node-tikzjax の `css/bakoma`) | BaKoMa Fonts Licence | 回路図の字。著作権表示と許諾の文を付けたまま配る決まり |
 | libvips ([`@img/sharp-libvips-*`](https://github.com/lovell/sharp-libvips)、Windows は `@img/sharp-win32-x64` の中) | LGPL-3.0-or-later | PNG に焼く。sharp が使う |
 | [`sharp`](https://sharp.pixelplumbing.com/) | Apache-2.0 | PNG に焼く |
 
@@ -435,7 +429,7 @@ fence-mcp そのものは MIT ([LICENSE](LICENSE))。ただしデスクトップ
 - 1 回に返す図は 4 枚まで。図の多い文書は `figure` で 1 枚ずつ描く
 - PNG は長い辺が 2576 px、1 枚が 4784 トークン (28 px 四方が 1 トークン) に収まる倍率で焼く
   (Claude が縮めずに読める大きさ)。SVG を文字で返すのは 12 万字まで
-  (`standalone` を付けると 60 万字まで。下地を敷いて TeX のフォントを埋め、単体で見られる SVG にする)。
+  (`standalone` を付けると 60 万字まで。下地を敷いて文字色を決め、単体で見られる SVG にする)。
   会話の中の画面は、まず PNG を出し、そのあと単体の SVG に差し替える (拡大してもぼけない)
 - 長い手引きは目次を返す。節は `section` で選ぶ
 - 確かめた結果は、1 枚の図の 1 種類の指摘 (読めなかった所・お知らせ・検査・読み値) を 60 件まで、
@@ -443,8 +437,6 @@ fence-mcp そのものは MIT ([LICENSE](LICENSE))。ただしデスクトップ
   (同じ誤りを何万行も繰り返した入力は、入力の何倍もの結果になる)。まとめの行の数は、切る前の本当の数
 - 崩れの検査 (`layout`) は 200 件まで。届いたら残りの図は見ずに、見ていない枚数を言う
   (崩れの件数は線の本数の 2 乗で増える)
-
-回路図 (circuit) は、自前で描けない物がある図だけ TeX を回すので、ほかの図より時間がかかる (下の「速さを測る」)。同じ TeX は覚えておいて使い回す。
 
 ## 速さを測る
 
@@ -458,7 +450,7 @@ npm run bench -- --size large --runs 1          # 大規模だけを 1 回
 同梱の例から選んだ 9 種類 × 3 規模の 27 枚を `fence_render` に 1 枚ずつ渡し、返事を全部受け取るまでの時間を出す。
 AI は通さない。`--json` で JSON になる。1 枚でも描けなければ、終了コードが 1 になる。
 
-- **回路図は 2 つの時間を出す。** 「初めて」は TeX を回す時間、「2 回目」は覚えた図を返す時間
+- **回路図は 2 つの時間を出す。** 「初めて」と「2 回目」の 2 回の時間
 - **公開版の数には通信の時間が入る。** 何もしない往復の時間を、表の下に別に出す
 - 公開版は回数の上限があるので、1 分に 90 回までに抑えて呼ぶ
 
@@ -473,20 +465,20 @@ AI は通さない。`--json` で JSON になる。1 枚でも描けなければ
 
 ## PNG の字
 
-PNG は sharp で焼く。回路図の字は TeX のフォント (`node-tikzjax` に入っている) で出るように、
-起動のときに fontconfig の設定を一時フォルダへ書く。日本語の字は、その機械にあるフォントで出る
-(Noto Sans CJK JP があればそれ)。`FONTCONFIG_FILE` を自分で決めてあれば、それをそのまま使う。
+PNG は sharp で焼く。回路図の字は、起動のときに fontconfig の設定を一時フォルダへ書き、
+`sans-serif` を Noto Sans CJK JP に向けて出す (その機械に無ければ、あるフォントで出る)。
+`FONTCONFIG_FILE` を自分で決めてあれば、それをそのまま使う。
 
-**Windows では、起動した後に決めた `FONTCONFIG_FILE` が効かない。** 回路図の記号が化ける (`330 Ω` が `330¬` になる) ので、
+**Windows では、起動した後に決めた `FONTCONFIG_FILE` が効かない。** 字が別のフォントになるので、
 起こす側が環境変数で渡す。デスクトップ拡張は自分で渡している ([mcpb/fonts.conf](mcpb/fonts.conf))。リポジトリから直に
-起こすときは、MCP のクライアントの設定の `env` に、TeX のフォント (`node_modules/node-tikzjax/css/bakoma/ttf`) を
-指す設定ファイルを `FONTCONFIG_FILE` で書く。SVG で受け取る分には関係ない。
+起こすときは、MCP のクライアントの設定の `env` に、`sans-serif` を日本語のフォントへ向ける設定ファイルを
+`FONTCONFIG_FILE` で書く。SVG で受け取る分には関係ない。
 
 ## 作り
 
 ```text
 src/core/    SDK を知らない純関数 (確かめる・図にする・手引きと例を引く)
-src/host/    ファイル・TeX・PNG に触る所
+src/host/    ファイル・PNG に触る所
 src/tools.ts 道具の表 (名前・引数・説明)
 src/server.ts 表を MCP の SDK に登録する
 src/stdio.ts 手元版の入口

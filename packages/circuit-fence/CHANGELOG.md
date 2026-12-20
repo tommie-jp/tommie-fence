@@ -10,6 +10,24 @@
 - **図の幾何 (`scenesOfCircuit`) に、部品の名前と値の字の帯 (`captions`) を出す。** 置き場は描き手が字を置いた所そのまま
   (字の幅は字送りの表からの見積もり)。fence-check が、名札どうしの重なりとつながって読める並びを数えられる
 
+### Changed
+
+- **回路図を描くのに TeX を使わなくなった** (依存の `node-tikzjax` を外した)。CLI・プレビューは、どの図も自前の描き手で描く。
+  TeX (WASM) を読み込む時間も、1 枚 0.8 秒ほど描くのを待つことも無くなり、図は打つそばから出る。web 版 (vscode.dev) でも
+  デスクトップと同じ図が出る
+- **線の太さを変えた図の電池・ヒューズ・可変抵抗 (american)、XOR・XNOR と、european の素の線 (`short`) の電圧も描く。**
+  前は TeX に任せていた物で、TeX の図と形が少し違う (8 種類は線の太さ 0.8 pt の形のまま、european の素の線の電圧は
+  jis と同じまっすぐな矢)
+- **CLI の `render` は `.svg` だけを書き出す** (`.tex` は書かない)。`--embed-fonts` と `--cache` は受けるが何もしない
+  (図は TeX のフォントを使わず、描くのも速いので控えが要らない。古い台本を落とさないため受ける)
+
+### Removed
+
+- **CLI の `--emit-tex`** (手元の LaTeX 用の `.tex` を書き出す)。書くと、無くなったと言って断る
+- **TeX で描くための出口** (`circuit-fence/queue`・`/tex`・`/tex-cache`・`/tex-fonts`・`/tex-worker`・`/tex.web`) と、
+  プレビューの下書き・描き上がりを待つ仕組み。`circuitPlugin` は部品カードの口だけを受ける (`circuitPlugin(cards)`)
+- 環境変数 `CIRCUIT_FENCE_DRAW=tex` (どの図も TeX で描く切り替え)
+
 ## [0.70.0] - 2026-12-21
 
 ### Added

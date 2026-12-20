@@ -422,8 +422,7 @@ circuit-fence --version
 読めなかった行があれば 0 以外で終わる。
 `--version` は処理系の版を出す。
 
-図を書き出すのは `render`、手元の LaTeX 用の `.tex` は `render --emit-tex`。
-プレビューの外 (ブラウザ・GitHub) で開く `.svg` は `render --embed-fonts` (TeX のフォントを埋め込み、`Ω` `µ` を化けさせない)。
+図を書き出すのは `render` (`.svg` が出る。`.tex` の書き出しはなくなった)。
 
 ## 想定どおりのお知らせ (`expect:`)
 

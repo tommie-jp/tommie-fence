@@ -31,7 +31,6 @@
     "fonts:check": "node --test scripts/png-fonts.test.mjs",
     "profile:build": "node scripts/profile/build.mjs",
     "profile:bundle": "node scripts/profile/bundle.mjs",
-    "profile:tex": "node --experimental-transform-types --disable-warning=ExperimentalWarning scripts/profile/tex.mjs",
     "profile:editor": "node --experimental-transform-types --disable-warning=ExperimentalWarning scripts/profile/editor.mjs",
     "profile:cli": "node scripts/profile/cli.mjs",
     "profile:render": "node --experimental-transform-types --expose-gc --disable-warning=ExperimentalWarning scripts/profile/render.mjs",
