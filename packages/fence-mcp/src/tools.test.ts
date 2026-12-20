@@ -31,7 +31,7 @@ const said = (result: ToolResult): string => result.content.flatMap((part) => (p
 
 const PERF = ['```perf', 'board:', '  size: 12x6', 'parts:', '  R1: resistor c3 c7 330', '```'].join('\n');
 /** 自前では描けず TeX に任せる回路図 (取り出していない刻み (pitch 1.1) のボード。52 の docs/185)。 */
-const TEX_ONLY = ['```circuit', 'parts:', '  Q1: npn 6,4', 'style:', '  wire-width: 1.6', '```'].join('\n');
+const TEX_ONLY = ['```circuit', 'parts:', '  U1: xor 6,4', 'style:', '  wire-width: 1.6', '```'].join('\n');
 const example = (kind: 'circuit' | 'perfboard', index = 0): string => library[kind].examples[index]?.text ?? '';
 
 describe('道具の表', () => {

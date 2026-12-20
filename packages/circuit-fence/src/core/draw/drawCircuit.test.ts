@@ -232,11 +232,20 @@ describe('形の注釈と回した記号', () => {
 describe('自前で描けない図は TeX に任せる', () => {
 
   test('a symbol whose shape changes with the line width, on a thicker line', () => {
-    // TeX の矢じりは線の太さで大きくなる (トランジスタのエミッタ・LED の光の矢・電流の矢・端子の向き)。
-    expect(draw('parts:\n  Q1: npn 6,4\nstyle:\n  wire-width: 1.6')).toBeNull();
-    expect(draw('parts:\n  D1: led 1,1 3,1\nstyle:\n  wire-width: 1.6')).toBeNull();
+    // TeX の矢じりは線の太さで大きくなる。点が太さに比例して動かない記号 (XOR の 2 本目の弧・電池) と、自前の矢 (電流の矢・端子の向き)。
+    expect(draw('parts:\n  U1: xor 6,4\nstyle:\n  wire-width: 1.6')).toBeNull();
+    expect(draw('parts:\n  B1: battery 1,1 3,1\nstyle:\n  wire-width: 1.6')).toBeNull();
     expect(draw('parts:\n  R1: resistor 1,1 3,1 i=I\nstyle:\n  wire-width: 1.6')).toBeNull();
     expect(draw('parts:\n  P1: port 1,1 in\nstyle:\n  wire-width: 1.6')).toBeNull();
+  });
+
+  test('draws a symbol whose arrow heads grow in proportion to the line width, sized between the two captured widths', () => {
+    for (const width of ['0.4', '1.2', '2.4']) {
+      expect(draw(`parts:\n  Q1: npn 6,4\n  D1: led 1,1 3,1\n  T1: transformer 10,4\nstyle:\n  wire-width: ${width}`)).not.toBeNull();
+    }
+    const thin = draw('parts:\n  Q1: npn 6,4\nstyle:\n  stamp: off\n  wire-width: 0.4') ?? '';
+    const thick = draw('parts:\n  Q1: npn 6,4\nstyle:\n  stamp: off\n  wire-width: 2.4') ?? '';
+    expect(thin.replace(/stroke-width="[^"]*"/g, '')).not.toBe(thick.replace(/stroke-width="[^"]*"/g, ''));
   });
 
   test('draws a symbol whose shape does not change with the line width, on any line width', () => {
@@ -267,8 +276,8 @@ describe('自前で描けない図は TeX に任せる', () => {
   });
 
   test('a wire that points at a pin of a part it cannot draw', () => {
-    // 線の太さを変えた図のトランジスタのピン。
-    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  Q1: npn 6,4\nwires:\n  - 3,1 -- Q1.B\nstyle:\n  wire-width: 1.6')).toBeNull();
+    // 線の太さを変えた図の XOR のピン。
+    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  U1: xor 6,4\nwires:\n  - 3,1 -- U1.in1\nstyle:\n  wire-width: 1.6')).toBeNull();
   });
 });
 

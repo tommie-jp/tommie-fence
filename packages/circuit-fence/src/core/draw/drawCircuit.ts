@@ -35,6 +35,7 @@ import { drawMultipole, isDrawableMultipole, pinPoint } from './multipole.ts';
 import { CAP_HEIGHT, CAP_WIDTH, DEG, INNER_SEP, PT_PER_CM, TEXT_PT } from './metrics.ts';
 import type { Vec } from './metrics.ts';
 import { boxAtWidth } from './strokeBox.ts';
+import { atWidth } from './widthShape.ts';
 import { CAPTURED } from './symbols.generated.ts';
 import type { CapturedSymbol, PathCommand } from './symbols.generated.ts';
 import type { PlacedLabel } from './labelPlace.ts';
@@ -145,12 +146,15 @@ const num = (value: number): string => String(Math.round(value * 1000) / 1000);
  * TeX の図から取り出した記号 (symbols.generated.ts) を、手で書いた記号と同じ形にする。
  * 形は線の太さ 0.8 pt で取り出してあるので、その太さの図でだけ使う (`isDrawable`)。
  */
-const capturedBipole = (symbol: CapturedSymbol, extent = symbol.extent): Bipole => ({
+const capturedBipole = (symbol: CapturedSymbol, sized = false): Bipole => ({
   leadIn: symbol.leadIn,
   leadOut: symbol.leadOut,
   north: symbol.north,
   south: symbol.south,
-  ...(extent === undefined ? {} : { extent: (wire: number) => boxAtWidth(extent, symbol.paths, wire) }),
+  // 太さで按分した形 (`sized`) の外枠は、もうその太さの外枠。
+  ...(symbol.extent === undefined ? {} : {
+    extent: (wire: number) => (sized ? symbol.extent : boxAtWidth(symbol.extent, symbol.paths, wire)),
+  }),
   ...(symbol.anchors === undefined ? {} : { anchors: symbol.anchors }),
   draw: (canvas, centre, along, _across, wire) => {
     // 部品の向き (y が上向きで反時計回り) を、SVG の向き (時計回り) に直す。
@@ -208,7 +212,8 @@ const SAME_SHAPE: Readonly<Record<string, string>> = { 'thermistor-ntc': 'thermi
 /**
  * その種類の記号。流儀 (`standard:`) で形の違う種類は、その流儀の形で描く。まだ描けない種類は null。
  * 取り出した記号の点の座標は、ほとんどの種類で線の太さで変わらない (線の幅は図の線の太さとの比、外枠は `extent` が太さに合わせる)。
- * 太さで形の変わる種類 (`widthBound`。矢じりは線の太さで大きくなる) は、ほかの太さの図では使わない (TeX に任せる)。
+ * 太さで形の変わる種類 (`widthBound`。矢じりは線の太さで大きくなる) は、控えた 1.6 pt の形との按分で描き (`widthShape.ts`)、
+ * 按分できない種類 (`thick` の無い物) はほかの太さの図では使わない (TeX に任せる)。
  */
 function bipoleOf(part: TwoTerminalPart, standard: Standard, wire: number): Bipole | null {
   const { type } = part;
@@ -221,11 +226,15 @@ function bipoleOf(part: TwoTerminalPart, standard: Standard, wire: number): Bipo
   const key = lookupPartType(type)?.tunable === undefined ? shape : `${shape}|${laidOfPart(part)}`;
   const own = CAPTURED[standard];
   const symbol = Object.hasOwn(own, key) ? own[key] : Object.hasOwn(CAPTURED.american, key) ? CAPTURED.american[key] : undefined;
-  if (symbol === undefined || (wire !== DEFAULT_WIRE_WIDTH && symbol.widthBound === true)) return null;
+  if (symbol === undefined) return null;
+  // 太さで形の変わる記号は、控えた 1.6 pt の形 (`thick`) との按分で描く。按分できない記号はほかの太さの図で描かない。
+  const sized = wire !== DEFAULT_WIRE_WIDTH && symbol.widthBound === true;
+  if (sized && symbol.thick === undefined) return null;
+  const shaped = sized && symbol.thick !== undefined ? atWidth(symbol, symbol.thick, wire) : symbol;
   // 直流電源だけは、丸の中の符号を部品の向きに合わせて描き足す (取り出した横向きの符号は使わない)。
-  if (type === 'vsource') return directCurrentSource(capturedBipole({ ...symbol, upright: [] }));
+  if (type === 'vsource') return directCurrentSource(capturedBipole({ ...shaped, upright: [] }, sized));
   // 光の矢のある記号の値は別の所に置かれるので、取り出した「上の縁」は当てにならない。下と同じにする。
-  return capturedBipole(lookupPartType(type)?.lightArrows === true ? { ...symbol, north: symbol.south } : symbol);
+  return capturedBipole(lookupPartType(type)?.lightArrows === true ? { ...shaped, north: shaped.south } : shaped, sized);
 }
 
 

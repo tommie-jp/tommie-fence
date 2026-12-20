@@ -163,3 +163,40 @@ export function sameShape(a, b) {
 
 /** 太さ `wire` の図から取り出したパスの幅を、図の線の太さとの比に直す (`lookOf` は 0.8 pt で割っている)。 */
 export const widthsAt = (paths, wire) => paths?.map((path) => ({ ...path, width: round((path.width * WIRE) / wire) }));
+
+/** 太さで按分できるかを確かめる線の太さ (pt)。0.8 pt と THICK_WIRE の形から、この太さの形が当たれば按分できる。 */
+export const CHECK_WIRES = [0.4, 2.4];
+
+/** 同じ組み立ての 2 つの形を、数だけ `t` で按分する (0 で a、1 で b)。組み立てが違えば null。 */
+export function lerpShape(a, b, t) {
+  if (typeof a === 'number' && typeof b === 'number') return round(a + (b - a) * t);
+  if (Array.isArray(a) !== Array.isArray(b)) return null;
+  if (Array.isArray(a)) {
+    if (a.length !== b.length) return null;
+    const items = a.map((one, index) => lerpShape(one, b[index], t));
+    return items.includes(null) ? null : items;
+  }
+  if (a !== null && b !== null && typeof a === 'object' && typeof b === 'object') {
+    const keys = Object.keys(a);
+    if (keys.length !== Object.keys(b).length) return null;
+    const entries = keys.map((key) => [key, lerpShape(a[key], b[key], t)]);
+    return entries.some(([, value]) => value === null) ? null : Object.fromEntries(entries);
+  }
+  return a === b ? a : null;
+}
+
+/**
+ * 太さで形の変わる記号の、THICK_WIRE の形のうち 0.8 pt の形と違う欄だけ。どの欄も太さに比例して動く
+ * (CHECK_WIRES の太さの形が按分で当たる) ときだけ返し、そうでなければ null (その記号はほかの太さの図で TeX に任せる)。
+ * 形はどれも `widthsAt` で線の幅を図の線の太さとの比に直してから渡す。
+ */
+export function thickOf(base, thick, checks) {
+  const keys = Object.keys(base).filter((key) => !sameShape(base[key], thick[key]));
+  if (keys.length === 0 || Object.keys(thick).length !== Object.keys(base).length) return null;
+  for (const [wire, shape] of checks) {
+    const t = (wire - WIRE) / (THICK_WIRE - WIRE);
+    const guess = lerpShape(base, thick, t);
+    if (guess === null || !sameShape(guess, shape)) return null;
+  }
+  return Object.fromEntries(keys.map((key) => [key, thick[key]]));
+}

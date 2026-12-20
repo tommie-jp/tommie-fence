@@ -22,7 +22,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { DOT, DOT_COLOR, THICK_WIRE, WIRE, absolute, dotCentres, elementsOf, glyphText, lookOf, moved, round, sameShape, textAt, widthsAt } from './svgShapes.mjs';
+import { CHECK_WIRES, DOT, DOT_COLOR, THICK_WIRE, WIRE, absolute, dotCentres, elementsOf, glyphText, lookOf, moved, round, sameShape, textAt, thickOf, widthsAt } from './svgShapes.mjs';
 
 const require = createRequire(import.meta.url);
 const core = require('../dist/core.cjs');
@@ -369,6 +369,19 @@ for (const type of process.argv.slice(2).length > 0 ? [] : ['resistor', 'capacit
   if (signs !== null) sourceSigns.push(`  ${JSON.stringify(type)}: ${JSON.stringify(signs)},`);
 }
 
+/** 線の幅を図の線の太さとの比に直した形。 */
+const atWire = (symbol, wire) => ({
+  ...symbol, paths: widthsAt(symbol.paths, wire), ...(symbol.upright === undefined ? {} : { upright: widthsAt(symbol.upright, wire) }),
+});
+
+/** 太さで形の変わる記号。点が太さに比例して動くなら、THICK_WIRE の形の違う欄を `thick` に控える (描き手が按分する)。 */
+async function boundSymbol(taken, thick, captureAt) {
+  const checks = [];
+  for (const wire of CHECK_WIRES) checks.push([wire, atWire(await captureAt(wire), wire)]);
+  const extra = thickOf(taken, atWire(thick, THICK_WIRE), checks);
+  return extra === null ? { ...taken, widthBound: true } : { ...taken, widthBound: true, thick: extra };
+}
+
 // 記号の流儀 (standard:) ごとに取り出す。american と同じ形の種類は控えない (表を太らせない)。
 // 抵抗とコンデンサは american だけ手で式にしてあるので、ほかの流儀の分はここで取り出す。
 const STANDARDS = ['american', 'european', 'jis'];
@@ -381,7 +394,7 @@ for (const standard of STANDARDS) {
     // 線の太さを変えると形の変わる記号 (矢じりは線の太さで大きくなる) は、ほかの太さの図で使えない。
     const thick = await capture(type, standard, THICK_WIRE);
     const free = sameShape(taken.paths, widthsAt(thick.paths, THICK_WIRE)) && sameShape(taken.upright, widthsAt(thick.upright, THICK_WIRE)) && sameShape(taken.inner, thick.inner);
-    const symbol = free ? taken : { ...taken, widthBound: true };
+    const symbol = free ? taken : await boundSymbol(taken, thick, (wire) => capture(type, standard, wire));
     const spelled = JSON.stringify(symbol);
     if (standard === 'american') american.set(type, spelled);
     else if (american.get(type) === spelled) continue;
@@ -424,8 +437,10 @@ export type CapturedSymbol = {
   readonly anchors?: Readonly<Record<string, readonly [number, number]>>;
   /** 回さずに置く形 (丸い電源の中の波)。 */
   readonly upright?: readonly SymbolPath[];
-  /** 線の太さを変えると形の変わる記号 (矢じりのある記号など)。線の太さ 0.8 pt の図でだけ使う。 */
+  /** 線の太さを変えると形の変わる記号 (矢じりのある記号など)。\`thick\` が無ければ線の太さ 0.8 pt の図でだけ使う。 */
   readonly widthBound?: true;
+  /** 線の太さ 1.6 pt の形のうち 0.8 pt の形と違う欄。点が太さに比例して動く記号にだけあり、描き手が太さで按分する。 */
+  readonly thick?: Partial<Omit<CapturedSymbol, 'widthBound' | 'thick'>>;
   /** 記号の中の字。計器の V は回さずに置き、バリスタの U は記号と一緒に回る (turns)。x は寄せ (anchor) の点、y は基線。 */
   readonly inner?: readonly { readonly text: string; readonly x: number; readonly y: number; readonly size: number; readonly anchor: string; readonly turns?: boolean }[];
 };

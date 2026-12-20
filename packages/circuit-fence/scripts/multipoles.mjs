@@ -21,7 +21,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { DOT, DOT_COLOR, THICK_WIRE, WIRE, absolute, dotCentres, elementsOf, glyphText, lookOf, moved, round, sameShape, textAt, widthsAt } from './svgShapes.mjs';
+import { CHECK_WIRES, DOT, DOT_COLOR, THICK_WIRE, WIRE, absolute, dotCentres, elementsOf, glyphText, lookOf, moved, round, sameShape, textAt, thickOf, widthsAt } from './svgShapes.mjs';
 
 const require = createRequire(import.meta.url);
 // 部品の型は TS のまま読む (node の型の取り去り)。表の作りが描き手と同じになる。
@@ -141,6 +141,17 @@ async function capture(key, anchors, standard, wire = WIRE) {
   };
 }
 
+/** 線の幅を図の線の太さとの比に直した形。 */
+const atWire = (symbol, wire) => ({ ...symbol, paths: widthsAt(symbol.paths, wire) });
+
+/** 太さで形の変わる記号。点が太さに比例して動くなら、THICK_WIRE の形の違う欄を `thick` に控える (描き手が按分する)。 */
+async function boundSymbol(taken, thick, captureAt) {
+  const checks = [];
+  for (const wire of CHECK_WIRES) checks.push([wire, atWire(await captureAt(wire), wire)]);
+  const extra = thickOf(taken, atWire(thick, THICK_WIRE), checks);
+  return extra === null ? { ...taken, widthBound: true } : { ...taken, widthBound: true, thick: extra };
+}
+
 // 記号の流儀 (standard:) ごとに取り出す。american と同じ形の種類は控えない (表を太らせない)。
 const STANDARDS = ['american', 'european', 'jis'];
 const blocks = [];
@@ -152,7 +163,7 @@ for (const standard of STANDARDS) {
     // 線の太さを変えると形の変わる記号 (トランジスタの矢じり・XOR の 2 本目の弧) は、ほかの太さの図で使えない。
     const thick = await capture(type, [...EDGES, ...pins], standard, THICK_WIRE);
     const free = sameShape(taken.paths, widthsAt(thick.paths, THICK_WIRE)) && sameShape(taken.texts, thick.texts) && sameShape(taken.anchors, thick.anchors);
-    const symbol = free ? taken : { ...taken, widthBound: true };
+    const symbol = free ? taken : await boundSymbol(taken, thick, (wire) => capture(type, [...EDGES, ...pins], standard, wire));
     const spelled = JSON.stringify(symbol);
     if (standard === 'american') american.set(type, spelled);
     else if (american.get(type) === spelled) continue;
@@ -174,8 +185,10 @@ export type CapturedMultipole = {
   readonly anchors: Readonly<Record<string, readonly [number, number]>>;
   /** 記号の外枠 (線の太さを含む)。 */
   readonly box: { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number };
-  /** 線の太さを変えると形の変わる記号 (矢じり・XOR の 2 本目の弧)。線の太さ 0.8 pt の図でだけ使う。 */
+  /** 線の太さを変えると形の変わる記号 (矢じり・XOR の 2 本目の弧)。\`thick\` が無ければ線の太さ 0.8 pt の図でだけ使う。 */
   readonly widthBound?: true;
+  /** 線の太さ 1.6 pt の形のうち 0.8 pt の形と違う欄 (外枠はその太さの外枠)。点が太さに比例して動く記号にだけあり、描き手が太さで按分する。 */
+  readonly thick?: Partial<Omit<CapturedMultipole, 'widthBound' | 'thick'>>;
   /** 記号の中の字 (IEC のゲートの \`&\` など)。TeX の 1 字ずつの左端と基線 (y は下向き)。回さない向きでだけ使う。 */
   readonly texts?: readonly { readonly text: string; readonly x: number; readonly y: number; readonly size: number }[];
 };

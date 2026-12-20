@@ -23,6 +23,7 @@ import { dipShape, isDip, putDipNumbers, showsDipNumbers } from './dip.ts';
 import { drawHeader, headerPinPoint, isDrawableHeader, isHeaderType } from './header.ts';
 import type { Vec } from './metrics.ts';
 import { MULTIPOLES } from './multipoles.generated.ts';
+import { atWidth } from './widthShape.ts';
 import { scaleToStep } from './pitched.ts';
 import { boxAtWidth } from './strokeBox.ts';
 import type { CapturedMultipole } from './multipoles.generated.ts';
@@ -86,8 +87,8 @@ export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard,
   const type = partTypeOf(part);
   const symbol = type === null ? null : multipoleOf(part, standard, pitch)?.symbol ?? null;
   if (type === null || symbol === null) return false;
-  // 線の太さで形の変わる記号 (トランジスタの矢じり・XOR の 2 本目の弧) は、線の太さ 0.8 pt の図でだけ描く。
-  if (wire !== DEFAULT_WIRE_WIDTH && symbol.widthBound === true) return false;
+  // 線の太さで形の変わる記号 (トランジスタの矢じり・XOR の 2 本目の弧) は、按分できる物 (`thick`) だけをほかの太さの図で描く。
+  if (wire !== DEFAULT_WIRE_WIDTH && symbol.widthBound === true && symbol.thick === undefined) return false;
   // ピンの名前を刷る箱は、名前を置く縁 (`bpin K`) を取り出してある種類だけ。
   const labelled = type.pinLabels === undefined
     || (hasPinFont(type) && type.pinLabels.every((_label, index) => Object.hasOwn(symbol.anchors, `bpin ${index + 1}`)));
@@ -235,7 +236,10 @@ export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: nu
   const placedSymbol = multipoleOf(part, standard, pitch);
   const type = partTypeOf(part);
   if (placedSymbol === null || type === null) return;
-  const { symbol, turn } = placedSymbol;
+  const { turn } = placedSymbol;
+  // 太さで形の変わる記号は、控えた 1.6 pt の形との按分で描く。その外枠はもうその太さの外枠。
+  const sized = wire !== DEFAULT_WIRE_WIDTH && placedSymbol.symbol.widthBound === true && placedSymbol.symbol.thick !== undefined;
+  const symbol = sized && placedSymbol.symbol.thick !== undefined ? atWidth(placedSymbol.symbol, placedSymbol.symbol.thick, wire) : placedSymbol.symbol;
   const point = toPoint(part.at, pitch);
   // 形とアンカーは置く向き (反転を済ませた形なら回すだけ)。字の置き場の決め方は書いた向きのまま (TeX の道と同じ)。
   const place = placeOf({ x: point.x * PT_PER_CM, y: point.y * PT_PER_CM }, turn);
@@ -245,7 +249,7 @@ export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: nu
     canvas.shape(placed.d, { ...path, width: path.width * wire }, placed.points);
   }
   // 記号の外枠 (取り出した箱を図の線の太さに合わせ、向きのぶん回す)。
-  const { left, right, top, bottom } = boxAtWidth(symbol.box, symbol.paths, wire);
+  const { left, right, top, bottom } = sized ? symbol.box : boxAtWidth(symbol.box, symbol.paths, wire);
   for (const [x, y] of [[left, top], [right, top], [left, bottom], [right, bottom]] as const) {
     const corner = place(x, y);
     canvas.hold({ left: corner.x, right: corner.x, bottom: corner.y, top: corner.y });
