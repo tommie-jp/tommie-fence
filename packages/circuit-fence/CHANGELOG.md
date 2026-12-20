@@ -5,6 +5,20 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **`compileCircuit` は描き上がった SVG を `svg` で返す** (破壊的変更)。前の `drawn` (`draw: true` のときだけ) に当たる。
+  描けない物を含む図は `svg` が null になり、その理由は `errors` に入る (呼ぶ側で文を足さなくてよい)
+- **`scenesOfCircuit(input, cards?)`** (fence-check が見る幾何) は、多端子部品のピンへの線と胴を、描き手が線の端を
+  決めるのと同じ数え方で出す。前は TeX に問い合わせた座標を渡したときだけだった (2 番めの引数 `probed` は無くなった)
+
+### Removed
+
+- **コアの中の TeX の段** (TeX の原稿を組む `generateTex` と、その結果の `tex`・`lineMap`・`notes`)。図には影響しない
+- 選びの `draw` と `target`、`standaloneTex`・`embedFonts`・`texFontFamilies`・`pinProbe`・`readPinProbe`・型 `TexTarget`・
+  `ProbedPoints` の出口
+- `examples/out` と `docs/out` の `.tex` (3a のあとは作られていなかった古い物)
+
 ## [0.71.0] - 2026-12-21
 
 ### Changed
