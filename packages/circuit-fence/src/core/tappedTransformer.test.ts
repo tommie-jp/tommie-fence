@@ -8,13 +8,13 @@ import { compileCircuit } from './index.ts';
 const circuit = (...lines: string[]): string => ['parts:', ...lines].join('\n');
 
 describe('transformer-ct / transformer-ct2', () => {
-  test('declares its own shape only when the part is used', () => {
-    const used = compileCircuit(circuit('  T1: transformer-ct 6,5', '  T2: transformer-ct2 12,5'));
-    const unused = compileCircuit(circuit('  T1: transformer 6,5'));
+  test('draws the tapped transformers as figures of their own', () => {
+    const tapped = compileCircuit(circuit('  T1: transformer-ct 6,5', '  T2: transformer-ct2 12,5'));
+    const plain = compileCircuit(circuit('  T1: transformer 6,5'));
 
-    expect(used.tex).toContain('\\pgfdeclareshape{xfmrct}');
-    expect(used.tex).toContain('\\pgfdeclareshape{xfmrct2}');
-    expect(unused.tex).not.toContain('xfmrct');
+    expect(tapped.errors).toEqual([]);
+    expect(tapped.svg).not.toBeNull();
+    expect(plain.svg).not.toBe(tapped.svg);
   });
 
   test('wires the centre tap by name and reads it back in the netlist', () => {

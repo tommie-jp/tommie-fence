@@ -37,7 +37,7 @@ describe('図とネットリスト', () => {
     ), { erc: true });
 
     expect(result.errors).toEqual([]);
-    expect(result.tex).toContain('pgfdeclareshape{dipsw4}');
+    expect(result.svg).not.toBeNull();
     const netOf = (ref: string) => result.netlist.find((net) => net.refs.includes(ref));
     expect(netOf('R1.1')?.refs).toContain('SW1.B1');
     expect(netOf('SW1.B1')?.refs).not.toContain('SW1.A1');
@@ -45,12 +45,12 @@ describe('図とネットリスト', () => {
     expect(result.erc.map((one) => one.message).join('\n')).not.toContain('SW1');
   });
 
-  test('declares one shape per count, only for the counts in the figure', () => {
-    const tex = compileCircuit(circuit('parts:', '  SW1: dip-switch8 5,4')).tex ?? '';
+  test('draws a box of open switches for each count', () => {
+    const four = compileCircuit(circuit('parts:', '  SW1: dip-switch4 5,4')).svg ?? '';
+    const eight = compileCircuit(circuit('parts:', '  SW1: dip-switch8 5,4')).svg ?? '';
 
-    expect(tex).toContain('pgfdeclareshape{dipsw8}');
-    expect(tex).not.toContain('pgfdeclareshape{dipsw4}');
-    expect(tex).toContain('\\anchor{pin 16}');
+    expect(four).not.toBe('');
+    expect(eight.length).toBeGreaterThan(four.length);
   });
 
   test('lays A1〜A4 down the left side and B1〜B4 down the right on the map', () => {

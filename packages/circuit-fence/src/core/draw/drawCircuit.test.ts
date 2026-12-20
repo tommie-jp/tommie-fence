@@ -4,7 +4,7 @@ import { tipOf } from './drawCircuit.ts';
 import { compileCircuit } from '../index.ts';
 
 /** 自前で描いた SVG (描けない図は null)。 */
-const draw = (source: string): string | null => compileCircuit(source, { draw: true }).drawn ?? null;
+const draw = (source: string): string | null => compileCircuit(source).svg;
 
 const RC = [
   'parts:',
@@ -22,11 +22,6 @@ const texts = (svg: string): string[] =>
   [...svg.matchAll(/<text\b[^>]*>(.*?)<\/text>/g)].map(([, inner = '']) => inner.replace(/<[^>]*>/g, ''));
 
 describe('自前で描ける図', () => {
-  test('draws nothing unless it is asked to', () => {
-    expect(compileCircuit(RC).drawn).toBeUndefined();
-    expect(compileCircuit(RC, { draw: true, target: 'latex' }).drawn).toBeUndefined();
-  });
-
   test('draws a figure of resistors, capacitors, rails, grounds and ports', () => {
     const svg = draw(RC);
 

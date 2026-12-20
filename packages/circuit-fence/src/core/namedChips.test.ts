@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { compileCircuit } from './index.ts';
-import { markedText } from './tex/markedText.ts';
+import { svgTextRows } from './testing/svgText.ts';
 import { gridMap } from './edit/map.ts';
 import { PART_NAMES, PART_PREFIXES, lookupPartType, lookupPin, partTypeOf } from './parts.ts';
 import { parseFence } from './parser/parseFence.ts';
@@ -11,9 +11,8 @@ import { parseFence } from './parser/parseFence.ts';
  * フォトカプラは記号で、7 セグは名前を刷った箱で描く。
  */
 
-/** 図の字を目印に差し込む字へ書き戻した TeX。 */
-const markedOf = (result: ReturnType<typeof compileCircuit>): string =>
-  markedText({ tex: result.tex ?? '', notes: result.notes });
+/** 図に書かれた字の並び。 */
+const textsOf = (result: ReturnType<typeof compileCircuit>): string[] => svgTextRows(result.svg ?? '');
 
 const circuit = (...rows: string[]): string => [...rows, ''].join('\n');
 
@@ -75,8 +74,8 @@ describe('4 桁の 7 セグ (seg7x4)', () => {
 
     expect(result.errors).toEqual([]);
     // 型番は箱に刷る (seg7 と同じく、書いたときだけ。箱の幅は書かなくても品名が入るだけ取る)。
-    expect(markedOf(result)).toContain('«OSL40562-LR»');
-    expect(compileCircuit(circuit('parts:', '  DS1: seg7x4 12,4')).tex).toContain('pgfdeclareshape{dev12w15n8}');
+    expect(textsOf(result)).toContain('OSL40562-LR');
+    expect(compileCircuit(circuit('parts:', '  DS1: seg7x4 12,4')).svg).not.toBeNull();
     expect(result.netlist.find((net) => net.refs.includes('R1.2'))?.refs).toContain('DS1.a');
     // 番号で書いても、ネットリストは名前で言う。
     expect(result.netlist.find((net) => net.refs.includes('R2.2'))?.refs).toContain('DS1.DIG1');
@@ -105,7 +104,7 @@ describe('図', () => {
     ), { erc: true });
 
     expect(result.errors).toEqual([]);
-    expect(result.tex).toContain('pgfdeclareshape{relay2c}');
+    expect(result.svg).not.toBeNull();
     expect(result.netlist.find((net) => net.refs.includes('R1.1'))?.refs).toContain('K1.NO1');
     // 使わない接点は言わない (2 回路のうち 1 つしか使わないのが普通)。
     expect(result.erc.map((one) => one.message).join('\n')).not.toContain('K1');
@@ -119,8 +118,7 @@ describe('図', () => {
     ));
 
     expect(result.errors).toEqual([]);
-    expect(result.tex).toContain('pgfdeclareshape{opto4}');
-    expect(markedOf(result)).toContain('{«PC817»}');
+    expect(textsOf(result)).toContain('PC817');
   });
 });
 
@@ -133,7 +131,7 @@ describe('7 セグの箱の幅', () => {
 
     expect(longSymbol).not.toBe(shortSymbol);
     expect(shortSymbol).toBe(lookupPartType('seg7')?.symbol);
-    expect(compileCircuit(circuit('parts:', '  DS2: seg7 10,3 LTS-547AHR')).tex).toContain(`pgfdeclareshape{${longSymbol}}`);
+    expect(textsOf(compileCircuit(circuit('parts:', '  DS2: seg7 10,3 LTS-547AHR')))).toContain('LTS-547AHR');
   });
 });
 
@@ -158,32 +156,11 @@ describe('升目と ERC', () => {
 });
 
 describe('リレーの型番', () => {
-  // 回した・反転したリレーの型番 (G5V-2) が記号の真ん中に出て、コイルと接点を結ぶ破線に重なった。
-  // 型番は回さない図と同じく**接点の外側** (記号の `value` アンカー) に出し、字は外へ寄せる。
-  test.each([
-    ['r90', 'north'],
-    ['r180', 'east'],
-    ['r270', 'south'],
-    ['mirror', 'east'],
-  ] as const)('keeps the part number off the dashed link when turned %s', (turn, anchor) => {
-    const tex = markedOf(compileCircuit(circuit('parts:', `  K1: relay 5,4 ${turn} G5V-2`)));
+  // 回した・反転したリレーの型番 (G5V-2) は、どの向きでも図に書く。
+  test.each(['', 'r90', 'r180', 'r270', 'mirror'])('writes the part number and the name when turned %s', (turn) => {
+    const rows = textsOf(compileCircuit(circuit('parts:', `  K1: relay 5,4 ${turn} G5V-2`)));
 
-    expect(tex).not.toMatch(/at \(part-K1\.center\) \{«G5V/);
-    expect(tex).toContain(`\\node[font=\\scriptsize, anchor=${anchor}] at (part-K1.value) {«G5V-2»};`);
-  });
-
-  test('puts the name on another side than the part number', () => {
-    const tex = markedOf(compileCircuit(circuit('parts:', '  K1: relay 5,4 r180 G5V-2')));
-
-    expect(tex).not.toMatch(/at \(part-K1\.east\) \{«K1»\}/);
-  });
-
-  test('declares the value anchor beyond the end of the dashed link', () => {
-    const tex = compileCircuit(circuit('parts:', '  K1: relay 5,4 r90 G5V-2')).tex ?? '';
-    const value = Number(/\\anchor\{value\}\{\\pgfpoint\{([-\d.]+)cm\}/.exec(tex)?.[1]);
-    const dash = tex.slice(tex.indexOf('pgfsetdash{{'));
-    const dashEnd = Number(/pgfpathlineto\{\\pgfpoint\{([-\d.]+)cm\}/.exec(dash)?.[1]);
-
-    expect(value).toBeGreaterThan(dashEnd);
+    expect(rows).toContain('G5V-2');
+    expect(rows).toContain('K1');
   });
 });

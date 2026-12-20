@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import {
   NO_TURN, PART_ALIASES, PART_PREFIXES, PART_TYPES,
-  closestPartType, lookupPartType, lookupPin, optionsFor, orientOf, partTypeNames, pinAxis,
-  pinHint, pinPlaces, pinSideOf, resolvePartTypeName, symbolFor,
+  closestPartType, lookupPartType, lookupPin, orientOf, partTypeNames, pinAxis,
+  pinHint, pinPlaces, pinSideOf, resolvePartTypeName,
 } from './parts.ts';
 import type { PartTypeName } from './parts.ts';
 
@@ -387,36 +387,6 @@ describe('そのほかの多端子', () => {
     expect(lookupPin(type!, 'in')).toBe('in');
     expect(lookupPin(type!, '1')).toBe('out 1');
     expect(lookupPin(type!, '2')).toBe('out 2');
-  });
-});
-
-/**
- * 約束 7 の見張り。フェンス向けと `.tex` 向けの違いは、フェンス側の制約が
- * 強いる分だけにする — それ以外を変えると、プレビューで位置を確かめてから
- * 書き出す使い方が壊れる。
- *
- * 表に 1 行足すだけで的ごとの違いを増やせてしまうので、**違う種類の顔ぶれ
- * そのもの**を押さえる。増やすときはここを直すことになり、そのとき理由を
- * 書き残すことになる。
- */
-describe('フェンス向けと .tex 向けの違い', () => {
-  const named = partTypeNames();
-
-  test('only the opamp draws a different symbol', () => {
-    // フェンスの TeX には op amp の中の小さな ± のフォントが無い (実測)。
-    const different = named.filter((name) => symbolFor(name, 'fence') !== symbolFor(name, 'latex'));
-
-    expect(different).toEqual(['opamp']);
-  });
-
-  test('no part carries different fixed options', () => {
-    // 可変の矢は版ごとに返し方が違うが、それは置いた向きで選ぶ表
-    // (`tunable`) に持つ。決め打ちのオプションで違うものは無い。
-    const different = named.filter(
-      (name) => optionsFor(name, 'fence').join() !== optionsFor(name, 'latex').join(),
-    );
-
-    expect(different).toEqual([]);
   });
 });
 

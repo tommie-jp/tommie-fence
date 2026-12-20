@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { compileCircuit, STAMP_TEXT, VERSION } from './index.ts';
+import { svgTextRows } from './testing/svgText.ts';
 
 const lines = (...rows: string[]): string => `${rows.join('\n')}\n`;
 /** 同じフェンスを Windows の改行 (CRLF) で書いたもの。 */
@@ -13,14 +14,14 @@ describe('compileCircuit', () => {
   test('asks for a part when the fence is empty', () => {
     const result = compileCircuit('');
 
-    expect(result.tex).toBeNull();
+    expect(result.svg).toBeNull();
     expect(result.errors[0]?.message).toContain('parts');
   });
 
   test('asks for a part when the fence holds only blank lines', () => {
     const result = compileCircuit('\n  \n');
 
-    expect(result.tex).toBeNull();
+    expect(result.svg).toBeNull();
     expect(result.errors).toHaveLength(1);
   });
 
@@ -48,7 +49,7 @@ describe('compileCircuit', () => {
     );
 
     expect(short.errors).toEqual([]);
-    expect(short.tex).toBe(full.tex);
+    expect(short.svg).toBe(full.svg);
     // グラウンドは名前で見分けているので、畳み忘れるとここが GND でなくなる。
     expect(short.netlist?.map((net) => net.name)).toContain('GND');
   });
@@ -59,21 +60,21 @@ describe('compileCircuit', () => {
 
     expect(result.errors[0]?.line).toBe(2);
     expect(result.errors[0]?.message).toContain('1k');
-    expect(result.tex ?? '').not.toContain('1,5k');
+    expect(svgTextRows(result.svg ?? '')).not.toContain('1,5k');
   });
 
   test('reports a YAML syntax error with the line it was written on, and draws the rest', () => {
     const result = compileCircuit(lines('parts:', '  R1: resistor 1,1 3,1', ' bad: indent'));
 
     // **図は読めた所まで描く** (52 の docs/54)。読めなかった行は帯に出る。
-    expect(result.tex).not.toBeNull();
+    expect(result.svg).not.toBeNull();
     expect(result.errors[0]?.line).toBe(3);
   });
 
   test('has nothing to draw when not one part could be read', () => {
     const result = compileCircuit(lines('parts:', '  R1: [unclosed'));
 
-    expect(result.tex).toBeNull();
+    expect(result.svg).toBeNull();
     expect(result.errors.some((error) => error.message.includes('YAML の構文エラー'))).toBe(true);
   });
 
@@ -87,19 +88,19 @@ describe('compileCircuit', () => {
     expect(compileCircuit('').netlist).toEqual([]);
   });
 
-  test('turns a readable fence into TeX with nothing left to report', () => {
+  test('turns a readable fence into an SVG with nothing left to report', () => {
     const result = compileCircuit(lines('parts:', '  R1: resistor 1,1 3,1 10k'));
 
     expect(result.errors).toEqual([]);
-    expect(result.tex).toContain('\\begin{circuitikz}');
-    expect(result.tex).toContain('to[R,');
+    expect(result.svg).toMatch(/^<svg /);
+    expect(svgTextRows(result.svg ?? '')).toEqual(expect.arrayContaining(['R1', '10 kΩ']));
   });
 
   test('still draws the parts it could read when one line is broken', () => {
     const result = compileCircuit(lines('parts:', '  R1: resistor 1,1 3,1', '  R2: resistr 1,2 3,2'));
 
     expect(result.errors).toHaveLength(1);
-    expect(result.tex).toContain('to[R,');
+    expect(svgTextRows(result.svg ?? '')).toContain('R1');
   });
 
   test('derives the netlist even before the drawing works', () => {
@@ -119,20 +120,21 @@ describe('compileCircuit の style', () => {
     // grid-to: z99 は 2574 点。描くと 10 秒を超え、描画は 1 枚ずつなので
     // 同じノートの他の図まで待たされる。
     const result = compileCircuit(
-      lines('parts:', '  R1: resistor 1,1 3,1', 'style:', '  grid: on', '  grid-to: 99,26'),
+      lines('parts:', '  R1: resistor 1,1 3,1', 'style:', '  stamp: off', '  grid: on', '  grid-to: 99,26'),
     );
 
-    expect(result.tex).toContain('to[R,');
-    expect(result.tex).not.toContain('\\fill[gray, ');
+    expect(svgTextRows(result.svg ?? '')).toContain('R1');
+    expect(result.svg).not.toContain('fill="gray"');
     expect(result.notices.some((notice) => notice.message.includes('グリッドが広すぎます'))).toBe(true);
     // 図は描けているので、読めなかった扱いにはしない。
     expect(result.errors).toEqual([]);
   });
 
   test('draws a grid that fits', () => {
-    const result = compileCircuit(lines('parts:', '  R1: resistor 1,1 3,1', 'style:', '  grid: on'));
+    const result = compileCircuit(lines('parts:', '  R1: resistor 1,1 3,1', 'style:', '  stamp: off', '  grid: on'));
 
-    expect(result.tex).toContain('\\fill[gray, ');
+    expect(result.svg).toContain('fill="gray"');
+    expect(result.notices).toEqual([]);
     expect(result.errors).toEqual([]);
   });
 
@@ -196,7 +198,7 @@ describe('compileCircuit の style', () => {
     );
 
     expect(result.theme.name).toBe('dark');
-    expect(result.tex).toContain('\\fill[gray, ');
+    expect(result.svg).toContain('fill="gray"');
   });
 
   test('reads a style written as an alias of another block', () => {
@@ -220,7 +222,7 @@ describe('compileCircuit の style', () => {
 
 describe('ネットリストに出る名前', () => {
   test('names a pin the way the writer wrote it, not the internal one', () => {
-    // TikZ のノード名には接頭辞を付けているが、それは内部の都合。
+    // 内部では接頭辞を付けた名前で呼ぶことがあるが、それは内部の都合。
     const result = compileCircuit(
       lines('parts:', '  U1: opamp 5,3', '  R1: resistor 1,1 3,1', 'wires:', '  - U1.out -- 3,1'),
     );
@@ -228,28 +230,18 @@ describe('ネットリストに出る名前', () => {
     expect(result.netlist.flatMap((net) => net.refs)).toContain('U1.out');
     expect(JSON.stringify(result.netlist)).not.toContain('part-');
   });
-
-  test('still keeps the prefix in the TeX, where the name could clash', () => {
-    const result = compileCircuit(lines('parts:', '  U1: opamp 5,3', 'wires:', '  - U1.out -- 3,1'));
-
-    expect(result.tex).toContain('(part-U1.out)');
-  });
 });
 
 describe('compileCircuit の注釈', () => {
-  test('hands the note texts out for the SVG to take', () => {
+  test('writes the note texts into the figure after the id and the value', () => {
     const result = compileCircuit(
       lines('parts:', '  R1: resistor 1,1 3,1 10k', 'notes:', '  - text 1,2 red: ここで分圧する'),
     );
 
     expect(result.errors).toEqual([]);
-    // 部品の ID と値も目印なので、注釈はその後ろ。
-    expect(result.notes.slice(0, 2).map((one) => one.text)).toEqual(['R1', '10 kΩ']);
-    expect(result.notes.slice(2)).toEqual([
-      { text: 'ここで分圧する', color: '#e5534b', mono: false, bold: false, align: 'left', rotate: 0 },
-      // 刻印は既定で付き、注釈と同じ道で差し込む (題 → 刻印の順でいちばん後)。
-      { text: STAMP_TEXT, color: 'gray', mono: false, bold: false, align: 'right', rotate: 0 },
-    ]);
+    // 部品の ID と値の後ろに注釈、その後ろ (いちばん後) に既定の刻印。
+    expect(svgTextRows(result.svg ?? '')).toEqual(['R1', '10 kΩ', 'ここで分圧する', STAMP_TEXT]);
+    expect(result.svg).toContain('fill="#e5534b"');
   });
 
   test('draws the circuit even when a note could not be read', () => {
@@ -257,19 +249,19 @@ describe('compileCircuit の注釈', () => {
       lines('parts:', '  R1: resistor 1,1 3,1 10k', 'notes:', '  - circle Rload'),
     );
 
-    expect(result.tex).not.toBeNull();
+    expect(result.svg).not.toBeNull();
     expect(result.errors).toHaveLength(1);
     expect(result.errors[0]?.line).toBe(4);
   });
 
   test('takes Japanese in a value the same way as in a note', () => {
-    // どちらも TeX には目印だけを描かせ、字は描き上がった SVG に差し込む (52 の docs/179)。
     const note = compileCircuit(lines('parts:', '  R1: resistor 1,1 3,1', 'notes:', '  - text 1,2: ここ'));
     const value = compileCircuit(lines('parts:', '  R1: resistor 1,1 3,1 ここ'));
 
     expect(note.errors).toEqual([]);
     expect(value.errors).toEqual([]);
-    expect(value.notes.map((one) => one.text)).toContain('ここ');
+    expect(svgTextRows(value.svg ?? '')).toContain('ここ');
+    expect(svgTextRows(note.svg ?? '')).toContain('ここ');
   });
 });
 
@@ -278,8 +270,8 @@ describe('compileCircuit の書き出し (source)', () => {
     const result = compileCircuit(lines('parts:', '  R1: resistor 1,1 3,1', 'notes:', '  - source 1,2'));
 
     expect(result.errors).toEqual([]);
-    // 先頭は部品の ID の目印。書き出しはその後ろに行ごとに並ぶ。
-    expect(result.notes.map((note) => note.text)).toEqual([
+    // 先頭は部品の ID。書き出しはその後ろに行ごとに並ぶ。
+    expect(svgTextRows(result.svg ?? '')).toEqual([
       'R1',
       '```circuit',
       'parts:',
@@ -302,20 +294,18 @@ describe('compileCircuit の改行', () => {
     const result = compileCircuit(crlf(fence));
 
     expect(result.errors).toEqual([]);
-    expect(result.notes.map((note) => note.text)).toEqual(
-      compileCircuit(fence).notes.map((note) => note.text),
-    );
+    expect(svgTextRows(result.svg ?? '')).toEqual(svgTextRows(compileCircuit(fence).svg ?? ''));
   });
 
   test('draws a fence written with CRLF exactly like the same fence with LF', () => {
-    expect(compileCircuit(crlf(fence)).tex).toBe(compileCircuit(fence).tex);
+    expect(compileCircuit(crlf(fence)).svg).toBe(compileCircuit(fence).svg);
   });
 
   test('draws a fence written with CR alone exactly like the same fence with LF', () => {
     const result = compileCircuit(cr(fence));
 
     expect(result.errors).toEqual([]);
-    expect(result.tex).toBe(compileCircuit(fence).tex);
+    expect(result.svg).toBe(compileCircuit(fence).svg);
   });
 
   test('keeps the line numbers of the broken lines when the fence came with CRLF', () => {

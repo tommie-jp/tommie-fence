@@ -48,8 +48,9 @@ describe('circuit と部品カード', () => {
   });
 
   test('the scenes for fence-check see the cards too', () => {
-    const [scene] = scenesOfCircuit(FENCE, null, cards);
-    expect(scene?.parts.map((part) => part.id)).toEqual(['R1']);
+    const [scene] = scenesOfCircuit(FENCE, cards);
+    // 多端子の部品の箱も、いつも描き手から出る。
+    expect(scene?.parts.map((part) => part.id)).toEqual(['R1', 'U1', 'U2', 'M1']);
   });
 
   test('the map editor sees the cards it was given', () => {

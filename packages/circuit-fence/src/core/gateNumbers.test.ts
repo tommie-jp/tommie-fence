@@ -1,9 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { compileCircuit } from './index.ts';
 import { gateNumbersOf } from './gateNumbers.ts';
-import { buildCircuit } from './model/circuit.ts';
 import { parseFence } from './parser/parseFence.ts';
-import { generateTex } from './tex/generate.ts';
+import { svgTextRows } from './testing/svgText.ts';
 import type { PartSpec } from './types.ts';
 
 /**
@@ -54,40 +53,16 @@ describe('番号の引き方', () => {
 });
 
 describe('図', () => {
-  const texOf = (...lines: string[]): string => {
-    const { doc } = parseFence(`parts:\n${lines.map((line) => `  ${line}`).join('\n')}\n`);
-    return generateTex(buildCircuit(doc).circuit, { style: { ...doc.style, stamp: false } }).tex;
-  };
+  const rowsOf = (...lines: string[]): string[] =>
+    svgTextRows(compileCircuit(`parts:\n${lines.map((line) => `  ${line}`).join('\n')}\nstyle:\n  stamp: off\n`).svg ?? '');
 
-  test('puts one marker at each pin, in the order the overlays come', () => {
-    const tex = texOf('U1A: nand 3,3 74HC00');
-
-    expect(tex).toContain('(part-U1A.in 1)');
-    expect(tex).toContain('(part-U1A.in 2)');
-    expect(tex).toContain('(part-U1A.out)');
+  test('writes the real digits of the unit by its pins', () => {
+    expect(rowsOf('U1A: nand 3,3 74HC00')).toEqual(expect.arrayContaining(['1', '2', '3']));
+    expect(rowsOf('U1B: nand 3,3 74HC00')).toEqual(expect.arrayContaining(['4', '5', '6']));
   });
 
-  test('puts no marker on a gate without numbers', () => {
-    expect(texOf('U1: nand 3,3 74HC00')).not.toContain('(part-U1.in 1)');
-  });
-
-  test('writes the real digits into the exported .tex', () => {
-    const { doc } = parseFence('parts:\n  U1B: nand 3,3 74HC00\n');
-    const { tex } = generateTex(buildCircuit(doc).circuit, {
-      style: { ...doc.style, stamp: false }, target: 'latex',
-    });
-
-    expect(tex).toMatch(/at \(part-U1B\.in 1\) \{4\}/);
-    expect(tex).toMatch(/at \(part-U1B\.out\) \{6\}/);
-  });
-
-  test('hands the digits to the svg overlay: ends of the input side on the left, starts on the right', () => {
-    const { doc } = parseFence('parts:\n  U1B: nand 3,3 74HC00\n');
-    const { notes } = generateTex(buildCircuit(doc).circuit, { style: { ...doc.style, stamp: false } });
-
-    // 部品の値と ID も目印になる。ピンの番号はその後ろに、書いた順に並ぶ。
-    expect(notes.map((note) => note.text).slice(0, 2)).toEqual(['74HC00', 'U1B']);
-    expect(notes.slice(2).map((note) => [note.text, note.align])).toEqual([['4', 'right'], ['5', 'right'], ['6', 'left']]);
+  test('puts no digit on a gate without numbers', () => {
+    expect(rowsOf('U1: nand 3,3 74HC00')).toEqual(['74HC00', 'U1']);
   });
 });
 

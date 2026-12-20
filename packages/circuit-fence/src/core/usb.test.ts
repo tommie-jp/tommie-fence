@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { compileCircuit } from './index.ts';
 import { PART_PREFIXES, lookupPin, lookupPartType } from './parts.ts';
-import { connectorShapeTex } from './tex/shapes.ts';
 
 /**
  * USB コネクタ (52 の docs/58)。**実体配線図の 2 つと同じ綴り・同じピンの名前**で
@@ -49,16 +48,12 @@ describe('図', () => {
     expect(netOf('J1.GND')?.refs).toContain('R1.2');
   });
 
-  test('declares the symbol only when it is used', () => {
-    const used = compileCircuit(circuit('parts:', '  J1: usb-a 2,2')).tex ?? '';
-    const unused = compileCircuit(circuit('parts:', '  R1: resistor 2,2 4,2')).tex ?? '';
-
-    expect(used).toContain(connectorShapeTex('usb-a')[1]);
-    expect(unused).not.toContain('pgfdeclareshape');
-  });
-
   test('keeps the two kinds apart in the drawing', () => {
-    expect(connectorShapeTex('usb-a').join('\n')).not.toBe(connectorShapeTex('usb-c').join('\n'));
+    const a = compileCircuit(circuit('parts:', '  J1: usb-a 2,2')).svg;
+    const c = compileCircuit(circuit('parts:', '  J1: usb-c 2,2')).svg;
+
+    expect(a).not.toBeNull();
+    expect(a).not.toBe(c);
   });
 
   test('does not nag about pins a power-only circuit leaves alone', () => {
@@ -82,11 +77,13 @@ describe('ターミナルブロック (52 の docs/140)', () => {
     expect(PART_PREFIXES.terminal2).toBe('J');
   });
 
-  test('draws a screw head per pole instead of a mouth, under a name without digits', () => {
-    const tex = connectorShapeTex('terminal2').join('\n');
-    expect(tex).toContain('\\pgfdeclareshape{terminaltwocon}');
-    expect(tex.match(/\\pgfpathcircle/g)).toHaveLength(2);
-    expect(connectorShapeTex('terminal3').join('\n').match(/\\pgfpathcircle/g)).toHaveLength(3);
+  test('draws a screw head per pole', () => {
+    // 頭は丸 (1 周の弧) 1 つ。
+    const heads = (kind: string): number =>
+      (compileCircuit(circuit('parts:', `  J1: ${kind} 2,2`)).svg?.match(/A[\d.]+ [\d.]+ 0 1 0/g) ?? []).length;
+
+    expect(heads('terminal2')).toBe(2);
+    expect(heads('terminal3')).toBe(3);
   });
 
   test('wires to its poles by number', () => {

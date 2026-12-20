@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { LIMITS } from '../limits.ts';
 import {
   DEFAULT_PITCH, addressHint, cornerOf, formatAddress, isSameAddress, legacyParseAddress, oldSpellingHint,
-  parseAddress, rowLetters, rowOfLetters, texNameOfAddress, toPoint,
+  parseAddress, rowLetters, rowOfLetters, toPoint,
 } from './address.ts';
 
 /**
@@ -185,24 +185,6 @@ describe('cornerOf', () => {
 
   test('bends a wire at a half step like any other address', () => {
     expect(cornerOf({ row: 0, col: 0.5 }, { row: 2, col: 4 }, '-|')).toEqual({ row: 0, col: 4 });
-  });
-});
-
-describe('texNameOfAddress', () => {
-  test('spells a place with letters and digits only, which TikZ reads as a name', () => {
-    // `,` は TikZ が座標の区切りと読み、`.` はノードのピンと読む。
-    expect(texNameOfAddress({ row: 0, col: 0 })).toBe('x1y1');
-    expect(texNameOfAddress({ row: 0.25, col: 1.5 })).toBe('x2p5y1p25');
-    expect(texNameOfAddress({ row: 0.5, col: 0.5 })).toMatch(/^[a-z][a-z0-9]*$/);
-  });
-
-  test('gives two places two names', () => {
-    const names = [
-      { row: 0, col: 0 }, { row: 0, col: 0.5 }, { row: 0.5, col: 0 }, { row: 0.5, col: 0.5 },
-      { row: 0, col: 5 }, { row: 0, col: 0.25 }, { row: 10, col: 0 }, { row: 0, col: 10 },
-      { row: 1, col: 0 }, { row: 0, col: 1 },
-    ].map(texNameOfAddress);
-    expect(new Set(names).size).toBe(names.length);
   });
 });
 
