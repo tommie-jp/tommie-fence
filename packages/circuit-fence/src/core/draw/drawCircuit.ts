@@ -12,13 +12,13 @@ import { isTurned, laidOf, lookupPartType, partTypeOf } from '../parts.ts';
 import type { Laid } from '../parts.ts';
 import { EMPTY_STYLE } from '../parser/style.ts';
 import { escapeHtml } from '../render/html.ts';
-import { BOX_CORNER, BOX_PAD, NOTE_RADIUS, arrowGap, listingOf, trimSegment } from '../tex/drawNotes.ts';
+import { BOX_CORNER, BOX_PAD, NOTE_RADIUS, arrowGap, listingOf, trimSegment } from './layout.ts';
 import { labelText, plainText, supplyText, valueText } from '../tex/figureText.ts';
 import type { FigureText } from '../tex/figureText.ts';
 import {
   BIPOLE_LENGTH, DEFAULT_WIRE_WIDTH, GRID_DOT_OPACITY, JUNCTION_ENDS, LIGHT_ARROW_REACH, LIGHT_VALUE_GAP, anchorFacing, cellsOf,
-  groundScale,
-} from '../tex/generate.ts';
+  gridExtent, groundScale,
+} from './layout.ts';
 import { unitOf } from '../tex/partText.ts';
 import type { Standard } from '../standard.ts';
 import type {
@@ -60,7 +60,7 @@ const GRID_LABEL_PT = 7;
 const NODE_RADIUS = 0.04 * UNIT;
 /** 升目の色。描き上がったあとグリッドの色に塗り替わる。 */
 const GRAY = 'gray';
-const DEFAULT_STANDARD: Standard = 'american';
+export const DEFAULT_STANDARD: Standard = 'american';
 
 /** 自前で描ける 2 端子の記号。体の半分の長さ・字を掛ける縁までの距離・描き方。 */
 type Bipole = {
@@ -480,12 +480,10 @@ function drawOneTerminal(canvas: Canvas, part: OneTerminalPart, pitch: number, w
   canvas.hold({ left: x - half, right: x + half, bottom: baseline - 0.5 * cap, top: y });
 }
 
-/** 升目の点と番号。決まりは tex/generate.ts の `drawGrid` と同じ (広すぎる升目は描かない)。 */
+/** 升目の点と番号。広すぎる升目は描かない (そう言うのは layout.ts の `gridNotices`)。 */
 function drawGrid(canvas: Canvas, used: readonly Address[], style: StyleSpec, pitch: number, wire: number): void {
-  const corner = style.gridTo;
-  const lastRow = Math.ceil(Math.max(0, ...used.map((cell) => cell.row), corner?.row ?? 0));
-  const lastCol = Math.ceil(Math.max(0, ...used.map((cell) => cell.col), corner?.col ?? 0));
-  if ((lastRow + 1) * (lastCol + 1) > LIMITS.gridCells) return;
+  const { lastRow, lastCol, cells } = gridExtent(used, style.gridTo);
+  if (cells > LIMITS.gridCells) return;
 
   const dot = Math.max(0.4, pitch * 0.55);
   const margin = pitch * 0.42 * PT_PER_CM;
@@ -692,6 +690,15 @@ export type DrawOptions = {
  * 検証済みの図を SVG にする。自前で描けない図は null (呼ぶ側は TeX に描かせる)。
  * 描く順は TeX の図と同じ: 升目 → 部品 → 配線 → 分岐の黒丸 → 注釈 → 題 → 刻印。
  */
+/**
+ * 部品のアンカー (ピンの名前、または胴の縁の `east` `north` `west` `south`) の位置 (pt、上が +y)。
+ * 線の端を決めるのと同じ数え方で、fence-check の幾何 (model/scene.ts) もこれを使う。
+ */
+export function partAnchorPoint(part: PartSpec, anchor: string, pitch: number, standard: Standard, wire: number): Vec | null {
+  if (part.kind === 'two-terminal') return bipolePinPoint(part, anchor, pitch, standard, wire);
+  return part.kind === 'multi-terminal' ? pinPoint(part, anchor, pitch, standard) : null;
+}
+
 export function drawCircuit(circuit: Circuit, options: DrawOptions = {}): string | null {
   const style = options.style ?? EMPTY_STYLE;
   if (!isDrawable(circuit, style)) return null;
@@ -715,8 +722,7 @@ export function drawCircuit(circuit: Circuit, options: DrawOptions = {}): string
   const endOf = (end: Endpoint): Vec | null => {
     if (end.kind === 'cell') return cm(toPoint(end.address, pitch));
     const part = byId.get(end.part);
-    if (part?.kind === 'two-terminal') return bipolePinPoint(part, end.pin, pitch, standard, wire);
-    return part?.kind === 'multi-terminal' ? pinPoint(part, end.pin, pitch, standard) : null;
+    return part === undefined ? null : partAnchorPoint(part, end.pin, pitch, standard, wire);
   };
   const portArrows = portArrowsOf(circuit);
   for (const line of circuit.wires) {

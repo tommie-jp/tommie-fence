@@ -1,6 +1,6 @@
-import { BIPOLE_LENGTH } from '../tex/generate.ts';
+import { BIPOLE_LENGTH } from './layout.ts';
 import { labelText } from '../tex/figureText.ts';
-import { TEXT_PT as TEX_TEXT_PT } from '../tex/marks.ts';
+import { TEXT_SIZES as TEX_TEXT_PT } from './layout.ts';
 import type { TwoTerminalPart } from '../types.ts';
 import { INK } from './canvas.ts';
 import type { Canvas } from './canvas.ts';

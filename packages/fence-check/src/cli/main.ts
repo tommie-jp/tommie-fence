@@ -50,7 +50,7 @@ function markdownFiles(target: string): string[] {
 /** フェンスの幾何を起こす関数。部品カードがあれば、それを引いて起こす。 */
 function makersFor(cards: CardTable | undefined): SceneMakers {
   return cards === undefined ? MAKERS : {
-    circuit: (source) => scenesOfCircuit(source, null, cards),
+    circuit: (source) => scenesOfCircuit(source, cards),
     breadboard: (source) => scenesOfBreadboard(source, { cards }),
     perfboard: (source) => scenesOfPerfboard(source, { cards }),
   };

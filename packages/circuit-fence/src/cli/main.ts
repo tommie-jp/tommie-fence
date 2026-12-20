@@ -54,10 +54,10 @@ function jobsFor(path: string, outDir: string | null): Job[] {
  * KiCad と同じく**確かめたいときに走らせるもの**にしてある。
  */
 function checkJob(job: Job): number {
-  const { tex, netlist, errors: raw, notices, erc } = compileCircuit(job.source, { erc: true });
+  const { svg, netlist, errors: raw, notices, erc } = compileCircuit(job.source, { erc: true });
   const errors = shiftErrors(raw, job.line);
 
-  if (tex === null) {
+  if (svg === null) {
     reportProblem(`${job.label}: 図にできませんでした`);
     reportErrors(errors);
     return Math.max(errors.length, 1);
@@ -77,14 +77,13 @@ function checkJob(job: Job): number {
  * 書き出すのは `.svg` だけ — 字体は読み手の環境のゴシックで、TeX のフォントは使わない。
  */
 function runJob(job: Job, compiled: CompileResult): number {
-  const { tex, netlist, theme, width, errors: raw, notices, debug } = compiled;
+  const { svg: drawn, netlist, theme, width, errors: raw, notices, debug } = compiled;
   const errors = shiftErrors(raw, job.line);
-  const drawn = compiled.drawn ?? null;
 
-  if (tex === null || drawn === null) {
+  if (drawn === null) {
     reportProblem(`${job.label}: 図にできませんでした`);
-    reportErrors(tex === null ? errors : [...errors, { message: UNDRAWABLE, line: null }]);
-    return Math.max(errors.length, tex === null ? 0 : 1);
+    reportErrors(errors);
+    return Math.max(errors.length, 1);
   }
 
   const svgPath = join(job.directory, `${job.stem}.svg`);
@@ -97,9 +96,6 @@ function runJob(job: Job, compiled: CompileResult): number {
   reportNotices(shiftErrors(notices, job.line), debug);
   return errors.length;
 }
-
-/** 読めたのに描けなかった図 (描き手が知らない物がある。今の文法では起きないはず) の言い分。 */
-const UNDRAWABLE = 'この図には、描き手がまだ描けない物があります (不具合です。図を添えて知らせてください)';
 
 function main(argv: readonly string[]): number {
   const parsed = parseArgs(argv);
@@ -152,7 +148,7 @@ function main(argv: readonly string[]): number {
           continue;
         }
         written.set(path, job.label);
-        const { value, used } = withCardsUsed(table, () => runJob(job, compileCircuit(job.source, { draw: true })));
+        const { value, used } = withCardsUsed(table, () => runJob(job, compileCircuit(job.source)));
         failed += value + strictOf(job, used);
       }
     }

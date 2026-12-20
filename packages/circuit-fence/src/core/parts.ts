@@ -2,8 +2,6 @@ import { lookupBoardPart, lookupConnectorSymbol, lookupDiscrete, lookupNamedChip
 import type { DiscreteKind } from 'fence-kit';
 import { DGFET_SHAPE, dipSwitchShapeName, OPTO_SHAPE, RELAY_SHAPE, REGULATOR_SHAPE, SMA_SHAPE, TAPPED_TRANSFORMER_SHAPES, deviceBox, deviceShapeName, connectorShapeName } from './tex/shapes.ts';
 import type { BoardPart, NamedChip } from 'fence-kit';
-import { BOXED_RESISTORS } from './standard.ts';
-import type { Standard } from './standard.ts';
 import type { DeviceBox } from './tex/shapes.ts';
 import { lookupIcPinout } from './icLayouts.ts';
 import type { IcPinout } from './icLayouts.ts';
@@ -1681,45 +1679,12 @@ export function partTypeOf(part: PartSpec): PartType | null {
   return lookupPartType(part.type);
 }
 
-/**
- * その TeX で使う circuitikz の記号名。
- * 知らない種類は書かれた名前をそのまま返す (検証を通っていれば起きない)。
- */
-export function symbolFor(typeName: string, target: TexTarget): string {
-  const type = lookupPartType(typeName);
-  return type === null ? typeName : symbolOf(type, target);
-}
-
-/** 表を手に持っているときの記号名 (機器は部品ごとに表を作るので、名前では引けない)。 */
-export const symbolOf = (type: PartType, target: TexTarget): string =>
-  (target === 'latex' ? (type.latexSymbol ?? type.symbol) : type.symbol);
-
-/**
- * その記号に必ず付ける circuitikz のオプション。
- * **circuitikz の版で向きが違う記号があるので、書き出す `.tex` では別を使う**
- * ことがある (持っていない種類はどちらでも同じ)。
- */
-export function optionsFor(typeName: string, target: TexTarget): readonly string[] {
-  const type = lookupPartType(typeName);
-  return type === null ? [] : optionsOf(type, target);
-}
-
 export const optionsOf = (type: PartType, target: TexTarget): readonly string[] =>
   (target === 'latex' ? type.latexOptions : undefined) ?? type.options ?? [];
 
 /** 2 端子を置いた向き。`dy` は上が正 (TikZ の座標)。斜めは近いほうの軸に寄せる。 */
 export const laidOf = (dx: number, dy: number): Laid =>
   (Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'right' : 'left') : (dy >= 0 ? 'up' : 'down'));
-
-/** 可変の矢を右上へ向けるオプション。矢の無い種類は空。 */
-export function tunableOptions(typeName: string, target: TexTarget, laid: Laid, standard: Standard): readonly string[] {
-  const tunable = lookupPartType(typeName)?.tunable;
-  if (tunable === undefined) return [];
-  const turns = target === 'latex'
-    ? tunable.latex
-    : (BOXED_RESISTORS[standard] ? tunable.fenceBoxed : undefined) ?? tunable.fence;
-  return turns[laid];
-}
 
 /**
  * 書かれたピン名を circuitikz のアンカー名にする。読めなければ null。

@@ -1,4 +1,4 @@
-import { DEFAULT_WIRE_WIDTH } from '../tex/generate.ts';
+import { DEFAULT_WIRE_WIDTH } from './layout.ts';
 
 /**
  * 線の太さで形の変わる記号 (`widthBound`) を、その太さの形にする。生成台は点が太さに比例して動く記号にだけ、線の太さ 1.6 pt の

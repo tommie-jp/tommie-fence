@@ -3,7 +3,7 @@ import { gateNumbersOf } from '../gateNumbers.ts';
 import { pinLabelText, pinPlaces } from '../parts.ts';
 import type { PartType, Turn } from '../parts.ts';
 import { escapeHtml } from '../render/html.ts';
-import { TEXT_PT as TEX_TEXT_PT } from '../tex/marks.ts';
+import { TEXT_SIZES as TEX_TEXT_PT } from './layout.ts';
 import { gateNumberPlace, pinNamePlace } from '../tex/multiPlace.ts';
 import type { MultiTerminalPart } from '../types.ts';
 import type { FigureText } from '../tex/figureText.ts';

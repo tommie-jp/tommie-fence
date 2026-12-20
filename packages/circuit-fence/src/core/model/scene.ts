@@ -1,11 +1,12 @@
 import { sceneWireNames, withCards } from 'fence-kit';
 import type { CardTable } from 'fence-kit';
 import type { Scene, SceneBody, ScenePoint, SceneWire } from 'fence-kit';
-import { compileCircuit } from '../index.ts';
+import { DEFAULT_STANDARD, partAnchorPoint } from '../draw/drawCircuit.ts';
+import { DEFAULT_WIRE_WIDTH } from '../draw/layout.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import { normalizeNewlines } from '../newlines.ts';
-import { cellOf, nameOfEndpoint, nodeNameOf, texNameOfEndpoint } from '../types.ts';
-import type { Endpoint } from '../types.ts';
+import { cellOf, nameOfEndpoint } from '../types.ts';
+import type { Endpoint, PartSpec } from '../types.ts';
 import { DEFAULT_PITCH, cornerOf } from './address.ts';
 import type { Address } from './address.ts';
 import { buildCircuit } from './circuit.ts';
@@ -14,20 +15,17 @@ import type { Circuit } from './circuit.ts';
 /**
  * 図の幾何 (fence-check が見る形。52 の docs/148)。
  *
- * **circuit の図は TeX が描く**ので、描き上がった記号の外形は TS の側に無い。
- * 番地の升目を 96 dpi の px に直し、2 端子の記号は `bipoles/length` (1.2 cm) から見積もる
+ * 番地の升目を 96 dpi の px に直し、2 端子の記号は記号の長さ (1.2 cm) から見積もる
  * (`approximate: true`)。線の交差と 4 方向の交点は升目の上で正確に出る。
  *
- * 多端子部品 (トランジスタ・IC・機器) のピンの位置は TikZ のアンカーに任せていて升目に無い。
- * **TeX に問い合わせた座標 (`pinProbe` → `readPinProbe`) を渡されたときだけ**、ピンへの線と
- * 多端子部品の胴 (ノードの外形) を足す。渡されなければピンへの線は `skipped` に数だけ残す。
- * 名札も TeX が置くので、ここでは出さない (docs/148 の段 C)。
+ * ピンの位置と多端子部品の胴 (四辺の縁) は、描き手が線の端を決めるのと同じ数え方
+ * (`draw/drawCircuit.ts` の `partAnchorPoint`) で出す。名札はここでは出さない (docs/148 の段 C)。
  */
 
 /** 1 cm を 96 dpi の px に。 */
 const PX_PER_CM = 96 / 2.54;
 
-/** TeX の pt を 96 dpi の px に (1 in = 72.27 pt)。 */
+/** 描き手の pt を 96 dpi の px に (1 in = 72.27 pt)。 */
 const PX_PER_PT = 96 / 72.27;
 
 /** 2 端子の記号の長さと太さ (cm)。`bipoles/length` 1.2 cm に抵抗の割合 (0.8・0.3) を掛けた見積もり。 */
@@ -37,94 +35,43 @@ const BODY_THICKNESS = 0.36;
 /** 記号を描かない 2 端子 (ただの線)。 */
 const LINE_ONLY = new Set(['short']);
 
-/** TeX に問い合わせた座標 (px)。鍵は `pinProbe` の `keys`。 */
-export type ProbedPoints = ReadonlyMap<string, ScenePoint>;
-
 /**
- * 多端子部品の胴を問い合わせるアンカー。**四辺の 4 つはどの記号にもある** — circuitikz の記号も、
- * この拡張が宣言する記号 (`shapes.ts` の `edgeAnchors`) も持つ。`north east` は自前の記号に無く
- * 問い合わせた TeX がそこで止まり、角度のアンカーは縁を宣言しない自前の記号で中心に落ちた
- * (52 の docs/149)。回した部品では向きが入れ替わるので、4 点の端から箱を組む。
+ * 多端子部品の胴の縁のアンカー。**四辺の 4 つはどの記号にもある**。
+ * 回した部品では向きが入れ替わるので、4 点の端から箱を組む。
  */
 const BODY_ANGLES = ['east', 'north', 'west', 'south'] as const;
 
-/** 多端子部品の胴を問い合わせる鍵。四辺の真ん中の点。 */
-const bodyKeys = (id: string): readonly string[] => BODY_ANGLES.map((angle) => `${nodeNameOf(id)}|${angle}`);
 
-function circuitOf(input: string): { readonly circuit: Circuit; readonly pitch: number } | null {
+type Read = {
+  readonly circuit: Circuit;
+  readonly pitch: number;
+  /** 部品のアンカーの位置 (px、下が +y)。描き手の数え方。分からなければ null。 */
+  readonly anchorAt: (part: PartSpec, anchor: string) => ScenePoint | null;
+};
+
+function circuitOf(input: string): Read | null {
   const { doc } = parseFence(normalizeNewlines(input));
   if (doc.parts.length === 0) return null;
   const { circuit } = buildCircuit(doc);
-  return { circuit, pitch: doc.style.pitch ?? DEFAULT_PITCH };
+  const pitch = doc.style.pitch ?? DEFAULT_PITCH;
+  const standard = doc.style.standard ?? DEFAULT_STANDARD;
+  const wire = doc.style.wireWidth ?? DEFAULT_WIRE_WIDTH;
+  const anchorAt = (part: PartSpec, anchor: string): ScenePoint | null => {
+    const point = partAnchorPoint(part, anchor, pitch, standard, wire);
+    return point === null ? null : { x: point.x * PX_PER_PT, y: -point.y * PX_PER_PT };
+  };
+  return { circuit, pitch, anchorAt };
 }
 
-/** 線の端 (ピン) を TikZ の「ノード名とアンカー」に分ける。番地の端は null。 */
-function anchorOf(end: Endpoint): { readonly node: string; readonly anchor: string } | null {
-  if (end.kind !== 'pin') return null;
-  const full = texNameOfEndpoint(end);
-  const node = nodeNameOf(end.part);
-  return { node, anchor: full.slice(node.length + 1) };
+export function scenesOfCircuit(input: string, cards?: CardTable): readonly Scene[] {
+  return withCards(cards, () => scenesOf(input));
 }
 
-/**
- * ピンと多端子部品の外形の座標を TeX に書かせるための TeX。図の TeX の終わりに
- * `\pgfpointanchor` と `\typeout` を足したもの。**番号で書かせる** — ピンの名前には
- * TeX で特別な字 (`%` `#`) が来うるので、鍵はログに載せない。
- * 問い合わせるものが無ければ null。
- */
-export function pinProbe(input: string, cards?: CardTable): { readonly tex: string; readonly keys: readonly string[] } | null {
-  return withCards(cards, () => probeOf(input));
-}
-
-function probeOf(input: string): { readonly tex: string; readonly keys: readonly string[] } | null {
-  const read = circuitOf(input);
-  if (read === null) return null;
-  const queries = new Map<string, { readonly node: string; readonly anchor: string }>();
-  for (const wire of read.circuit.wires) {
-    for (const end of [wire.from, wire.to]) {
-      const anchor = anchorOf(end);
-      if (anchor !== null) queries.set(texNameOfEndpoint(end), anchor);
-    }
-  }
-  for (const part of read.circuit.parts) {
-    if (part.kind !== 'multi-terminal') continue;
-    bodyKeys(part.id).forEach((key, index) => {
-      queries.set(key, { node: nodeNameOf(part.id), anchor: BODY_ANGLES[index]! });
-    });
-  }
-  if (queries.size === 0) return null;
-  const { tex } = compileCircuit(input);
-  if (tex === null) return null;
-  const end = tex.lastIndexOf('\\end{circuitikz}');
-  if (end < 0) return null;
-  const keys = [...queries.keys()];
-  const lines = [...queries.values()].map(({ node, anchor }, index) =>
-    `\\pgfpointanchor{${node}}{${anchor}}\\typeout{FCPIN|${index}|\\the\\pgf@x|\\the\\pgf@y}`);
-  const probe = ['\\makeatletter', ...lines, '\\makeatother', ''].join('\n');
-  return { tex: tex.slice(0, end) + probe + tex.slice(end), keys };
-}
-
-const PROBE_LINE = /FCPIN\|(\d+)\|(-?[\d.]+)pt\|(-?[\d.]+)pt/g;
-
-/** TeX のログから問い合わせた座標を読む。TikZ は上が +y なので、図の向き (下が +y) に返す。 */
-export function readPinProbe(log: string, keys: readonly string[]): ProbedPoints {
-  const found = new Map<string, ScenePoint>();
-  for (const matched of log.matchAll(PROBE_LINE)) {
-    const key = keys[Number(matched[1])];
-    if (key === undefined) continue;
-    found.set(key, { x: Number(matched[2]) * PX_PER_PT, y: -Number(matched[3]) * PX_PER_PT });
-  }
-  return found;
-}
-
-export function scenesOfCircuit(input: string, probed: ProbedPoints | null = null, cards?: CardTable): readonly Scene[] {
-  return withCards(cards, () => scenesOf(input, probed));
-}
-
-function scenesOf(input: string, probed: ProbedPoints | null): readonly Scene[] {
+function scenesOf(input: string): readonly Scene[] {
   const read = circuitOf(input);
   if (read === null) return [];
-  const { circuit, pitch } = read;
+  const { circuit, pitch, anchorAt } = read;
+  const byId = new Map(circuit.parts.map((part) => [part.id, part]));
   const at = (address: Address): ScenePoint => ({
     x: address.col * pitch * PX_PER_CM,
     y: address.row * pitch * PX_PER_CM,
@@ -156,13 +103,14 @@ function scenesOf(input: string, probed: ProbedPoints | null): readonly Scene[] 
   const pointOf = (end: Endpoint): ScenePoint | null => {
     const cell = cellOf(end);
     if (cell !== null) return at(cell);
-    return probed?.get(texNameOfEndpoint(end)) ?? null;
+    const part = end.kind === 'pin' ? byId.get(end.part) : undefined;
+    return end.kind === 'pin' && part !== undefined ? anchorAt(part, end.pin) : null;
   };
 
   let skipped = 0;
   const wires: SceneWire[] = [];
   const pinsOf = new Map<string, ScenePoint[]>();
-  // 名前は描けなかった線も含めて付ける (`--tex` の有無で名前がずれないように)。
+  // 名前は描けなかった線も含めて付ける (端の分からない線があっても名前がずれないように)。
   const names = sceneWireNames(circuit.wires.map((wire) => [nameOfEndpoint(wire.from), nameOfEndpoint(wire.to)] as const));
   circuit.wires.forEach((wire, index) => {
     const from = pointOf(wire.from);
@@ -177,7 +125,7 @@ function scenesOf(input: string, probed: ProbedPoints | null): readonly Scene[] 
     wires.push({ id: names[index] ?? `wire#${index + 1}`, points: bentPoints(wire.from, wire.to, from, to, wire.operator), line: wire.line });
   });
 
-  if (probed !== null) parts.push(...multiTerminalBodies(circuit, probed, pinsOf, at));
+  parts.push(...multiTerminalBodies(circuit, anchorAt, pinsOf, at));
 
   return [{
     fence: 'circuit',
@@ -210,17 +158,17 @@ function bentPoints(
 const cornerPoint = (from: ScenePoint, to: ScenePoint, operator: string): ScenePoint =>
   operator === '-|' ? { x: to.x, y: from.y } : { x: from.x, y: to.y };
 
-/** 多端子部品の胴 (TikZ のノードの外形の上下左右の縁)。外形の分からない部品は足さない。 */
+/** 多端子部品の胴 (記号の上下左右の縁)。外形の分からない部品は足さない。 */
 function multiTerminalBodies(
   circuit: Circuit,
-  probed: ProbedPoints,
+  anchorAt: Read['anchorAt'],
   pinsOf: ReadonlyMap<string, readonly ScenePoint[]>,
   at: (address: Address) => ScenePoint,
 ): SceneBody[] {
   return circuit.parts.flatMap((part): SceneBody[] => {
     if (part.kind !== 'multi-terminal') return [];
-    const edges = bodyKeys(part.id).map((key) => probed.get(key));
-    if (edges.some((point) => point === undefined)) return [];
+    const edges = BODY_ANGLES.map((angle) => anchorAt(part, angle));
+    if (edges.some((point) => point === null)) return [];
     const xs = edges.map((point) => point!.x);
     const ys = edges.map((point) => point!.y);
     const width = Math.max(...xs) - Math.min(...xs);

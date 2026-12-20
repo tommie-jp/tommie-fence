@@ -62,12 +62,6 @@ export const noteColor = (name: string | null): string | null => {
 };
 
 /**
- * circuitikz に渡す色の名前。書き手の字をそのまま TeX に入れないよう、
- * **表にある名前だけ**を接頭辞付きで綴る (呼ぶ前に noteColor で確かめる)。
- */
-export const texColorOf = (name: string): string => `circuitnote${name}`;
-
-/**
  * フェンスで注釈の字を置く場所の目印に使う色。
  *
  * フェンス側の TeX (WASM) には日本語のフォントが無く、渡すと例外ではなく
@@ -114,13 +108,6 @@ export const DEFAULT_NOTE_SIZE: NoteSize = 'normal';
 
 /** 書かれた語が大きさの名前か。色と同じく、自分の持ちものだけを見る。 */
 export const isNoteSize = (name: string): name is NoteSize => Object.hasOwn(NOTE_SIZES, name);
-
-/**
- * TeX に渡す字の指定。**表にある指定だけ**を綴るので、書き手の字は入らない。
- * 太字は太さのフォントに切り替える指定を書き足す。
- */
-export const noteFontTex = (size: NoteSize, bold: boolean): string =>
-  `${NOTE_SIZES[size].tex}${bold ? '\\bfseries' : ''}`;
 
 /** 1 pt を cm にした値。場所取りの見積りに使うだけなので、SVG と同じ 1/72 in で足りる。 */
 const PT_TO_CM = 2.54 / 72;
@@ -252,10 +239,6 @@ export const DEFAULT_NOTE_ALIGN: NoteAlign = 'left';
 
 export const isNoteAlign = (name: string): name is NoteAlign =>
   (NOTE_ALIGNS as readonly string[]).includes(name);
-
-/** TikZ のアンカー。書き出す `.tex` は TeX に字を組ませるので、これで寄る。 */
-export const texAnchorOf = (align: NoteAlign): string =>
-  align === 'left' ? 'west' : align === 'right' ? 'east' : 'center';
 
 /**
  * SVG の text-anchor。フェンスは**目印では寄せられない**

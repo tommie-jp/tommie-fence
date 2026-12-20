@@ -1,7 +1,7 @@
 import { headerStepOf, evenShiftOf } from '../pinGrid.ts';
 import { turnSide } from '../parts.ts';
 import type { PartType, PinSide, Turn } from '../parts.ts';
-import { BIPOLE_LENGTH, DEFAULT_WIRE_WIDTH } from '../tex/generate.ts';
+import { BIPOLE_LENGTH, DEFAULT_WIRE_WIDTH } from './layout.ts';
 import { INK } from './canvas.ts';
 import type { Canvas } from './canvas.ts';
 import { PT_PER_CM } from './metrics.ts';

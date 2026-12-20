@@ -58,9 +58,3 @@ export function boxedMark(text: FigureText, pt: number, color: string = NOTE_INK
   return `{\\makebox[${num(text.em * pt)}pt]{\\makebox[0pt][l]{\\textcolor[HTML]{${hexDigits(NOTE_MARK_COLOR)}}{${NOTE_MARK_TEXT}}}}}`
     + overlayTag(overlay);
 }
-
-/**
- * 注釈・題・ピンの名前の目印。**箱に入れない素の 1 文字**で、色はノードのオプションに書いてある。
- * 寄せと回しは差し込む側が決める (`overlay`)。場所は呼ぶ側が `\path` で取っておく。
- */
-export const bareMark = (overlay: NoteOverlay): string => `${NOTE_MARK_TEXT}${overlayTag(overlay)}`;

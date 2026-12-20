@@ -1,5 +1,5 @@
 import type { Circuit } from '../model/circuit.ts';
-import { PORT_ARROW_AT, PORT_INOUT_AT, touches } from '../tex/generate.ts';
+import { PORT_ARROW_AT, PORT_INOUT_AT, touches } from './layout.ts';
 import type { PortDirection, WireSpec } from '../types.ts';
 import type { Canvas } from './canvas.ts';
 import { PT_PER_CM } from './metrics.ts';
