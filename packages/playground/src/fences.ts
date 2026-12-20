@@ -38,8 +38,6 @@ export type Output = {
   readonly broken: boolean;
 };
 
-/** 読めたのに描けなかった図 (描き手が知らない物がある。今の文法では起きないはず) の言い分。 */
-const UNDRAWABLE = 'この図には、描き手がまだ描けない物があります (不具合です。図を添えて知らせてください)';
 
 const nets = (netlist: readonly { name: string; refs: readonly string[] }[]): NetRow[] =>
   netlist.map((net) => ({ name: net.name, refs: net.refs }));
@@ -53,18 +51,16 @@ const circuitText = (error: FenceError): string =>
   [errorLine(error), ...snippetLines(error)].join('\n');
 
 function renderCircuit(source: string): Output {
-  const { tex, netlist, errors, notices, theme, width, drawn } = compileCircuit(source, { draw: true });
-  // 注釈の字はもう入っている。色と大きさだけ当てる。
-  const own = drawn ?? null;
-  const undrawable = tex !== null && own === null ? [UNDRAWABLE] : [];
+  const { svg, netlist, errors, notices, theme, width } = compileCircuit(source);
+  // 注釈の字はもう入っている。色と大きさだけ当てる。描けない図の理由はコアが errors に入れる。
   return {
-    svg: own === null ? '' : finishSvg(own, { notes: [], theme, width, fitToText: true }),
+    svg: svg === null ? '' : finishSvg(svg, { notes: [], theme, width, fitToText: true }),
     netlist: nets(netlist),
     readings: [],
     // **お知らせも必ず出す。** `style: debug: off` は図に添える帯を伏せる指定で、
     // ここは図の代わりに読むための場所 (CLI の `check` と同じ扱い)。
-    messages: [...[...errors, ...notices].map(circuitText), ...undrawable],
-    broken: errors.length > 0 || undrawable.length > 0,
+    messages: [...errors, ...notices].map(circuitText),
+    broken: errors.length > 0,
   };
 }
 

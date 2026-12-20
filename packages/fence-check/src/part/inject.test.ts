@@ -36,7 +36,7 @@ describe('部品カードの字は図に素のまま出ない', () => {
     expect(checked.card).not.toBeNull();
     expect(checked.figures.length).toBeGreaterThan(0);
     for (const figure of checked.figures) {
-      const drawn = figure.svg ?? figure.tex ?? '';
+      const drawn = figure.svg ?? '';
       expect(drawn.length, figure.fence).toBeGreaterThan(0);
       expect(drawn, figure.fence).not.toContain('<img');
       // TeX の命令が効くのは回路図 (TeX) だけ。SVG の中の字としては害が無い。

@@ -83,22 +83,19 @@ export type RenderResult = { readonly content: readonly Content[]; readonly repo
 
 const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-/** その 1 枚の SVG (circuit は TeX を使わずに描いて仕上げる)。描けなければ、言うことだけ返す。 */
+/** その 1 枚の SVG (circuit は描き上がった SVG を仕上げる)。描けなければ、言うことだけ返す。 */
 function svgOf(figure: Figure): { readonly svg: string | null; readonly said: readonly string[] } {
-  const { ran, label, kind } = figure;
+  const { ran, kind } = figure;
   if (kind !== 'circuit') {
     // 図が 1 つも組めなければ SVG は空 (CLI は「図を組めませんでした」と言う)。
     return ran.svg === '' ? { svg: null, said: ['  図を組めませんでした'] } : { svg: ran.svg, said: [] };
   }
   // 組めなかった理由は、確かめた段でもう言ってある。
   if (ran.circuit === null) return { svg: null, said: [] };
-  const own = ran.circuit.compiled.drawn ?? null;
-  if (own === null) return { svg: null, said: [`circuit: ${label}: 図を描けませんでした`, `  ${UNDRAWABLE}`] };
-  return { svg: finishCircuit(ran.circuit, own), said: [] };
+  const own = ran.circuit.compiled.svg;
+  return own === null ? { svg: null, said: [] } : { svg: finishCircuit(ran.circuit, own), said: [] };
 }
 
-/** 読めたのに描けなかった図 (描き手が知らない物がある。今の文法では起きないはず) の言い分。 */
-const UNDRAWABLE = 'この図には、描き手がまだ描けない物があります (不具合です。図を添えて知らせてください)';
 
 /**
  * 単体で見られる SVG。circuit の線は読み手の文字色を拾うので、そのまま `<img>` やファイルで開くと色が決まらない。

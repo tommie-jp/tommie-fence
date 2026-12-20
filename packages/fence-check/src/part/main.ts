@@ -61,12 +61,11 @@ const cardFiles = (target: string): readonly string[] =>
 
 const stemOf = (path: string): string => basename(path, CARD_SUFFIX);
 
-/** 回路図を SVG にする (TeX を使わずに描く。52 の docs/182)。 */
+/** 回路図を SVG にする。 */
 function circuitSvg(source: string, cards: CardTable): string | null {
-  const compiled = withCards(cards, () => compileCircuit(source, { cards, draw: true }));
-  const drawn = compiled.drawn ?? null;
-  if (compiled.tex === null || drawn === null) return null;
-  return finishSvg(drawn, { notes: [], theme: compiled.theme, width: compiled.width });
+  const compiled = withCards(cards, () => compileCircuit(source, { cards }));
+  if (compiled.svg === null) return null;
+  return finishSvg(compiled.svg, { notes: [], theme: compiled.theme, width: compiled.width });
 }
 
 async function writePreview(path: string, checked: CheckedCard, out: string | null): Promise<readonly string[]> {
