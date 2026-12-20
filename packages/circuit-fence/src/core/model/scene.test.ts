@@ -41,6 +41,58 @@ describe('the scene that fence-check reads (52 docs/148)', () => {
   });
 });
 
+describe('captions: the names and values the drawer placed (52 docs/148 step C)', () => {
+  const edges = ({ rect }: { readonly rect: { cx: number; cy: number; width: number; height: number } }) => ({
+    left: rect.cx - rect.width / 2, right: rect.cx + rect.width / 2, top: rect.cy - rect.height / 2, bottom: rect.cy + rect.height / 2,
+  });
+
+  test('a name and a value per two-terminal part, a name for a one-terminal part', () => {
+    const [scene] = scenesOfCircuit(fence(
+      'parts:',
+      '  ANT: antenna 1,1',
+      '  R1: resistor 1,1 3,1 1k',
+      '  GND1: ground 3,1',
+    ));
+    expect(scene?.captions.map(({ owner, role }) => `${owner}:${role}`)).toEqual(['ANT:name', 'R1:name', 'R1:value']);
+    // 横に置いた部品は、値が上 (y が小さい)・名前が下。どちらも部品の真ん中の x。
+    const [, name, value] = scene!.captions;
+    expect(value!.rect.cy).toBeLessThan(name!.rect.cy);
+    expect(value!.rect.cx).toBeCloseTo(name!.rect.cx, 3);
+    expect(scene!.captions.every(({ rect }) => rect.angle === 0 && rect.width > 0 && rect.height > 0)).toBe(true);
+  });
+
+  test('the germanium radio at pitch 1.2: the value of L1 ends where the name of VC1 begins', () => {
+    const [scene] = scenesOfCircuit(fence(
+      'style:',
+      '  pitch: 1.2',
+      'parts:',
+      '  L1: inductor 2,2 2,5 240uH',
+      '  VC1: capacitor-var 4,2 4,5 20p-270p',
+    ));
+    const value = scene!.captions.find(({ owner, role }) => owner === 'L1' && role === 'value')!;
+    const name = scene!.captions.find(({ owner, role }) => owner === 'VC1' && role === 'name')!;
+    // 同じ行にあり、間は 1 px も無い (図では `240 µHVC1` と読める)。
+    expect(edges(value).top).toBeCloseTo(edges(name).top, 3);
+    const gap = edges(name).left - edges(value).right;
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(1);
+  });
+
+  test('a slanted part turns its captions with it', () => {
+    const [scene] = scenesOfCircuit(fence('parts:', '  R1: resistor 1,3 3,1 1k'));
+    expect(scene?.captions).toHaveLength(2);
+    // 右上がりの部品は反時計回りに 45 度 (SVG の向きでは負)。
+    for (const { rect } of scene!.captions) expect(rect.angle).toBeCloseTo(-Math.PI / 4, 3);
+  });
+
+  test('a figure the drawer cannot draw gives no captions', () => {
+    // european の電圧の矢のうち素の線 (`short`) は TeX に任せる。
+    const [scene] = scenesOfCircuit(fence('style:', '  standard: european', 'parts:', '  S1: short 1,1 3,1 v=5V', '  R1: resistor 3,1 5,1 1k'));
+    expect(scene?.parts.map((part) => part.id)).toEqual(['R1']);
+    expect(scene?.captions).toEqual([]);
+  });
+});
+
 describe('pin positions asked of TeX (52 docs/148)', () => {
   const source = fence(
     'parts:',

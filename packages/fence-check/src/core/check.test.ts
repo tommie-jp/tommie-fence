@@ -240,6 +240,43 @@ describe('4. captions', () => {
     const found = checkScene(scene({ parts: [body('R1', 0, 0, 30, 10)], captions: [caption('R1', 0, 20)] }));
     expect(found).toEqual([]);
   });
+
+  test('on an approximate scene a caption is not held against its own estimated body', () => {
+    const found = checkScene(scene({
+      fence: 'circuit', approximate: true, parts: [body('F1', 0, 0, 10, 38), body('R9', 0, 60, 10, 38)], captions: [caption('F1', 0, 20), caption('F1', 0, 60)],
+    }));
+    // 自分の胴 (F1) とは数えず、ほかの部品の胴 (R9) とは数える。
+    expect(found.map(({ a, b }) => [a, b])).toEqual([['caption:F1', 'R9']]);
+  });
+});
+
+describe("4'. captions that read as one word (caption-gap)", () => {
+  const caption = (owner: string, left: number, width: number, role?: 'name' | 'value', cy = 0) =>
+    ({ owner, ...(role === undefined ? {} : { role }), rect: { cx: left + width / 2, cy, width, height: 12, angle: 0 } });
+
+  test('a value and the next name on one line, closer than a word space', () => {
+    // ゲルマラジオの例: L1 の値 `240 µH` の右端と VC1 の名前の左端の間が 0.5 px。
+    const found = checkScene(scene({ fence: 'circuit', approximate: true, captions: [caption('L1', 55, 43, 'value'), caption('VC1', 98.5, 20, 'name')] }));
+    expect(found).toEqual([expect.objectContaining({ kind: 'caption-gap', a: 'value:L1', b: 'caption:VC1', amount: 0.5, unit: 'px', grade: 'uncertain' })]);
+  });
+
+  test('touching captions count as a gap of 0, not as an overlap', () => {
+    const found = checkScene(scene({ captions: [caption('R1', 0, 30), caption('R2', 29.5, 30)] }));
+    expect(found).toEqual([expect.objectContaining({ kind: 'caption-gap', a: 'caption:R1', b: 'caption:R2', amount: 0 })]);
+  });
+
+  test('a clear word space apart is fine', () => {
+    expect(checkScene(scene({ captions: [caption('R1', 0, 30), caption('R2', 34, 30)] }))).toEqual([]);
+  });
+
+  test('captions on different lines are not a pair', () => {
+    expect(checkScene(scene({ captions: [caption('R1', 0, 30), caption('R2', 31, 30, undefined, 14)] }))).toEqual([]);
+  });
+
+  test('overlapping captions stay an overlap', () => {
+    const found = checkScene(scene({ captions: [caption('R1', 0, 30), caption('R2', 20, 30)] }));
+    expect(kinds(found)).toEqual(['caption']);
+  });
 });
 
 describe('5. wires over pins and wire ends (52 docs/151)', () => {

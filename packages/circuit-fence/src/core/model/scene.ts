@@ -1,11 +1,12 @@
 import { sceneWireNames, withCards } from 'fence-kit';
 import type { CardTable } from 'fence-kit';
-import type { Scene, SceneBody, ScenePoint, SceneWire } from 'fence-kit';
+import type { Scene, SceneBody, SceneCaption, ScenePoint, SceneWire } from 'fence-kit';
+import { captionsOfCircuit } from '../draw/drawCircuit.ts';
 import { compileCircuit } from '../index.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import { normalizeNewlines } from '../newlines.ts';
 import { cellOf, nameOfEndpoint, nodeNameOf, texNameOfEndpoint } from '../types.ts';
-import type { Endpoint } from '../types.ts';
+import type { Endpoint, StyleSpec } from '../types.ts';
 import { DEFAULT_PITCH, cornerOf } from './address.ts';
 import type { Address } from './address.ts';
 import { buildCircuit } from './circuit.ts';
@@ -21,7 +22,10 @@ import type { Circuit } from './circuit.ts';
  * 多端子部品 (トランジスタ・IC・機器) のピンの位置は TikZ のアンカーに任せていて升目に無い。
  * **TeX に問い合わせた座標 (`pinProbe` → `readPinProbe`) を渡されたときだけ**、ピンへの線と
  * 多端子部品の胴 (ノードの外形) を足す。渡されなければピンへの線は `skipped` に数だけ残す。
- * 名札も TeX が置くので、ここでは出さない (docs/148 の段 C)。
+ *
+ * **名札 (部品の名前と値の字) は、自前の描き手が描ける図でだけ出す** (docs/148 の段 C)。描き手が字を置いた所
+ * (`captionsOfCircuit`) をそのまま帯にするので、置き場は図と同じ。字の幅は字送りの表からの見積もりで、
+ * 読み手の字体で少し変わる。TeX に任せる図 (自前で描けない物がある図) では、名札は今までどおり出さない。
  */
 
 /** 1 cm を 96 dpi の px に。 */
@@ -51,11 +55,22 @@ const BODY_ANGLES = ['east', 'north', 'west', 'south'] as const;
 /** 多端子部品の胴を問い合わせる鍵。四辺の真ん中の点。 */
 const bodyKeys = (id: string): readonly string[] => BODY_ANGLES.map((angle) => `${nodeNameOf(id)}|${angle}`);
 
-function circuitOf(input: string): { readonly circuit: Circuit; readonly pitch: number } | null {
+type Read = { readonly circuit: Circuit; readonly pitch: number; readonly style: StyleSpec; readonly source: string };
+
+function circuitOf(input: string): Read | null {
   const { doc } = parseFence(normalizeNewlines(input));
   if (doc.parts.length === 0) return null;
   const { circuit } = buildCircuit(doc);
-  return { circuit, pitch: doc.style.pitch ?? DEFAULT_PITCH };
+  return { circuit, pitch: doc.style.pitch ?? DEFAULT_PITCH, style: doc.style, source: doc.source };
+}
+
+/** 描き手の控えた名札と値の帯 (pt。SVG の向き) を、図の px に直す。自前で描けない図は空。 */
+function captionsOf({ circuit, style, source }: Read): readonly SceneCaption[] {
+  return (captionsOfCircuit(circuit, { style, source }) ?? []).map(({ owner, role, cx, cy, width, height, angle }) => ({
+    owner,
+    role,
+    rect: { cx: cx * PX_PER_PT, cy: cy * PX_PER_PT, width: width * PX_PER_PT, height: height * PX_PER_PT, angle },
+  }));
 }
 
 /** 線の端 (ピン) を TikZ の「ノード名とアンカー」に分ける。番地の端は null。 */
@@ -184,7 +199,7 @@ function scenesOf(input: string, probed: ProbedPoints | null): readonly Scene[] 
     sheet: null,
     parts,
     wires: [...leads, ...wires],
-    captions: [],
+    captions: captionsOf(read),
     approximate: true,
     skipped,
   }];

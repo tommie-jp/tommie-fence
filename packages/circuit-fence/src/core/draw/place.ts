@@ -7,7 +7,7 @@ import { TEXT_PT as TEX_TEXT_PT } from '../tex/marks.ts';
 import { gateNumberPlace, pinNamePlace } from '../tex/multiPlace.ts';
 import type { MultiTerminalPart } from '../types.ts';
 import type { FigureText } from '../tex/figureText.ts';
-import type { Canvas } from './canvas.ts';
+import type { Canvas, CaptionRole } from './canvas.ts';
 import { CAP_HEIGHT, CAP_WIDTH, DEG, INNER_SEP } from './metrics.ts';
 import type { Vec } from './metrics.ts';
 
@@ -29,10 +29,11 @@ export function placeOf(at: Vec, turn: Turn): Place {
 /**
  * TikZ のノードとして字を置く。`point` にノードの `anchor` (8 方位か真ん中) を掛け、`shift` だけずらす。
  * 箱は字の幅と `X` の高さに、余白 (`innerSep`。既定は TikZ の 3.333 pt) を足した物。外側の余白は線の太さの半分。
+ * `role` を渡すと、部品の名札か値として帯を控える (canvas.ts の `captions`)。
  */
 export function putNode(
   canvas: Canvas, text: FigureText, size: number, point: Vec, anchor: string, wire: number,
-  shift: Vec = { x: 0, y: 0 }, innerSep: number = INNER_SEP,
+  shift: Vec = { x: 0, y: 0 }, innerSep: number = INNER_SEP, role?: CaptionRole,
 ): void {
   const halfWidth = (text.em * size) / 2 + innerSep;
   const halfHeight = (CAP_HEIGHT * size) / 2 + innerSep;
@@ -40,7 +41,9 @@ export function putNode(
   const dx = anchor.includes('east') ? -(halfWidth + outer) : anchor.includes('west') ? halfWidth + outer : 0;
   const dy = anchor.includes('north') ? -(halfHeight + outer) : anchor.includes('south') ? halfHeight + outer : 0;
   const middle = { x: point.x + dx + shift.x, y: point.y + dy + shift.y };
-  canvas.text(text.markup, middle.x, middle.y - (CAP_HEIGHT * size) / 2, { size, color: NOTE_INK, align: 'center' });
+  canvas.text(text.markup, middle.x, middle.y - (CAP_HEIGHT * size) / 2, {
+    size, color: NOTE_INK, align: 'center', ...(role === undefined ? {} : { tag: { role, width: text.em * size } }),
+  });
   canvas.hold({ left: middle.x - halfWidth, right: middle.x + halfWidth, bottom: middle.y - halfHeight, top: middle.y + halfHeight });
 }
 

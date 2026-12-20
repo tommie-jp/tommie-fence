@@ -1,5 +1,6 @@
 import type { NoteAlign } from '../notes.ts';
 import { svgTextAnchorOf } from '../notes.ts';
+import { CAP_HEIGHT as CAP } from './metrics.ts';
 
 /**
  * 図を積む土台。**座標は pt で y は上向き** (TeX の図と同じ向き)。SVG に書くときにここで裏返す。
@@ -36,7 +37,51 @@ export type TextLook = {
   readonly about?: { readonly x: number; readonly y: number };
   /** 回した字を、字の高さの半分だけずらす (IC の上下の辺のピンの名前)。 */
   readonly centred?: boolean;
+  /**
+   * 部品の名札か値のとき、その役と字の幅 (pt)。`owner` で部品を言ってあれば、字の帯を `captions` に控える
+   * (fence-check が名札どうしの衝突を見る。図には出ない)。
+   */
+  readonly tag?: { readonly role: CaptionRole; readonly width: number };
 };
+
+export type CaptionRole = 'name' | 'value';
+
+/**
+ * 部品の名札か値の、字の帯。**SVG の向き (pt で y は下向き)** の、真ん中・大きさ・傾き (ラジアン。時計回り)。
+ * 余白は含めない — 高さは基線の下 `DESCENT` から大文字の高さまで。
+ */
+export type Caption = {
+  readonly owner: string;
+  readonly role: CaptionRole;
+  readonly cx: number;
+  readonly cy: number;
+  readonly width: number;
+  readonly height: number;
+  readonly angle: number;
+};
+
+/** 字の帯の、基線から下の分 (字の大きさ 1 に対する比)。添字 (`R1` の 1) の下がりと同じ。 */
+const DESCENT = 0.262;
+
+/** 字の帯を、置き場と回し方から出す。 */
+function captionOf(owner: string, x: number, baseline: number, look: TextLook & { readonly tag: NonNullable<TextLook['tag']> }): Caption {
+  const { role, width } = look.tag;
+  const align = look.align ?? 'left';
+  const middle = align === 'center' ? x : align === 'right' ? x - width / 2 : x + width / 2;
+  const height = (CAP + DESCENT) * look.size;
+  // 回す前の真ん中 (SVG の向き)。
+  const flat = { x: middle, y: -(baseline + ((CAP - DESCENT) * look.size) / 2) };
+  const degrees = look.rotate ?? 0;
+  if (degrees === 0) return { owner, role, cx: flat.x, cy: flat.y, width, height, angle: 0 };
+  const about = look.about === undefined ? { x, y: -baseline } : { x: look.about.x, y: -look.about.y };
+  const angle = (degrees * Math.PI) / 180;
+  const [dx, dy] = [flat.x - about.x, flat.y - about.y];
+  return {
+    owner, role, width, height, angle,
+    cx: about.x + dx * Math.cos(angle) - dy * Math.sin(angle),
+    cy: about.y + dx * Math.sin(angle) + dy * Math.cos(angle),
+  };
+}
 
 export type Canvas = {
   /** 外枠を広げる。 */
@@ -52,6 +97,10 @@ export type Canvas = {
   readonly shape: (d: string, look: { readonly width: number; readonly fill: 'none' | 'ink' | 'paper'; readonly join?: string; readonly cap?: string; readonly color?: string; readonly dash?: boolean | string }, points: readonly (readonly [number, number])[]) => void;
   /** 字。`markup` は組んだ中身 (書き手の字はエスケープ済み)。外枠は呼ぶ側が `hold` で渡す。 */
   readonly text: (markup: string, x: number, baseline: number, look: TextLook) => void;
+  /** これから描く部品 (名札と値の持ち主)。部品を描き終えたら null に戻す。 */
+  readonly owner: (id: string | null) => void;
+  /** 控えた名札と値の帯 (描いた順)。 */
+  readonly captions: () => readonly Caption[];
   /** 今の外枠 (まだ何も無ければ null)。 */
   readonly bounds: () => Box | null;
   /** SVG にする。 */
@@ -64,6 +113,8 @@ const PAPER = '#fff';
 
 export function createCanvas(): Canvas {
   const items: string[] = [];
+  const captions: Caption[] = [];
+  let owner: string | null = null;
   let box: Box | null = null;
 
   const hold = (next: Box): void => {
@@ -105,7 +156,10 @@ export function createCanvas(): Canvas {
       const dash = look.dash === true ? ' stroke-dasharray="3 3"' : typeof look.dash === 'string' ? ` stroke-dasharray="${look.dash}"` : '';
       items.push(`<path fill="${fill}"${stroke}${join}${cap}${dash} d="${d}"/>`);
     },
+    owner: (id) => { owner = id; },
+    captions: () => captions,
     text: (markup, x, baseline, look) => {
+      if (owner !== null && look.tag !== undefined) captions.push(captionOf(owner, x, baseline, { ...look, tag: look.tag }));
       const anchor = svgTextAnchorOf(look.align ?? 'left');
       const sx = round(x);
       const sy = round(-baseline);

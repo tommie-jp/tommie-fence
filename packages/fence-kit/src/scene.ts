@@ -59,10 +59,14 @@ export type SceneWire = {
 /** 線の端の種類 (`SceneWire.ends`)。 */
 export type SceneEndKind = 'hole' | 'rail' | 'device';
 
-/** 名札 1 つ。**縁取りを含めない字の帯**。`owner` は持ち主の部品 ID。 */
+/**
+ * 名札 1 つ。**縁取りを含めない字の帯**。`owner` は持ち主の部品 ID。
+ * `role` は、部品に字が 2 つ付く図 (circuit の名前と値) でどちらかを言う。省けば名前。
+ */
 export type SceneCaption = {
   readonly owner: string;
   readonly rect: SceneRect;
+  readonly role?: 'name' | 'value';
 };
 
 export type SceneFence = 'circuit' | 'breadboard' | 'perfboard';

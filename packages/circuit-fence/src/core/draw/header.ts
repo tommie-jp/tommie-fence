@@ -100,7 +100,7 @@ export function drawHeader(canvas: Canvas, part: MultiTerminalPart, pitch: numbe
 
   // 名札。箱の中の名前は外を塞がない (値の側は無い)。IC は箱の左上の角の上。
   const name = namePlace(type, part.turn, null);
-  putNode(canvas, labelText(part.id, part.id), TEX_TEXT_PT.normal, anchorPoint(name.at), name.anchor, wire);
+  putNode(canvas, labelText(part.id, part.id), TEX_TEXT_PT.normal, anchorPoint(name.at), name.anchor, wire, undefined, undefined, 'name');
 
   putPinNames(canvas, type, part.turn, anchorPoint, wire);
 }
