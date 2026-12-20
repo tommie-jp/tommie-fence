@@ -84,14 +84,14 @@ jobs:
             docs: false
             generated: ""
           # 生成物のうち、どの環境でも同じバイト列になるものだけ差分を見る。
-          # circuit-fence: SVG は node-tikzjax の版で、PNG はフォント環境で変わる。
+          # circuit-fence: SVG は決まる (自前の描き手。字の幅は字送りの表で数える)。PNG はフォント環境で変わる。
           # breadboard-fence: SVG は決まるが、PNG はフォントの描画で変わる。
           - pkg: circuit-fence
             pack: true
             packed: "package/dist/core.mjs package/dist/core.cjs package/dist/types/index.d.ts"
             build: true
             docs: true
-            generated: "'packages/circuit-fence/examples/out/*.tex' 'packages/circuit-fence/docs/out/*.tex'"
+            generated: "'packages/circuit-fence/examples/out/*.svg' 'packages/circuit-fence/docs/out/*.svg'"
           - pkg: breadboard-fence
             pack: true
             packed: "package/dist/core.mjs package/dist/core.cjs package/dist/types/index.d.ts"
