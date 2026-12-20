@@ -287,8 +287,8 @@ describe('IEC の論理ゲート (standard: european)', () => {
     expect(texts(gate('U1: xor 2,2') ?? '')).toEqual(['=', '1', 'U1']);
   });
 
-  test('leaves a turned gate to TeX, since the signs were measured upright', () => {
-    expect(gate('U1: and 2,2 r90')).toBeNull();
+  test('turns the sign with the gate, and leaves a mirrored gate to TeX (which mirrors the glyphs)', () => {
+    expect(gate('U1: and 2,2 r90')).toMatch(/<text [^>]*transform="rotate\(90 /);
     expect(gate('U1: and 2,2 mirror')).toBeNull();
   });
 });

@@ -89,8 +89,8 @@ export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard,
   const type = partTypeOf(part);
   const symbol = type === null ? null : multipoleOf(part, standard, pitch)?.symbol ?? null;
   if (type === null || symbol === null) return false;
-  // 記号の中の字 (IEC のゲートの `&`) は回さない向きの置き場しか控えていない。回した物は TeX に任せる。
-  if (symbol.texts !== undefined && isTurned(part.turn)) return false;
+  // 記号の中の字 (IEC のゲートの `&`) は記号と一緒に回す。反転すると TeX は字を鏡文字にするので、反転した物は TeX に任せる。
+  if (symbol.texts !== undefined && part.turn.mirror) return false;
   // ピンの名前を刷る箱は、名前を置く縁 (`bpin K`) を取り出してある種類だけ。
   const labelled = type.pinLabels === undefined
     || (hasPinFont(type) && type.pinLabels.every((_label, index) => Object.hasOwn(symbol.anchors, `bpin ${index + 1}`)));
@@ -239,7 +239,7 @@ export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: nu
   // 記号の中の字 (IEC のゲートの `&` `≥1`)。TeX の 1 字ずつの左端と基線に刷る。
   for (const inner of symbol.texts ?? []) {
     const at = place(inner.x, inner.y);
-    canvas.text(escapeHtml(inner.text), at.x, at.y, { size: inner.size, color: INK });
+    canvas.text(escapeHtml(inner.text), at.x, at.y, { size: inner.size, color: INK, rotate: turn.rotate });
   }
   // circuitikz が記号の中に刷る DIP のピンの番号は、記号と一緒に (名札より前に) 置く。
   if (isDip(part.type) && showsDipNumbers(type)) putDipNumbers(canvas, Object.keys(type.pinRow ?? {}).length, turn, anchorPoint);
