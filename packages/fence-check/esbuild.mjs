@@ -19,7 +19,5 @@ for (const [entry, outfile] of ENTRIES) {
     platform: 'node',
     target: 'node20',
     logLevel: 'warning',
-    // TeX のエンジンは WASM とフォントを実ファイルで持ち歩くので束ねない (circuit-fence と同じ)。
-    external: ['node-tikzjax'],
   });
 }

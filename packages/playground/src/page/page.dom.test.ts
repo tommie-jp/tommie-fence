@@ -125,7 +125,6 @@ describe('paint', () => {
     paintFence(fence ?? null, { open: true, hasDoc: true });
 
     expect(document.querySelector('#figure svg')).not.toBeNull();
-    expect(document.getElementById('tex')?.hidden).toBe(true);
     expect(document.getElementById('messages')?.hidden).toBe(true);
     expect(document.getElementById('note')?.hidden).toBe(true);
   });

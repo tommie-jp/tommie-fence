@@ -19,7 +19,6 @@ class FakeThread extends EventEmitter {
 }
 
 const drawers: Drawers = {
-  tex: (tex) => Promise.resolve({ ok: true, svg: `<svg>${tex}</svg>` }),
   png: () => Promise.reject(new Error('焼けない')),
 };
 const said = ({ content: [first] }: ToolResult): string => (first?.type === 'text' ? first.text : '');
@@ -56,12 +55,10 @@ describe('道具のスレッド', () => {
   it('図を頼まれたら受け口の側で描いて返す。描けなければ理由を返す', async () => {
     const { run, threads } = setup();
     const done = run('fence_render', {}, 'ja');
-    threads[0]?.say({ type: 'tex', id: 1, tex: 'x' });
     threads[0]?.say({ type: 'png', id: 2, svg: '', options: { scale: 1, maxSide: 1 } });
     await tick(5);
     const drawn = threads[0]?.got.filter(({ type }) => type === 'drawn');
     expect(drawn).toEqual([
-      { type: 'drawn', id: 1, ok: true, value: { ok: true, svg: '<svg>x</svg>' } },
       { type: 'drawn', id: 2, ok: false, message: '焼けない' },
     ]);
     threads[0]?.say({ type: 'done', id: 1, result: ok('') });

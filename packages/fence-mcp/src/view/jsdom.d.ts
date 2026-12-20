@@ -1,6 +1,6 @@
 /**
  * jsdom の、試験が使う分だけの型 (`@types/jsdom` を足すと依存が 3 つ増えるので、足さない)。
- * jsdom そのものは node-tikzjax が連れてくる物と同じ版を使う。
+ * jsdom は devDependencies に置く (前は node-tikzjax が連れてきた物を借りていた)。
  */
 declare module 'jsdom' {
   export class JSDOM {

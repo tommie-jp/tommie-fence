@@ -153,7 +153,7 @@ describe('束ねたサーバー (stdio)', () => {
     expect(Math.max(width, height)).toBeLessThanOrEqual(LIMITS.maxSide);
   });
 
-  it('fence_render: 回路図を本物の TeX で描いて PNG で返す', async () => {
+  it('fence_render: 回路図を描いて本物の PNG で返す', async () => {
     const source = ['parts:', '  V1: vsource 1,1 1,3 5', '  R1: resistor 1,1 3,1 330', '  D1: led 3,1 3,3 red', '  G1: ground 1,3', 'wires:', '  - 1,3 -- 3,3'].join('\n');
     const result = await call('fence_render', { kind: 'circuit', source });
     expect(textOf(result)).toMatch(/図 1: PNG \d+×\d+/);
@@ -171,8 +171,6 @@ describe('束ねたサーバー (stdio)', () => {
   });
 });
 
-/** 自前では描けず TeX に任せる回路図 (取り出していない刻み (pitch 1.1) のボード。52 の docs/185)。 */
-const TEX_ONLY = 'parts:\n  U1: xor 6,4\nstyle:\n  wire-width: 1.6\n';
 const CIRCUIT = ['parts:', '  V1: vsource 1,1 1,3 5', '  R1: resistor 1,1 3,1 470', '  D1: led 3,1 3,3 green', '  G1: ground 1,3', 'wires:', '  - 1,3 -- 3,3'].join('\n');
 
 describe('束ねたサーバー (公開版・Streamable HTTP)', () => {
@@ -194,15 +192,14 @@ describe('束ねたサーバー (公開版・Streamable HTTP)', () => {
     await english.close();
   });
 
-  it('回路図を別のスレッドの本物の TeX で描く。描いているあいだも、ほかの要求に答える', async () => {
+  it('回路図を別のスレッドで描く。描いているあいだも、ほかの要求に答える', async () => {
     let healthAt = 0;
     let drawnAt = 0;
-    const drawing = remote.callTool({ name: 'fence_render', arguments: { kind: 'circuit', source: TEX_ONLY } }).then((result) => {
+    const drawing = remote.callTool({ name: 'fence_render', arguments: { kind: 'circuit', source: CIRCUIT } }).then((result) => {
       drawnAt = performance.now();
       return result as unknown as Result;
     });
-    // 図の要求が届いて TeX が回り始めるのを少し待ってから、生きているかを聞く。
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // 図の要求を出したまま、生きているかを聞く。
     const health = await fetch(`${webUrl}/healthz`);
     healthAt = performance.now();
     const result = await drawing;
@@ -242,7 +239,7 @@ describe('デスクトップ拡張 (.mcpb) の中身', () => {
     rmSync(scratch, { recursive: true, force: true });
   });
 
-  it('揃えた物だけで起きて、回路図を本物の TeX と PNG で返す', async () => {
+  it('揃えた物だけで起きて、回路図を本物の PNG で返す', async () => {
     expect(pack('--targets', 'host', '--out', stage)).toEqual({ status: 0, stderr: '' });
 
     const manifest = JSON.parse(readFileSync(join(stage, 'manifest.json'), 'utf8')) as {

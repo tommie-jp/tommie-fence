@@ -1,7 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fitScale } from '../core/fit.ts';
 import type { Drawers } from '../core/render.ts';
 import { VERSION } from '../core/version.ts';
@@ -9,18 +8,17 @@ import { VERSION } from '../core/version.ts';
 /**
  * SVG を PNG に焼く (sharp)。**ここだけが sharp を知っている。**
  *
- * resvg とも比べた (段階 0)。どちらも TeX の字 (Ω・µ・添字) まで正しく出たが、sharp は 1 枚 0.04〜0.15 秒、
+ * resvg とも比べた (段階 0)。どちらも字 (Ω・µ・添字) まで正しく出たが、sharp は 1 枚 0.04〜0.15 秒、
  * resvg は毎回フォントを読み直して約 1 秒かかった。sharp はリポジトリの図を焼いている道具でもあるので、
  * 同じ見た目になる sharp にした。
  *
  * 字形は fontconfig が決める。sharp を読む**前に** `FONTCONFIG_FILE` を、ここで書き出す設定に向ける:
  *
- * - circuit の字は TeX のフォント (`cmr10` など)。node-tikzjax に同梱の TTF の置き場を足す
  * - `sans-serif` の系統は Noto Sans CJK JP に寄せる (`scripts/fonts.conf` と同じ。無ければ既定の字に落ちる)
  *
  * macOS の描画は既定では fontconfig を見ないので、見るほうへ切り替える (`PANGOCAIRO_BACKEND`)。
  * **Windows は、ここで決めても間に合わない** (起動のときの環境変数しか見ない)。デスクトップ拡張は manifest.json で渡す
- * (`mcpb/fonts.conf`)。TeX のフォントが見つからないと、回路図の記号が化ける (Ω が ¬ になる)。
+ * (`mcpb/fonts.conf`)。
  *
  * `FONTCONFIG_FILE` が既に置かれていれば、それを尊重して触らない (`scripts/png-fonts.mjs` と同じ)。
  */
@@ -29,17 +27,6 @@ export type PngBaker = Drawers['png'];
 
 /** SVG の px と sharp の density の比。density 72 で SVG の 1px が 1px になる。 */
 const BASE_DENSITY = 72;
-
-/** node-tikzjax に同梱の TeX のフォント (BaKoMa の TTF) のフォルダ。見つからなければ null。 */
-function texFontDir(): string | null {
-  try {
-    // 束ねた後 (CommonJS) は require がある。試験 (ESM) では import.meta.url から作る。
-    const resolve = typeof require === 'function' ? require.resolve : createRequire(import.meta.url).resolve;
-    return join(dirname(resolve('node-tikzjax/package.json')), 'css', 'bakoma', 'ttf');
-  } catch {
-    return null;
-  }
-}
 
 const escapeXml = (text: string): string => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
@@ -79,9 +66,8 @@ export function prepareFonts(env: NodeJS.ProcessEnv = process.env): void {
   try {
     const home = join(tmpdir(), `tommie-fence-mcp-${VERSION}-${process.getuid?.() ?? 'user'}`);
     mkdirSync(join(home, 'cache'), { recursive: true });
-    const tex = texFontDir();
     const path = join(home, 'fonts.conf');
-    writeFileSync(path, fontsConf([...systemFontDirs(), ...(tex === null ? [] : [tex])], join(home, 'cache')));
+    writeFileSync(path, fontsConf(systemFontDirs(), join(home, 'cache')));
     env['FONTCONFIG_FILE'] = path;
     if (process.platform === 'darwin') env['PANGOCAIRO_BACKEND'] ??= 'fontconfig';
   } catch {
@@ -95,7 +81,7 @@ let loading: Promise<Sharp> | null = null;
 function sharpOf(): Promise<Sharp> {
   loading ??= (async () => {
     prepareFonts();
-    // CommonJS 実装なので、束ね方によって既定の書き出しが 1 段深くなる (node-tikzjax と同じ)。
+    // CommonJS 実装なので、束ね方によって既定の書き出しが 1 段深くなる。
     const namespace = (await import('sharp')) as unknown as { readonly default: Sharp | { readonly default: Sharp } };
     return typeof namespace.default === 'function' ? namespace.default : namespace.default.default;
   })().catch((error: unknown) => {

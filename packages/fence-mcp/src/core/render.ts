@@ -1,16 +1,15 @@
-import type { RenderOutcome } from 'circuit-fence/queue';
 import {
   NO_FENCE, figureReport, figureText, headLines, runDocument, summaryLine, versionsLine, versionsOf,
 } from './check.ts';
 import type { Context, Figure, FigureReport, Versions } from './check.ts';
-import { finishCircuit, paintCircuit, texFailureLines } from './circuit.ts';
+import { finishCircuit, paintCircuit } from './circuit.ts';
 import type { Doc } from './document.ts';
 import { InputError } from './input.ts';
 import { LIMITS } from './limits.ts';
 import { shareLink } from './share.ts';
 
 /**
- * `fence_render` の中身。確かめた上で図にする。**SDK を知らない** — TeX を回す人と PNG を焼く人は
+ * `fence_render` の中身。確かめた上で図にする。**SDK を知らない** — PNG を焼く人は
  * 宿主が渡す (試験では偽物に差し替える)。
  */
 
@@ -31,11 +30,7 @@ export type Png = {
 };
 
 export type Drawers = {
-  /** circuit の TeX を SVG にする (1 枚ずつ)。 */
-  readonly tex: (tex: string) => Promise<RenderOutcome>;
   readonly png: (svg: string, options: PngOptions) => Promise<Png>;
-  /** SVG が使っている TeX のフォントを埋める (`standalone`)。渡されなければ埋めない。 */
-  readonly fonts?: (svg: string) => string;
 };
 
 export type RenderRequest = {
@@ -43,7 +38,7 @@ export type RenderRequest = {
   readonly figure?: number;
   readonly format: 'png' | 'svg';
   readonly scale: number;
-  /** SVG を単体で見られる形にする (下地を敷いて線の色を決め、TeX のフォントを埋める)。 */
+  /** SVG を単体で見られる形にする (下地を敷いて線の色を決める)。 */
   readonly standalone?: boolean;
 };
 
@@ -88,8 +83,8 @@ export type RenderResult = { readonly content: readonly Content[]; readonly repo
 
 const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-/** その 1 枚の SVG (circuit は自前で描くか、描けなければ TeX を回して仕上げる)。描けなければ、言うことだけ返す。 */
-async function svgOf(figure: Figure, drawers: Drawers): Promise<{ readonly svg: string | null; readonly said: readonly string[] }> {
+/** その 1 枚の SVG (circuit は TeX を使わずに描いて仕上げる)。描けなければ、言うことだけ返す。 */
+function svgOf(figure: Figure): { readonly svg: string | null; readonly said: readonly string[] } {
   const { ran, label, kind } = figure;
   if (kind !== 'circuit') {
     // 図が 1 つも組めなければ SVG は空 (CLI は「図を組めませんでした」と言う)。
@@ -97,23 +92,20 @@ async function svgOf(figure: Figure, drawers: Drawers): Promise<{ readonly svg: 
   }
   // 組めなかった理由は、確かめた段でもう言ってある。
   if (ran.circuit === null) return { svg: null, said: [] };
-  // 自前で描けた図 (52 の docs/185) は TeX を回さない。
   const own = ran.circuit.compiled.drawn ?? null;
-  if (own !== null) return { svg: finishCircuit(ran.circuit, own), said: [] };
-  const outcome = await drawers.tex(ran.circuit.tex);
-  if (!outcome.ok) return { svg: null, said: [`circuit: ${label}: 図を描けませんでした`, ...texFailureLines(ran.circuit, outcome)] };
-  return { svg: finishCircuit(ran.circuit, outcome.svg), said: [] };
+  if (own === null) return { svg: null, said: [`circuit: ${label}: 図を描けませんでした`, `  ${UNDRAWABLE}`] };
+  return { svg: finishCircuit(ran.circuit, own), said: [] };
 }
 
+/** 読めたのに描けなかった図 (描き手が知らない物がある。今の文法では起きないはず) の言い分。 */
+const UNDRAWABLE = 'この図には、描き手がまだ描けない物があります (不具合です。図を添えて知らせてください)';
+
 /**
- * 単体で見られる SVG。circuit の線は読み手の文字色を拾い、字は TeX のフォントの番号のままなので、
- * そのまま `<img>` やファイルで開くと色が決まらず字が化ける。PNG に焼く前と同じ色を付け、フォントを埋める。
- * ほかの図は、もとから単体で見られる。
+ * 単体で見られる SVG。circuit の線は読み手の文字色を拾うので、そのまま `<img>` やファイルで開くと色が決まらない。
+ * PNG に焼く前と同じ色を付ける。ほかの図は、もとから単体で見られる。
  */
-function standaloneOf(figure: Figure, svg: string, drawers: Drawers): string {
-  if (figure.ran.circuit === null) return svg;
-  const painted = paintCircuit(figure.ran.circuit, svg);
-  return drawers.fonts === undefined ? painted : drawers.fonts(painted);
+function standaloneOf(figure: Figure, svg: string): string {
+  return figure.ran.circuit === null ? svg : paintCircuit(figure.ran.circuit, svg);
 }
 
 type Drawn = {
@@ -132,7 +124,7 @@ async function drawFigure(figure: Figure, request: RenderRequest, drawers: Drawe
   const lines = [figureText(figure)];
   const link = shareLink(figure.kind, figure.source);
   const linked = link === null ? {} : { link };
-  const { svg, said } = await svgOf(figure, drawers);
+  const { svg, said } = svgOf(figure);
   lines.push(...said);
   const problems = [...said];
   const notes: string[] = [];
@@ -159,7 +151,7 @@ async function drawFigure(figure: Figure, request: RenderRequest, drawers: Drawe
 
   if (request.format === 'svg') {
     const standalone = request.standalone === true;
-    const out = standalone ? standaloneOf(figure, svg, drawers) : svg;
+    const out = standalone ? standaloneOf(figure, svg) : svg;
     const limit = standalone ? LIMITS.standaloneSvgChars : LIMITS.svgChars;
     if (out.length > limit) {
       return failed(`  SVG は ${out.length} 字あり、ここでは返せません (${limit} 字まで)。format を png にするか、CLI の render でファイルに書き出してください`);

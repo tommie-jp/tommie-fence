@@ -10,11 +10,9 @@ import type { Host, ToolResult } from './tools.ts';
  * TeX と PNG は偽物 (本物は `e2e.test.ts` で通す)。
  */
 const library = collectLibrary(fileURLToPath(new URL('../../..', import.meta.url)));
-const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10"></svg>';
 const host: Host = {
   library,
   drawers: {
-    tex: () => Promise.resolve({ ok: true, svg: SVG }),
     png: (_svg, { scale }) => Promise.resolve({ data: Buffer.from('png'), width: 10 * scale, height: 10 * scale, scale }),
   },
 };

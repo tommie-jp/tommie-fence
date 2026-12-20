@@ -34,10 +34,9 @@ function gitHash() {
 const GIT_HASH = gitHash();
 
 /**
- * 束ねない 2 つ。node-tikzjax は WASM とフォントを実ファイルとして持ち歩き、sharp は OS ごとの
- * ネイティブ実装を持つ。どちらも dependencies に載せて、呼ぶ側の node_modules に任せる。
+ * 束ねない 1 つ。sharp は OS ごとのネイティブ実装を持つ。dependencies に載せて、呼ぶ側の node_modules に任せる。
  */
-const NATIVE = ['node-tikzjax', 'sharp'];
+const NATIVE = ['sharp'];
 
 /**
  * 入口は 2 つ。手元版 (stdio) と公開版 (Streamable HTTP)。CommonJS で出すのは、依存の yaml が CJS 実装を
@@ -46,10 +45,7 @@ const NATIVE = ['node-tikzjax', 'sharp'];
 const ENTRIES = [
   { entry: 'src/stdio.ts', outfile: 'dist/server.cjs', bin: true },
   { entry: 'src/http.ts', outfile: 'dist/http.cjs', bin: true },
-  // TeX を描くスレッド (公開版が使う)。`worker_threads` は入口をパスで受け取るので、別のファイルとして出す
-  // (tommie-fence の esbuild.mjs と同じ)。
-  { entry: '../circuit-fence/src/host/texWorker.ts', outfile: 'dist/tex-worker.cjs', bin: false },
-  // 道具を動かすスレッド (公開版が使う)。
+  // 道具を動かすスレッド (公開版が使う)。`worker_threads` は入口をパスで受け取るので、別のファイルとして出す。
   { entry: 'src/toolWorker.ts', outfile: 'dist/tool-worker.cjs', bin: false },
 ];
 
@@ -63,7 +59,7 @@ for (const { entry, outfile, bin } of ENTRIES) {
     target: 'node20',
     external: NATIVE,
     ...(bin ? { banner: { js: '#!/usr/bin/env node' } } : {}),
-    // CommonJS には import.meta が無い (circuit-fence の texFonts.ts は require があればそちらを使う)。
+    // CommonJS には import.meta が無い。
     define: { 'import.meta.url': 'undefined', __GIT_HASH__: JSON.stringify(GIT_HASH) },
     sourcemap: !production,
     minify: production,

@@ -5,19 +5,13 @@ import { readLocal } from './host/local.ts';
 import { toolsOf } from './tools.ts';
 import type { Host, Tool, ToolResult } from './tools.ts';
 
-/** 道具の表を、SDK を通さずに直に呼ぶ。TeX と PNG は偽物 (本物は `e2e.test.ts` で通す)。 */
+/** 道具の表を、SDK を通さずに直に呼ぶ。PNG は偽物 (本物は `e2e.test.ts` で通す)。 */
 const root = fileURLToPath(new URL('../../..', import.meta.url));
 const library = collectLibrary(root);
 
-const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10"></svg>';
-const drawn: string[] = [];
 const host: Host = {
   library,
   drawers: {
-    tex: (tex) => {
-      drawn.push(tex);
-      return Promise.resolve({ ok: true, svg: SVG });
-    },
     png: (_svg, { scale }) => Promise.resolve({ data: Buffer.from('png'), width: 10 * scale, height: 10 * scale }),
   },
 };
@@ -30,8 +24,6 @@ const tool = (tools: readonly Tool[], name: string): Tool => {
 const said = (result: ToolResult): string => result.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
 
 const PERF = ['```perf', 'board:', '  size: 12x6', 'parts:', '  R1: resistor c3 c7 330', '```'].join('\n');
-/** 自前では描けず TeX に任せる回路図 (取り出していない刻み (pitch 1.1) のボード。52 の docs/185)。 */
-const TEX_ONLY = ['```circuit', 'parts:', '  U1: xor 6,4', 'style:', '  wire-width: 1.6', '```'].join('\n');
 const example = (kind: 'circuit' | 'perfboard', index = 0): string => library[kind].examples[index]?.text ?? '';
 
 describe('道具の表', () => {
@@ -72,18 +64,9 @@ describe('道具の表', () => {
     expect((await tool(tools, 'fence_guide').run({ kind: 'logic', doc: 'nope' })).isError).toBe(true);
   });
 
-  it('fence_render: 自前で描ける回路図は TeX を回さない (52 の docs/185)', async () => {
-    drawn.length = 0;
+  it('fence_render: 文面の後に画像を返す', async () => {
     const result = await tool(tools, 'fence_render').run({ markdown: example('circuit'), figure: 1 });
     expect(result.content.map(({ type }) => type)).toEqual(['text', 'image']);
-    expect(drawn).toHaveLength(0);
-  });
-
-  it('fence_render: 文面の後に画像を返す。自前で描けない回路図は TeX を回す', async () => {
-    drawn.length = 0;
-    const result = await tool(tools, 'fence_render').run({ markdown: TEX_ONLY, figure: 1 });
-    expect(result.content.map(({ type }) => type)).toEqual(['text', 'image']);
-    expect(drawn).toHaveLength(1);
     expect(said(result)).toMatch(/図 1: PNG 20×20/);
     const report = result.structuredContent as { ok: boolean; total: number; figures: { rendered: boolean; link?: string }[] };
     expect(report.figures).toHaveLength(1);
@@ -108,35 +91,18 @@ describe('道具の表', () => {
     expect(said(result)).toContain('<svg');
   });
 
-  it('fence_render: standalone の svg は、circuit に下地を敷いて線の色を決め、フォントを埋める', async () => {
-    const inked = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10"><path stroke="currentColor"/></svg>';
-    const fonts: string[] = [];
-    const standalone = toolsOf({
-      ...host,
-      drawers: {
-        ...host.drawers,
-        tex: () => Promise.resolve({ ok: true, svg: inked }),
-        fonts: (svg) => {
-          fonts.push(svg);
-          return `${svg}<!--fonts-->`;
-        },
-      },
-    });
-    const render = tool(standalone, 'fence_render');
-    const plain = said(await render.run({ markdown: TEX_ONLY, figure: 1, format: 'svg' }));
+  it('fence_render: standalone の svg は、circuit に下地を敷いて線の色を決める', async () => {
+    const render = tool(tools, 'fence_render');
+    const plain = said(await render.run({ markdown: example('circuit'), figure: 1, format: 'svg' }));
     expect(plain).toContain('currentColor');
-    expect(fonts).toEqual([]);
 
-    const alone = said(await render.run({ markdown: TEX_ONLY, figure: 1, format: 'svg', standalone: true }));
+    const alone = said(await render.run({ markdown: example('circuit'), figure: 1, format: 'svg', standalone: true }));
     expect(alone).not.toContain('currentColor');
-    expect(alone).toMatch(/<svg[^>]*><rect x="0" y="0" width="10" height="10" fill="#[0-9a-f]+"\/>/i);
-    expect(alone).toContain('<!--fonts-->');
-    expect(fonts).toHaveLength(1);
+    expect(alone).toMatch(/<svg[^>]*><rect x="[-\d.]+" y="[-\d.]+" width="[\d.]+" height="[\d.]+" fill="#[0-9a-f]+"\/>/i);
 
-    // circuit でない図は、もとから単体で見られる。フォントも埋めない。
+    // circuit でない図は、もとから単体で見られる。
     const perf = await render.run({ markdown: PERF, format: 'svg', standalone: true });
     expect(said(perf)).toBe(said(await render.run({ markdown: PERF, format: 'svg' })));
-    expect(fonts).toHaveLength(1);
   });
 
   it('fence_render: 図の多い文書は先頭の 4 枚だけ描き、残りの描き方を言う', async () => {

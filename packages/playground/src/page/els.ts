@@ -42,8 +42,6 @@ export const els = {
   figure: need('figure'),
   try: need('try'),
   note: need('note'),
-  tex: need<HTMLDetailsElement>('tex'),
-  texBody: need('tex-body'),
   netlist: need('netlist'),
   messages: need('messages'),
   // 見出しと脚註

@@ -3,12 +3,13 @@ import { parseArgs } from './args.ts';
 
 describe('parseArgs', () => {
   test('defaults to all three fences, text, no top', () => {
-    expect(parseArgs(['book'])).toEqual({ ok: true, value: { targets: ['book'], json: false, only: ['circuit', 'breadboard', 'perfboard'], min: null, top: 0, tex: false, baseline: null, allow: null, write: false } });
+    expect(parseArgs(['book'])).toEqual({ ok: true, value: { targets: ['book'], json: false, only: ['circuit', 'breadboard', 'perfboard'], min: null, top: 0, baseline: null, allow: null, write: false } });
   });
 
   test('reads every option', () => {
-    const parsed = parseArgs(['--json', 'a.md', '--only', 'circuit,perfboard', '--min', '2.5', '--top', '20', '--tex', 'b']);
-    expect(parsed).toEqual({ ok: true, value: { targets: ['a.md', 'b'], json: true, only: ['circuit', 'perfboard'], min: 2.5, top: 20, tex: true, baseline: null, allow: null, write: false } });
+    const parsed = parseArgs(['--json', 'a.md', '--only', 'circuit,perfboard', '--min', '2.5', '--top', '20', 'b']);
+    expect(parsed).toEqual({ ok: true, value: { targets: ['a.md', 'b'], json: true, only: ['circuit', 'perfboard'], min: 2.5, top: 20, baseline: null, allow: null, write: false } });
+    expect(parseArgs(['a.md', '--tex'])).toMatchObject({ ok: false });
   });
 
   test('reads the baseline, the allow list and --write', () => {

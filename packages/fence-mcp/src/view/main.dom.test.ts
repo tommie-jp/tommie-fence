@@ -48,7 +48,6 @@ beforeAll(async () => {
   const server = createServer({
     library: collectLibrary(fileURLToPath(new URL('../../../..', import.meta.url))),
     drawers: {
-      tex: () => Promise.resolve({ ok: true, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>' }),
       png: () => {
         calls += 1;
         return Promise.resolve({ data: PNG, width: 1, height: 1 });

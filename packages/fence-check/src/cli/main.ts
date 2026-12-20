@@ -2,8 +2,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { extractBreadboardFences, scenesOfBreadboard } from 'breadboard-fence/src/core';
-import { extractCircuitFences, pinProbe, readPinProbe, scenesOfCircuit } from 'circuit-fence/src/core';
-import { texConsole } from 'circuit-fence/tex';
+import { extractCircuitFences, scenesOfCircuit } from 'circuit-fence/src/core';
 import { extractPerfboardFences, scenesOfPerfboard } from 'perfboard-fence/src/core';
 import { withCards } from 'fence-kit';
 import type { CardTable, SceneFence } from 'fence-kit';
@@ -48,21 +47,13 @@ function markdownFiles(target: string): string[] {
     });
 }
 
-/**
- * circuit のフェンスの幾何を起こす関数。`--tex` なら TeX にピンと胴の座標を問い合わせてから
- * 起こす (1 個 1 秒ほど)。問い合わせるものが無いフェンスは TeX を回さない。
- */
-async function makersFor(fence: FenceInput, tex: boolean, cards: CardTable | undefined): Promise<SceneMakers> {
-  const makers: SceneMakers = cards === undefined ? MAKERS : {
+/** フェンスの幾何を起こす関数。部品カードがあれば、それを引いて起こす。 */
+function makersFor(cards: CardTable | undefined): SceneMakers {
+  return cards === undefined ? MAKERS : {
     circuit: (source) => scenesOfCircuit(source, null, cards),
     breadboard: (source) => scenesOfBreadboard(source, { cards }),
     perfboard: (source) => scenesOfPerfboard(source, { cards }),
   };
-  if (!tex || fence.fence !== 'circuit') return makers;
-  const probe = pinProbe(fence.source, cards);
-  if (probe === null) return makers;
-  const pins = readPinProbe(await texConsole(probe.tex), probe.keys);
-  return { ...makers, circuit: (source) => scenesOfCircuit(source, pins, cards) };
 }
 
 /**
@@ -143,9 +134,6 @@ function printFailures(figures: readonly FigureResult[]): void {
   }
 }
 
-/** 長く回るときの進み具合。標準エラーへ出す (標準出力の JSON を汚さない)。 */
-const PROGRESS_EVERY = 50;
-
 async function main(argv: readonly string[]): Promise<number> {
   // 1 語目が compare なら、崩れの検査ではなくネットリストの突き合わせ (`compare/main.ts`)。
   if (argv[0] === 'compare') return compareMain(argv.slice(1));
@@ -154,14 +142,13 @@ async function main(argv: readonly string[]): Promise<number> {
     console.error(`${parsed.message}\n\n${USAGE}`);
     return 2;
   }
-  const { targets, json, only, min, top, tex } = parsed.value;
+  const { targets, json, only, min, top } = parsed.value;
   // 基準は検査の前に読む (形が違えば 1,600 個を回す前に止める)。
   const files = readBaselineFiles(parsed.value);
   if (!files.ok) {
     console.error(files.message);
     return 2;
   }
-  let done = 0;
   const options = min === null ? {} : { min };
   const figures: FigureResult[] = [];
   const cardsOf = cardLoader();
@@ -181,10 +168,7 @@ async function main(argv: readonly string[]): Promise<number> {
         EXTRACT[fence](text).map((block) => ({ fence, source: block.source, line: block.line })));
       fences.sort((a, b) => a.line - b.line);
       for (const fence of fences) {
-        const makers = await makersFor(fence, tex, cards);
-        figures.push(...withCards(cards, () => checkFence(shown, fence, makers, options)));
-        done += 1;
-        if (tex && done % PROGRESS_EVERY === 0) console.error(`… ${done} fences`);
+        figures.push(...withCards(cards, () => checkFence(shown, fence, makersFor(cards), options)));
       }
     }
   }

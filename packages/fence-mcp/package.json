@@ -28,7 +28,6 @@
     "check": "npm run typecheck && npm run test"
   },
   "dependencies": {
-    "node-tikzjax": "^1.0.5",
     "sharp": "^0.35.3"
   },
   "devDependencies": {
@@ -44,6 +43,7 @@
     "fence-check": "*",
     "fence-kit": "*",
     "graph-fence": "*",
+    "jsdom": "^23.2.0",
     "logic-fence": "*",
     "part-card": "*",
     "perfboard-fence": "*",

@@ -4,12 +4,6 @@ const watch = process.argv.includes('--watch');
 const production = process.argv.includes('--production');
 
 /**
- * node-tikzjax は WASM とフォントを実ファイルとして持ち歩き (`tex/` `css/`)、
- * jsdom も抱えている。束ねずに node_modules のまま .vsix へ同梱する。
- */
-const TEX_ENGINE = 'node-tikzjax';
-
-/**
  * **出すのは CLI だけ。** 拡張は `tommie-fence` に畳んだ (52 の docs/19) ので、
  * このパッケージはライブラリ + CLI になった。
  *
@@ -24,14 +18,11 @@ const targets = [
     outfile: 'dist/cli.cjs',
     format: 'cjs',
     platform: 'node',
-    external: [TEX_ENGINE],
-    // CommonJS には import.meta が無い。src/host/texFonts.ts は require があればそちらを使うので
-    // import.meta.url の枝は CLI では通らない。esbuild が束ねるたびに出す警告を、今と同じ値 (undefined) を
-    // 明示して消す。
+    // CommonJS には import.meta が無い。束ねるたびに出す警告を、今と同じ値 (undefined) を明示して消す。
     define: { 'import.meta.url': 'undefined' },
   },
   // ここから 2 つはライブラリの出口 (`circuit-fence/core`)。サーバー側描画の
-  // ように、YAML → TeX の変換だけを外から呼ぶためのもの。core は DOM にも
+  // ように、YAML → SVG の変換だけを外から呼ぶためのもの。core は DOM にも
   // node: にも依存しないので neutral で束ねられる。yaml は束ねない —
   // ESM 出力に CJS 実装が混ざると dynamic require で落ちるため、依存として
   // 呼ぶ側の node_modules に任せる (dependencies に載っているので必ず居る)。

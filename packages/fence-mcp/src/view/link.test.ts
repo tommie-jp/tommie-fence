@@ -14,13 +14,12 @@ import { modelOf } from './model.ts';
 
 /**
  * 画面の決まり (`link.ts`) を、**公式の宿主側の実装** (`@modelcontextprotocol/ext-apps` の `AppBridge`) と直につないで試す。
- * 宿主の後ろには本物のサーバー (TeX と PNG は偽物) がいて、画面からの `tools/call` はそこまで届く。
+ * 宿主の後ろには本物のサーバー (PNG は偽物) がいて、画面からの `tools/call` はそこまで届く。
  */
 const library = collectLibrary(fileURLToPath(new URL('../../../..', import.meta.url)));
 const server = createServer({
   library,
   drawers: {
-    tex: () => Promise.resolve({ ok: true, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>' }),
     png: () => Promise.resolve({ data: Buffer.from('png'), width: 1, height: 1 }),
   },
   view: '<!doctype html><main id="app"></main>',
@@ -91,7 +90,7 @@ describe('会話の中に図を出す画面 (サーバーの側)', () => {
   });
 
   it('画面を渡さないサーバーは、書き添えもリソースも出さない', async () => {
-    const plain = createServer({ library, drawers: { tex: () => Promise.reject(new Error('x')), png: () => Promise.reject(new Error('x')) } });
+    const plain = createServer({ library, drawers: { png: () => Promise.reject(new Error('x')) } });
     const other = new Client({ name: 'plain', version: '0' });
     const [near, far] = InMemoryTransport.createLinkedPair();
     await Promise.all([plain.connect(far), other.connect(near)]);

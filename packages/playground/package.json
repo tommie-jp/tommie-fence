@@ -24,16 +24,15 @@
     "breadboard-fence": "*",
     "circuit-fence": "*",
     "copper-fence": "*",
-    "vna-fence": "*",
-    "scope-fence": "*",
-    "spectrum-fence": "*",
+    "esbuild": "^0.28.2",
     "graph-fence": "*",
     "logic-fence": "*",
-    "esbuild": "^0.28.2",
-    "node-tikzjax": "^1.0.5",
     "perfboard-fence": "*",
     "qrcode-generator": "^2.0.4",
+    "scope-fence": "*",
+    "spectrum-fence": "*",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.11",
+    "vna-fence": "*"
   }
 }

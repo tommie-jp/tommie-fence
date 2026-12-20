@@ -52,7 +52,6 @@
     <link rel="stylesheet" href="style.css" />
     <!-- circuit の図の字を組むフォント (TeX の Computer Modern)。
          face は 140 個あるが、ブラウザは使う分しか落とさない。 -->
-    <link rel="stylesheet" href="tex/css/fonts.css" />
   </head>
   <body>
     <!-- **editor から始める** (52 の docs/48)。開いた瞬間に図を掴めることが
@@ -187,10 +186,6 @@
                    `page/demo.ts` が `demo.ts` から組む。当たる釦が無ければ畳む。 -->
               <div class="try" id="try" hidden></div>
               <p class="note" id="note" hidden></p>
-              <details id="tex" hidden>
-                <summary>circuitikz の TeX</summary>
-                <pre id="tex-body"></pre>
-              </details>
               <div id="netlist"></div>
               <pre class="messages" id="messages" hidden></pre>
             </div>

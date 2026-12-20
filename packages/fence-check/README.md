@@ -30,7 +30,7 @@ so the check measures exactly what the picture shows.
 
 ```bash
 npm run build -w fence-check
-node packages/fence-check/dist/cli.cjs <markdown or directory...> [--json] [--only circuit,breadboard,perfboard] [--min <px>] [--top <n>] [--tex]
+node packages/fence-check/dist/cli.cjs <markdown or directory...> [--json] [--only circuit,breadboard,perfboard] [--min <px>] [--top <n>]
     [--baseline <json> [--allow <json>] [--write]]
 ```
 
@@ -44,12 +44,11 @@ One line per finding:
   a second wire with the same ends is `wire(d16-g16)#2`. Adding a wire does not rename the others.
   `caption:ID` is a caption; `ID(body)` is the caption's own part.
 - A trailing `?` marks an uncertain finding — on a schematic, or a `device-side` box serving both halves.
-  On a schematic: `circuit` is drawn by TeX, so positions come from the
-  address grid and two-terminal symbol sizes are estimated. Schematic captions are not checked yet.
-- Wires to pins of multi-terminal parts (`Q1.C`) have no grid position. Without `--tex` they are counted
-  as `skipped wires`, not checked. With `--tex` each schematic that has such wires is run through TeX
-  once, which reports the pin anchors and the outline of each multi-terminal part (`\typeout` in the log);
-  those wires and bodies are then checked too. It takes about a second per schematic.
+  On a schematic, positions come from the address grid and two-terminal symbol sizes are estimated.
+  Schematic captions are not checked yet.
+- Wires to pins of multi-terminal parts (`Q1.C`) have no grid position. They are counted
+  as `skipped wires`, not checked. (The `--tex` option that asked TeX for the pin anchors is gone with TeX;
+  reading them from the schematic's own drawer is a later step.)
 - Without `--baseline` the exit code is 0 whatever is found (a fault makes a figure hard to read, not unreadable).
   Bad arguments or unreadable baseline files exit 2.
 
