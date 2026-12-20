@@ -41,16 +41,14 @@ import type { CapturedSymbol, PathCommand } from './symbols.generated.ts';
 import type { PlacedLabel } from './labelPlace.ts';
 
 /**
- * 回路図を、TeX を使わずに SVG で描く (52 の docs/185 の区切り 2a)。
+ * 回路図を SVG で描く (52 の docs/185)。図を描く唯一の道。
  *
- * **正は TeX (circuitikz) の図。** 寸法・字の置き場・外枠・描く順は、TeX に描かせた図を測って写してある。
- * 同じフェンスをどちらで描いても同じ図になることを `scripts/draw-diff.mjs` で突き合わせる。
+ * 寸法・字の置き場・外枠・描く順は、かつて TeX (circuitikz) に描かせた図を測って写した。
  *
- * 描けるのは `drawableOf` が通した図だけ。1 つでも描けない物があれば null を返し、呼ぶ側は TeX に描かせる。
- * 出す SVG は TeX のエンジンが出す素の SVG と同じ約束 (線は `#000`、升目は `gray`) なので、
- * 仕上げ (`render/finish.ts` の色の塗り替えと大きさ) をそのまま通せる。
+ * 描けるのは `drawableOf` が通した図だけ。1 つでも描けない物があれば null を返す (コアが UNDRAWABLE のエラーを出す)。
+ * 出す SVG は線が `#000`、升目が `gray` の素の色なので、仕上げ (`render/finish.ts` の色の塗り替えと大きさ) をそのまま通せる。
  *
- * 座標は pt で、y は上向き (TeX と同じ)。裏返すのは canvas。
+ * 座標は pt で、y は上向き (TikZ と同じ)。裏返すのは canvas。
  */
 
 /** 2 端子の記号の長さ (pt)。記号の寸法はどれもこの長さとの比で決まる。 */
