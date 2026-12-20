@@ -18,6 +18,9 @@
   (Gemini のカスタムアプリでは、画像の本体が会話に出なかった)
 - **外の AI から試す手順** ([docs/testing.ja.md](docs/testing.ja.md))。本物のクライアントの AI (Claude Duet、VS Code の Claude Code) に
   貼って使うプロンプトつき。道具の見え方、結果と図の届き方、図に書ける字と長さの範囲を、番号つきの表で報告させる
+- **`npm run inspector`** ([scripts/inspector.mjs](scripts/inspector.mjs))。MCP Inspector の CLI で、道具の一覧・スキーマの移植性・
+  6 つの道具の主な呼び出し (16 個) を順に通す。手元版と `--url` の相手 (公開版)。CI には入れていない。
+  Inspector で 1 つずつ呼ぶコマンドと画面の起こし方は testing.ja.md に書いた
 
 ## [0.13.0] - 2026-12-23
 

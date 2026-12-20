@@ -448,6 +448,9 @@ fence-mcp そのものは MIT ([LICENSE](LICENSE))。ただしデスクトップ
 AI に貼って使うプロンプトは [docs/testing.ja.md](docs/testing.ja.md)。道具が見えるか、結果と図が AI に届くか、
 図に書ける字と長さの範囲 (通る字・断る字・見えない字・24 字と 60 字の境目) を、番号つきの表で報告させる。
 
+AI を通さずに見るなら MCP Inspector。`npm run inspector` が、Inspector の CLI で道具の一覧と主な呼び出し (16 個) を
+順に通す (`-- --url <アドレス>` で公開版)。1 つずつ呼ぶコマンドと画面の起こし方も同じ文書にある。CI には入れていない。
+
 ## 速さを測る
 
 ```sh

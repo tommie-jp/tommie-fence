@@ -496,6 +496,10 @@ the AI report, in a numbered table, whether the tools are visible, whether resul
 and the range of characters and lengths a figure accepts (accepted and refused characters, invisible
 characters, the 24- and 60-character boundaries).
 
+To look without an AI in between, use MCP Inspector. `npm run inspector` runs the tool list and the main calls
+(16 checks) through the Inspector CLI (`-- --url <address>` for the public version). The same document has the
+commands for single calls and for starting the web UI. It is not part of CI.
+
 ## Measuring speed
 
 ```sh

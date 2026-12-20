@@ -2,6 +2,8 @@
 
 fence-mcp を**本物のクライアントの AI** (Claude Duet、VS Code の Claude Code など) に呼ばせて、
 AI から見える姿を確かめる手順。AI に貼って使うプロンプトを付けてある。
+AI を通さずにサーバーの返事をそのまま見る道 (MCP Inspector と、それを順に通すスクリプト) は、
+下の「[AI を通さずに試す](#ai-を通さずに試す-mcp-inspector)」。
 
 リポジトリの試験 (`npm run check --workspace=fence-mcp`) は、束ねたサーバーを MCP の SDK で直に叩く。
 道具の中身はそれで確かめられるが、**クライアントを通った後の姿**は分からない。ここで見るのは次の 4 つ。
@@ -416,6 +418,93 @@ ch1: sine 1kHz 1V
 - 空白のあとの `#` は YAML のコメントになり、何も言わずに消える (T7b の R3)。文法のとおりの動きだが、
   AI は気づけないので、テストでは SVG の字で見ている
 
+## AI を通さずに試す (MCP Inspector)
+
+MCP Inspector (`@modelcontextprotocol/inspector`) は、MCP のサーバーにつないで、道具の一覧・スキーマ・返事を
+そのまま見る公式の道具。AI もクライアントも通さないので、**上のプロンプトで NG が出たときに、サーバーの返事なのか、
+AI やクライアントが途中で変えたのかを分けられる**。文面 (`content`) と構造化した結果 (`structuredContent`) の両方が見える。
+
+Inspector 2 は Node.js 22.23.4 以上が要る (fence-mcp そのものは 20 以上)。下のコマンドは Inspector 2.20.0 で確かめた。
+
+### スクリプトで順に通す
+
+```sh
+npm run inspector                                                    # 手元版 (束ね直してから起こす)
+npm run inspector -- --url http://127.0.0.1:8787/mcp                 # 自分で動かしている公開版
+npm run inspector -- --url "https://fence-mcp.tommie.jp/mcp/<キー>"  # 公開版
+npm run inspector -- --strict                                        # スキーマの指摘が警告でも 1 件あれば落とす
+```
+
+[scripts/inspector.mjs](../scripts/inspector.mjs) が、Inspector の CLI を呼び出し 1 つごとに起こして、次の 16 個を確かめる。
+全部通れば終了コード 0、1 つでも違えば、違った所を言って 1 で終わる。
+
+| 確かめる物 | 見ている所 |
+| --- | --- |
+| 道具の一覧 | 名前が `mcpb/manifest.json` の 6 つと同じ。どれにも説明と引数のスキーマがある |
+| スキーマの移植性 | Inspector の `--strict` が誤りを言わない (型を 1 つしか受けない相手に渡せる形か) |
+| `fence_guide` | 版の行 (手元版は `package.json` の版と同じ)、`drawing` の点検表、`kind` なしの `doc` を書き方つきで断る、`--tool-arg` の `key=value` で節を引ける |
+| `fence_examples` `fence_parts` | 例の本文にフェンスがある。2SC1815 のピンが E C B |
+| `fence_check` | 読める回路図のネットリスト (文面と構造化した結果の両方)。綴りの間違いを直し方つきで言う |
+| 字の範囲 | 見えない字・結合文字・ハングルを断る。値は 24 字 (`𠮷` は 1 字)、題は 60 字まで |
+| `fence_compare` | 回路図とブレッドボード図が合う。線を 1 本抜くと合わない |
+| `fence_render` | PNG が返る。会話の中に図を出す画面 (MCP Apps) が付いている。SVG の字がそのまま入っている |
+
+- Inspector は `npx` が取ってくる (初めの 1 回はダウンロードが入る)。版はスクリプトの `INSPECTOR` に決めてある。
+  手元に入れた物を使うなら、環境変数 `FENCE_MCP_INSPECTOR` に `mcp-inspector` の場所を書く
+- かかる時間は、`npx` 経由で 40 秒ほど (2026-12-20、Linux で測った)
+- **CI には入れていない。** Inspector を毎回取ってくるのと、公開版はアクセスキーが要るため
+- 公開版のキーはアドレスに入れて渡す (`…/mcp/<キー>`)。**シェルの履歴とプロセスの一覧に残る**ので、共用の機械では使わない。
+  スクリプトはアドレスを画面に出さない。Inspector 2.20.0 の CLI は、渡したアドレスを `~/.mcp-inspector` に書かなかった
+- Windows のコマンドプロンプトでは試していない (WSL・macOS・Linux で回す)
+
+### 1 つずつ呼ぶ (CLI)
+
+スクリプトが落ちた所や、プロンプトで NG が出た入力を、1 つだけ呼んで見る。先に `npm run build --workspace=fence-mcp` か
+`npm run inspector` で `dist/` を作っておく (`npm run build` は版の末尾を上げるので、上げたくなければ `npm run inspector`)。
+
+```sh
+# 道具の一覧 (--format json は 1 行の JSON、--quiet はサーバーの起動の知らせなどを消す)
+npx -y @modelcontextprotocol/inspector@2.20.0 --cli node packages/fence-mcp/dist/server.cjs --method tools/list --format json --quiet
+
+# 引数を key=value で渡す
+npx -y @modelcontextprotocol/inspector@2.20.0 --cli node packages/fence-mcp/dist/server.cjs \
+  --method tools/call --tool-name fence_guide --tool-arg kind=circuit section=番地
+
+# 引数を JSON で渡す (改行や引用符のあるフェンスはこちら)
+npx -y @modelcontextprotocol/inspector@2.20.0 --cli node packages/fence-mcp/dist/server.cjs \
+  --method tools/call --tool-name fence_check \
+  --tool-args-json '{"kind":"circuit","source":"parts:\n  R1: resistor 1,1 3,1 330\n"}' --format json --quiet
+
+# HTTP の相手 (道の終わりが /mcp でないアドレスには --transport http --server-url <アドレス> と書く)
+npx -y @modelcontextprotocol/inspector@2.20.0 --cli http://127.0.0.1:8787/mcp \
+  --method tools/call --tool-name fence_parts --tool-arg query=NE555
+```
+
+終了コードで結果が分かる (Inspector 2.20.0。6 だけはヘルプの記述で、ほかは実際に見た)。
+
+| 終了コード | 意味 |
+| --- | --- |
+| 0 | 返事が返った (`fence_check` の `ok: false` も 0。道具としては成功) |
+| 2 | `--app-info` を付けた道具に、画面 (MCP Apps) が無い |
+| 5 | 道具が `isError` を返した (`fence_guide` に `doc` だけ、など)。無い名前の道具も 5 |
+| 6 | `--strict` でスキーマに誤りがある (警告だけなら 0) |
+| 14 | サーバーが起きなかった (`dist/server.cjs` が無い、など) |
+
+### 画面で見る (Web)
+
+```sh
+npx -y @modelcontextprotocol/inspector@2.20.0 node packages/fence-mcp/dist/server.cjs                           # 手元版
+npx -y @modelcontextprotocol/inspector@2.20.0 --transport http --server-url http://127.0.0.1:8787/mcp           # HTTP の相手
+```
+
+起こすと `MCP Inspector Web is up and running at:` の次の行にアドレス (`http://127.0.0.1:6274?MCP_INSPECTOR_API_TOKEN=…`) が
+出るので、ブラウザで開く。見る所は、道具が 6 つ並ぶか、説明と引数が読めるか、`fence_render` を呼んで図が出るか。
+起動の表示には MCP Apps の置き場 (Sandbox) のアドレスも出る。
+
+**ここは、起動してアドレスが出る所までしか確かめていない** (画面の中の操作と、`fence_render` の画面が Sandbox に出るかは見ていない)。
+公開版のキーを画面に入れたときに Inspector がそれを保存するかも確かめていない。Inspector は、秘密を OS のキーチェーンか、
+無ければ `~/.mcp-inspector/secrets.json` (暗号化なし) に置くと起動時に言う。
+
 ## 確かめた所と、確かめていない所
 
 - プロンプトの入力は全部、2026-12-20 に公開版 (fence-mcp 0.9.4、git 530407596。circuit-fence 0.68.0、
@@ -428,5 +517,7 @@ ch1: sine 1kHz 1V
   そのとき分かりにくいと言われた所 (止める条件、JSON の欄の名前、数える範囲) は、プロンプトに書き足してある。
   **書き足した後のプロンプトは、もう一度は通していない**
 - **VS Code の Claude Code では確かめていない。** つなぎ方は README のとおりに書いた
-- 手元版 (stdio) に同じ入力を渡す所は確かめていない
-- 会話の中に図を出す画面 (MCP Apps) は、このテストでは見ない
+- 手元版 (stdio) にプロンプトの入力を全部渡す所は確かめていない
+- 会話の中に図を出す画面 (MCP Apps) は、プロンプトでは見ない (Inspector のスクリプトは、付いていることだけを見る)
+- Inspector のスクリプトは、2026-12-20 に手元版 (stdio) と、自分で起こした公開版 (`dist/http.cjs`、`--url`) の両方で
+  16 個とも通した。**公開版 (`fence-mcp.tommie.jp`) には通していない** (キーを持たない所で作ったため)

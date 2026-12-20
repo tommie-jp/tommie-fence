@@ -24,6 +24,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.view.json",
     "bench": "FENCE_MCP_NO_BUMP=1 node esbuild.mjs 1>&2 && node scripts/bench.mjs",
     "load": "node scripts/load.mjs",
+    "inspector": "FENCE_MCP_NO_BUMP=1 node esbuild.mjs 1>&2 && node scripts/inspector.mjs",
     "test": "node --test scripts/bench.test.mjs scripts/load.test.mjs && vitest run",
     "coverage": "vitest run --coverage",
     "check": "npm run typecheck && npm run test"
