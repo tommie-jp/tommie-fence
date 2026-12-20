@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-21
+
 ### Changed
 
 - **回路図を描くのに TeX を使わなくなった** (依存の `node-tikzjax` を外した。circuit-fence の自前の描き手で描く)。
