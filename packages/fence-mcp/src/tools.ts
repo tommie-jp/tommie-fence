@@ -151,6 +151,7 @@ const figureShape = {
   notices: z.array(z.string()),
   erc: z.array(z.string()),
   lone: z.array(z.string()),
+  labels: z.array(z.string()),
 };
 
 const versions = z.record(z.string(), z.string());

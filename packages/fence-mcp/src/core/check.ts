@@ -1,6 +1,7 @@
 import type { CardTable, Lang } from 'fence-kit';
 import { CORE_VERSIONS, runFigure } from './cores.ts';
 import { jobsOf } from './document.ts';
+import { crowdedLabelsOf, labelLines } from './labels.ts';
 import { layoutOf } from './layout.ts';
 import type { LayoutReport } from './layout.ts';
 import type { Doc, Job } from './document.ts';
@@ -29,23 +30,27 @@ export type Context = {
   readonly lateNotes?: () => readonly string[];
 };
 
-export type Figure = Job & { readonly ran: Ran };
+export type Figure = Job & {
+  readonly ran: Ran;
+  /** 回路図の、重なるかつながって読める字の組 (`labels.ts`)。ほかの図と、読めなかった所のある図は空。 */
+  readonly labels: readonly string[];
+};
 
 /** 文書の図を全部確かめる (circuit は TeX まで。図は描かない)。 */
 export function runDocument(doc: Doc, context: Context = {}): { readonly figures: readonly Figure[]; readonly dropped: number } {
   const { jobs, dropped } = jobsOf(doc);
   const figures = jobs.map((job) => {
     const data = context.dataFor?.(job.kind);
-    return {
-      ...job,
-      ran: runFigure(job.kind, job.source, {
-        label: job.label,
-        offset: job.line,
-        ...(context.lang === undefined ? {} : { lang: context.lang }),
-        ...(data === undefined ? {} : { data }),
-        ...(context.cards === undefined ? {} : { cards: context.cards }),
-      }),
-    };
+    const ran = runFigure(job.kind, job.source, {
+      label: job.label,
+      offset: job.line,
+      ...(context.lang === undefined ? {} : { lang: context.lang }),
+      ...(data === undefined ? {} : { data }),
+      ...(context.cards === undefined ? {} : { cards: context.cards }),
+    });
+    // 読めなかった所のある図では言わない (落ちた部品を勘定に入れないまま、字の並びを言うことになる)。
+    const labels = job.kind === 'circuit' && ran.failed === 0 ? crowdedLabelsOf(job.source, context.cards) : [];
+    return { ...job, ran, labels };
   });
   return { figures, dropped };
 }
@@ -99,9 +104,9 @@ function capped(entries: readonly string[]): string[] {
  * 1 枚ぶんの字。**CLI を `2>&1` で見たときと同じ並び** (見出し・ネットリスト → 言うこと)。その後に、ここで足す行。
  * 長すぎる文面は `LIMITS.figureChars` 字で切る (CLI は切らない。ここは AI が 1 回で読める量にする)。
  */
-export const figureText = (figure: Pick<Figure, 'kind' | 'ran'>): string =>
+export const figureText = (figure: Pick<Figure, 'kind' | 'ran' | 'labels'>): string =>
   clipText(
-    [...figure.ran.stdout, ...figure.ran.stderr, ...loneLines(lonePinsOf(figure))].join('\n'),
+    [...figure.ran.stdout, ...figure.ran.stderr, ...loneLines(lonePinsOf(figure)), ...labelLines(figure.labels)].join('\n'),
     LIMITS.figureChars,
     (length) => `  …この図の結果は長いので、ここで切りました (${length} 字のうち、先頭の約 ${LIMITS.figureChars} 字)。`
       + `${figure.ran.failed > 0 ? `読めなかった所は全部で ${figure.ran.failed} 件あります。先頭から直して、もう一度確かめてください` : '残りは省いています'}`,
@@ -122,6 +127,8 @@ export type FigureReport = {
   readonly erc: readonly string[];
   /** ブレッドボード図の、どこにもつながっていないピン (`lonePinsOf`)。ほかの図は空。 */
   readonly lone: readonly string[];
+  /** 回路図の、重なるかつながって読める字の組 (部品の名前と値。`labels.ts`)。ほかの図は空。 */
+  readonly labels: readonly string[];
 };
 
 export type Versions = Readonly<Record<string, string>>;
@@ -154,6 +161,7 @@ export const figureReport = (figure: Figure): FigureReport => {
     notices: capped(ran.notices.map(plain)),
     erc: capped(ran.erc.map(plain)),
     lone: lonePinsOf(figure),
+    labels: capped(figure.labels),
   };
 };
 

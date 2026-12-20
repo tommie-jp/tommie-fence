@@ -187,6 +187,17 @@ async function drawFigure(figure: Figure, request: RenderRequest, drawers: Drawe
   }
 }
 
+/**
+ * 画像を返したときに添える 1 行。**画像を利用者に見せないクライアントがある** (道具の返した画像を会話に出さず、
+ * AI も画像があったことを言わない)。AI はリンクを受け取っていても見せないことがあるので、そのときの手を言う。
+ * リンクが無い (図が長すぎる) ときは、SVG で呼び直す手だけを言う。
+ *
+ * **文面にだけ載せる。** 構造化した結果の `notes` は、その図について分かったことの置き場で、会話の中の画面にも出る
+ * (画面が出ている相手には、図が見えている)。
+ */
+export const unseenImageNote = (linked: boolean): string =>
+  `画像が利用者に見えないクライアントもあるので、見えていないときは${linked ? ' playground のリンクを返事に載せるか、' : ' '}format: svg で呼び直します。`;
+
 /** 描く図を選ぶ。 */
 function pick(figures: readonly Figure[], figure: number | undefined): readonly Figure[] {
   if (figure === undefined) return figures.slice(0, LIMITS.images);
@@ -216,7 +227,10 @@ export async function renderDocument(doc: Doc, context: Context, request: Render
   const more = figures.length > picked.length
     ? [`この文書の図は ${figures.length} 枚です。ほかの図は figure に番号 (1〜${figures.length}) を書いて描きます。`]
     : [];
-  const tail = ['', summaryLine(picked), ...more, versionsLine(versions)];
+  // 画像を 1 枚でも返したら、見えない相手のための手を言う (SVG の回と、1 枚も描けなかった回には言わない)。
+  const pictured = drawn.filter(({ content }) => content.some(({ type }) => type === 'image'));
+  const unseen = pictured.length === 0 ? [] : [unseenImageNote(pictured.some(({ figure }) => figure.link !== undefined))];
+  const tail = ['', summaryLine(picked), ...more, ...unseen, versionsLine(versions)];
   return {
     content: [
       { type: 'text', text: [...head, ...drawn.flatMap(({ lines }) => lines), ...tail].join('\n') },
