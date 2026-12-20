@@ -180,7 +180,7 @@ const capturedBipole = (symbol: CapturedSymbol, sized = false): Bipole => ({
 /** 形を描いても外枠を広げない画面 (外枠は呼ぶ側が TeX の図から読んだ数で広げる)。 */
 const quiet = (canvas: Canvas): Canvas => ({ ...canvas, shape: (d, look) => canvas.shape(d, look, []), hold: () => undefined });
 
-/** 直流電源の丸の中の + と −。**先に書いた番地が + 側**で、棒は図にまっすぐ描く (tex/generate.ts の `directCurrentSigns` と同じ)。 */
+/** 直流電源の丸の中の + と −。**先に書いた番地が + 側**で、棒は図にまっすぐ描く。 */
 const DC_REACH = 0.6 * 0.3 * UNIT;
 const DC_BAR = DC_REACH * 0.75;
 const DC_GAP = DC_REACH - DC_BAR / 2;
@@ -238,7 +238,7 @@ function bipoleOf(part: TwoTerminalPart, standard: Standard, wire: number): Bipo
 }
 
 
-/** 2 端子を置いた向き (tex/generate.ts と同じく、図の座標の差で決める)。 */
+/** 2 端子を置いた向き (図の座標の差で決める)。 */
 function laidOfPart(part: TwoTerminalPart): Laid {
   const from = toPoint(part.from, DEFAULT_PITCH);
   const to = toPoint(part.to, DEFAULT_PITCH);
@@ -413,7 +413,7 @@ function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, w
   if (standard === 'american') drawVoltage(canvas, shaped, ends, across, direction, wire);
   else drawVoltageArc(canvas, shaped, standard, ends, { centre, along, across }, direction, wire);
   if (part.value !== null && type?.lightArrows === true) {
-    // 光の矢のある記号の値は、矢の先より外に置く (tex/generate.ts の `lightValueNode` と同じ)。部品の線の後の別のノードなので、字の順も後。
+    // 光の矢のある記号の値は、矢の先より外に置く。部品の線の後の別のノードなので、字の順も後。
     const unit = unitOf(part.type, part.value);
     putBeside(canvas, valueText(part.value, unit.tex, unit.scaled), centre, across, (LIGHT_ARROW_REACH + LIGHT_VALUE_GAP) * PT_PER_CM, wire);
   }
@@ -526,7 +526,7 @@ const holdMark = (canvas: Canvas, x: number, y: number, size: number): void => {
   canvas.hold({ left: x, right: x + CAP_WIDTH * size, bottom: y - (CAP_HEIGHT * size) / 2, top: y + (CAP_HEIGHT * size) / 2 });
 };
 
-/** 字の注釈。番地が字の端 (寄せで決まる) で、高さは字の真ん中。場所の取り方は tex/drawNotes.ts と同じ。 */
+/** 字の注釈。番地が字の端 (寄せで決まる) で、高さは字の真ん中。場所の取り方は circuitikz の写し。 */
 function drawTextNote(canvas: Canvas, note: TextNote, pitch: number, wire: number): void {
   const point = toPoint(note.at, pitch);
   const size = notePt(note.size);
@@ -590,7 +590,7 @@ export function tipOf(wire: number): { readonly start: number; readonly back: nu
   };
 }
 
-/** 形の注釈 (丸・枠・指し棒・線)。置き方は tex/drawNotes.ts と同じ。 */
+/** 形の注釈 (丸・枠・指し棒・線)。置き方は circuitikz の写し。 */
 function drawShapeNote(
   canvas: Canvas, note: CircleNote | BoxNote | ArrowNote | LineNote, circuit: Circuit,
   byId: ReadonlyMap<string, PartSpec>, pitch: number, wire: number,

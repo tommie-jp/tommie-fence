@@ -5,7 +5,7 @@ import type { Canvas } from './canvas.ts';
 import { PT_PER_CM } from './metrics.ts';
 
 /**
- * 端子の向き (`P1: port c3 in`) の矢じり (tex/generate.ts の `portMarks` と同じ置き方)。
+ * 端子の向き (`P1: port c3 in`) の矢じり。
  *
  * **端子に触れた最初の線**に付ける。置き場は端子の端から線に沿って測った距離 (折れた線は折れに沿って測る)。
  * 矢じりは TikZ の `latex` を 1.5 倍にした物 (TeX に描かせて測った)。先が印の点に来る。

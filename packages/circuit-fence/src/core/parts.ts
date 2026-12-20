@@ -148,7 +148,7 @@ export type PartType = {
   readonly latexSymbol?: string;
   /**
    * 丸の中に自分で描く中身。丸だけの `esource` に置き換えた電源が持つ
-   * (理由は下の「電源」の頭)。描くのは `tex/generate.ts` の sourceInner。
+   * (理由は下の「電源」の頭)。描くのは `draw/drawCircuit.ts`。
    */
   readonly inner?: SourceInner;
   /**
@@ -260,7 +260,7 @@ export type PartType = {
    * 2 端子の記号で、**値を出す側 (`a^`) に光の矢が張り出す**か (LED・
    * フォトダイオード)。circuitikz は矢を記号の枠に数えないので、`a^` に任せると
    * 値の字が矢に重なる (どの向きに置いても。実機で焼いて確かめた)。持つ種類は
-   * 値を矢の先より外の別ノードに置く (`tex/generate.ts` の `lightValueNode`)。
+   * 値を矢の先より外の別ノードに置く。
    */
   readonly lightArrows?: boolean;
   /**
@@ -703,7 +703,7 @@ function dipSwitchBox(chip: NamedChip): PartType {
   };
 }
 
-/** DIP スイッチの種類名。記号は連の数ごとに宣言する (`generate.ts`)。 */
+/** DIP スイッチの種類名。記号は連の数ごとに描く。 */
 export const DIP_SWITCHES: readonly string[] = ['dip-switch4', 'dip-switch8'];
 
 /**
@@ -722,7 +722,7 @@ const isSeg7 = (type: string): boolean => Object.hasOwn(SEG7_ORDERS, type);
 
 /**
  * 7 セグの箱の寸法。幅は**箱に刷る型番**が入るだけ取る (書かなければ表の品名)。
- * **TeX の宣言もこれから**書く (`generate.ts`)。機器 (`device`) と同じく、
+ * 描き手もこれから箱を組む。機器 (`device`) と同じく、
  * 型番が長ければ箱も広がる。
  */
 export const seg7DeviceBox = (type: string, label: string | null): DeviceBox =>
@@ -799,7 +799,7 @@ export function icChip(pinout: IcPinout): PartType {
   const named = namedDip(pinout.names.length, pinout.names, false);
   return {
     kind: 'multi-terminal',
-    // 形はピンの間隔 (図の pitch) で変わるので、描く所 (`tex/generate.ts`) が決める。
+    // 形はピンの間隔 (図の pitch) で変わるので、描く所 (`draw/`) が決める。
     symbol: IC,
     options: ['draw', 'font=\\scriptsize'],
     orient: NO_ORIENT,
@@ -1778,7 +1778,7 @@ export function pinPlaces(type: PartType, turn: Turn = NO_TURN): readonly {
  *
  * 字は縁から箱の中へ伸びるので、外側の端は**右の辺だけが字の末尾**で、
  * ほかの辺 (左・上・下) は字の先頭になる。だから右の列だけ名前が先。
- * 図に置く側 (`generate.ts`) と字を差し込む側 (`drawNotes.ts`) の両方が
+ * 図に置く側 (`draw/`) とマップの側の両方が
  * ここを呼ぶ — 2 か所で組み立てると、片方だけ並びが変わる。
  */
 export function pinLabelText(type: PartType, index: number, side: PinSide): string {

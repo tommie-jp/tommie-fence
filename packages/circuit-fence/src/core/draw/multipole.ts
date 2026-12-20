@@ -145,7 +145,7 @@ const STACK_SHIFT: Readonly<Record<string, Vec>> = {
   top: { x: 0, y: STACK_PT }, bottom: { x: 0, y: -STACK_PT }, left: { x: -STACK_PT, y: 0 }, right: { x: STACK_PT, y: 0 },
 };
 
-/** 型番の置き場 (点とノードの寄せ) と、型番が出た側。tex/generate.ts の `drawMultiTerminal` と同じ決め方。 */
+/** 型番の置き場 (点とノードの寄せ) と、型番が出た側。かつて TeX で描いたときと同じ決め方。 */
 function valuePlace(part: MultiTerminalPart, type: PartType, anchorPoint: (name: string) => Vec): { readonly at: Vec; readonly anchor: string; readonly outward: string } {
   const blocked = type.valueAwayFrom;
   const free = blocked === undefined ? null : awayFrom(type, blocked, part.turn);
@@ -173,7 +173,7 @@ function putInside(canvas: Canvas, text: FigureText, size: number, at: Vec, symb
 }
 
 /**
- * 箱の中の字・型番を置き、型番が出た側 (名札が避ける側) を返す。tex/generate.ts の `drawMultiTerminal` と同じ決め方:
+ * 箱の中の字・型番を置き、型番が出た側 (名札が避ける側) を返す。かつて TeX で描いたときと同じ決め方:
  *
  * - ボード (`pico2`) は箱の中に種類の名前、型番は箱の外
  * - 中に型番を書く箱 (`valueInside`) は箱の中。立てた DIP は番号の列の間に入らないので下の外 (`valueBelowUpright`)
@@ -272,7 +272,7 @@ export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: nu
 }
 
 /**
- * オペアンプの ± (tex/generate.ts の `amplifierSigns` と同じ描き方)。**記号と一緒には回らない** — 棒は図にまっすぐ描く。
+ * オペアンプの ±。**記号と一緒には回らない** — 棒は図にまっすぐ描く。
  * 置き場はピンからもう一方のピンへ SIGN_SHIFT だけ寄せた点。立った記号は そこから右へ、回した記号は
  * ピンを結ぶ線に直角な向きへ SIGN_DX だけ入った点を真ん中に描く。
  */

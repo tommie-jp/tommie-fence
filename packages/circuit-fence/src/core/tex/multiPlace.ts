@@ -2,9 +2,9 @@ import { pinPlaces, pinSideOf, turnSide } from '../parts.ts';
 import type { PartType, PinSide, Turn } from '../parts.ts';
 
 /**
- * 多端子部品の字 (型番と名札) の置き場の決め方。**TeX で描く道** (`generate.ts`) と
- * **自前で描く道** (`draw/drawCircuit.ts`) が同じ所に字を置けるよう、決め方だけをここに持つ。
- * どれも純関数で、返すのはアンカーの名前と寄せ。TeX の字に組むのは呼ぶ側。
+ * 多端子部品の字 (型番と名札) の置き場の決め方。描き手 (`draw/`) と
+ * マップ (`edit/mapSvg.ts`) が同じ所に字を置けるよう、決め方だけをここに持つ。
+ * どれも純関数で、返すのはアンカーの名前と寄せ。
  */
 
 /**

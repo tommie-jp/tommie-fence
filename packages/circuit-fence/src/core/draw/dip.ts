@@ -49,7 +49,7 @@ export function dipShape(type: PartType, partType: string, pitch: number): Captu
   const step = headerStepOf(pitch) * PT_PER_CM;
   const half = (width * rlen) / 2;
   const up = (count * step) / 4;
-  // 片側の本数が偶数なら、箱を半刻み下へずらす (tex/generate.ts の `dipGridOptions`)。
+  // 片側の本数が偶数なら、箱を半刻み下へずらす。
   const cy = -evenShiftOf(count / 2) * step;
   const other = EXTERNAL_PIN * rlen;
   const top = cy - up;

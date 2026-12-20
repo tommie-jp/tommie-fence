@@ -116,7 +116,7 @@ function arcOf(standard: 'european' | 'jis', type: string): VoltageArc | undefin
 /**
  * european と jis の電圧の矢 (`v=`)。european は記号の上をまたぐ弓、jis はまっすぐな線で、先に矢じり
  * (circuitikz 1.0 の `pgfcircvoltage.tex`。置き場は `VOLTAGE_ARCS`。scripts/symbols.mjs が TeX の図から取り出す)。
- * 矢の向きは european が後の番地 (−)、jis が先の番地 (+) で、`<` を書けば返す (tex/generate.ts と同じ)。
+ * 矢の向きは european が後の番地 (−)、jis が先の番地 (+) で、`<` を書けば返す。
  * 値は弓の制御点の真ん中 (線なら両端の真ん中) に、線の向きで決まる縁で掛ける。
  */
 export function drawVoltageArc(

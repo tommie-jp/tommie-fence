@@ -8,7 +8,7 @@ import { TEXT_PT, boxedMark } from './marks.ts';
 import { isMathLabel, mathInnerOf, mathLabelTex } from './mathLabel.ts';
 
 /**
- * 部品のラベルと値を TeX にする。generate.ts から割った (行数の上限のため)。
+ * 部品のラベルと値。
  *
  * フェンス向けは字を組まず、幅ぶんの目印を返す (marks.ts)。ここに残る TeX の綴り (数式・siunitx・`\\circuittext`) は
  * **書き出す `.tex` のためだけ**のもの。
