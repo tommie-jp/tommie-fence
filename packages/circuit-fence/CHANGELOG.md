@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.72.0] - 2026-12-21
+
 ### Changed
 
 - **`compileCircuit` は描き上がった SVG を `svg` で返す** (破壊的変更)。前の `drawn` (`draw: true` のときだけ) に当たる。
