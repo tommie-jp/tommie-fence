@@ -246,14 +246,20 @@ async function arcOf(type, standard, cells) {
   if (base.tex === null || withVoltage.tex === null) return null;
   const pathsOf = async (tex) => elementsOf(await tex2svg(tex)).filter((element) => element.kind === 'path');
   const [before, after] = [await pathsOf(base.tex), await pathsOf(withVoltage.tex)];
-  // 描くたびに外枠で原点が動くので、線の始点からの相対で比べる。
-  const keyOf = (paths) => (sub) => {
+  // 描くたびに外枠で原点が動くので、線の始点からの相対で比べる。丸めで 0.01 pt ずれることがあるので、0.05 pt まで同じと見なす。
+  const relativeOf = (paths) => {
     const [, x, y] = absolute(paths[0].look.d)[0];
-    return JSON.stringify(sub.map(([name, ...v]) => [name, ...v.map((value, index) => Math.round((value - (index % 2 === 0 ? x : y)) * 100))]));
+    // 弧 (A) は半径・傾き・旗を持つので、終点の 2 つだけをずらす。
+    const shiftOf = (name, index) => (name === 'A' ? (index === 5 ? x : index === 6 ? y : 0) : index % 2 === 0 ? x : y);
+    return (sub) => sub.map(([name, ...v]) => [name, ...v.map((value, index) => value - shiftOf(name, index))]);
   };
-  const seen = new Set(before.flatMap((path) => subpathsOf(path.look.d).map(keyOf(before))));
+  const near = (one, other) => one.length === other.length && one.every(([name, ...v], index) => {
+    const [otherName, ...w] = other[index];
+    return name === otherName && v.length === w.length && v.every((value, k) => Math.abs(value - w[k]) < 0.05);
+  });
+  const seen = before.flatMap((path) => subpathsOf(path.look.d).map(relativeOf(before)));
   const fresh = after.filter((path) => (path.look.fill ?? '') === 'none')
-    .flatMap((path) => subpathsOf(path.look.d).filter((sub) => !seen.has(keyOf(after)(sub))));
+    .flatMap((path) => subpathsOf(path.look.d).filter((sub) => !seen.some((old) => near(old, relativeOf(after)(sub)))));
   if (fresh.length !== 1) return null;
   const [[, x0, y0], last] = fresh[0];
   if (fresh[0].length !== 2 || (last[0] !== 'C' && last[0] !== 'L')) return null;

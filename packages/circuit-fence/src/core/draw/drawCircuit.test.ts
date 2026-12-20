@@ -238,8 +238,9 @@ describe('自前で描けない図は TeX に任せる', () => {
   });
 
   test('a voltage arrow on a kind whose arrow it has not measured', () => {
-    expect(draw('parts:\n  D1: led 1,1 3,1 v=V\nstyle:\n  standard: european')).toBeNull();
-    expect(draw('parts:\n  D1: led 1,1 3,1 v=V\nstyle:\n  standard: jis')).toBeNull();
+    // 可変の矢のある記号は、向きで mirror と invert が付くので、電圧の矢を測っていない。
+    expect(draw('parts:\n  VR1: resistor-var 1,1 3,1 v=V\nstyle:\n  standard: european')).toBeNull();
+    expect(draw('parts:\n  VR1: resistor-var 1,1 3,1 v=V\nstyle:\n  standard: jis')).toBeNull();
     expect(draw('parts:\n  FB1: ferrite-bead 1,1 3,1 v=V')).toBeNull();
   });
 
