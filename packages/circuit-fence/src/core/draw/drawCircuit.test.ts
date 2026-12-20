@@ -231,8 +231,8 @@ describe('形の注釈と回した記号', () => {
 
 describe('自前で描けない図は TeX に任せる', () => {
 
-  test('a board on a pitch whose shape it has not taken', () => {
-    expect(draw('parts:\n  U1: pico2 6,4\nstyle:\n  pitch: 1.1')).toBeNull();
+  test('a board with a line width other than the one its shape was taken at', () => {
+    expect(draw('parts:\n  U1: pico2 6,4\nstyle:\n  wire-width: 1.6')).toBeNull();
   });
 
   test('draws the voltage of a tunable symbol in every standard, though its options change with the direction', () => {
@@ -257,8 +257,8 @@ describe('自前で描けない図は TeX に任せる', () => {
   });
 
   test('a wire that points at a pin of a part it cannot draw', () => {
-    // 取り出していない刻み (pitch 1.1) のボードのピン。
-    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  U1: pico2 6,4\nwires:\n  - 3,1 -- U1.1\nstyle:\n  pitch: 1.1')).toBeNull();
+    // 線の太さを変えた図のボードのピン。
+    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  U1: pico2 6,4\nwires:\n  - 3,1 -- U1.1\nstyle:\n  wire-width: 1.6')).toBeNull();
   });
 });
 
@@ -477,8 +477,9 @@ describe('DIP の IC (circuitikz の式から組む形)', () => {
   test('a board and a DIP are drawn on the 1.2 grid too', () => {
     expect(part('U1: pico2 6,4', '\n  pitch: 1.2')).not.toBe('');
     expect(part('U1: dip16 6,4', '\n  pitch: 1.2')).not.toBe('');
-    // 取り出していない刻み (pitch 1.1 の 0.55) のボードは TeX に任せる。
-    expect(draw('parts:\n  U1: pico2 6,4\nstyle:\n  pitch: 1.1')).toBeNull();
+    // ほかの刻み (pitch 1.1 の 0.55) のボードと SIP も、既定の刻みの形を縦に伸ばして描く。
+    expect(part('U1: pico2 6,4', '\n  pitch: 1.1')).not.toBe('');
+    expect(part('J1: sip4 6,4', '\n  pitch: 1.1')).not.toBe('');
   });
 });
 

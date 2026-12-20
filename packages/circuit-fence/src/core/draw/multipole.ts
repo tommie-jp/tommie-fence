@@ -23,6 +23,7 @@ import { dipShape, isDip, putDipNumbers, showsDipNumbers } from './dip.ts';
 import { drawHeader, headerPinPoint, isDrawableHeader, isHeaderType } from './header.ts';
 import type { Vec } from './metrics.ts';
 import { MULTIPOLES } from './multipoles.generated.ts';
+import { scaleToStep } from './pitched.ts';
 import type { CapturedMultipole } from './multipoles.generated.ts';
 import type { PathCommand } from './symbols.generated.ts';
 
@@ -35,22 +36,16 @@ import type { PathCommand } from './symbols.generated.ts';
  */
 
 /** 表の鍵。± の向き (`+up`) で形が変わる記号は `種類|向き` (scripts/multipoles.mjs と同じ組み方)。 */
-const multipoleKey = (part: MultiTerminalPart, pitch: number): string =>
-  `${part.orientation === null ? part.type : `${part.type}|${part.orientation}`}${stepSuffixOf(part, pitch)}`;
+const multipoleKey = (part: MultiTerminalPart): string =>
+  part.orientation === null ? part.type : `${part.type}|${part.orientation}`;
 
-/** ピンを番地の刻みに乗せる箱 (ボード・DIP の `dipchip` とピンヘッダ)。形が図の pitch の刻みで変わる。 */
-const isPitched = (type: PartType): boolean => type.symbol === 'dipchip' || /^sip\d+$/.test(type.symbol);
+/** ピンを番地の刻みに乗せる箱 (ボードとピンヘッダ)。形が図の pitch の刻みで縦に伸び縮みする (pitched.ts)。 */
+const isPitched = (type: PartType | null): boolean =>
+  type !== null && (type.symbol === 'dipchip' || /^sip\d+$/.test(type.symbol));
 
-/**
- * 刻みで形の変わる箱の鍵の後ろ (`@0.48`。scripts/multipoles.mjs と同じ組み方)。既定の pitch と同じ刻みなら付けない。
- * 取り出していない刻みの鍵は表に無いので、その図は TeX に任せる。
- */
-function stepSuffixOf(part: MultiTerminalPart, pitch: number): string {
-  const type = partTypeOf(part);
-  if (type === null || !isPitched(type)) return '';
-  const step = headerStepOf(pitch);
-  return Math.abs(step - headerStepOf(DEFAULT_PITCH)) < 1e-9 ? '' : `@${Number(step.toFixed(3))}`;
-}
+/** 既定の刻みに対する図の刻みの比。刻みで形の変わらない種類は 1。 */
+const stepRatioOf = (part: MultiTerminalPart, pitch: number): number =>
+  isPitched(partTypeOf(part)) ? headerStepOf(pitch) / headerStepOf(DEFAULT_PITCH) : 1;
 
 /** 表を引く。その流儀の形が無ければ american の形。どちらにも無ければ undefined。 */
 function lookup(key: string, standard: Standard): CapturedMultipole | undefined {
@@ -73,11 +68,12 @@ function multipoleOf(part: MultiTerminalPart, standard: Standard, pitch: number)
     const symbol = type === null ? null : dipShape(type, part.type, pitch);
     return symbol === null ? null : { symbol, turn: part.turn };
   }
-  const key = multipoleKey(part, pitch);
+  const key = multipoleKey(part);
+  const ratio = stepRatioOf(part, pitch);
   const mirrored = part.turn.mirror ? lookup(`${key}${MIRRORED}`, standard) : undefined;
-  if (mirrored !== undefined) return { symbol: mirrored, turn: { ...part.turn, mirror: false } };
+  if (mirrored !== undefined) return { symbol: scaleToStep(mirrored, ratio), turn: { ...part.turn, mirror: false } };
   const symbol = lookup(key, standard);
-  return symbol === undefined ? null : { symbol, turn: part.turn };
+  return symbol === undefined ? null : { symbol: scaleToStep(symbol, ratio), turn: part.turn };
 }
 
 /**
