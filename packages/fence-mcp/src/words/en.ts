@@ -88,13 +88,13 @@ export const EN: Words = {
     description: [
       'Checks tommie-fence fences and then draws them, returning PNG images (default) or SVG text. The check result (the same text as fence_check) is returned with it.',
       ` At most ${LIMITS.images} figures are returned per call. For a document with many figures, draw one at a time with figure.`,
-      ' Most schematics (circuit) draw in about 0.1 s each; only those left to TeX (european or jis voltage arrows and the like) take a few seconds.',
+      ' Schematics (circuit) draw in about 0.1 s each too.',
       WORKFLOW,
     ].join(''),
     figure: `Which figure to draw (1-based). Omit it for the first ${LIMITS.images}`,
     format: 'png (default, returned as images) or svg (returned as text, and also in figures[].svg of the structured result)',
     scale: `PNG scale factor (default ${LIMITS.scale.default}). The long side is capped at ${LIMITS.maxSide}px and one image at ${LIMITS.maxTokens} tokens (when it would exceed them the scale is lowered and the result says so)`,
-    standalone: 'With format: svg, make the SVG viewable on its own (adds a backdrop and embeds the TeX fonts). The text grows several times, so use it only when the file is to be kept',
+    standalone: 'With format: svg, make the SVG viewable on its own (adds a backdrop and sets the line colour). Use it when the file is to be kept',
   },
   guideResource: (reading, kind) => `Guide for ${kind} (${reading}), in Japanese`,
   view: {

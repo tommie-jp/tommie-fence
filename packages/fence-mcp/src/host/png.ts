@@ -60,7 +60,7 @@ function systemFontDirs(): string[] {
   return ['/usr/share/fonts', '/usr/local/share/fonts', join(home, '.fonts'), join(home, '.local/share/fonts')];
 }
 
-/** fontconfig を、TeX のフォントが見える設定に向ける。書けなければ何もしない (字が既定に落ちるだけ)。 */
+/** fontconfig を、日本語の字に寄せる設定に向ける。書けなければ何もしない (字が既定に落ちるだけ)。 */
 export function prepareFonts(env: NodeJS.ProcessEnv = process.env): void {
   if (env['FONTCONFIG_FILE']) return;
   try {

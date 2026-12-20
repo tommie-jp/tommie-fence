@@ -84,13 +84,13 @@ export const JA: Words = {
     description: [
       'tommie-fence のフェンスを確かめた上で図にして、PNG の画像 (既定) か SVG の文字で返す。確かめた結果 (fence_check と同じ文面) も一緒に返す。',
       `1 回に返す図は ${LIMITS.images} 枚まで。図の多い文書は figure で 1 枚ずつ描く。`,
-      '回路図 (circuit) はほとんどが 1 枚 0.1 秒ほどで描ける。TeX に任せる図 (european・jis の電圧の矢など) だけ 1 枚に数秒かかる。',
+      '回路図 (circuit) も 1 枚 0.1 秒ほどで描ける。',
       WORKFLOW,
     ].join(''),
     figure: `何枚目を描くか (1 始まり)。省くと先頭から ${LIMITS.images} 枚`,
     format: 'png (既定。画像で返す) か svg (文字で返す。構造化した結果の figures[].svg にも入る)',
     scale: `PNG の倍率 (既定 ${LIMITS.scale.default})。長い辺は ${LIMITS.maxSide}px まで、1 枚は ${LIMITS.maxTokens} トークンまでに収める (越えるときは倍率を下げて、下げた倍率を言う)`,
-    standalone: 'format: svg のとき、単体で見られる SVG にする (下地を敷き、TeX のフォントを埋める)。字数が何倍にもなるので、ファイルに残すときだけ使う',
+    standalone: 'format: svg のとき、単体で見られる SVG にする (下地を敷き、線の色を決める)。ファイルに残すときに使う',
   },
   guideResource: (reading, kind) => `${reading} (${kind}) の手引き`,
   view: {
