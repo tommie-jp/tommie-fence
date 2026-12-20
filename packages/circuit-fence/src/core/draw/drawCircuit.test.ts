@@ -231,12 +231,12 @@ describe('形の注釈と回した記号', () => {
   });
 });
 
-describe('自前で描けない図は TeX に任せる', () => {
+describe('線の太さと記号の形', () => {
 
-  test('a symbol whose shape changes with the line width, on a thicker line', () => {
-    // TeX の矢じりは線の太さで大きくなる。点が太さに比例して動かない記号 (XOR の 2 本目の弧・電池) は TeX に任せる。
-    expect(draw('parts:\n  U1: xor 6,4\nstyle:\n  wire-width: 1.6')).toBeNull();
-    expect(draw('parts:\n  B1: battery 1,1 3,1\nstyle:\n  wire-width: 1.6')).toBeNull();
+  test('draws a symbol whose points do not move in proportion to the line width, in its 0.8 pt shape', () => {
+    // 按分で TeX と合わない記号 (XOR の 2 本目の弧・電池) も、0.8 pt の形のまま描く (52 の docs/182 の段 3)。
+    expect(draw('parts:\n  U1: xor 6,4\nstyle:\n  wire-width: 1.6')).not.toBeNull();
+    expect(draw('parts:\n  B1: battery 1,1 3,1\nstyle:\n  wire-width: 1.6')).not.toBeNull();
   });
 
   test('draws the current and voltage arrows, the port arrows and the pointer on any line width', () => {
@@ -279,9 +279,8 @@ describe('自前で描けない図は TeX に任せる', () => {
     expect(draw('parts:\n  R1: resistor 1,1 3,1\nstyle:\n  wire-width: 1.2\n  standard: jis')).not.toBeNull();
   });
 
-  test('a wire that points at a pin of a part it cannot draw', () => {
-    // 線の太さを変えた図の XOR のピン。
-    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  U1: xor 6,4\nwires:\n  - 3,1 -- U1.in1\nstyle:\n  wire-width: 1.6')).toBeNull();
+  test('a wire that points at a pin of a gate on a thicker line', () => {
+    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  U1: xor 6,4\nwires:\n  - 3,1 -- U1.in1\nstyle:\n  wire-width: 1.6')).not.toBeNull();
   });
 });
 
@@ -463,12 +462,14 @@ describe('TeX の図から取り出した箱の部品 (ボード・リレー・7
     expect(texts(part('W1: short 3,1 5,1'))).toEqual(['R1']);
   });
 
-  test('a short writes its value and its american and jis voltage, leaving the european voltage to TeX', () => {
+  test('a short writes its value and its voltage in every standard, the european one straight as in jis', () => {
     expect(texts(part('W1: short 3,1 5,1 abc'))).toEqual(['R1', 'abc']);
     expect(texts(draw('parts:\n  W1: short 1,1 4,1 v=V\nstyle:\n  stamp: off') ?? '')).toEqual(['+', '−', 'V']);
     expect(draw('parts:\n  W1: short 1,1 4,1 v=V\nstyle:\n  standard: jis')).not.toBeNull();
-    // european の素の線の矢は、置く向きで弓なりになったりまっすぐになったりする。
-    expect(draw('parts:\n  W1: short 1,1 4,1 v=V\nstyle:\n  standard: european')).toBeNull();
+    // european の素の線の矢は、TeX が置く向きで弓なりにしたりまっすぐにしたりするので、jis と同じまっすぐな矢で描く。
+    const european = draw('parts:\n  W1: short 1,1 4,1 v=V\nstyle:\n  standard: european\n  stamp: off') ?? '';
+    expect(texts(european)).toEqual(['V']);
+    expect(european).not.toMatch(/d="M[-\d. ]+C[-\d. ]+"/);
   });
 
   test('a thermistor with a mark takes the voltage of the plain thermistor', () => {

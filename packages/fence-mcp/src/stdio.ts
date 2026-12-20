@@ -1,14 +1,11 @@
 import { realpathSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { renderTex } from 'circuit-fence/tex';
 import { bannerOf } from './core/banner.ts';
 import { ConfigError, rootOf, serverLangOf, viewWanted } from './host/env.ts';
-import { embedTexFonts } from './host/fonts.ts';
 import { libraryNear } from './host/library.ts';
 import { readLocal } from './host/local.ts';
 import { bakePng } from './host/png.ts';
-import { createTexQueue } from './host/tex.ts';
 import { viewNear } from './host/view.ts';
 import { createServer } from './server.ts';
 import type { ServerLang } from './words/index.ts';
@@ -16,8 +13,8 @@ import type { ServerLang } from './words/index.ts';
 /**
  * 手元版の入口 (stdio)。Claude Code や Claude Desktop が、このプロセスを起こして標準入出力で話す。
  *
- * **標準出力は MCP の通り道。** TeX のエンジン (node-tikzjax) は落ちたときのログを `console.log` に
- * 書くので、そのままだと通り道に字が混ざって話が壊れる。`console.log` を標準エラーへ回す。
+ * **標準出力は MCP の通り道。** 束ねたライブラリが `console.log` に書くと通り道に字が混ざって話が壊れるので、
+ * `console.log` を標準エラーへ回す。
  */
 console.log = (...args: unknown[]): void => {
   console.error(...args);
@@ -46,7 +43,7 @@ console.error(bannerOf(library, `Node ${process.version}, ${process.platform} ${
 
 const server = createServer({
   library,
-  drawers: { tex: createTexQueue(renderTex), png: bakePng, fonts: embedTexFonts },
+  drawers: { png: bakePng },
   local: (path, kind) => readLocal(path, kind, root),
   ...(view === undefined ? {} : { view }),
 }, lang);

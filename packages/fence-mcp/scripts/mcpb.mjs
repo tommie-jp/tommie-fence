@@ -8,10 +8,8 @@
 // .mcpb は「manifest.json と、サーバーと、その依存を全部」入れた zip。Claude Desktop がそれを開いて、
 // 中の `server/server.cjs` (手元版 = stdio) を自分の Node で起こす。だから**依存を束の中に全部持つ**。
 //
-// 束 (esbuild) に入らない依存は 2 つ (`esbuild.mjs` の NATIVE):
-//
-// - node-tikzjax — WASM とフォントを実ファイルで持ち歩く。OS によらない
-// - sharp — **OS と CPU ごとに別の実装** (`@img/sharp-darwin-arm64` など)。npm は、入れた機械の分しか入れない
+// 束 (esbuild) に入らない依存は sharp の 1 つ (`esbuild.mjs` の NATIVE)。sharp は **OS と CPU ごとに別の実装**
+// (`@img/sharp-darwin-arm64` など) で、npm は入れた機械の分しか入れない。
 //
 // そこで sharp の実装は `--targets` で選ぶ。入っていない OS の分は、**package-lock.json に書かれた版を、
 // 書かれた場所から取り、書かれたハッシュ (integrity) と突き合わせてから**入れる (`npm ci` と同じ確かめ方)。
@@ -33,9 +31,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const pkgDir = join(here, '..');
 const root = join(pkgDir, '..', '..');
 
-/** 束に入らない依存 (`esbuild.mjs` の NATIVE と同じ 2 つ)。 */
-const NATIVE = ['node-tikzjax', 'sharp'];
-/** サーバーの隣に置く物 (`dist/` から)。公開版の入口 (http.cjs・tex-worker.cjs) と .map は入れない。 */
+/** 束に入らない依存 (`esbuild.mjs` の NATIVE と同じ)。 */
+const NATIVE = ['sharp'];
+/** サーバーの隣に置く物 (`dist/` から)。公開版の入口 (http.cjs・tool-worker.cjs) と .map は入れない。 */
 const SERVER_FILES = ['server.cjs', 'library.json', 'figure-view.html'];
 const DEFAULT_TARGETS = ['darwin-arm64', 'darwin-x64', 'win32-x64'];
 /** sharp の OS ごとの実装の名前 (`@img/sharp-<OS>-<CPU>` と、あれば `@img/sharp-libvips-<OS>-<CPU>`)。 */

@@ -20,7 +20,7 @@ COPY . .
 RUN npm ci --workspace fence-mcp --include-workspace-root=false \
  && npm run build --workspace fence-mcp -- --production
 
-# 走らせるのに要る依存だけに入れ直す (束に入らない node-tikzjax と sharp。版は同じ package-lock.json)。
+# 走らせるのに要る依存だけに入れ直す (束に入らない sharp。版は同じ package-lock.json)。
 # npm は各コアへのリンクと空のフォルダを残すので、それは消す (次の段へは node_modules だけを運ぶ)。
 RUN npm ci --omit=dev --workspace fence-mcp --include-workspace-root=false \
  && find node_modules -maxdepth 1 -type l -delete \
@@ -29,7 +29,7 @@ RUN npm ci --omit=dev --workspace fence-mcp --include-workspace-root=false \
 # ---- 走らせる ----
 FROM node:22-bookworm-slim
 
-# 図の中の日本語の字 (PNG に焼くとき fontconfig が探す)。回路図の字は node-tikzjax に同梱の TeX のフォント。
+# 図の中の字 (PNG に焼くとき fontconfig が探す)。回路図の字も Noto Sans CJK JP。
 RUN apt-get update \
  && apt-get install -y --no-install-recommends fontconfig fonts-noto-cjk \
  && rm -rf /var/lib/apt/lists/* \

@@ -29,8 +29,8 @@ output, standard error and the exit status over all 107 examples and the error e
   Pairs of labels that overlap, and pairs on one line closer than a word space (under 4 px), are listed
   (`L1 の値 と VC1 の名前 (間 0.5px)`; `figures[].labels` in the structured result). The netlist is
   right, so a client that cannot see the picture would never notice. These too are listed as a fact:
-  neither `ok` nor the count of notices changes. Only schematics drawn without TeX are looked at, and
-  label widths are estimates (a reader's font moves them by about 1 px)
+  neither `ok` nor the count of notices changes. Label widths are estimates (a reader's font moves
+  them by about 1 px)
 - **Layout faults, with `layout: true`.** Overlapping parts, wires through a part, wires crossing,
   colliding captions (the same checks as fence-check; circuit / breadboard / perfboard only)
 

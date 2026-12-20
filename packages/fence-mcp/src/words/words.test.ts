@@ -14,7 +14,6 @@ import { SERVER_LANGS, isServerLang, wordsOf } from './index.ts';
 const host: Host = {
   library: collectLibrary(fileURLToPath(new URL('../../../..', import.meta.url))),
   drawers: {
-    tex: () => Promise.resolve({ ok: true, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>' }),
     png: () => Promise.resolve({ data: Buffer.from('png'), width: 1, height: 1 }),
   },
   view: '<!doctype html>',

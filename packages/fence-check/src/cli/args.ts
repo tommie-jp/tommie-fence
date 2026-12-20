@@ -2,14 +2,12 @@ import type { SceneFence } from 'fence-kit';
 
 export const FENCES: readonly SceneFence[] = ['circuit', 'breadboard', 'perfboard'];
 
-export const USAGE = `使い方: fence-check <Markdown またはディレクトリ...> [--json] [--only circuit,breadboard,perfboard] [--min <px>] [--top <n>] [--tex]
+export const USAGE = `使い方: fence-check <Markdown またはディレクトリ...> [--json] [--only circuit,breadboard,perfboard] [--min <px>] [--top <n>]
 
   --json   1 件 1 オブジェクトの JSON (summary と findings) を標準出力へ
   --only   見るフェンスを絞る (既定は 3 つとも)
   --min    これより浅い重なり・短い横切りは数えない (px、既定 1)
   --top    件の多い図を n 枚、最後に並べる (テキストのときだけ)
-  --tex    circuit のフェンスを TeX で回し、多端子部品のピンと胴の位置を問い合わせる
-           (遅い。1 個 1 秒ほど。書かなければピンへの線は検査せずに数える)
 
   --baseline <json>
            基準 (前に --json で書き出したもの) に無い件だけを出す。確かな件が 1 件でもあれば
@@ -29,7 +27,6 @@ export type Args = {
   readonly min: number | null;
   readonly top: number;
   /** circuit のピンの座標を TeX に問い合わせるか。 */
-  readonly tex: boolean;
   /** 基準のファイル。書かなければ基準と突き合わせない。 */
   readonly baseline: string | null;
   /** 許す一覧のファイル。 */
@@ -45,7 +42,6 @@ const isFence = (name: string): name is SceneFence => (FENCES as readonly string
 export function parseArgs(argv: readonly string[]): ArgsResult {
   const targets: string[] = [];
   let json = false;
-  let tex = false;
   let only: readonly SceneFence[] = FENCES;
   let min: number | null = null;
   let top = 0;
@@ -59,8 +55,7 @@ export function parseArgs(argv: readonly string[]): ArgsResult {
       continue;
     }
     if (arg === '--tex') {
-      tex = true;
-      continue;
+      return { ok: false, message: '--tex はなくなりました (回路図は TeX を使わずに描きます。ピンへの線は検査せずに数えます)' };
     }
     if (arg === '--write') {
       write = true;
@@ -100,5 +95,5 @@ export function parseArgs(argv: readonly string[]): ArgsResult {
   if (baseline === null && (write || allow !== null)) {
     return { ok: false, message: `${write ? '--write' : '--allow'} は --baseline と一緒に書きます` };
   }
-  return { ok: true, value: { targets, json, only, min, top, tex, baseline, allow, write } };
+  return { ok: true, value: { targets, json, only, min, top, baseline, allow, write } };
 }

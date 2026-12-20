@@ -84,13 +84,6 @@ describe('captions: the names and values the drawer placed (52 docs/148 step C)'
     // 右上がりの部品は反時計回りに 45 度 (SVG の向きでは負)。
     for (const { rect } of scene!.captions) expect(rect.angle).toBeCloseTo(-Math.PI / 4, 3);
   });
-
-  test('a figure the drawer cannot draw gives no captions', () => {
-    // european の電圧の矢のうち素の線 (`short`) は TeX に任せる。
-    const [scene] = scenesOfCircuit(fence('style:', '  standard: european', 'parts:', '  S1: short 1,1 3,1 v=5V', '  R1: resistor 3,1 5,1 1k'));
-    expect(scene?.parts.map((part) => part.id)).toEqual(['R1']);
-    expect(scene?.captions).toEqual([]);
-  });
 });
 
 describe('pin positions asked of TeX (52 docs/148)', () => {

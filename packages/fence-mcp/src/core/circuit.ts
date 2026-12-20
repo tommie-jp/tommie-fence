@@ -1,25 +1,21 @@
 import {
-  attachSourceText, compileCircuit, errorLine, finishSvg, LIGHT_THEME, messageLine, shiftErrors, snippetLines,
+  compileCircuit, errorLine, finishSvg, LIGHT_THEME, messageLine, shiftErrors, snippetLines,
 } from 'circuit-fence/src/core';
 import type { CompileResult, FenceError } from 'circuit-fence/src/core';
-import { texErrors } from 'circuit-fence/src/core/tex/texLog.ts';
-import type { RenderOutcome } from 'circuit-fence/queue';
 import { netlistLines } from './ran.ts';
 import type { Ran } from './ran.ts';
 
 /**
- * circuit の 1 枚。**確かめるところまでは同期** (ほかの 8 つと同じ)。図にするには WASM の TeX が
- * 要るので、ここでは TeX まで組んで返し、描くのは `tex.ts` (非同期・1 枚ずつ)。
+ * circuit の 1 枚。**確かめるのも描くのも同期** (ほかの 8 つと同じ)。図は TeX を使わずに描く (52 の docs/182)。
  *
  * 言い方は `circuit-fence check` の写し (`cli/main.ts` の `checkJob` と `cli/report.ts`)。
  */
 
-/** TeX まで組めた図。描いた後の仕上げ (注釈・色・大きさ) に要るものを一緒に持つ。 */
+/** 組めた図。描いた後の仕上げ (色・大きさ) に要るものを一緒に持つ。 */
 export type CircuitDrawing = {
-  readonly tex: string;
   readonly source: string;
   readonly offset: number;
-  readonly compiled: Pick<CompileResult, 'lineMap' | 'notes' | 'theme' | 'width' | 'drawn'>;
+  readonly compiled: Pick<CompileResult, 'theme' | 'width' | 'drawn'>;
 };
 
 /** 読めなかった行 1 件 (CLI の `reportErrors` の 1 件ぶん)。 */
@@ -61,29 +57,13 @@ export function runCircuit(source: string, label: string, offset: number): Ran {
     netlist: compiled.netlist,
     notices,
     erc,
-    circuit: { tex: compiled.tex, source, offset, compiled },
+    circuit: { source, offset, compiled },
   };
 }
 
-/** TeX が落ちたときに言うこと (CLI の `runJob` と同じ引き戻し方)。 */
-export function texFailureLines(drawing: CircuitDrawing, outcome: Exclude<RenderOutcome, { ok: true }>): string[] {
-  const raw = outcome.kind === 'tex-log'
-    ? texErrors(outcome.log, drawing.compiled.lineMap, outcome.preambleLines)
-    : [{ message: outcome.message, line: null }];
-  const failures = shiftErrors(attachSourceText(raw, drawing.source), drawing.offset).map(errorEntry);
-  return failures.length > 0 ? failures : ['  TeX が図を描けませんでした'];
-}
-
-/**
- * 描けた SVG に、プレビューと同じ注釈・色・大きさを当てる。自前で描いた図 (`drawn`。52 の docs/185) は
- * 注釈の字がもう入っているので差し込まない。
- */
+/** 描けた SVG に、プレビューと同じ色・大きさを当てる。注釈の字はもう入っている。 */
 export const finishCircuit = (drawing: CircuitDrawing, svg: string): string =>
-  finishSvg(svg, {
-    notes: (drawing.compiled.drawn ?? null) === null ? drawing.compiled.notes : [],
-    theme: drawing.compiled.theme,
-    width: drawing.compiled.width,
-  });
+  finishSvg(svg, { notes: [], theme: drawing.compiled.theme, width: drawing.compiled.width });
 
 const ROOT_TAG = /<svg\b[^>]*\sviewBox="([-\d.]+)\s+([-\d.]+)\s+([\d.]+)\s+([\d.]+)"[^>]*>/;
 

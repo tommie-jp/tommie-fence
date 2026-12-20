@@ -28,7 +28,6 @@ export type ToThread =
 export type FromThread =
   | { readonly type: 'started'; readonly id: number }
   | { readonly type: 'done'; readonly id: number; readonly result: ToolResult }
-  | { readonly type: 'tex'; readonly id: number; readonly tex: string }
   | { readonly type: 'png'; readonly id: number; readonly svg: string; readonly options: PngOptions }
   | { readonly type: 'pong' };
 
@@ -105,7 +104,6 @@ export function createToolThread({ spawn, drawers, stallMs, maxWaiting = Infinit
   const hear = (owner: Live, message: FromThread): void => {
     owner.heard = Date.now();
     if (message.type === 'started') owner.running = message.id;
-    else if (message.type === 'tex') draw(owner, message.id, drawers.tex(message.tex));
     else if (message.type === 'png') draw(owner, message.id, drawers.png(message.svg, message.options));
     else if (message.type === 'done') {
       const settle = owner.waiting.get(message.id);

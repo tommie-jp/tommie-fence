@@ -81,10 +81,9 @@ async function keptFirst(request) {
 
 /**
  * 名前に中身の指紋が入っているか。**入っていれば中身は変わらない。**
- * 束ねた塊はハッシュ、TeX の資材と絵札は版ごとに控えごと捨てられる。
+ * 束ねた塊はハッシュ、絵札は版ごとに控えごと捨てられる。
  */
 const fingerprinted = (path) => /\/chunk-[A-Za-z0-9]+\.js$/.test(path)
-  || path.includes('/tex/')
   || /\/icon-\d+\.png$/.test(path);
 
 self.addEventListener('fetch', (event) => {

@@ -13,7 +13,6 @@ const library = collectLibrary(fileURLToPath(new URL('../../..', import.meta.url
 const server = createServer({
   library,
   drawers: {
-    tex: () => Promise.resolve({ ok: true, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>' }),
     png: () => Promise.resolve({ data: Buffer.from('png'), width: 1, height: 1 }),
   },
 });

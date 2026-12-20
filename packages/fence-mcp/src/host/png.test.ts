@@ -41,12 +41,12 @@ describe('fontconfig の設定', () => {
     expect(conf).toContain('<family>sans-serif</family><prefer><family>Noto Sans CJK JP</family>');
   });
 
-  it('設定を書いて FONTCONFIG_FILE を向ける。TeX のフォントの置き場が入る', () => {
+  it('設定を書いて FONTCONFIG_FILE を向ける。日本語の字に寄せる設定が入る', () => {
     const env: NodeJS.ProcessEnv = {};
     prepareFonts(env);
     const path = env['FONTCONFIG_FILE'] ?? '';
     expect(existsSync(path)).toBe(true);
-    expect(readFileSync(path, 'utf8')).toMatch(/node-tikzjax[\\/]css[\\/]bakoma[\\/]ttf<\/dir>/);
+    expect(readFileSync(path, 'utf8')).toContain('<family>Noto Sans CJK JP</family>');
   });
 
   it('既に決めてある FONTCONFIG_FILE には触らない', () => {

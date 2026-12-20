@@ -2,7 +2,6 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { compileCircuit, finishSvg } from 'circuit-fence/src/core';
-import { renderTex } from 'circuit-fence/tex';
 import { withCards } from 'fence-kit';
 import type { CardTable } from 'fence-kit';
 import { CARD_SUFFIX } from 'part-card/node';
@@ -62,13 +61,12 @@ const cardFiles = (target: string): readonly string[] =>
 
 const stemOf = (path: string): string => basename(path, CARD_SUFFIX);
 
-/** 回路図の TeX を SVG にする (WASM の TeX。1 枚 1 秒ほど)。 */
-async function circuitSvg(source: string, cards: CardTable): Promise<string | null> {
-  const compiled = withCards(cards, () => compileCircuit(source, { cards }));
-  if (compiled.tex === null) return null;
-  const outcome = await renderTex(compiled.tex);
-  if (!outcome.ok) return null;
-  return finishSvg(outcome.svg, { notes: compiled.notes, theme: compiled.theme, width: compiled.width });
+/** 回路図を SVG にする (TeX を使わずに描く。52 の docs/182)。 */
+function circuitSvg(source: string, cards: CardTable): string | null {
+  const compiled = withCards(cards, () => compileCircuit(source, { cards, draw: true }));
+  const drawn = compiled.drawn ?? null;
+  if (compiled.tex === null || drawn === null) return null;
+  return finishSvg(drawn, { notes: [], theme: compiled.theme, width: compiled.width });
 }
 
 async function writePreview(path: string, checked: CheckedCard, out: string | null): Promise<readonly string[]> {
@@ -81,7 +79,7 @@ async function writePreview(path: string, checked: CheckedCard, out: string | nu
   const written: string[] = [];
   for (const figure of checked.figures) {
     const svg = figure.fence === 'circuit'
-      ? (checked.table === null ? null : await circuitSvg(figure.source, checked.table))
+      ? (checked.table === null ? null : circuitSvg(figure.source, checked.table))
       : figure.svg;
     if (svg === null) continue;
     const file = join(directory, `${stemOf(path)}-${figure.fence}.svg`);

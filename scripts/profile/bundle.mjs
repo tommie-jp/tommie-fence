@@ -13,7 +13,7 @@ const top = Number(process.argv.find((arg) => arg.startsWith('--top='))?.slice(6
 const pkg = (name) => fileURLToPath(new URL(`packages/${name}/`, ROOT));
 
 const TARGETS = [
-  { name: '拡張 (デスクトップ)', cwd: pkg('tommie-fence'), entry: 'src/extension.ts', format: 'cjs', platform: 'node', external: ['vscode', 'node-tikzjax'] },
+  { name: '拡張 (デスクトップ)', cwd: pkg('tommie-fence'), entry: 'src/extension.ts', format: 'cjs', platform: 'node', external: ['vscode'] },
   { name: '拡張 (web)', cwd: pkg('tommie-fence'), entry: 'src/extension.web.ts', format: 'cjs', platform: 'browser', external: ['vscode'] },
   { name: 'マップ (webview)', cwd: pkg('tommie-fence'), entry: '../fence-kit/src/editor/webview/map.ts', format: 'iife', platform: 'browser', external: [] },
   ...['breadboard-fence', 'perfboard-fence', 'circuit-fence', 'copper-fence', 'vna-fence', 'scope-fence', 'spectrum-fence', 'graph-fence', 'logic-fence'].map((name) => (

@@ -11,7 +11,6 @@ const library = collectLibrary(root);
 const host: Host = {
   library,
   drawers: {
-    tex: () => Promise.resolve({ ok: true, svg: '<svg xmlns="http://www.w3.org/2000/svg"/>' }),
     png: () => Promise.resolve({ data: Buffer.from('png'), width: 1, height: 1 }),
   },
 };

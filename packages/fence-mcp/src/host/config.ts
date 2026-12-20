@@ -41,10 +41,6 @@ export const HTTP_LIMITS = {
   toolWaiting: 32,
   /** 道具のスレッドの便りがこれだけ途絶えたら、スレッドごと止める。 */
   toolStallMs: 20_000,
-  /** 回路図 (TeX) の順番を待てる枚数。越えたら、その図だけ「混んでいます」と返す。 */
-  texWaiting: 8,
-  /** 回路図 1 枚に待つ時間。越えたら TeX のスレッドごと止める。 */
-  texTimeoutMs: 60_000,
   /** 要求を受け取りきるまでの時間と、ヘッダーを受け取りきるまでの時間 (ゆっくり送り続ける相手を切る)。 */
   requestTimeoutMs: 30_000,
   headersTimeoutMs: 10_000,

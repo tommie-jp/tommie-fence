@@ -5,16 +5,6 @@ const watch = process.argv.includes('--watch');
 const production = process.argv.includes('--production');
 
 /**
- * **TeX エンジンは束ねない。** node-tikzjax は WASM とフォントを実ファイルとして
- * 持ち歩き (`tex/` `css/`)、`__dirname` からの相対で読む。抱えている jsdom も
- * `require.resolve('./xhr-sync-worker.js')` で自分の隣を見に行く。束ねると
- * どちらも `dist/` の隣を探しに行って、図を描くときに初めて落ちる
- * (「Cannot find module './xhr-sync-worker.js'」)。node_modules のまま
- * .vsix へ同梱する。畳む前の circuit-fence も同じ扱いだった。
- */
-export const TEX_ENGINE = 'node-tikzjax';
-
-/**
  * 3 つのフェンスを 1 つの拡張に束ねる。**コアは 3 つのまま**で、ここは入口だけ
  * (52 の docs/19)。CommonJS で出すのは拡張ホストが require で読むためと、
  * 依存の yaml が CJS 実装を持ち込むため。
@@ -25,10 +15,10 @@ export const targets = [
     outfile: 'dist/extension.cjs',
     format: 'cjs',
     platform: 'node',
-    external: ['vscode', TEX_ENGINE],
+    external: ['vscode'],
   },
   {
-    // vscode.dev / github.dev 用。回路図の描画だけがスタブになる。
+    // vscode.dev / github.dev 用。文書の隣のファイルと部品カードを読む口が無い。
     entryPoints: ['src/extension.web.ts'],
     outfile: 'dist/extension.web.cjs',
     format: 'cjs',
@@ -44,16 +34,6 @@ export const targets = [
     format: 'iife',
     platform: 'browser',
     target: 'es2022',
-  },
-  {
-    // TeX を描くスレッド。**別のファイルとして出す** — `worker_threads` は
-    // 入口をパスで受け取るので、拡張の束ねた 1 本の中には置けない。
-    // TeX エンジンは同じ理由で external のまま (node_modules から読む)。
-    entryPoints: ['../circuit-fence/src/host/texWorker.ts'],
-    outfile: 'dist/tex-worker.cjs',
-    format: 'cjs',
-    platform: 'node',
-    external: [TEX_ENGINE],
   },
 ];
 

@@ -1,5 +1,4 @@
 import * as vscode from 'vscode';
-import { renderTex } from 'circuit-fence/tex.web';
 import { activateWith } from './activate.ts';
 import { imageAfterFenceOptions } from './previewSettings.ts';
 import { registerEditorCommands } from './editor/commands.ts';
@@ -10,17 +9,12 @@ import { graphProblems, logicProblems, scopeProblems, spectrumProblems, vnaProbl
 
 /**
  * web 版 (vscode.dev / github.dev) の入口。
- * WASM の TeX は Node のファイル読み込みと jsdom に依存していて動かないので、
- * TeX の要る回路図だけ描けない (自前で描ける図は TeX を通らないので出る。52 の docs/185)。
- * 検証・ネットリスト・行番号つきエラーはそのまま使える。
- *
- * **「部品を動かす」もそのまま使える。** 書き換えは番地の綴りの差し替えで、
- * マップはパース済みモデルから組むので TeX を通らない。欠けるのは
- * 書き換えたあとの図だけで、それはもともと描けないもの。
+ * 図は 9 つともデスクトップ版と同じに描ける (回路図も TeX を使わない。52 の docs/182)。
+ * 欠けるのは、文書の隣のファイル (`data:`) と部品カードを読むことだけ (fs が無い)。
  */
 export function activate(context: vscode.ExtensionContext) {
   registerEditorCommands(context);
-  // 読めなかった行を Problems パネルにも出す。TeX を通らないので web 版でも動く。
+  // 読めなかった行を Problems パネルにも出す。
   // vna・scope・spectrum・graph の `data:` は読めない (fs が無い)。フェンスがそう言う。
   registerProblems(context, [...fenceEditors(), vnaProblems(), scopeProblems(), spectrumProblems(), graphProblems(), logicProblems()]);
   // 旧い番地の綴り (`a1f5`) をまとめて x,y に書き換えるクイックフィックス (52 の docs/126)。
@@ -30,8 +24,6 @@ export function activate(context: vscode.ExtensionContext) {
     void vscode.commands.executeCommand('markdown.preview.refresh');
   };
   return activateWith({
-    render: renderTex,
-    refresh,
     imageAfterFence: imageAfterFenceOptions(context, refresh),
   });
 }

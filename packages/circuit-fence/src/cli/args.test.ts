@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { embedsFonts, emitsTex, parseArgs } from './args.ts';
+import { parseArgs } from './args.ts';
 
 const parse = (...argv: string[]) => parseArgs(argv);
 
@@ -27,25 +27,17 @@ describe('parseArgs', () => {
     expect(commandOf('render', 'examples', '--out', 'examples/out').outDir).toBe('examples/out');
   });
 
-  test('reads the switch that writes latex instead of drawing', () => {
-    expect(emitsTex(commandOf('render', 'examples', '--emit-tex'))).toBe(true);
+  test('refuses the retired switch that wrote latex, and says why', () => {
+    const result = parse('render', 'examples', '--emit-tex');
+
+    expect(result.ok).toBe(false);
+    expect(result.ok === false && result.message).toContain('TeX を使わずに描きます');
   });
 
-  test('draws unless it is told to write latex', () => {
-    expect(emitsTex(commandOf('render', 'examples'))).toBe(false);
-  });
-
-  test('reads the switch that embeds the TeX fonts in the drawings', () => {
-    expect(embedsFonts(commandOf('render', 'examples', '--embed-fonts'))).toBe(true);
-  });
-
-  test('leaves the fonts out unless it is told to embed them', () => {
-    // 1 枚が 7 KB から 150 KB ほどに膨らむので、既定では埋め込まない。
-    expect(embedsFonts(commandOf('render', 'examples'))).toBe(false);
-  });
-
-  test('refuses to embed fonts in latex, which has no drawing to put them in', () => {
-    expect(parse('render', 'examples', '--emit-tex', '--embed-fonts').ok).toBe(false);
+  test('still takes the retired switches of the TeX days so that old scripts keep running', () => {
+    // 教科書の描き直しの台本が --embed-fonts を渡している。受けて何もしない。
+    expect(parse('render', 'examples', '--embed-fonts').ok).toBe(true);
+    expect(parse('render', 'examples', '--cache', '.cache').ok).toBe(true);
   });
 
   test('asks for a command it knows', () => {
@@ -84,7 +76,6 @@ describe('parseArgs の check', () => {
   test('refuses the options that only make sense when drawing', () => {
     // 何も書き出さないコマンドなので、書き出し先を受けると嘘になる。
     expect(parse('check', 'a.md', '--out', 'tex').ok).toBe(false);
-    expect(parse('check', 'a.md', '--emit-tex').ok).toBe(false);
     expect(parse('check', 'a.md', '--embed-fonts').ok).toBe(false);
   });
 

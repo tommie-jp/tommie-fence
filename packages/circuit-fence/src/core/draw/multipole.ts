@@ -81,14 +81,12 @@ function multipoleOf(part: MultiTerminalPart, standard: Standard, pitch: number)
 /**
  * 自前で描ける多端子の部品か。名札を角に置く物は、まだ TeX に任せる。光の矢 (フォトトランジスタ) は形と一緒に取り出してある。
  */
-export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard, pitch: number = DEFAULT_PITCH, wire = DEFAULT_WIRE_WIDTH): boolean {
+export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard, pitch: number = DEFAULT_PITCH): boolean {
   // 自前で宣言した箱の部品 (機器・IC) は寸法の関数から組む (header.ts)。
   if (isHeaderType(part.type)) return isDrawableHeader(part, pitch);
   const type = partTypeOf(part);
   const symbol = type === null ? null : multipoleOf(part, standard, pitch)?.symbol ?? null;
   if (type === null || symbol === null) return false;
-  // 線の太さで形の変わる記号 (トランジスタの矢じり・XOR の 2 本目の弧) は、按分できる物 (`thick`) だけをほかの太さの図で描く。
-  if (wire !== DEFAULT_WIRE_WIDTH && symbol.widthBound === true && symbol.thick === undefined) return false;
   // ピンの名前を刷る箱は、名前を置く縁 (`bpin K`) を取り出してある種類だけ。
   const labelled = type.pinLabels === undefined
     || (hasPinFont(type) && type.pinLabels.every((_label, index) => Object.hasOwn(symbol.anchors, `bpin ${index + 1}`)));

@@ -1,16 +1,12 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import { dirname, join } from 'node:path';
-import { renderTex } from 'circuit-fence/tex';
 import { VERSION } from './core/version.ts';
 import { ConfigError, HTTP_LIMITS, configOf } from './host/config.ts';
 import type { HttpConfig } from './host/config.ts';
-import { embedTexFonts } from './host/fonts.ts';
 import { libraryNear } from './host/library.ts';
 import { bakePng } from './host/png.ts';
 import type { PngBaker } from './host/png.ts';
-import { createTexQueue } from './host/tex.ts';
-import { createTimedRenderer } from './host/texWorker.ts';
 import { createToolThread, spawnToolThread } from './host/toolThread.ts';
 import { viewNear } from './host/view.ts';
 import { whereOf } from './host/where.ts';
@@ -19,9 +15,8 @@ import { createListener } from './httpServer.ts';
 /**
  * 公開版の入口 (Streamable HTTP)。`node dist/http.cjs` で待ち受けを始める。設定は環境変数 (`host/config.ts`)。
  *
- * **図の中身をログに出さない。** TeX のエンジン (node-tikzjax) は落ちたときのログ (図の中身を含む) を
- * `console.log` に書くことがあるので、`console.log` は捨てる。標準出力に出すのは、要求 1 つにつき 1 行の
- * 記録 (JSON) だけ。始まりと終わりの知らせ、設定の誤りは標準エラーに出す。
+ * **図の中身をログに出さない。** 束ねたライブラリが `console.log` に何かを書いても図の中身が漏れないよう、
+ * `console.log` は捨てる。標準出力に出すのは、要求 1 つにつき 1 行の記録 (JSON) だけ。始まりと終わりの知らせ、設定の誤りは標準エラーに出す。
  */
 console.log = (): void => undefined;
 
@@ -40,13 +35,6 @@ function config(): HttpConfig {
 
 const settings = config();
 
-// 回路図は別のスレッドで描き、長くかかったらスレッドごと止める。スレッドの入口は束ねたときに隣に出る。
-// 無ければ (ソースのまま動かしているとき) 同じスレッドで描く — こちらは打ち切れない。
-const workerPath = join(here, 'tex-worker.cjs');
-const tex = existsSync(workerPath)
-  ? createTimedRenderer({ workerPath, fallback: renderTex, timeoutMs: HTTP_LIMITS.texTimeoutMs })
-  : renderTex;
-
 /** PNG を焼く。失敗の文面はサーバーの中の話なので、相手に返さず、種類と場所だけを標準エラーに書く。 */
 const png: PngBaker = async (svg, options) => {
   try {
@@ -56,7 +44,7 @@ const png: PngBaker = async (svg, options) => {
     throw new Error('画像にする所で失敗しました');
   }
 };
-const drawers = { tex: createTexQueue(tex, { maxWaiting: HTTP_LIMITS.texWaiting }), png, fonts: embedTexFonts };
+const drawers = { png };
 
 // 道具も別のスレッドで動かす。重い図が来ても受け口は答え続け、返事が途絶えたらスレッドごと止める。
 const toolPath = join(here, 'tool-worker.cjs');
@@ -69,9 +57,7 @@ const run = existsSync(toolPath)
     report: (message) => console.error(`fence-mcp: ${message}`),
   })
   : undefined;
-for (const path of [workerPath, toolPath]) {
-  if (!existsSync(path)) console.error(`fence-mcp: ${path} がありません。重い図を打ち切れないまま動きます (npm run build で作ります)`);
-}
+if (!existsSync(toolPath)) console.error(`fence-mcp: ${toolPath} がありません。重い図を打ち切れないまま動きます (npm run build で作ります)`);
 
 /** 会話の中に図を出す画面 (束ねたときに隣に出る)。 */
 const view = viewNear(here);

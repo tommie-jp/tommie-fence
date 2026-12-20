@@ -18,7 +18,6 @@ describe('render', () => {
 
     // Assert
     expect(output.svg).toMatch(/^<svg /);
-    expect(output.tex).toBeNull();
     expect(output.netlist.map((net) => net.refs)).toEqual([['R1.1'], ['R1.2']]);
     expect(output.broken).toBe(false);
   });
@@ -27,7 +26,6 @@ describe('render', () => {
     const output = render('perfboard', 'board: 12x7\nparts:\n  R1: resistor b2 b6 10k\n');
 
     expect(output.svg).toMatch(/^<svg /);
-    expect(output.tex).toBeNull();
     expect(output.broken).toBe(false);
   });
 
@@ -79,19 +77,10 @@ describe('render', () => {
     expect(output.broken).toBe(false);
   });
 
-  test('自前で描ける circuit は TeX を使わずに図を返す (52 の docs/185)', () => {
+  test('circuit も TeX を使わずに図を返す (52 の docs/182)', () => {
     const output = render('circuit', 'parts:\n  R1: resistor 1,1 2,1 10k\n');
 
     expect(output.svg).toContain('<svg');
-    expect(output.tex).toContain('circuitikz');
-    expect(output.broken).toBe(false);
-  });
-
-  test('自前で描けない circuit は図の代わりに TeX を返す (図はブラウザの TeX で描く)', () => {
-    const output = render('circuit', 'parts:\n  U1: xor 6,4\nstyle:\n  wire-width: 1.6\n');
-
-    expect(output.svg).toBe('');
-    expect(output.tex).toContain('circuitikz');
     expect(output.broken).toBe(false);
   });
 

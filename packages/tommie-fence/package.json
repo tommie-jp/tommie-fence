@@ -38,7 +38,6 @@
     "test:web": "npm run build && node esbuild.e2e.mjs && npx -y -p @vscode/test-web@0.0.81 -- playwright install chromium && npx -y @vscode/test-web@0.0.81 --browserType=chromium --headless --quality=stable --port=3791 --extensionDevelopmentPath=. --extensionTestsPath=dist-test/e2e/web.cjs ../../examples"
   },
   "dependencies": {
-    "node-tikzjax": "^1.0.5",
     "yaml": "^2.9.0"
   },
   "devDependencies": {
@@ -49,18 +48,18 @@
     "breadboard-fence": "*",
     "circuit-fence": "*",
     "copper-fence": "*",
-    "part-card": "*",
-    "vna-fence": "*",
-    "scope-fence": "*",
-    "spectrum-fence": "*",
-    "graph-fence": "*",
-    "logic-fence": "*",
     "esbuild": "^0.28.2",
     "fence-kit": "*",
+    "graph-fence": "*",
+    "logic-fence": "*",
     "markdown-it": "^15.0.0",
+    "part-card": "*",
     "perfboard-fence": "*",
+    "scope-fence": "*",
+    "spectrum-fence": "*",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.11",
+    "vna-fence": "*"
   },
   "contributes": {
     "customEditors": [
@@ -86,8 +85,7 @@
       "./media/spectrum.css",
       "./media/graph.css",
       "./media/logic.css",
-      "./styles/preview.css",
-      "./node_modules/node-tikzjax/css/fonts.css"
+      "./styles/preview.css"
     ],
     "grammars": [
       {
