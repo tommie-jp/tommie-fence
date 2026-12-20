@@ -214,10 +214,13 @@ async function glyphsAt(type, cells) {
   return { fromX, axis, cx: fromX + (cells * SPAN) / 4, span: (cells * SPAN) / 2, plusX: centreOf(plus), minusX: centreOf(minus), plusY: textAt(plus).y, labelY: textAt(label).y };
 }
 
+/** 電圧の置き場を測るときの、記号の体の端。素の線 (\`short\`) は体が無いので、両端とも真ん中。 */
+const bodyOf = (type, standard) => (type === 'short' ? { leadIn: 0, leadOut: 0 } : capture(type, standard));
+
 async function captureVoltage(type) {
   const short = await glyphsAt(type, 2);
   if (short === null) return null;
-  const symbol = await capture(type, 'american');
+  const symbol = await bodyOf(type, 'american');
   const { fromX, axis, cx } = short;
   const sign = round(axis - short.plusY - SIGN_DEPTH - OUTER_SEP);
   const label = round(axis - short.labelY - VOLTAGE_SEP - OUTER_SEP);
@@ -304,7 +307,7 @@ async function captureArc(type, standard) {
   if (same(from, long.points[0]) && same(to, long.points.at(-1))) return { kind: 'fixed', from, to, ...curve };
   // 端が長さで動くなら、端からの距離 = k + t × (端から記号の体までの距離)。種類ごとに設定 (distance from node) が違うので、
   // 2 つの長さから k と t を解き、出口の側でも同じ式になるかを確かめる。
-  const symbol = await capture(type, standard);
+  const symbol = await bodyOf(type, standard);
   const reachOf = ({ points, fromX, cx }) => ({ d: points[0][0] + cx - fromX, body: cx + symbol.leadIn - fromX,
     back: cx + (cx - fromX) - (points.at(-1)[0] + cx), bodyBack: (cx - fromX) - symbol.leadOut });
   const [one, two] = [reachOf(short), reachOf(long)];
@@ -318,7 +321,9 @@ async function captureArc(type, standard) {
 const arcs = [];
 for (const standard of process.argv.slice(2).length > 0 ? [] : ['european', 'jis']) {
   const lines = [];
-  for (const type of ['resistor', 'capacitor', ...TYPES, ...TUNABLE]) {
+  // 素の線 (\`short\`) の european の矢は、置く向きで弓なりになったりまっすぐになったりする (右向きと斜めはまっすぐ、左向きと縦は曲がる)。
+  // 右向きの図から測った形では合わないので控えず、TeX に任せる。
+  for (const type of ['resistor', 'capacitor', ...(standard === 'jis' ? ['short'] : []), ...TYPES, ...TUNABLE]) {
     const arc = await captureArc(type, standard);
     console.log(`${standard} ${type} の電圧の矢: ${arc === null ? '控えない (TeX に任せる)' : arc.kind}`);
     if (arc !== null) lines.push(`    ${JSON.stringify(type)}: ${JSON.stringify(arc)},`);
@@ -357,7 +362,7 @@ async function captureSourceSigns(type) {
 
 const voltages = [];
 const sourceSigns = [];
-for (const type of process.argv.slice(2).length > 0 ? [] : ['resistor', 'capacitor', ...TYPES, ...TUNABLE]) {
+for (const type of process.argv.slice(2).length > 0 ? [] : ['resistor', 'capacitor', 'short', ...TYPES, ...TUNABLE]) {
   const voltage = await captureVoltage(type);
   console.log(`american ${type} の電圧: ${voltage === null ? '控えない (TeX に任せる)' : `± ${voltage.sign}・値 ${voltage.label}`}`);
   if (voltage !== null) {

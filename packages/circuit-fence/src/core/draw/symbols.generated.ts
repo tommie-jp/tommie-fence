@@ -128,6 +128,7 @@ export const CAPTURED: Readonly<Record<'american' | 'european' | 'jis', Readonly
 export const VOLTAGES: Readonly<Record<string, { readonly sign: number; readonly label: number; readonly k?: number; readonly t?: number }>> = {
   "resistor": {"sign":2.732,"label":6.828},
   "capacitor": {"sign":2.733,"label":10.927},
+  "short": {"sign":2.732,"label":2.732},
   "ecap": {"sign":2.733,"label":10.927},
   "varicap": {"sign":2.732,"label":16.389},
   "inductor": {"sign":2.732,"label":6.828},
@@ -238,6 +239,7 @@ export const VOLTAGE_ARCS: Readonly<Record<'european' | 'jis', Readonly<Record<s
   jis: {
     "resistor": {"kind":"flat","shift":11.95,"k":2.561,"t":0.4},
     "capacitor": {"kind":"flat","shift":17.072,"k":1.28,"t":0.7},
+    "short": {"kind":"flat","shift":6.829,"k":1.28,"t":0.7},
     "ecap": {"kind":"flat","shift":17.072,"k":1.281,"t":0.7},
     "varicap": {"kind":"flat","shift":17.072,"k":1.281,"t":0.7},
     "inductor": {"kind":"flat","shift":11.95,"k":1.281,"t":0.7},

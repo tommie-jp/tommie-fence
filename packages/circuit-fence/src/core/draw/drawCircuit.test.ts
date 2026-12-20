@@ -462,6 +462,20 @@ describe('TeX の図から取り出した箱の部品 (ボード・リレー・7
     expect(texts(part('B1: solar 3,1 5,1'))).toEqual(['R1', 'B1']);
     expect(texts(part('W1: short 3,1 5,1'))).toEqual(['R1']);
   });
+
+  test('a short writes its value and its american and jis voltage, leaving the european voltage to TeX', () => {
+    expect(texts(part('W1: short 3,1 5,1 abc'))).toEqual(['R1', 'abc']);
+    expect(texts(draw('parts:\n  W1: short 1,1 4,1 v=V\nstyle:\n  stamp: off') ?? '')).toEqual(['+', '−', 'V']);
+    expect(draw('parts:\n  W1: short 1,1 4,1 v=V\nstyle:\n  standard: jis')).not.toBeNull();
+    // european の素の線の矢は、置く向きで弓なりになったりまっすぐになったりする。
+    expect(draw('parts:\n  W1: short 1,1 4,1 v=V\nstyle:\n  standard: european')).toBeNull();
+  });
+
+  test('a thermistor with a mark takes the voltage of the plain thermistor', () => {
+    for (const standard of ['american', 'european', 'jis']) {
+      expect(draw(`parts:\n  TH1: thermistor-ntc 1,1 4,1 v=V\nstyle:\n  standard: ${standard}`)).not.toBeNull();
+    }
+  });
 });
 
 describe('フォトトランジスタ (光の矢は形と一緒に取り出す)', () => {

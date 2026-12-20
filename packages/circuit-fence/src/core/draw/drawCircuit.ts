@@ -217,8 +217,8 @@ const SAME_SHAPE: Readonly<Record<string, string>> = { 'thermistor-ntc': 'thermi
  */
 function bipoleOf(part: TwoTerminalPart, standard: Standard, wire: number): Bipole | null {
   const { type } = part;
-  // 素の線は流儀も太さも選ばない。値の字は置き場を測っていないので TeX に任せる。
-  if (type === 'short') return part.value === null ? SHORT : null;
+  // 素の線は流儀も太さも選ばない。値は記号の無い 2 端子として線の真ん中に置く (TeX の図と合う)。
+  if (type === 'short') return SHORT;
   if (standard === 'american' && Object.hasOwn(HAND_DRAWN, type)) return HAND_DRAWN[type] ?? null;
   // 可変の矢のある記号は、置いた向きで形が違う (矢を右上へ向ける `mirror` `invert`)。向きごとに控えた形を引く。
   // 印の付く種類 (NTC サーミスタ) は、印の無い種類と同じ記号 (名札が 2 行になるだけ)。
@@ -297,7 +297,8 @@ export function isDrawable(circuit: Circuit, style: StyleSpec): boolean {
   return circuit.parts.every((part) => {
     if (part.kind === 'two-terminal') {
       // 電圧は、置き場を TeX の図から測ってある種類で描く (american の ±、european と jis の矢)。
-      const voltage = part.voltage === null || (standard === 'american' ? canDrawVoltage(part.type) : canDrawVoltageArc(standard, part.type));
+      const shape = SAME_SHAPE[part.type] ?? part.type;
+      const voltage = part.voltage === null || (standard === 'american' ? canDrawVoltage(shape) : canDrawVoltageArc(standard, shape));
       return bipoleOf(part, standard, wire) !== null && voltage;
     }
     if (part.kind === 'one-terminal') {
@@ -407,8 +408,10 @@ function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, w
   drawCurrent(canvas, part, from, type?.symbol === 'short' ? to : { x: headX, y: headY }, direction, wire);
   const [outX, outY] = at(centre, along, across, symbol.leadOut, 0);
   const ends = { from, to, bodyIn: { x: headX, y: headY }, bodyOut: { x: outX, y: outY } };
-  if (standard === 'american') drawVoltage(canvas, part, ends, across, direction, wire);
-  else drawVoltageArc(canvas, part, standard, ends, { centre, along, across }, direction, wire);
+  // 印の付く種類 (NTC サーミスタ) の電圧は、同じ記号の種類の置き場で描く。
+  const shaped = { ...part, type: SAME_SHAPE[part.type] ?? part.type };
+  if (standard === 'american') drawVoltage(canvas, shaped, ends, across, direction, wire);
+  else drawVoltageArc(canvas, shaped, standard, ends, { centre, along, across }, direction, wire);
   if (part.value !== null && type?.lightArrows === true) {
     // 光の矢のある記号の値は、矢の先より外に置く (tex/generate.ts の `lightValueNode` と同じ)。部品の線の後の別のノードなので、字の順も後。
     const unit = unitOf(part.type, part.value);
