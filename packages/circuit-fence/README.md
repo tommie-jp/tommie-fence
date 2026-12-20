@@ -66,7 +66,7 @@ themes). `style: theme:` pins them to `light` / `dark` / `mono` instead.
 (`circle`), frame a corner of the diagram (`box`), draw a pointer (`arrow`),
 rule a line or a divider (`line`), and write a caption at any address
 (`text`). **Note text and part values render Japanese even in the preview** —
-the text is never handed to the fence's TeX; it is laid into the finished drawing. Size (five steps from tiny to
+the text is laid into the finished drawing. Size (five steps from tiny to
 huge), alignment, and bold are all selectable.
 
 `- source <address>` **lays the fence's own text into the diagram**. The
@@ -99,11 +99,9 @@ makes moving it a one-line edit (write `vin: 1,1` and `vin` works anywhere an
 address does). To sit between two grid points, write a decimal (`1.5,1` sits
 half a cell to the right of `1,1`, `1,1.5` half a cell below it).
 
-Diagrams are drawn straight as SVG, so there is no LaTeX to install and they
-appear as you type. Only a diagram with something the drawer cannot draw yet
-(european or jis voltage arrows and the like) goes to TeX (WASM): it takes about
-a second, and a "drawing the diagram…" placeholder stands in until it lands.
-Finished diagrams are remembered, so you don't wait the second time.
+Diagrams are drawn by the package's own SVG drawer, so there is no LaTeX or
+TeX to install and they appear as you type (VS Code desktop and web, the CLI,
+MCP, and the playground all use the same drawer).
 
 ### From the command line
 
@@ -111,38 +109,22 @@ Finished diagrams are remembered, so you don't wait the second time.
 node dist/cli.cjs render examples --out examples/out
 ```
 
-Writes a `.tex` and an `.svg` per diagram. The `.tex` goes straight to LaTeX.
+Writes an `.svg` per diagram.
 The netlist goes to stdout.
 
 When you don't need the picture, `check` prints just the unreadable lines and
-the netlist. It skips the one-second-per-diagram rendering, which is what you
+the netlist. It skips the drawing, which is what you
 want while writing and in CI.
 
 ```bash
 node dist/cli.cjs check examples
 ```
 
-For diagrams that go into a LaTeX document, or that need units typeset by siunitx,
-`--emit-tex` writes a `.tex` for your local xelatex.
-
-```bash
-node dist/cli.cjs render notes.md --emit-tex --out tex
-xelatex -output-directory tex tex/notes.tex
-```
-
-It differs from the preview in exactly three ways: text is set by TeX's
-own fonts, units are typeset by siunitx, and the op-amp
-becomes the real symbol. Addresses and wires are identical, so you can settle
-the layout in the preview and then emit. Details in
-[docs/01-syntax.md](docs/01-syntax.md) (Japanese).
-
 The text of a drawing (part values, IDs, notes) goes into the SVG as Unicode text, so a written `.svg` opens as it is.
-Only the text inside symbols (DIP pin numbers, the `−` of a voltage) is drawn with TeX fonts; if those turn into other
-characters outside the preview (a browser, GitHub), add `--embed-fonts` (it embeds the TeX fonts; each drawing grows by about 150 KB).
-
-```bash
-node dist/cli.cjs render notes.md --embed-fonts --out out
-```
+The font is the reader's sans-serif (Noto Sans CJK JP if present); TeX fonts are not used.
+`.tex` output (`--emit-tex`) is gone (it is refused with a message). `--embed-fonts` and `--cache` are still
+accepted so old scripts keep running, but do nothing. Details in
+[docs/01-syntax.md](docs/01-syntax.md) (Japanese).
 
 `--version` prints the version of the toolchain.
 
@@ -158,16 +140,15 @@ the root of the `.svg`, as `data-circuit-fence`.
 
 ### From your own code (`circuit-fence/core`)
 
-The core (YAML → validation → circuitikz TeX) stays a synchronous pure
-function and loads as a library. Use it when you are feeding the output into
-your own rendering queue on a server.
+The core (YAML → validation → SVG) stays a synchronous pure
+function and loads as a library. Use it when you embed the drawing on a server.
 
 ```js
 import { compileCircuit, VERSION } from 'circuit-fence/core'
 
-const { tex, errors } = compileCircuit(source)
-// Hand tex to node-tikzjax and you get SVG (the path the CLI takes).
-// errors carry line numbers. The rendering engine is not part of this entry point
+const { drawn, errors } = compileCircuit(source, { draw: true })
+// drawn is the SVG (built synchronously by the own drawer; null if it cannot draw).
+// errors carry line numbers
 ```
 
 It is not published to the npm registry, so hand consumers a tarball. A
@@ -272,7 +253,6 @@ orientation for multi-terminal parts and `ground` (`r90` / `r180` / `r270` /
 `mirror`), `l=` (the drawn label) and `i=` / `v=` (current arrows and voltage signs) on
 two-terminal parts, `title:` (a title above the diagram), `style:` (grid
 display, theme, size, version stamp), `notes:` (marks, frames, pointers,
-lines, text, and dumping the fence source), and `.tex` output via
-`--emit-tex`.
+lines, text, and dumping the fence source), and `.svg` output.
 
 ![Non-inverting amplifier](examples/out/04-non-inverting-amp.png)

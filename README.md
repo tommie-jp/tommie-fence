@@ -41,8 +41,7 @@ drag-to-edit map.)
 **[Open the playground](https://tommie-jp.github.io/tommie-fence/)** — no
 account, no sign-up. **Open a `.md`, edit the fences inside it, write the `.md`
 back** — the same steps the extension takes, in a browser alone.
-**All nine fences draw** — schematics included, with TeX running in
-WebAssembly (the engine is fetched only the first time you draw a circuit).
+**All nine fences draw** — schematics included, drawn on the spot like the others.
 **It opens on the map**: drag a part and the address in the fence is
 rewritten, the same editor the extension carries. The `.md` text and the drawn
 figure sit behind the "Markdown" button. It carries the 74 `.md`

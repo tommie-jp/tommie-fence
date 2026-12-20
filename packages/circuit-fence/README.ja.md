@@ -61,7 +61,7 @@ Markdown を開いてプレビュー (`Ctrl+Shift+V`) を出す。
 `notes:` を書くと、図の上に印と字を重ねられる。部品を丸で囲む (`circle`)、
 図の一角を枠で囲む (`box`)、指し棒を引く (`arrow`)、罫線や区切りの直線を引く
 (`line`)、好きな番地に説明を書く (`text`) の 5 つ。**注釈の字も部品の値も、
-プレビューで日本語が出る** (フェンスの TeX には字を渡さず、描き上がった図に差し込むため)。
+プレビューで日本語が出る** (字は描き上がった図に差し込むため)。
 字は大きさ (極小から極大まで 5 段)・寄せ・太字も選べる。
 
 `- source 番地` は、**そのフェンスの中身をそのまま図に並べる**。プレビューでは
@@ -90,9 +90,8 @@ ID と別にしたいときは `l=字` を書く (`l=$\dot{E}$` でフェーザ�
 どこでも `vin` で書ける)。交点と交点の間に置きたいときは小数で書く
 (`1.5,1` は `1,1` の右へ半マス、`1,1.5` は下へ半マス)。
 
-図は SVG で直に描くので、LaTeX をインストールしなくてよく、打つそばから出る。
-自前で描けない物 (european・jis の電圧の矢など) がある図だけは TeX (WASM) で描き、
-1 枚あたり 1 秒ほどかかり、描けるまで「図を描いています…」が出る。描けた図は覚えておくので、2 度目からは待たない。
+図は自前の SVG の描き手で描くので、LaTeX も TeX も要らず、打つそばから出る
+(VS Code のデスクトップ版・web 版・CLI・MCP・playground のどれも同じ描き手)。
 
 ### コマンドラインから
 
@@ -100,34 +99,20 @@ ID と別にしたいときは `l=字` を書く (`l=$\dot{E}$` でフェーザ�
 node dist/cli.cjs render examples --out examples/out
 ```
 
-1 枚につき `.tex` と `.svg` を書き出す。`.tex` は LaTeX にそのまま渡せる。
+1 枚につき `.svg` を書き出す。
 ネットリストは標準出力に出る。
 
 図が要らないときは `check` で、読めなかった行とネットリストだけを出せる。
-1 枚 1 秒の描画を待たないので、書きながら回すときと CI で使う。
+描画を待たないので、書きながら回すときと CI で使う。
 
 ```bash
 node dist/cli.cjs check examples
 ```
 
-LaTeX の本文に組み込む図や、単位を siunitx で組みたい図は `--emit-tex` で、手元の xelatex 用の `.tex` を書き出す。
-
-```bash
-node dist/cli.cjs render notes.md --emit-tex --out tex
-xelatex -output-directory tex tex/notes.tex
-```
-
-プレビューとの違いは 3 つだけ (字を TeX のフォントで組む・単位を siunitx で組む・
-オペアンプが本物の記号になる)。番地も配線も同じなので、プレビューで位置を
-確かめてから書き出せる。書き方は [docs/01-syntax.md](docs/01-syntax.md)。
-
 図の字 (部品の値や ID、注釈) は Unicode の字として SVG に入るので、書き出した `.svg` はそのまま開ける。
-記号の中の字 (DIP のピン番号、電圧の `−`) だけは TeX のフォントで描くので、プレビューの外 (ブラウザ・GitHub) で
-開いて化けるときは `--embed-fonts` を付ける (TeX のフォントを埋め込む。1 枚が 150 KB ほど大きくなる)。
-
-```bash
-node dist/cli.cjs render notes.md --embed-fonts --out out
-```
+字体は読み手の環境のゴシック体 (Noto Sans CJK JP があればそれ) で、TeX のフォントは使わない。
+`.tex` の書き出し (`--emit-tex`) はなくなった (指定すると断る)。`--embed-fonts` と `--cache` は
+古いスクリプトが動くよう受け付けるが、何もしない。書き方は [docs/01-syntax.md](docs/01-syntax.md)。
 
 処理系の版は `--version` で出せる。
 
@@ -141,16 +126,15 @@ node dist/cli.cjs --version
 
 ### プログラムから使う (`circuit-fence/core`)
 
-コア (YAML → 検証 → circuitikz TeX) は同期の純関数のまま、
-ライブラリとして読み込める。サーバー側で自前の描画キューに
-つなぐときはこちらを使う。
+コア (YAML → 検証 → SVG) は同期の純関数のまま、
+ライブラリとして読み込める。サーバー側で図を組み込むときはこちらを使う。
 
 ```js
 import { compileCircuit, VERSION } from 'circuit-fence/core'
 
-const { tex, errors } = compileCircuit(source)
-// tex を node-tikzjax に渡すと SVG になる (CLI と同じ流れ)。
-// errors は行番号つき。描画エンジンはこの出口には含まれない
+const { drawn, errors } = compileCircuit(source, { draw: true })
+// drawn が SVG (自前の描き手が同期で組む。描けない図は null)。
+// errors は行番号つき
 ```
 
 npm レジストリには公開していないので、使う側へは tarball で渡す。
@@ -243,6 +227,6 @@ Phase 3。部品は全 112 種類 (1 端子の記号 5 種・2 端子部品 48 �
 2 端子部品の `l=` (図に出るラベル) と `i=` / `v=` (電流の矢と電圧の符号)、
 `title:` (図の上の題)、`style:` (グリッド表示・テーマ・大きさ・版の刻印)、
 `notes:` (印・枠・指し棒・直線・字・フェンスの書き出し)、
-`--emit-tex` での `.tex` 書き出しまで。
+`svg` の書き出しまで。
 
 ![非反転アンプ](examples/out/04-non-inverting-amp.png)

@@ -97,7 +97,7 @@ Claude Desktop (`claude_desktop_config.json`):
 }
 ```
 
-`node-tikzjax` (TeX) and `sharp` (PNG) in `node_modules` are not bundled. Copying `dist/`
+`sharp` (PNG) in `node_modules` is not bundled. Copying `dist/`
 alone somewhere else will not run, so point at it inside the repository (for a single file with
 the dependencies inside, see "Desktop extension" below).
 
@@ -260,11 +260,6 @@ unchanged.
 - The tools run on a thread of their own. If it goes silent for 20 seconds, the thread is stopped, the
   call answers "cut off", and the next call starts a new one (`/healthz` keeps answering meanwhile). Up to 32 calls may wait; beyond that a call
   answers "busy"
-- Schematics (TeX) are drawn **one at a time**. Up to 8 may wait; a figure beyond that answers
-  "busy" (the request itself still returns 200, and a figure drawn before is served from the cache
-  even when busy)
-- 60 seconds per schematic. Beyond that the TeX thread is stopped and only that figure answers
-  "cut off"
 - 30 seconds to receive a whole request, 10 seconds for its headers (cuts off slow senders)
 
 ### What is logged
@@ -296,9 +291,10 @@ docker run -d --name fence-mcp --restart unless-stopped --memory=1536m \
 It runs as the unprivileged `node` user and writes nothing except a fontconfig file and cache in a
 temporary folder. Noto Sans CJK is installed for Japanese text.
 
-Memory was about 95 MB right after start, about 430 MB after the first schematic (the TeX engine
-is loaded), about 760 MB after 120 different schematics in a row, and about 880 MB right after
-drawing every example (measured on x86-64 Linux). Use 1.5 GB as a guide for `--memory`.
+Memory was about 95 MB right after start. The rest was measured before TeX was removed (x86-64 Linux): about 430 MB
+after the first schematic, about 760 MB after 120 different schematics in a row, and about 880 MB right after
+drawing every example. It should be smaller now that no TeX engine is loaded, but it has not been measured again.
+Use 1.5 GB as a guide for `--memory`.
 
 ## Ways to hand it out
 
@@ -334,7 +330,7 @@ claude plugin validate .                           # validate the marketplace
 
 A bundle that installs the local version into Claude Desktop from one file. It holds
 `manifest.json` ([mcpb/manifest.json](mcpb/manifest.json)), `server/server.cjs` and everything
-that is not bundled (`node-tikzjax`, `sharp` and their own dependencies). Figures are drawn on the
+that is not bundled (`sharp` and its own dependencies). Figures are drawn on the
 user's machine; nothing is sent out.
 
 #### Installing it
@@ -415,9 +411,6 @@ inside it**, and some of those carry licences with more conditions than MIT.
 
 | Bundled | Licence | Used for |
 | --- | --- | --- |
-| [`@prinsss/dvi2html`](https://www.npmjs.com/package/@prinsss/dvi2html) | GPL-3.0 | Turns TeX output (DVI) into SVG. Used by node-tikzjax |
-| [`node-tikzjax`](https://www.npmjs.com/package/node-tikzjax) | LPPL-1.3c | Runs TeX for schematics. It carries TeX itself (WASM) and TeX packages, each under its original licence |
-| BaKoMa fonts (`css/bakoma` in node-tikzjax) | BaKoMa Fonts Licence | Text in schematics. To be distributed with the copyright notice and the permission notice |
 | libvips ([`@img/sharp-libvips-*`](https://github.com/lovell/sharp-libvips); inside `@img/sharp-win32-x64` on Windows) | LGPL-3.0-or-later | Baking PNGs. Used by sharp |
 | [`sharp`](https://sharp.pixelplumbing.com/) | Apache-2.0 | Baking PNGs |
 
@@ -467,7 +460,7 @@ The amount one call can hold is capped ([src/core/limits.ts](src/core/limits.ts)
 - At most 4 figures returned per call. Draw a long document one figure at a time with `figure`
 - PNGs are baked at a scale that keeps the longer side within 2576 px and one image within 4784 tokens
   (a 28 px square is one token), the size Claude reads without downscaling. SVG as text up to 120,000 characters
-  (600,000 with `standalone`, which adds a backdrop and embeds the TeX fonts so the SVG can be viewed on its own).
+  (600,000 with `standalone`, which adds a backdrop and sets the ink colour so the SVG can be viewed on its own).
   The in-conversation view shows the PNG first and then swaps in the standalone SVG, so zooming stays sharp
 - A long guide returns its table of contents. Pick a section with `section`
 - A check result is cut at 60 entries per kind of finding per figure (unreadable places, notices,
@@ -476,9 +469,6 @@ The amount one call can hold is capped ([src/core/limits.ts](src/core/limits.ts)
   lines produces a result many times its own size). The summary line keeps the real counts
 - The layout check (`layout`) returns up to 200 findings. Once it reaches that, it does not look at the
   remaining figures and says how many are left (findings grow with the square of the number of wires)
-
-A schematic (circuit) with something the drawer cannot draw yet runs TeX, so it takes longer than the other figures (see "Measuring speed" below).
-The same TeX is cached and reused.
 
 ## Measuring speed
 
@@ -493,7 +483,7 @@ It passes 27 bundled examples (9 kinds × 3 sizes) to `fence_render` one at a ti
 until the whole reply has arrived. No AI is involved. `--json` prints JSON. If any figure fails to
 draw, the exit code is 1.
 
-- **Schematics get two times.** "First" is the time to run TeX, "second" the time to return the cached figure
+- **Schematics get two times.** "First" and "second" are two successive runs of the same figure
 - **Times for the public version include the network.** The time of an empty round trip is printed below the table
 - The public version has a rate limit, so the calls are kept to 90 per minute
 
@@ -509,22 +499,21 @@ machine, so measure again on the same machine when comparing.
 
 ## Text in PNGs
 
-PNGs are baked with sharp. So that schematic text comes out in the TeX fonts (shipped inside
-`node-tikzjax`), the server writes a fontconfig file to a temporary folder at start-up. Japanese
-text uses whatever font the machine has (Noto Sans CJK JP if present). If `FONTCONFIG_FILE` is
-already set, it is used as is.
+PNGs are baked with sharp. At start-up the server writes a fontconfig file to a temporary folder that
+points `sans-serif` to Noto Sans CJK JP (if the machine lacks it, whatever font it has is used).
+If `FONTCONFIG_FILE` is already set, it is used as is.
 
-**On Windows, a `FONTCONFIG_FILE` set after start-up has no effect.** Schematic symbols then come out
-wrong (`330 Ω` becomes `330¬`), so whoever starts the server has to pass it. The desktop extension
+**On Windows, a `FONTCONFIG_FILE` set after start-up has no effect.** Text then comes out in another font,
+so whoever starts the server has to pass it. The desktop extension
 does this itself ([mcpb/fonts.conf](mcpb/fonts.conf)). When starting from the repository, set
-`FONTCONFIG_FILE` in the `env` of the MCP client to a configuration that lists the TeX fonts
-(`node_modules/node-tikzjax/css/bakoma/ttf`). SVG output is not affected.
+`FONTCONFIG_FILE` in the `env` of the MCP client to a configuration that points `sans-serif` to a Japanese font.
+SVG output is not affected.
 
 ## Layout
 
 ```text
 src/core/    pure functions that do not know the SDK (check, render, guide and example lookup)
-src/host/    the parts that touch files, TeX and PNG
+src/host/    the parts that touch files and PNG
 src/tools.ts the tool table (names, arguments, descriptions)
 src/server.ts registers the table with the MCP SDK
 src/stdio.ts the local entry point

@@ -7,7 +7,7 @@
 
 ## 構成
 
-- `packages/circuit-fence` — ` ```circuit ` フェンス。回路図 (circuitikz / TeX)
+- `packages/circuit-fence` — ` ```circuit ` フェンス。回路図 (自前の SVG の描き手)
 - `packages/breadboard-fence` — ` ```bread ` フェンス。ブレッドボード実体配線図
 - `packages/fence-kit` — フェンスどうしで重複している部分の置き場。**モノレポの中では
   ソースのまま**使う側の esbuild が束ねる。入口は 3 つ: `fence-kit` (本体。
@@ -98,9 +98,9 @@
 ネットリストの出し方、`data:` で `.md` の隣を読む口 `readNeighbor`)、
 **周波数の読み書き** (`parseHertz` — vna・copper・scope)、
 **図の下の等幅の帯** (`mono.ts` — perfboard・copper・vna・scope)。
-図の中身 (基板・部品・配線の形) は入っていない — circuit は TeX に描かせるので
-SVG を直に組み立てるコードを持たず、共有できるのが breadboard と
-perfboard の 2 つだけ。perfboard が描き進むあいだも、
+図の中身 (基板・部品・配線の形) は入っていない — circuit の描き手
+(`src/core/draw/`) は記号の表と線を中心にした別の作りで、共有できるのが
+breadboard と perfboard の 2 つだけ。perfboard が描き進むあいだも、
 要ったものから 1 つずつ引き上げる。
 
 ## 文法の方針 — AI が書く前提で決める
@@ -252,8 +252,7 @@ make help             # 目標の一覧
 
 | もの | circuit-fence | breadboard-fence | なぜ |
 | --- | --- | --- | --- |
-| web 版のエントリ | 専用の `extension.web.ts` (描けないと返すスタブ) | 同じ `extension.ts` を束ね直すだけ | 回路図の描画は WASM の TeX が要り、ブラウザで動かない |
-| `previewRefresher` | ある | ない | 回路図は描画が非同期 (TeX → SVG) なので、描き上がってからプレビューを促す仕組みが要る。フェンスに依存しないので `fence-kit` の候補 |
-| 実行時の依存 | `yaml` + `node-tikzjax` | `yaml` だけ | 回路図だけ TeX に描かせる。ブレッドボードとユニバーサル基板は SVG を自分で組む |
-| 図の組み立て | TeX (circuitikz) に描かせて後から色を塗り替える | SVG を直に組み立てる | だから `svg` `palette` `textFit` `title` にあたるものが circuit には無い。`theme` は名前が同じだけで別物 (circuit は塗り替えの色、breadboard は色 + 穴の寸法)。**例外は移動エディタのマップ** (`core/edit/mapSvg.ts`) — あれは公開する図ではなく掴むための UI なので SVG を組み立てる。形は**回路図になるべく寄せる**が、正確さは TeX が正 (細部だけが違うものは同じ形に落とす) |
+| web 版のエントリ | 専用の `extension.web.ts` (近隣ファイル `data:` と部品カードだけ無い) | 同じ `extension.ts` を束ね直すだけ | 回路図も同期で描くので web でもデスクトップと同じ図が出る。読めない物だけをスタブで断る |
+| 実行時の依存 | `yaml` だけ | `yaml` だけ | どちらも SVG を自前で組む (TeX は使わない) |
+| 図の組み立て | 自前の描き手 (`core/draw/`。記号の表と線から SVG を組み、色は後から塗り替える) | SVG を直に組み立てる | ただし `svg` `palette` `textFit` `title` にあたる共通の形は circuit に無い (描き手が別の作り)。`theme` は名前が同じだけで別物 (circuit は塗り替えの色、breadboard は色 + 穴の寸法)。**例外は移動エディタのマップ** (`core/edit/mapSvg.ts`) — あれは公開する図ではなく掴むための UI。形は**回路図になるべく寄せる**が、細部だけが違うものは同じ形に落とす |
 | エラーの帯のキャレット | 全角を 2 桁と数えて位置を合わせる | 桁数だけ合わせる | 同じ `errorText.ts` という名前で別実装。**circuit の方が正しい**ので、揃えるなら breadboard を寄せる (未着手) |
