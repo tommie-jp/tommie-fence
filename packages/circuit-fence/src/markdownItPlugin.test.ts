@@ -248,8 +248,8 @@ describe('circuitPlugin drawing without TeX (52 docs/185)', () => {
 
   test('still asks TeX for a figure it cannot draw', () => {
     const enqueue = vi.fn();
-    const slanted = '```circuit\nparts:\n  RT1: thermistor-ntc 1,1 3,2 10k\n```';
-    const html = new MarkdownIt().use(circuitPlugin({ lookup: () => undefined, enqueue })).render(slanted);
+    const texOnly = '```circuit\nparts:\n  U1: pico2 6,4\nstyle:\n  pitch: 1.1\n```';
+    const html = new MarkdownIt().use(circuitPlugin({ lookup: () => undefined, enqueue })).render(texOnly);
 
     expect(enqueue).toHaveBeenCalledTimes(1);
     expect(html).toContain('circuit-pending');

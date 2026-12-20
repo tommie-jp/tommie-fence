@@ -171,8 +171,8 @@ describe('束ねたサーバー (stdio)', () => {
   });
 });
 
-/** 自前では描けず TeX に任せる回路図 (斜めに置いたサーミスタの 2 行の名札。52 の docs/185)。 */
-const TEX_ONLY = 'parts:\n  RT1: thermistor-ntc 1,1 3,2 10k\n';
+/** 自前では描けず TeX に任せる回路図 (取り出していない刻み (pitch 1.1) のボード。52 の docs/185)。 */
+const TEX_ONLY = 'parts:\n  U1: pico2 6,4\nstyle:\n  pitch: 1.1\n';
 const CIRCUIT = ['parts:', '  V1: vsource 1,1 1,3 5', '  R1: resistor 1,1 3,1 470', '  D1: led 3,1 3,3 green', '  G1: ground 1,3', 'wires:', '  - 1,3 -- 3,3'].join('\n');
 
 describe('束ねたサーバー (公開版・Streamable HTTP)', () => {

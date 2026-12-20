@@ -88,7 +88,7 @@ describe('render', () => {
   });
 
   test('自前で描けない circuit は図の代わりに TeX を返す (図はブラウザの TeX で描く)', () => {
-    const output = render('circuit', 'parts:\n  RT1: thermistor-ntc 1,1 3,2 10k\n');
+    const output = render('circuit', 'parts:\n  U1: pico2 6,4\nstyle:\n  pitch: 1.1\n');
 
     expect(output.svg).toBe('');
     expect(output.tex).toContain('circuitikz');

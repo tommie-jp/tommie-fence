@@ -29,7 +29,7 @@ import { createCanvas } from './canvas.ts';
 import { drawCurrent } from './current.ts';
 import { drawPortArrows, portArrowsOf } from './portArrow.ts';
 import type { Canvas } from './canvas.ts';
-import { isSlanted, placeLabel, placeStackedLabel } from './labelPlace.ts';
+import { placeLabel, placeStackedLabel } from './labelPlace.ts';
 import { canDrawVoltage, canDrawVoltageArc, drawVoltage, drawVoltageArc } from './voltage.ts';
 import { drawMultipole, isDrawableMultipole, pinPoint } from './multipole.ts';
 import { CAP_HEIGHT, CAP_WIDTH, DEG, INNER_SEP, PT_PER_CM, TEXT_PT } from './metrics.ts';
@@ -227,12 +227,6 @@ function bipoleOf(part: TwoTerminalPart, standard: Standard, wire: number): Bipo
   return capturedBipole(lookupPartType(type)?.lightArrows === true ? { ...symbol, north: symbol.south } : symbol);
 }
 
-/** 2 端子の from → to の向き (度。0 が右、反時計回り、0〜360)。drawTwoTerminal と同じ数え方。 */
-function directionOf(part: TwoTerminalPart): number {
-  const from = toPoint(part.from, DEFAULT_PITCH);
-  const to = toPoint(part.to, DEFAULT_PITCH);
-  return ((Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI + 360) % 360;
-}
 
 /** 2 端子を置いた向き (tex/generate.ts と同じく、図の座標の差で決める)。 */
 function laidOfPart(part: TwoTerminalPart): Laid {
@@ -293,11 +287,9 @@ export function isDrawable(circuit: Circuit, style: StyleSpec): boolean {
 
   return circuit.parts.every((part) => {
     if (part.kind === 'two-terminal') {
-      // 2 行の名札 (印の付く種類) は、斜めに置くと回して置く決まりが違う。測っていないので TeX に任せる。
-      const marked = lookupPartType(part.type)?.mark !== undefined && isSlanted(directionOf(part));
       // 電圧は、置き場を TeX の図から測ってある種類で描く (american の ±、european と jis の矢)。
       const voltage = part.voltage === null || (standard === 'american' ? canDrawVoltage(part.type) : canDrawVoltageArc(standard, part.type));
-      return bipoleOf(part, standard, wire) !== null && voltage && !marked;
+      return bipoleOf(part, standard, wire) !== null && voltage;
     }
     if (part.kind === 'one-terminal') {
       // 回せるのはグラウンドだけ (文法がそう決めている)。
@@ -386,7 +378,10 @@ function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, w
     const placed = placeStackedLabel(centre, direction, symbol.south, 'below', [lines[0].em * TEXT_PT, lines[1].em * TEXT_PT]);
     lines.forEach((line, index) => {
       const row = placed.rows[index] ?? placed.rows[0];
-      canvas.text(ink(line), row.x, row.y, { size: TEXT_PT, color: NOTE_INK, align: 'center' });
+      canvas.text(ink(line), row.x, row.y, {
+        size: TEXT_PT, color: NOTE_INK, align: 'center',
+        ...(placed.turn === undefined ? {} : { rotate: placed.turn.angle, about: placed.turn.about }),
+      });
     });
     canvas.hold(placed.box);
   } else if (type?.nameless !== true) {

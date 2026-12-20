@@ -30,8 +30,8 @@ const tool = (tools: readonly Tool[], name: string): Tool => {
 const said = (result: ToolResult): string => result.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
 
 const PERF = ['```perf', 'board:', '  size: 12x6', 'parts:', '  R1: resistor c3 c7 330', '```'].join('\n');
-/** 自前では描けず TeX に任せる回路図 (斜めに置いたサーミスタの 2 行の名札。52 の docs/185)。 */
-const TEX_ONLY = ['```circuit', 'parts:', '  RT1: thermistor-ntc 1,1 3,2 10k', '```'].join('\n');
+/** 自前では描けず TeX に任せる回路図 (取り出していない刻み (pitch 1.1) のボード。52 の docs/185)。 */
+const TEX_ONLY = ['```circuit', 'parts:', '  U1: pico2 6,4', 'style:', '  pitch: 1.1', '```'].join('\n');
 const example = (kind: 'circuit' | 'perfboard', index = 0): string => library[kind].examples[index]?.text ?? '';
 
 describe('道具の表', () => {

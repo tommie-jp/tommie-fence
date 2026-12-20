@@ -40,6 +40,15 @@ const ROTATED_HEIGHT = 6.833;
  * 記号の縁から余白の 1.5 倍 (下に出す字と、左向きの部品の上の字はさらに 1.5 倍) 離し、字の `mid` をそこに合わせる。
  */
 function placeRotated(anchorAt: Vec, direction: number, side: LabelSide, width: number): PlacedLabel {
+  // 箱は字の幅と目印の `X` の高さに余白を足した物。`mid` (基線から MID_RISE 上) が軸。
+  return rotatedBox(anchorAt, direction, side, width / 2 + ROTATED_SEP, ROTATED_HEIGHT + ROTATED_SEP, ROTATED_SEP);
+}
+
+/**
+ * 回して置く字の箱。`top` `bottom` は基線から箱の上端・下端まで (余白を含む)。返す `at` は回す前の「字の真ん中・基線」。
+ * 記号の縁から余白の 1.5 倍 (下に出す字と、左向きの部品の上の字はさらに 1.5 倍) 離した点を `mid` に合わせ、部品に沿って回す。
+ */
+function rotatedBox(anchorAt: Vec, direction: number, side: LabelSide, halfWidth: number, top: number, bottom: number): PlacedLabel {
   const leftward = direction > 90 && direction < 270;
   const away = 1.5 * LABEL_SPACE * (side === 'below' ? 1.5 : 1) * (leftward && side === 'above' ? 1.5 : 1);
   const out = (direction + (side === 'above' ? 90 : -90)) * DEG;
@@ -48,8 +57,7 @@ function placeRotated(anchorAt: Vec, direction: number, side: LabelSide, width: 
   const rotation = leftward ? direction - 180 : direction;
 
   const at = { x: about.x, y: about.y - MID_RISE };
-  const halfWidth = width / 2 + ROTATED_SEP;
-  const corners = [-1, 1].flatMap((sx) => [-ROTATED_SEP - MID_RISE, ROTATED_HEIGHT + ROTATED_SEP - MID_RISE].map((dy) => {
+  const corners = [-1, 1].flatMap((sx) => [-bottom - MID_RISE, top - MID_RISE].map((dy) => {
     const dx = sx * halfWidth;
     const cos = Math.cos(rotation * DEG);
     const sin = Math.sin(rotation * DEG);
@@ -109,7 +117,7 @@ export const isSlanted = (direction: number): boolean => {
 /**
  * 2 行の名札 (`l2_=名札 and 印`。circuitikz の `l2base`)。中身は 2 行の左寄せの tabular (列の余白 2 pt) で、
  * 数式の軸 (基線から 2.5 pt 上) を真ん中に、上下へ行の strut 1 つぶん (8.4 + 3.6 pt) ずつ伸びる。
- * 置き場の決め方は 1 行の名札と同じ。斜めの部品は扱わない (呼ぶ側が TeX に任せる)。
+ * 置き場の決め方は 1 行の名札と同じ (斜めの部品は部品に沿って回し、`turn` を返す)。
  * 返すのは行ごとの「字の真ん中の x と基線の y」と、箱。
  */
 const TABCOLSEP = 2;
@@ -117,12 +125,15 @@ const MATH_AXIS = 2.5;
 const ROW = STRUT_HEIGHT + STRUT_DEPTH;
 export function placeStackedLabel(
   centre: Vec, direction: number, reach: number, side: LabelSide, widths: readonly [number, number],
-): { readonly rows: readonly [Vec, Vec]; readonly box: PlacedLabel['box'] } {
+): { readonly rows: readonly [Vec, Vec]; readonly box: PlacedLabel['box']; readonly turn?: PlacedLabel['turn'] } {
   const position = side === 'above' ? 90 : -90;
   const out = (direction + position) * DEG;
   const anchorAt: Vec = { x: centre.x + Math.cos(out) * reach, y: centre.y + Math.sin(out) * reach };
   const inner = Math.max(...widths) + 2 * TABCOLSEP;
-  const placed = placeBox(anchorAt, direction, side, inner / 2 + INNER_SEP, MATH_AXIS + ROW + INNER_SEP, ROW - MATH_AXIS + INNER_SEP);
+  // 斜めの部品は 1 行の名札と同じく回して置く (`\pgf@circ@drawrotlabels`)。余白は TikZ の既定 (`.3333em`)。
+  const placed = isSlanted(direction)
+    ? rotatedBox(anchorAt, direction, side, inner / 2 + ROTATED_SEP, MATH_AXIS + ROW + ROTATED_SEP, ROW - MATH_AXIS + ROTATED_SEP)
+    : placeBox(anchorAt, direction, side, inner / 2 + INNER_SEP, MATH_AXIS + ROW + INNER_SEP, ROW - MATH_AXIS + INNER_SEP);
   const firstBaseline = placed.at.y + MATH_AXIS + ROW - STRUT_HEIGHT;
   const left = placed.at.x - inner / 2 + TABCOLSEP;
   return {
@@ -131,6 +142,7 @@ export function placeStackedLabel(
       { x: left + widths[1] / 2, y: firstBaseline - ROW },
     ],
     box: placed.box,
+    ...(placed.turn === undefined ? {} : { turn: placed.turn }),
   };
 }
 
