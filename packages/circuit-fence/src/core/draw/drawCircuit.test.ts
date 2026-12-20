@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { MULTIPOLES } from './multipoles.generated.ts';
+import { tipOf } from './drawCircuit.ts';
 import { compileCircuit } from '../index.ts';
 
 /** 自前で描いた SVG (描けない図は null)。 */
@@ -211,10 +212,11 @@ describe('形の注釈と回した記号', () => {
   test('stops the line of an arrow short of its tip, and the tip at what it points to', () => {
     const svg = noted('arrow 5,1 4,1 red');
 
-    // 指し先は x = 170.717。線は 5.485 手前で止まり、矢じりの先は 0.895 手前。
-    expect(svg).toContain('L176.202 0"');
+    // 指し先は x = 170.717。線は 5.485 手前で止まり、矢じりの先は 0.895 手前 (線の太さ 0.8 pt の tipOf)。
+    expect(svg).toMatch(/L176\.20[23] 0"/);
     expect(svg).toContain('fill="#e5534b"');
-    expect(svg).toContain('M171.612 0');
+    // 矢じりの奥の 2 点は先から 6.544、くぼみは 4.39 (TeX の図と同じ)。
+    expect(svg).toMatch(/M171\.61[12] 0L178\.15[67] 3\.288L176\.00[12] 0/);
   });
 
   test('draws a plain line without a tip', () => {
@@ -232,11 +234,17 @@ describe('形の注釈と回した記号', () => {
 describe('自前で描けない図は TeX に任せる', () => {
 
   test('a symbol whose shape changes with the line width, on a thicker line', () => {
-    // TeX の矢じりは線の太さで大きくなる。点が太さに比例して動かない記号 (XOR の 2 本目の弧・電池) と、自前の矢 (電流の矢・端子の向き)。
+    // TeX の矢じりは線の太さで大きくなる。点が太さに比例して動かない記号 (XOR の 2 本目の弧・電池) は TeX に任せる。
     expect(draw('parts:\n  U1: xor 6,4\nstyle:\n  wire-width: 1.6')).toBeNull();
     expect(draw('parts:\n  B1: battery 1,1 3,1\nstyle:\n  wire-width: 1.6')).toBeNull();
-    expect(draw('parts:\n  R1: resistor 1,1 3,1 i=I\nstyle:\n  wire-width: 1.6')).toBeNull();
-    expect(draw('parts:\n  P1: port 1,1 in\nstyle:\n  wire-width: 1.6')).toBeNull();
+  });
+
+  test('draws the current and voltage arrows, the port arrows and the pointer on any line width', () => {
+    // 電流・電圧・端子の向きの矢は、TeX でも線の太さで形が変わらない。指し棒の矢じりは太さの式で描く (tipOf)。
+    for (const width of ['0.4', '1.6', '2.4']) {
+      const source = `parts:\n  R1: resistor 1,1 3,1 i=I\n  C1: capacitor 5,1 7,1 v=V\n  P1: port 1,4 in\nnotes:\n  - arrow 4,6 2,1\nstyle:\n  wire-width: ${width}`;
+      expect(draw(source)).not.toBeNull();
+    }
   });
 
   test('draws a symbol whose arrow heads grow in proportion to the line width, sized between the two captured widths', () => {
@@ -269,10 +277,6 @@ describe('自前で描けない図は TeX に任せる', () => {
     expect(draw('parts:\n  D1: diode 1,1 3,1\nstyle:\n  wire-width: 1.2')).not.toBeNull();
     expect(draw('parts:\n  R1: resistor 1,1 3,1\nstyle:\n  wire-width: 1.2')).not.toBeNull();
     expect(draw('parts:\n  R1: resistor 1,1 3,1\nstyle:\n  wire-width: 1.2\n  standard: jis')).not.toBeNull();
-  });
-
-  test('an arrow note on a wire of another width', () => {
-    expect(draw('parts:\n  R1: resistor 1,1 3,1\nnotes:\n  - arrow 5,1 4,1 red\nstyle:\n  wire-width: 1.2')).toBeNull();
   });
 
   test('a wire that points at a pin of a part it cannot draw', () => {
@@ -600,5 +604,23 @@ describe('1 端子の記号 (端子の向き・vee・アンテナ)', () => {
   test('draws an antenna with its name above left', () => {
     const svg = draw('parts:\n  A1: antenna 2,2\nstyle:\n  stamp: off') ?? '';
     expect(texts(svg)).toEqual(['A1']);
+  });
+});
+
+describe('tipOf (指し棒の矢じり)', () => {
+  test('matches the Stealth tip TeX draws on a 0.8 pt line', () => {
+    const tip = tipOf(0.8);
+    // TeX の図で測った数 (指し先からの距離・軸からの幅)。
+    expect(tip.start).toBeCloseTo(0.895, 2);
+    expect(tip.back).toBeCloseTo(7.439, 2);
+    expect(tip.notch).toBeCloseTo(5.285, 2);
+    expect(tip.half).toBeCloseTo(3.288, 2);
+    expect(tip.cut).toBeCloseTo(5.485, 2);
+  });
+
+  test('stops growing the outline at 1.44 pt, as TeX does', () => {
+    expect(tipOf(2.4)).toEqual(tipOf(1.44));
+    expect(tipOf(2.4).line).toBe(1.44);
+    expect(tipOf(0.4).line).toBe(0.4);
   });
 });

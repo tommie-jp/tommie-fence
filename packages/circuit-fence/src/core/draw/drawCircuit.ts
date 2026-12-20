@@ -283,8 +283,6 @@ const MONOPOLES: ReadonlySet<string> = new Set(['port', 'antenna', 'ground', 'vc
 export function isDrawable(circuit: Circuit, style: StyleSpec): boolean {
   const standard = style.standard ?? DEFAULT_STANDARD;
   const wire = style.wireWidth ?? DEFAULT_WIRE_WIDTH;
-  // 指し棒の矢じりは線の太さ 0.8 pt の形で控えてある。ほかの太さの図は TeX に任せる。
-  if (wire !== DEFAULT_WIRE_WIDTH && circuit.notes.some((note) => note.kind === 'arrow')) return false;
   // ピンを指す線は、自前で描ける部品のピン (多端子の部品と、3 本目のピンのある 2 端子) だけ。
   const byId = new Map(circuit.parts.map((part) => [part.id, part]));
   const reachable = (end: Endpoint): boolean => {
@@ -295,18 +293,14 @@ export function isDrawable(circuit: Circuit, style: StyleSpec): boolean {
   };
   if (circuit.wires.some((line) => !reachable(line.from) || !reachable(line.to))) return false;
 
-  // TeX の矢じりは線の太さで大きくなる。自前の矢 (電圧・電流・端子の向き) は線の太さ 0.8 pt の図から測った形なので、
-  // ほかの太さの図では TeX に任せる。
-  const thin = wire === DEFAULT_WIRE_WIDTH;
+  // 自前の矢 (電圧・電流・端子の向き) は、TeX でも線の太さで形が変わらない (線の太さ 0.4〜2.4 pt の図で確かめた)。
   return circuit.parts.every((part) => {
     if (part.kind === 'two-terminal') {
-      if (!thin && (part.voltage !== null || part.current !== null)) return false;
       // 電圧は、置き場を TeX の図から測ってある種類で描く (american の ±、european と jis の矢)。
       const voltage = part.voltage === null || (standard === 'american' ? canDrawVoltage(part.type) : canDrawVoltageArc(standard, part.type));
       return bipoleOf(part, standard, wire) !== null && voltage;
     }
     if (part.kind === 'one-terminal') {
-      if (!thin && part.direction !== undefined) return false;
       // 回せるのはグラウンドだけ (文法がそう決めている)。
       return MONOPOLES.has(part.type) && (part.type === 'ground' || !isTurned(part.turn));
     }
@@ -575,8 +569,25 @@ function drawSourceNote(canvas: Canvas, note: SourceNote, pitch: number, lines: 
   holdCm(canvas, span.from, span.to, point.y - step * (lines.length - 1) - margin, point.y + margin);
 }
 
-/** 指し棒の矢じり (`Stealth[length=3mm, width=3mm]`) の形。TeX の図から測った (線の太さ 0.8 pt)。 */
-const TIP = { start: 0.895, back: 6.543, notch: 4.39, half: 3.288, cut: 5.485 };
+/** 指し棒の矢じりの縁取りの太さの頭打ち (pt)。TeX の図では、図の線の太さが 1.44 pt を越えても矢じりの縁取りは 1.44 pt のまま。 */
+const TIP_LINE_MAX = 1.44;
+
+/**
+ * 指し棒の矢じり (`Stealth[length=3mm, width=3mm]`) の形 (指し先からの距離・軸からの幅、pt)。TikZ は塗った多角形を太さ `line` で縁取り、
+ * 縁取りごと長さ 3 mm・幅 3 mm に収まるよう点を寄せるので、点は `line` に比例して動く。`line` が 0 で長さ 3 mm (8.536)・幅の半分 1.5 mm (4.268)・
+ * くぼみ 3 mm × (1 − 0.325) (5.762、`inset` の既定)。係数は線の太さ 0.2〜1.4 pt の TeX の図から測った。
+ */
+export function tipOf(wire: number): { readonly start: number; readonly back: number; readonly notch: number; readonly half: number; readonly cut: number; readonly line: number } {
+  const line = Math.min(wire, TIP_LINE_MAX);
+  return {
+    start: 1.11833 * line,
+    back: 8.53633 - 1.37167 * line,
+    notch: 5.76233 - 0.59667 * line,
+    half: 4.26817 - 1.22583 * line,
+    cut: 5.76217 - 0.34583 * line,
+    line,
+  };
+}
 
 /** 形の注釈 (丸・枠・指し棒・線)。置き方は tex/drawNotes.ts と同じ。 */
 function drawShapeNote(
@@ -625,11 +636,12 @@ function drawShapeNote(
   const across = { x: -along.y, y: along.x };
   const back = (distance: number, side = 0): readonly [number, number] =>
     [end.x - along.x * distance + across.x * side, end.y - along.y * distance + across.y * side];
-  canvas.line([[start.x, start.y], back(TIP.cut)], wire, { color });
-  const tip = [back(TIP.start), back(TIP.back, TIP.half), back(TIP.notch), back(TIP.back, -TIP.half)];
+  const shape = tipOf(wire);
+  canvas.line([[start.x, start.y], back(shape.cut)], wire, { color });
+  const tip = [back(shape.start), back(shape.back, shape.half), back(shape.notch), back(shape.back, -shape.half)];
   canvas.shape(
     `${tip.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${num(x)} ${num(-y)}`).join('')}Z`,
-    { width: wire, fill: 'ink', color }, [...tip, [end.x, end.y]],
+    { width: shape.line, fill: 'ink', color }, [...tip, [end.x, end.y]],
   );
 }
 
@@ -714,7 +726,7 @@ export function drawCircuit(circuit: Circuit, options: DrawOptions = {}): string
     const points: readonly (readonly [number, number])[] = [[from.x, from.y], ...corner, [to.x, to.y]];
     canvas.line(points, wire);
     // 端子の向きの矢は、その線の上 (TeX の道は線の postaction で描く)。
-    drawPortArrows(canvas, points, portArrows.get(line) ?? []);
+    drawPortArrows(canvas, points, portArrows.get(line) ?? [], wire);
   }
 
   for (const cell of cells.values()) {
