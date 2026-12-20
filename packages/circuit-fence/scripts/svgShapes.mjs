@@ -142,3 +142,24 @@ export const GLYPHS = { 'cmsy10:¡': '−', 'cmsy10:¸': '≥' };
 
 /** TeX の字を Unicode の字にする (フォントの中の番号で持つ字だけ直す)。 */
 export const glyphText = (font, text) => GLYPHS[`${font}:${text}`] ?? text;
+
+/** 太さを変えた図で比べる線の太さ (pt)。図の線の太さの 2 倍。 */
+export const THICK_WIRE = 1.6;
+
+/**
+ * 2 つの形 (パスや字の並び) が、数の差 0.02 pt まで同じか。線の太さを変えて描かせた図と比べ、
+ * 形が太さで変わる記号 (矢じり・XOR の 2 本目の弧) を見分ける。
+ */
+export function sameShape(a, b) {
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) return a.length === b.length && a.every((one, index) => sameShape(one, b[index]));
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) <= 0.02;
+  if (a !== null && b !== null && typeof a === 'object' && typeof b === 'object') {
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every((key) => sameShape(a[key], b[key]));
+  }
+  return a === b;
+}
+
+/** 太さ `wire` の図から取り出したパスの幅を、図の線の太さとの比に直す (`lookOf` は 0.8 pt で割っている)。 */
+export const widthsAt = (paths, wire) => paths?.map((path) => ({ ...path, width: round((path.width * WIRE) / wire) }));

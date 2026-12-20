@@ -34,6 +34,7 @@ import { canDrawVoltage, canDrawVoltageArc, drawVoltage, drawVoltageArc } from '
 import { drawMultipole, isDrawableMultipole, pinPoint } from './multipole.ts';
 import { CAP_HEIGHT, CAP_WIDTH, DEG, INNER_SEP, PT_PER_CM, TEXT_PT } from './metrics.ts';
 import type { Vec } from './metrics.ts';
+import { boxAtWidth } from './strokeBox.ts';
 import { CAPTURED } from './symbols.generated.ts';
 import type { CapturedSymbol, PathCommand } from './symbols.generated.ts';
 import type { PlacedLabel } from './labelPlace.ts';
@@ -70,8 +71,8 @@ type Bipole = {
   readonly south: number;
   /** 3 本目のピン (ポテンショメータの `wiper`)。真ん中からの距離 (進む向き・y は下向き)。 */
   readonly anchors?: Readonly<Record<string, readonly [number, number]>>;
-  /** TeX の図から読んだ記号の上下の外枠 (y は下向き。軸からの距離)。手で式にした記号には無い。 */
-  readonly extent?: { readonly top: number; readonly bottom: number };
+  /** TeX の図から読んだ記号の上下の外枠 (y は下向き。軸からの距離)。図の線の太さを渡す。手で式にした記号には無い。 */
+  readonly extent?: (wire: number) => { readonly top: number; readonly bottom: number };
   readonly draw: (canvas: Canvas, centre: Vec, along: Vec, across: Vec, wire: number) => void;
 };
 
@@ -144,12 +145,12 @@ const num = (value: number): string => String(Math.round(value * 1000) / 1000);
  * TeX の図から取り出した記号 (symbols.generated.ts) を、手で書いた記号と同じ形にする。
  * 形は線の太さ 0.8 pt で取り出してあるので、その太さの図でだけ使う (`isDrawable`)。
  */
-const capturedBipole = (symbol: CapturedSymbol): Bipole => ({
+const capturedBipole = (symbol: CapturedSymbol, extent = symbol.extent): Bipole => ({
   leadIn: symbol.leadIn,
   leadOut: symbol.leadOut,
   north: symbol.north,
   south: symbol.south,
-  extent: symbol.extent,
+  ...(extent === undefined ? {} : { extent: (wire: number) => boxAtWidth(extent, symbol.paths, wire) }),
   ...(symbol.anchors === undefined ? {} : { anchors: symbol.anchors }),
   draw: (canvas, centre, along, _across, wire) => {
     // 部品の向き (y が上向きで反時計回り) を、SVG の向き (時計回り) に直す。
@@ -206,21 +207,21 @@ const SAME_SHAPE: Readonly<Record<string, string>> = { 'thermistor-ntc': 'thermi
 
 /**
  * その種類の記号。流儀 (`standard:`) で形の違う種類は、その流儀の形で描く。まだ描けない種類は null。
- * 取り出した記号は線の太さ 0.8 pt の形なので、ほかの太さの図では使わない (TeX に任せる)。
+ * 取り出した記号の点の座標は、ほとんどの種類で線の太さで変わらない (線の幅は図の線の太さとの比、外枠は `extent` が太さに合わせる)。
+ * 太さで形の変わる種類 (`widthBound`。矢じりは線の太さで大きくなる) は、ほかの太さの図では使わない (TeX に任せる)。
  */
 function bipoleOf(part: TwoTerminalPart, standard: Standard, wire: number): Bipole | null {
   const { type } = part;
   // 素の線は流儀も太さも選ばない。値の字は置き場を測っていないので TeX に任せる。
   if (type === 'short') return part.value === null ? SHORT : null;
   if (standard === 'american' && Object.hasOwn(HAND_DRAWN, type)) return HAND_DRAWN[type] ?? null;
-  if (wire !== DEFAULT_WIRE_WIDTH) return null;
   // 可変の矢のある記号は、置いた向きで形が違う (矢を右上へ向ける `mirror` `invert`)。向きごとに控えた形を引く。
   // 印の付く種類 (NTC サーミスタ) は、印の無い種類と同じ記号 (名札が 2 行になるだけ)。
   const shape = SAME_SHAPE[type] ?? type;
   const key = lookupPartType(type)?.tunable === undefined ? shape : `${shape}|${laidOfPart(part)}`;
   const own = CAPTURED[standard];
   const symbol = Object.hasOwn(own, key) ? own[key] : Object.hasOwn(CAPTURED.american, key) ? CAPTURED.american[key] : undefined;
-  if (symbol === undefined) return null;
+  if (symbol === undefined || (wire !== DEFAULT_WIRE_WIDTH && symbol.widthBound === true)) return null;
   // 直流電源だけは、丸の中の符号を部品の向きに合わせて描き足す (取り出した横向きの符号は使わない)。
   if (type === 'vsource') return directCurrentSource(capturedBipole({ ...symbol, upright: [] }));
   // 光の矢のある記号の値は別の所に置かれるので、取り出した「上の縁」は当てにならない。下と同じにする。
@@ -285,18 +286,22 @@ export function isDrawable(circuit: Circuit, style: StyleSpec): boolean {
   };
   if (circuit.wires.some((line) => !reachable(line.from) || !reachable(line.to))) return false;
 
+  // TeX の矢じりは線の太さで大きくなる。自前の矢 (電圧・電流・端子の向き) は線の太さ 0.8 pt の図から測った形なので、
+  // ほかの太さの図では TeX に任せる。
+  const thin = wire === DEFAULT_WIRE_WIDTH;
   return circuit.parts.every((part) => {
     if (part.kind === 'two-terminal') {
+      if (!thin && (part.voltage !== null || part.current !== null)) return false;
       // 電圧は、置き場を TeX の図から測ってある種類で描く (american の ±、european と jis の矢)。
       const voltage = part.voltage === null || (standard === 'american' ? canDrawVoltage(part.type) : canDrawVoltageArc(standard, part.type));
       return bipoleOf(part, standard, wire) !== null && voltage;
     }
     if (part.kind === 'one-terminal') {
+      if (!thin && part.direction !== undefined) return false;
       // 回せるのはグラウンドだけ (文法がそう決めている)。
       return MONOPOLES.has(part.type) && (part.type === 'ground' || !isTurned(part.turn));
     }
-    // 取り出した形は線の太さ 0.8 pt の形。
-    return wire === DEFAULT_WIRE_WIDTH && isDrawableMultipole(part, standard, style.pitch ?? DEFAULT_PITCH);
+    return isDrawableMultipole(part, standard, style.pitch ?? DEFAULT_PITCH, wire);
   });
 }
 
@@ -353,7 +358,8 @@ function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, w
     symbol.draw(quiet(canvas), centre, along, across, wire);
     for (const a of [symbol.leadIn - 2 * wire, symbol.leadOut + 2 * wire]) {
       // 控えた外枠は y が下向き (下が正)。across は進む向きの左。
-      for (const b of [-extent.top, -extent.bottom]) {
+      const { top, bottom } = extent(wire);
+      for (const b of [-top, -bottom]) {
         const [x, y] = at(centre, along, across, a, b);
         canvas.hold({ left: x, right: x, bottom: y, top: y });
       }

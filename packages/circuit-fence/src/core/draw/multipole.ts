@@ -8,7 +8,7 @@ import { escapeHtml } from '../render/html.ts';
 import type { Standard } from '../standard.ts';
 import { labelText, plainText, valueText } from '../tex/figureText.ts';
 import type { FigureText } from '../tex/figureText.ts';
-import { SIGN_BAR, SIGN_DX, SIGN_SHIFT } from '../tex/generate.ts';
+import { DEFAULT_WIRE_WIDTH, SIGN_BAR, SIGN_DX, SIGN_SHIFT } from '../tex/generate.ts';
 import { TEXT_PT as TEX_TEXT_PT } from '../tex/marks.ts';
 import { ANCHOR_OF, OPPOSITE, SIDE_OF, STACK_PT, awayFrom, namePlace } from '../tex/multiPlace.ts';
 import { NO_UNIT } from '../tex/partText.ts';
@@ -24,6 +24,7 @@ import { drawHeader, headerPinPoint, isDrawableHeader, isHeaderType } from './he
 import type { Vec } from './metrics.ts';
 import { MULTIPOLES } from './multipoles.generated.ts';
 import { scaleToStep } from './pitched.ts';
+import { boxAtWidth } from './strokeBox.ts';
 import type { CapturedMultipole } from './multipoles.generated.ts';
 import type { PathCommand } from './symbols.generated.ts';
 
@@ -79,12 +80,14 @@ function multipoleOf(part: MultiTerminalPart, standard: Standard, pitch: number)
 /**
  * 自前で描ける多端子の部品か。名札を角に置く物は、まだ TeX に任せる。光の矢 (フォトトランジスタ) は形と一緒に取り出してある。
  */
-export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard, pitch: number = DEFAULT_PITCH): boolean {
+export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard, pitch: number = DEFAULT_PITCH, wire = DEFAULT_WIRE_WIDTH): boolean {
   // 自前で宣言した箱の部品 (機器・IC) は寸法の関数から組む (header.ts)。
   if (isHeaderType(part.type)) return isDrawableHeader(part, pitch);
   const type = partTypeOf(part);
   const symbol = type === null ? null : multipoleOf(part, standard, pitch)?.symbol ?? null;
   if (type === null || symbol === null) return false;
+  // 線の太さで形の変わる記号 (トランジスタの矢じり・XOR の 2 本目の弧) は、線の太さ 0.8 pt の図でだけ描く。
+  if (wire !== DEFAULT_WIRE_WIDTH && symbol.widthBound === true) return false;
   // 記号の中の字 (IEC のゲートの `&`) は記号と一緒に回す。反転すると TeX は字を鏡文字にするので、反転した物は TeX に任せる。
   if (symbol.texts !== undefined && part.turn.mirror) return false;
   // ピンの名前を刷る箱は、名前を置く縁 (`bpin K`) を取り出してある種類だけ。
@@ -221,8 +224,8 @@ export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: nu
     const placed = placedPath(path.d, place, turn);
     canvas.shape(placed.d, { ...path, width: path.width * wire }, placed.points);
   }
-  // 記号の外枠 (取り出した箱を、向きのぶん回す)。
-  const { left, right, top, bottom } = symbol.box;
+  // 記号の外枠 (取り出した箱を図の線の太さに合わせ、向きのぶん回す)。
+  const { left, right, top, bottom } = boxAtWidth(symbol.box, symbol.paths, wire);
   for (const [x, y] of [[left, top], [right, top], [left, bottom], [right, bottom]] as const) {
     const corner = place(x, y);
     canvas.hold({ left: corner.x, right: corner.x, bottom: corner.y, top: corner.y });

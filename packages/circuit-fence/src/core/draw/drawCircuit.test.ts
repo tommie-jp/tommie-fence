@@ -231,8 +231,18 @@ describe('形の注釈と回した記号', () => {
 
 describe('自前で描けない図は TeX に任せる', () => {
 
-  test('a board with a line width other than the one its shape was taken at', () => {
-    expect(draw('parts:\n  U1: pico2 6,4\nstyle:\n  wire-width: 1.6')).toBeNull();
+  test('a symbol whose shape changes with the line width, on a thicker line', () => {
+    // TeX の矢じりは線の太さで大きくなる (トランジスタのエミッタ・LED の光の矢・電流の矢・端子の向き)。
+    expect(draw('parts:\n  Q1: npn 6,4\nstyle:\n  wire-width: 1.6')).toBeNull();
+    expect(draw('parts:\n  D1: led 1,1 3,1\nstyle:\n  wire-width: 1.6')).toBeNull();
+    expect(draw('parts:\n  R1: resistor 1,1 3,1 i=I\nstyle:\n  wire-width: 1.6')).toBeNull();
+    expect(draw('parts:\n  P1: port 1,1 in\nstyle:\n  wire-width: 1.6')).toBeNull();
+  });
+
+  test('draws a symbol whose shape does not change with the line width, on any line width', () => {
+    for (const width of ['0.4', '1.6', '2.4']) {
+      expect(draw(`parts:\n  U1: pico2 6,4\n  J1: sip4 12,4\n  U2: dip8 16,4\n  C1: capacitor 1,1 1,3\n  G1: and 20,4\nstyle:\n  wire-width: ${width}`)).not.toBeNull();
+    }
   });
 
   test('draws the voltage of a tunable symbol in every standard, though its options change with the direction', () => {
@@ -246,10 +256,10 @@ describe('自前で描けない図は TeX に任せる', () => {
     expect(texts(draw('parts:\n  B1: battery 1,1 3,1 v=V\nstyle:\n  stamp: off') ?? '')).toEqual(['B1', '+', '−', 'V']);
   });
 
-  test('a captured symbol on a wire of another width, since its shape was taken at 0.8 pt', () => {
-    expect(draw('parts:\n  D1: diode 1,1 3,1\nstyle:\n  wire-width: 1.2')).toBeNull();
+  test('a captured symbol whose shape does not change with the line width, on a wire of another width', () => {
+    expect(draw('parts:\n  D1: diode 1,1 3,1\nstyle:\n  wire-width: 1.2')).not.toBeNull();
     expect(draw('parts:\n  R1: resistor 1,1 3,1\nstyle:\n  wire-width: 1.2')).not.toBeNull();
-    expect(draw('parts:\n  R1: resistor 1,1 3,1\nstyle:\n  wire-width: 1.2\n  standard: jis')).toBeNull();
+    expect(draw('parts:\n  R1: resistor 1,1 3,1\nstyle:\n  wire-width: 1.2\n  standard: jis')).not.toBeNull();
   });
 
   test('an arrow note on a wire of another width', () => {
@@ -257,8 +267,8 @@ describe('自前で描けない図は TeX に任せる', () => {
   });
 
   test('a wire that points at a pin of a part it cannot draw', () => {
-    // 線の太さを変えた図のボードのピン。
-    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  U1: pico2 6,4\nwires:\n  - 3,1 -- U1.1\nstyle:\n  wire-width: 1.6')).toBeNull();
+    // 線の太さを変えた図のトランジスタのピン。
+    expect(draw('parts:\n  R1: resistor 1,1 3,1\n  Q1: npn 6,4\nwires:\n  - 3,1 -- Q1.B\nstyle:\n  wire-width: 1.6')).toBeNull();
   });
 });
 

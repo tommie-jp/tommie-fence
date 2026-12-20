@@ -248,7 +248,7 @@ describe('circuitPlugin drawing without TeX (52 docs/185)', () => {
 
   test('still asks TeX for a figure it cannot draw', () => {
     const enqueue = vi.fn();
-    const texOnly = '```circuit\nparts:\n  U1: pico2 6,4\nstyle:\n  wire-width: 1.6\n```';
+    const texOnly = '```circuit\nparts:\n  Q1: npn 6,4\nstyle:\n  wire-width: 1.6\n```';
     const html = new MarkdownIt().use(circuitPlugin({ lookup: () => undefined, enqueue })).render(texOnly);
 
     expect(enqueue).toHaveBeenCalledTimes(1);

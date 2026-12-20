@@ -22,7 +22,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { DOT, DOT_COLOR, WIRE, absolute, dotCentres, elementsOf, glyphText, lookOf, moved, round, textAt } from './svgShapes.mjs';
+import { DOT, DOT_COLOR, THICK_WIRE, WIRE, absolute, dotCentres, elementsOf, glyphText, lookOf, moved, round, sameShape, textAt, widthsAt } from './svgShapes.mjs';
 
 const require = createRequire(import.meta.url);
 const core = require('../dist/core.cjs');
@@ -89,9 +89,10 @@ function withoutLabels(tex) {
   }
 }
 
-async function capture(key, standard) {
+async function capture(key, standard, wire = WIRE) {
   const [type, laid] = key.split('|');
-  const source = `parts:\n  X1: ${type} 1,1 3,1 QQ\nstyle:\n  stamp: off\n  standard: ${standard}\n`;
+  const thickness = wire === WIRE ? '' : `  wire-width: ${wire}\n`;
+  const source = `parts:\n  X1: ${type} 1,1 3,1 QQ\nstyle:\n  stamp: off\n  standard: ${standard}\n${thickness}`;
   const compiled = core.compileCircuit(source);
   if (compiled.tex === null) throw new Error(`${type}: 組めなかった (${compiled.errors.map((error) => error.message).join(' / ')})`);
   // 向きの鍵なら、横向きに付いたオプションを、その向きで付くオプションに差し替える。
@@ -376,7 +377,11 @@ const american = new Map();
 for (const standard of STANDARDS) {
   const lines = [];
   for (const type of standard === 'american' ? KEYS : ['resistor', 'capacitor', ...KEYS]) {
-    const symbol = await capture(type, standard);
+    const taken = await capture(type, standard);
+    // 線の太さを変えると形の変わる記号 (矢じりは線の太さで大きくなる) は、ほかの太さの図で使えない。
+    const thick = await capture(type, standard, THICK_WIRE);
+    const free = sameShape(taken.paths, widthsAt(thick.paths, THICK_WIRE)) && sameShape(taken.upright, widthsAt(thick.upright, THICK_WIRE)) && sameShape(taken.inner, thick.inner);
+    const symbol = free ? taken : { ...taken, widthBound: true };
     const spelled = JSON.stringify(symbol);
     if (standard === 'american') american.set(type, spelled);
     else if (american.get(type) === spelled) continue;
@@ -419,6 +424,8 @@ export type CapturedSymbol = {
   readonly anchors?: Readonly<Record<string, readonly [number, number]>>;
   /** 回さずに置く形 (丸い電源の中の波)。 */
   readonly upright?: readonly SymbolPath[];
+  /** 線の太さを変えると形の変わる記号 (矢じりのある記号など)。線の太さ 0.8 pt の図でだけ使う。 */
+  readonly widthBound?: true;
   /** 記号の中の字。計器の V は回さずに置き、バリスタの U は記号と一緒に回る (turns)。x は寄せ (anchor) の点、y は基線。 */
   readonly inner?: readonly { readonly text: string; readonly x: number; readonly y: number; readonly size: number; readonly anchor: string; readonly turns?: boolean }[];
 };

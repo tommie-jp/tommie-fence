@@ -21,7 +21,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { DOT, DOT_COLOR, absolute, dotCentres, elementsOf, glyphText, lookOf, moved, round, textAt } from './svgShapes.mjs';
+import { DOT, DOT_COLOR, THICK_WIRE, WIRE, absolute, dotCentres, elementsOf, glyphText, lookOf, moved, round, sameShape, textAt, widthsAt } from './svgShapes.mjs';
 
 const require = createRequire(import.meta.url);
 // 部品の型は TS のまま読む (node の型の取り去り)。表の作りが描き手と同じになる。
@@ -93,9 +93,9 @@ const TYPES = {
 /** エンジン (TeX → SVG) の外枠のずれ (pt)。draw/canvas.ts と同じ数。 */
 const ENGINE_SHIFT = 0.27;
 
-async function capture(key, anchors, standard) {
+async function capture(key, anchors, standard, wire = WIRE) {
   const [type, orientation] = key.split('|');
-  const source = `parts:\n  X1: ${type} 2,2${orientation === undefined ? '' : ` ${orientation}`}\nstyle:\n  stamp: off\n  standard: ${standard}\n`;
+  const source = `parts:\n  X1: ${type} 2,2${orientation === undefined ? '' : ` ${orientation}`}\nstyle:\n  stamp: off\n  standard: ${standard}\n${wire === WIRE ? '' : `  wire-width: ${wire}\n`}`;
   const compiled = core.compileCircuit(source);
   if (compiled.tex === null) throw new Error(`${type}: 組めなかった (${compiled.errors.map((error) => error.message).join(' / ')})`);
   const lines = compiled.tex.split('\n');
@@ -148,7 +148,11 @@ const american = new Map();
 for (const standard of STANDARDS) {
   const lines = [];
   for (const [type, pins] of Object.entries(TYPES)) {
-    const symbol = await capture(type, [...EDGES, ...pins], standard);
+    const taken = await capture(type, [...EDGES, ...pins], standard);
+    // 線の太さを変えると形の変わる記号 (トランジスタの矢じり・XOR の 2 本目の弧) は、ほかの太さの図で使えない。
+    const thick = await capture(type, [...EDGES, ...pins], standard, THICK_WIRE);
+    const free = sameShape(taken.paths, widthsAt(thick.paths, THICK_WIRE)) && sameShape(taken.texts, thick.texts) && sameShape(taken.anchors, thick.anchors);
+    const symbol = free ? taken : { ...taken, widthBound: true };
     const spelled = JSON.stringify(symbol);
     if (standard === 'american') american.set(type, spelled);
     else if (american.get(type) === spelled) continue;
@@ -170,6 +174,8 @@ export type CapturedMultipole = {
   readonly anchors: Readonly<Record<string, readonly [number, number]>>;
   /** 記号の外枠 (線の太さを含む)。 */
   readonly box: { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number };
+  /** 線の太さを変えると形の変わる記号 (矢じり・XOR の 2 本目の弧)。線の太さ 0.8 pt の図でだけ使う。 */
+  readonly widthBound?: true;
   /** 記号の中の字 (IEC のゲートの \`&\` など)。TeX の 1 字ずつの左端と基線 (y は下向き)。回さない向きでだけ使う。 */
   readonly texts?: readonly { readonly text: string; readonly x: number; readonly y: number; readonly size: number }[];
 };
