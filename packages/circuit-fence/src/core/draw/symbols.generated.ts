@@ -161,6 +161,8 @@ export const VOLTAGES: Readonly<Record<string, { readonly sign: number; readonly
   "potentiometer": {"sign":2.732,"label":13.657},
   "thyristor": {"sign":2.732,"label":16.389},
   "triac": {"sign":2.732,"label":16.389},
+  "resistor-var": {"sign":2.733,"label":10.927},
+  "capacitor-var": {"sign":2.733,"label":10.927},
 };
 
 /** 電源の類の american の ± の箱の真ん中 (記号の真ん中から、線の向きを x、左を y。y は上向き)。値は 2 つの真ん中に掛ける。 */
@@ -226,6 +228,8 @@ export const VOLTAGE_ARCS: Readonly<Record<'european' | 'jis', Readonly<Record<s
     "thyristor": {"kind":"flat","shift":2.731,"k":1.279,"t":0.7,"c1":[-11.278,33.717],"c2":[11.278,33.717]},
     "triac": {"kind":"flat","shift":2.731,"k":1.279,"t":0.7,"c1":[-11.278,33.717],"c2":[11.278,33.717]},
     "solar": {"kind":"fixed","from":[-16.265,28.169],"to":[16.263,28.169]},
+    "resistor-var": {"kind":"flat","shift":2.732,"k":1.276,"t":0.7,"c1":[-7.178,22.45],"c2":[7.175,22.45]},
+    "capacitor-var": {"kind":"flat","shift":2.732,"k":1.278,"t":0.7,"c1":[-6.152,19.632],"c2":[6.151,19.632]},
   },
   jis: {
     "resistor": {"kind":"flat","shift":11.95,"k":2.561,"t":0.4},
@@ -273,5 +277,7 @@ export const VOLTAGE_ARCS: Readonly<Record<'european' | 'jis', Readonly<Record<s
     "thyristor": {"kind":"flat","shift":17.072,"k":1.28,"t":0.7},
     "triac": {"kind":"flat","shift":17.072,"k":1.28,"t":0.7},
     "solar": {"kind":"fixed","from":[-16.264,28.169],"to":[16.263,28.169]},
+    "resistor-var": {"kind":"flat","shift":18.779,"k":1.281,"t":0.7},
+    "capacitor-var": {"kind":"flat","shift":17.072,"k":1.278,"t":0.7},
   },
 };

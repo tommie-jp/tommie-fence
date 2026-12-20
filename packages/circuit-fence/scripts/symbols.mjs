@@ -317,7 +317,7 @@ async function captureArc(type, standard) {
 const arcs = [];
 for (const standard of process.argv.slice(2).length > 0 ? [] : ['european', 'jis']) {
   const lines = [];
-  for (const type of ['resistor', 'capacitor', ...TYPES]) {
+  for (const type of ['resistor', 'capacitor', ...TYPES, ...TUNABLE]) {
     const arc = await captureArc(type, standard);
     console.log(`${standard} ${type} の電圧の矢: ${arc === null ? '控えない (TeX に任せる)' : arc.kind}`);
     if (arc !== null) lines.push(`    ${JSON.stringify(type)}: ${JSON.stringify(arc)},`);
@@ -356,7 +356,7 @@ async function captureSourceSigns(type) {
 
 const voltages = [];
 const sourceSigns = [];
-for (const type of process.argv.slice(2).length > 0 ? [] : ['resistor', 'capacitor', ...TYPES]) {
+for (const type of process.argv.slice(2).length > 0 ? [] : ['resistor', 'capacitor', ...TYPES, ...TUNABLE]) {
   const voltage = await captureVoltage(type);
   console.log(`american ${type} の電圧: ${voltage === null ? '控えない (TeX に任せる)' : `± ${voltage.sign}・値 ${voltage.label}`}`);
   if (voltage !== null) {
