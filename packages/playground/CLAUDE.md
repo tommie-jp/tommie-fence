@@ -18,7 +18,7 @@
 1. **3 つのコアを直に呼ぶ。** 描画の決め事はこちらに書かない
    (`fences.ts` が 3 つを 1 つの形に揃えるだけ)。文法も図もあちらが正。
 2. **circuit の図も、ほかの図と同じく同期でその場で描く。** コアの自前の描き手
-   (`src/core/draw/`。52 の docs/185) が SVG を組み (`draw: true`)、
+   (`src/core/draw/`。52 の docs/185) が SVG を組み (`compileCircuit` の `svg`)、
    後処理 (`finishSvg`) はコアのものを通して `fences.ts` が返すので、描き上がりは拡張と揃う。
    **TeX の資材は無い** (ブラウザの TeX の一式 `src/tex/` と 8.5 MB の `dist/tex/` は消した)。
 3. **マップは iframe を webview の代わりにする。** 拡張では VS Code が

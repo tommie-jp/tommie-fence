@@ -132,8 +132,8 @@ node dist/cli.cjs --version
 ```js
 import { compileCircuit, VERSION } from 'circuit-fence/core'
 
-const { drawn, errors } = compileCircuit(source, { draw: true })
-// drawn が SVG (自前の描き手が同期で組む。描けない図は null)。
+const { svg, errors } = compileCircuit(source)
+// svg が図 (自前の描き手が同期で組む。描けない図は null)。
 // errors は行番号つき
 ```
 

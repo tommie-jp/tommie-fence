@@ -46,9 +46,9 @@ One line per finding:
 - A trailing `?` marks an uncertain finding — on a schematic, or a `device-side` box serving both halves.
   On a schematic, positions come from the address grid and two-terminal symbol sizes are estimated.
   Schematic captions are not checked yet.
-- Wires to pins of multi-terminal parts (`Q1.C`) have no grid position. They are counted
-  as `skipped wires`, not checked. (The `--tex` option that asked TeX for the pin anchors is gone with TeX;
-  reading them from the schematic's own drawer is a later step.)
+- Wires to pins of multi-terminal parts (`Q1.C`) and the bodies of those parts take their positions from
+  the schematic's own drawer (the same anchors it ends the wires at). A wire whose end the drawer does
+  not know is counted as `skipped wires`, not checked.
 - Without `--baseline` the exit code is 0 whatever is found (a fault makes a figure hard to read, not unreadable).
   Bad arguments or unreadable baseline files exit 2.
 
