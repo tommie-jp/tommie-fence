@@ -497,6 +497,34 @@ machine, so measure again on the same machine when comparing.
 | circuit (second) | 22 | 71 | 66 | 57 | 195 | 212 |
 | the other 8 kinds | 38–83 | 43–184 | 48–211 | 110–262 | 126–543 | 136–724 |
 
+## Load testing
+
+```sh
+FENCE_MCP_RATE_PER_MINUTE=100000 FENCE_MCP_PORT=8788 node dist/http.cjs   # a server just for the test
+npm run load -- --url http://127.0.0.1:8788/mcp                         # 1 → 2 → 4 → 8 → 16 → 32 users, 3 minutes each
+npm run load -- --url http://127.0.0.1:8788/mcp --users 1,4 --duration 30 --think 0
+```
+
+Finds how many people can use a public version at the same time. Each simulated user holds its own MCP
+session and repeats what an AI does when it draws one figure — `fence_guide` (sometimes with
+`doc: drawing`), `fence_examples`, `fence_check` 2–4 times, `fence_render` 1–2 times — on a random
+one of the 27 bundled examples, with 2–10 seconds of "thinking" between calls (`--think`). Schematics get
+a different title each time so the server cannot return a figure it has already drawn. No AI is involved.
+
+The number of users goes up step by step. After each step it prints the calls, the p95 wait, the
+failures by kind (`429`, `503`, `busy`, `timeout`, `5xx`, `tool`, `render`, `other`, with the first
+message of each kind) and stops at the first step whose p95 is over `--p95` (3000 ms) or whose failure
+rate is over `--error-rate` (1 %); `--keep-going` runs every step. `--json` prints JSON.
+
+- **Point it at a server just for the test, not at one people are using.** It refuses the public
+  version's address unless `--production` is given
+- **Lift the rate limit on that server** (`FENCE_MCP_RATE_PER_MINUTE`). All users come from one address,
+  so the per-address limit would otherwise be what is measured
+- If the server needs a key, put it in the environment variable `FENCE_MCP_KEY` (sent as `Authorization: Bearer`)
+- Run it on the same machine (and with the same container limits) as the real server. Watch memory with
+  `docker stats` while it runs: a container near its memory limit is about to be killed
+- After a failed call it waits 1 second before going on, so a refusing server is not flooded
+
 ## Text in PNGs
 
 PNGs are baked with sharp. At start-up the server writes a fontconfig file to a temporary folder that
