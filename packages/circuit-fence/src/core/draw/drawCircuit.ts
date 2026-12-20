@@ -213,7 +213,7 @@ const SAME_SHAPE: Readonly<Record<string, string>> = { 'thermistor-ntc': 'thermi
  * その種類の記号。流儀 (`standard:`) で形の違う種類は、その流儀の形で描く。まだ描けない種類は null。
  * 取り出した記号の点の座標は、ほとんどの種類で線の太さで変わらない (線の幅は図の線の太さとの比、外枠は `extent` が太さに合わせる)。
  * 太さで形の変わる種類 (`widthBound`。矢じりは線の太さで大きくなる) は、控えた 1.6 pt の形との按分で描き (`widthShape.ts`)、
- * 按分できない種類 (`thick` の無い物) はほかの太さの図では使わない (TeX に任せる)。
+ * 按分で当たらない種類 (`thick` の無い物) は、ほかの太さの図でも 0.8 pt の形のまま描く。
  */
 function bipoleOf(part: TwoTerminalPart, standard: Standard, wire: number): Bipole | null {
   const { type } = part;
@@ -227,9 +227,9 @@ function bipoleOf(part: TwoTerminalPart, standard: Standard, wire: number): Bipo
   const own = CAPTURED[standard];
   const symbol = Object.hasOwn(own, key) ? own[key] : Object.hasOwn(CAPTURED.american, key) ? CAPTURED.american[key] : undefined;
   if (symbol === undefined) return null;
-  // 太さで形の変わる記号は、控えた 1.6 pt の形 (`thick`) との按分で描く。按分できない記号はほかの太さの図で描かない。
-  const sized = wire !== DEFAULT_WIRE_WIDTH && symbol.widthBound === true;
-  if (sized && symbol.thick === undefined) return null;
+  // 太さで形の変わる記号は、控えた 1.6 pt の形 (`thick`) との按分で描く。按分で当たらない記号 (`thick` の無い物) は
+  // 0.8 pt の形のまま描く (矢じりの大きさなどが TeX の図と少し違う)。
+  const sized = wire !== DEFAULT_WIRE_WIDTH && symbol.widthBound === true && symbol.thick !== undefined;
   const shaped = sized && symbol.thick !== undefined ? atWidth(symbol, symbol.thick, wire) : symbol;
   // 直流電源だけは、丸の中の符号を部品の向きに合わせて描き足す (取り出した横向きの符号は使わない)。
   if (type === 'vsource') return directCurrentSource(capturedBipole({ ...shaped, upright: [] }, sized));
@@ -305,7 +305,7 @@ export function isDrawable(circuit: Circuit, style: StyleSpec): boolean {
       // 回せるのはグラウンドだけ (文法がそう決めている)。
       return MONOPOLES.has(part.type) && (part.type === 'ground' || !isTurned(part.turn));
     }
-    return isDrawableMultipole(part, standard, style.pitch ?? DEFAULT_PITCH, wire);
+    return isDrawableMultipole(part, standard, style.pitch ?? DEFAULT_PITCH);
   });
 }
 

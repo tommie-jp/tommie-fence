@@ -9,6 +9,7 @@ import { PT_PER_CM } from './metrics.ts';
 import type { Vec } from './metrics.ts';
 import { putNode } from './place.ts';
 import { SOURCE_SIGNS, VOLTAGE_ARCS, VOLTAGES } from './symbols.generated.ts';
+import type { VoltageArc } from './symbols.generated.ts';
 import { VOLTAGE_STYLE } from '../standard.ts';
 import type { Standard } from '../standard.ts';
 
@@ -101,7 +102,16 @@ function putSign(canvas: Canvas, text: string, point: Vec, anchor: string, wire:
 
 /** その流儀と種類の電圧の矢を自前で描けるか (european と jis。TeX の図から取り出してある種類)。 */
 export const canDrawVoltageArc = (standard: Standard, type: string): boolean =>
-  standard !== 'american' && Object.hasOwn(VOLTAGE_ARCS[standard], type);
+  standard !== 'american' && arcOf(standard, type) !== undefined;
+
+/**
+ * その流儀と種類の矢の置き場。european の素の線 (`short`) は、TeX が置く向きで弓なりにしたりまっすぐにしたりして
+ * 1 つの形に決まらないので、jis のまっすぐな矢の置き場で描く (TeX の図とは違う。向きは european の決まりのまま)。
+ */
+function arcOf(standard: 'european' | 'jis', type: string): VoltageArc | undefined {
+  if (Object.hasOwn(VOLTAGE_ARCS[standard], type)) return VOLTAGE_ARCS[standard][type];
+  return type === 'short' ? VOLTAGE_ARCS.jis.short : undefined;
+}
 
 /**
  * european と jis の電圧の矢 (`v=`)。european は記号の上をまたぐ弓、jis はまっすぐな線で、先に矢じり
@@ -115,7 +125,7 @@ export function drawVoltageArc(
   frame: { readonly centre: Vec; readonly along: Vec; readonly across: Vec }, direction: number, wire: number,
 ): void {
   if (part.voltage === null || standard === 'american') return;
-  const arc = VOLTAGE_ARCS[standard][part.type];
+  const arc = arcOf(standard, part.type);
   if (arc === undefined) return;
   const { centre, along, across } = frame;
   const at = ([a, b]: readonly [number, number]): Vec =>
