@@ -241,7 +241,8 @@ describe('自前で描けない図は TeX に任せる', () => {
     // 可変の矢のある記号は、向きで mirror と invert が付くので、電圧の矢を測っていない。
     expect(draw('parts:\n  VR1: resistor-var 1,1 3,1 v=V\nstyle:\n  standard: european')).toBeNull();
     expect(draw('parts:\n  VR1: resistor-var 1,1 3,1 v=V\nstyle:\n  standard: jis')).toBeNull();
-    expect(draw('parts:\n  FB1: ferrite-bead 1,1 3,1 v=V')).toBeNull();
+    expect(draw('parts:\n  VR1: resistor-var 1,1 3,1 v=V')).toBeNull();
+    expect(draw('parts:\n  FB1: ferrite-bead 1,1 3,1 v=V')).not.toBeNull();
   });
 
   test('the american signs of a source, set from the middle of the symbol', () => {

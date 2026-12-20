@@ -118,9 +118,10 @@ export const CAPTURED: Readonly<Record<'american' | 'european' | 'jis', Readonly
 
 /**
  * american の電圧 (`v=`) の、線から ± のノードを掛ける点までの距離 (`sign`) と、値のノードを掛ける点までの距離 (`label`)。pt。
+ * `k` `t` のある種類は、± の線に沿った置き場が「端から k + t × 体までの距離」(無ければ矢の長さと 0.7 の式)。
  * 載っていない種類の電圧は TeX に任せる。
  */
-export const VOLTAGES: Readonly<Record<string, { readonly sign: number; readonly label: number }>> = {
+export const VOLTAGES: Readonly<Record<string, { readonly sign: number; readonly label: number; readonly k?: number; readonly t?: number }>> = {
   "resistor": {"sign":2.732,"label":6.828},
   "capacitor": {"sign":2.733,"label":10.927},
   "ecap": {"sign":2.733,"label":10.927},
@@ -141,6 +142,7 @@ export const VOLTAGES: Readonly<Record<string, { readonly sign: number; readonly
   "button-nc": {"sign":2.732,"label":16.389},
   "reed": {"sign":2.732,"label":8.194},
   "fuse": {"sign":2.732,"label":5.463},
+  "ferrite-bead": {"sign":2.732,"label":6.828,"k":1.28,"t":0.4},
   "lamp": {"sign":2.733,"label":10.927},
   "speaker": {"sign":2.732,"label":13.657},
   "mic": {"sign":2.732,"label":19.12},

@@ -46,7 +46,10 @@ export function drawVoltage(
   const flat = (end: Vec, body: Vec): Vec => {
     const length = Math.hypot(body.x - end.x, body.y - end.y) || 1;
     const [ux, uy] = [(body.x - end.x) / length, (body.y - end.y) / length];
-    const reach = ARROW_LENGTH + DISTANCE_FROM_NODE * (length - ARROW_LENGTH);
+    // 種類で `distance from node` の違う物 (フェライトビーズ) は、端からの距離を k + t × 体までの距離で控えてある。
+    const reach = placed.k !== undefined && placed.t !== undefined
+      ? placed.k + placed.t * length
+      : ARROW_LENGTH + DISTANCE_FROM_NODE * (length - ARROW_LENGTH);
     return { x: end.x + ux * reach + across.x * placed.sign, y: end.y + uy * reach + across.y * placed.sign };
   };
   const start = flat(ends.from, ends.bodyIn);

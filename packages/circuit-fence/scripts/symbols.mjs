@@ -196,13 +196,12 @@ const SIGN_HEIGHT = 5.8333;
 const OUTER_SEP = WIRE / 2;
 const VOLTAGE_SEP = 2;
 
-async function captureVoltage(type) {
-  const compiled = core.compileCircuit(`parts:\n  X1: ${type} 1,1 3,1 v=VV\nstyle:\n  stamp: off\n`);
+async function glyphsAt(type, cells) {
+  const compiled = core.compileCircuit(`parts:\n  X1: ${type} 1,1 ${1 + cells},1 v=VV\nstyle:\n  stamp: off\n`);
   if (compiled.tex === null) return null;
   const elements = elementsOf(await tex2svg(compiled.tex));
   const lead = absolute(elements.find((element) => element.kind === 'path').look.d);
   const [, fromX, axis] = lead[0];
-  const cx = fromX + SPAN / 2;
   const glyphOf = (text) => elements.find((element) => element.kind === 'text' && element.look.fill !== '#fe00fe'
     && glyphText(element.look['font-family'], element.text) === text);
   const plus = glyphOf('+');
@@ -210,14 +209,33 @@ async function captureVoltage(type) {
   const marks = elements.filter((element) => element.kind === 'text' && element.look.fill === '#fe00fe');
   const label = marks[compiled.notes.findIndex((note) => note.text === 'VV')];
   if (plus === undefined || minus === undefined || label === undefined) return null;
-  const symbol = await capture(type, 'american');
-  const flat = (end, body) => end + Math.sign(body - end) * ARROW_LENGTH + DISTANCE_FROM_NODE * (body - end - Math.sign(body - end) * ARROW_LENGTH);
   const centreOf = (glyph) => textAt(glyph).x + SIGN_WIDTH / 2;
-  // 線に沿った置き場が式どおりの種類だけ控える。
-  if (Math.abs(centreOf(plus) - flat(fromX, cx + symbol.leadIn)) > 0.05) return null;
-  if (Math.abs(centreOf(minus) - flat(fromX + SPAN, cx + symbol.leadOut)) > 0.05) return null;
-  const sign = axis - textAt(plus).y - SIGN_DEPTH - OUTER_SEP;
-  return { sign: round(sign), label: round(axis - textAt(label).y - VOLTAGE_SEP - OUTER_SEP) };
+  return { fromX, axis, cx: fromX + (cells * SPAN) / 4, span: (cells * SPAN) / 2, plusX: centreOf(plus), minusX: centreOf(minus), plusY: textAt(plus).y, labelY: textAt(label).y };
+}
+
+async function captureVoltage(type) {
+  const short = await glyphsAt(type, 2);
+  if (short === null) return null;
+  const symbol = await capture(type, 'american');
+  const { fromX, axis, cx } = short;
+  const sign = round(axis - short.plusY - SIGN_DEPTH - OUTER_SEP);
+  const label = round(axis - short.labelY - VOLTAGE_SEP - OUTER_SEP);
+  const flat = (end, body) => end + Math.sign(body - end) * ARROW_LENGTH + DISTANCE_FROM_NODE * (body - end - Math.sign(body - end) * ARROW_LENGTH);
+  // 線に沿った置き場が式どおりなら、線からの距離だけを控える。
+  if (Math.abs(short.plusX - flat(fromX, cx + symbol.leadIn)) <= 0.05 && Math.abs(short.minusX - flat(fromX + SPAN, cx + symbol.leadOut)) <= 0.05) {
+    return { sign, label };
+  }
+  // 式と違う種類 (\`distance from node\` が種類で違う。フェライトビーズは 0.4) は、端からの距離 = k + t × 体までの距離を
+  // 長さの違う 2 枚から解き、出口の側でも合うかを確かめる。電源の類 (± が記号の真ん中から決まり、t が 1 になる) は、置き方が違うので電源の表に回す。
+  const long = await glyphsAt(type, 3);
+  if (long === null) return null;
+  const reachOf = (g) => ({ d: g.plusX - g.fromX, body: g.cx + symbol.leadIn - g.fromX, back: g.fromX + g.span - g.minusX, bodyBack: g.fromX + g.span - (g.cx + symbol.leadOut) });
+  const [one, two] = [reachOf(short), reachOf(long)];
+  const t = (two.d - one.d) / (two.body - one.body);
+  const k = one.d - t * one.body;
+  const fits = (reach) => Math.abs(k + t * reach.bodyBack - reach.back) < 0.05;
+  if (!fits(one) || !fits(two) || t < 0.05 || t > 0.99) return null;
+  return { sign, label, k: round(k), t: round(t) };
 }
 
 /**
@@ -415,9 +433,10 @@ ${blocks.join('\n')}
 
 /**
  * american の電圧 (\`v=\`) の、線から ± のノードを掛ける点までの距離 (\`sign\`) と、値のノードを掛ける点までの距離 (\`label\`)。pt。
+ * \`k\` \`t\` のある種類は、± の線に沿った置き場が「端から k + t × 体までの距離」(無ければ矢の長さと 0.7 の式)。
  * 載っていない種類の電圧は TeX に任せる。
  */
-export const VOLTAGES: Readonly<Record<string, { readonly sign: number; readonly label: number }>> = {
+export const VOLTAGES: Readonly<Record<string, { readonly sign: number; readonly label: number; readonly k?: number; readonly t?: number }>> = {
 ${voltages.join('\n')}
 };
 
