@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
 import { advanceEm, advanceOf, labelText, plainText, supplyText, unitText, valueText } from './figureText.ts';
-import { TEXT_PT, bareMark, boxedMark, overlayTag, takeOverlays } from './marks.ts';
 
 describe('字の幅 (字送りの表)', () => {
   test('reads the advance of a letter from the table of the font', () => {
@@ -134,58 +133,5 @@ describe('電源レールの電圧の字', () => {
   test('writes a minus sign, not a hyphen, for a negative rail', () => {
     expect(supplyText('-5V').text).toBe('\u22125V');
     expect(supplyText('+5V').text).toBe('+5V');
-  });
-});
-
-describe('目印と、差し込む字の札', () => {
-  test('boxes a mark as wide as the text at the size it sits in', () => {
-    const { tex } = takeOverlays(boxedMark(plainText('10 kΩ'), TEXT_PT.normal));
-
-    expect(tex).toBe(
-      `{\\makebox[${Math.round(advanceEm('10 kΩ') * 10 * 1000) / 1000}pt]{\\makebox[0pt][l]{\\textcolor[HTML]{FE00FE}{X}}}}`,
-    );
-  });
-
-  test('narrows the box with the size of the text', () => {
-    const widthOf = (pt: number): number =>
-      Number(/makebox\[([0-9.]+)pt\]/.exec(boxedMark(plainText('LM358'), pt))?.[1]);
-
-    expect(widthOf(TEXT_PT.script)).toBeCloseTo(widthOf(TEXT_PT.normal) * 0.7, 2);
-  });
-
-  test('carries the text to fill in right behind its mark, centred in the box', () => {
-    const { notes } = takeOverlays(boxedMark(labelText('R1', 'R1'), TEXT_PT.normal));
-
-    expect(notes).toEqual([{
-      text: 'R1', markup: 'R<tspan dy="0.262em" font-size="80%">1</tspan>',
-      color: '#000000', mono: false, bold: false, align: 'center', rotate: 0,
-    }]);
-  });
-
-  test('takes the texts out in the order the marks were written, and leaves no tag in the TeX', () => {
-    const tex = [
-      `\\node {${boxedMark(plainText('first'), 10)}};`,
-      `\\node {${bareMark({ text: '二つめ', color: '#000000', mono: false, bold: true, align: 'left', rotate: 90 })}};`,
-      `\\node {${boxedMark(plainText('third'), 7)}};`,
-    ].join('\n');
-    const taken = takeOverlays(tex);
-
-    expect(taken.notes.map((note) => note.text)).toEqual(['first', '二つめ', 'third']);
-    expect(taken.notes[1]).toMatchObject({ bold: true, rotate: 90, align: 'left' });
-    expect(taken.tex).not.toMatch(/[\u0001\u0002]/);
-    expect(taken.tex.split('\n')).toHaveLength(3);
-    expect(taken.tex).toContain('\\node {X};');
-  });
-
-  test('keeps any character of the text inside its tag, even the ones the tag is made of', () => {
-    const odd = 'a\u0001b\u0002c%7B"\\\n改行';
-    const taken = takeOverlays(`{X}${overlayTag({ text: odd, color: '#000000', mono: true, bold: false, align: 'left', rotate: 0 })}`);
-
-    expect(taken.notes[0]?.text).toBe(odd);
-    expect(taken.tex).toBe('{X}');
-  });
-
-  test('returns the TeX untouched when there is no mark', () => {
-    expect(takeOverlays('\\draw (0,0) -- (1,0);')).toEqual({ tex: '\\draw (0,0) -- (1,0);', notes: [] });
   });
 });

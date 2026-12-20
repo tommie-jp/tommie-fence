@@ -1,114 +1,81 @@
 import { describe, expect, test } from 'vitest';
-import { buildCircuit } from '../model/circuit.ts';
-import { parseFence } from '../parser/parseFence.ts';
-import { NOTE_INK, NOTE_MARK_TEXT, textEm } from '../notes.ts';
+import { compileCircuit } from '../index.ts';
+import { textEm } from '../notes.ts';
 import { lookupPartType, partTypeNames } from '../parts.ts';
-import { generateTex } from './generate.ts';
-import { advanceEm } from './figureText.ts';
-import { markWidths, markedText } from './markedText.ts';
-import { TEXT_PT } from './marks.ts';
+import { svgTextRows } from '../testing/svgText.ts';
 import { deviceBox } from './shapes.ts';
 
 /**
- * フェンスの TeX に出る字は全部目印 (52 の docs/179・182)。
+ * 図に出る字は、書き手の字をそのまま字として出す (52 の docs/179・182)。
  *
- * フェンスの TeX (WASM) には図の字を組ませない。TeX には字の幅ぶんの目印だけを描かせ、
- * 描き上がった SVG で目印を字に差し替える。差し替えは**目印の出てくる順**で当たるので、
- * TeX に書いた目印の並びと、差し込む字 (`notes`) の並びが揃っていることを見る。
+ * 約束 3 の見張り: **書き手の字が通る道のどれでも、`<` `&` `"` `'` は実体参照に直して SVG に入り、
+ * 図の中身 (タグ) としては読まれない**。道を 1 つ増やしたら、ここに足す。
  */
 
-const generate = (...rows: string[]) => {
-  const { doc } = parseFence(`${rows.join('\n')}\n`);
-  if (doc === null) throw new Error('YAML を読めませんでした');
-  return generateTex(buildCircuit(doc).circuit, { style: { ...doc.style, stamp: false } });
+const compile = (...rows: string[]) => compileCircuit(`${[...rows, 'style:', '  stamp: off'].join('\n')}\n`);
+const textsOf = (...rows: string[]): string[] => svgTextRows(compile(...rows).svg ?? '');
+
+/** 字の中の `&` は実体参照の形でしか出ない。 */
+const RAW_AMPERSAND = /&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-f]+;)/i;
+
+/** 書き手の字として通る危ない字。 */
+const EVIL = '<script>&"\'';
+
+/** SVG が書き手の字をタグとして含まず、`&` が実体参照になっていること。 */
+const expectEscaped = (svg: string | null): void => {
+  expect(svg).not.toBeNull();
+  expect(svg).not.toContain('<script');
+  expect(svg).not.toContain('<b>');
+  expect(svg).not.toMatch(RAW_AMPERSAND);
 };
 
-/** 差し込む字の目印の幅 (pt)。字送りの表から出す。 */
-const widthOf = (text: string): number => Math.round(advanceEm(text) * TEXT_PT.normal * 1000) / 1000;
-
-/** TeX に書いた目印の数 (値・ピンの名前・注釈・題のどれも同じ 1 文字)。 */
-const markCount = (tex: string): number => tex.split(`{${NOTE_MARK_TEXT}}`).length - 1;
-
-const textsOf = (notes: readonly { readonly text: string }[]): string[] => notes.map((note) => note.text);
-
 describe('日本語の値', () => {
-  test('keeps the Japanese out of the fence TeX and leaves a mark as wide as the text', () => {
-    const { tex, notes } = generate('parts:', '  V1: vsource 1,1 3,1 電池');
-
-    expect(tex).not.toContain('電池');
-    expect(tex).not.toContain('circuittext');
-    // ID (V1。添字は 0.8 倍) の目印が先、値 (電池) が後。幅は字送りの表から出した幅 (全角は 1 em)。
-    expect(markWidths(tex ?? '')).toEqual([Math.round((widthOf('V') + 0.8 * widthOf('1')) * 100) / 100, widthOf('電池')]);
-    expect(widthOf('電池')).toBe(20);
-    expect(notes.at(-1)).toEqual(
-      { text: '電池', markup: '電池', color: NOTE_INK, mono: false, bold: false, align: 'center', rotate: 0 },
-    );
+  test('writes a Japanese value and keeps it whole', () => {
+    expect(textsOf('parts:', '  V1: vsource 1,1 3,1 電池')).toEqual(expect.arrayContaining(['V1', '電池']));
   });
 
-  test('colours the mark itself, so the mark is found without a colour defined in the preamble', () => {
-    const { tex } = generate('parts:', '  R1: resistor 1,1 3,1 抵抗');
+  test('writes the label, value, current and voltage of a part', () => {
+    const rows = textsOf('parts:', '  R1: resistor 1,1 3,1 抵抗 l=負荷 i=電流', '  R2: resistor 1,3 3,3 l=分圧 v=電圧');
 
-    expect(tex).toContain('\\textcolor[HTML]{FE00FE}{X}');
+    expect(rows).toEqual(expect.arrayContaining(['負荷', '抵抗', '電流', '分圧', '電圧']));
   });
 
-  test('marks an ascii value too, and fills in the value with its unit', () => {
-    const { tex, notes } = generate('parts:', '  R1: resistor 1,1 3,1 10k l=Rload');
-
-    expect(tex).not.toContain('Rload');
-    expect(tex).not.toContain('10k');
-    expect(markedText({ tex, notes })).toContain('l_=«Rload», a^=«10 kΩ»');
-    expect(textsOf(notes)).toEqual(['Rload', '10 kΩ']);
+  test('writes the value of a light, with its label and current', () => {
+    expect(textsOf('parts:', '  D1: led 1,1 3,1 赤色 l=表示 i=電流'))
+      .toEqual(expect.arrayContaining(['表示', '電流', '赤色']));
   });
 
-  test('marks the label, value, current and voltage in the order circuitikz draws them', () => {
-    // `l_` → `a^` → `i` → `v` (drawTwoTerminal がオプションに積む順。実機で確かめた順)。
-    const { tex, notes } = generate(
-      'parts:',
-      '  R1: resistor 1,1 3,1 抵抗 l=負荷 i=電流',
-      '  R2: resistor 1,3 3,3 l=分圧 v=電圧',
-    );
+  test('writes the label of a device and its pin names', () => {
+    const rows = textsOf('parts:', '  DUT:', '    type: device', '    at: 2,5', '    label: 発振器', '    pins: [VCC, OUT, GND]');
 
-    expect(textsOf(notes)).toEqual(['負荷', '抵抗', '電流', '分圧', '電圧']);
-    expect(markWidths(tex ?? '')).toEqual(textsOf(notes).map(widthOf));
+    expect(rows).toEqual(expect.arrayContaining(['発振器', 'DUT', 'VCC', 'OUT', 'GND']));
   });
 
-  test('marks the value of a light last, because it is a node drawn after the symbol', () => {
-    // 光の矢のある記号は、値を `a^` でなく矢の先の外の別ノードに置く (`lightValueNode`)。
-    const { tex, notes } = generate('parts:', '  D1: led 1,1 3,1 赤色 l=表示 i=電流');
+  test('writes a label in math as it was written, without TeX', () => {
+    const { svg } = compile('parts:', '  R1: resistor 1,1 3,1 抵抗 l=$R_{L}$');
 
-    expect(textsOf(notes)).toEqual(['表示', '電流', '赤色']);
-    expect(markWidths(tex ?? '')).toEqual(textsOf(notes).map(widthOf));
+    // 添字は <tspan> に組む。
+    expect(svg).toContain('<tspan');
+    expect(svgTextRows(svg ?? '')).toEqual(expect.arrayContaining(['RL', '抵抗']));
   });
 
-  test('marks the label of a device before its pin names', () => {
-    const { tex, notes } = generate(
-      'parts:', '  DUT:', '    type: device', '    at: 2,5', '    label: 発振器', '    pins: [VCC, OUT, GND]',
-    );
-
-    // 機器の名前 (DUT) は ID の目印として先に来るが、ラベルがピンの名前より前なのは変わらない。
-    expect(textsOf(notes)).toEqual(['発振器', 'DUT', 'VCC', 'OUT', 'GND']);
-    expect(markCount(tex ?? '')).toBe(notes.length);
+  test('writes an ascii value with its unit', () => {
+    expect(textsOf('parts:', '  R1: resistor 1,1 3,1 10k l=Rload')).toEqual(expect.arrayContaining(['Rload', '10 kΩ']));
   });
 
-  test('marks a label in math too, so TeX sets none of it', () => {
-    const { tex, notes } = generate('parts:', '  R1: resistor 1,1 3,1 抵抗 l=$R_{L}$');
-
-    expect(textsOf(notes)).toEqual(['RL', '抵抗']);
-    expect(notes[0]?.markup).toContain('<tspan');
-    expect(tex).not.toContain('R_{L}');
-  });
-
-  test('marks as many places as it fills, for every kind of part', () => {
-    // 1 つでも食い違うと、それより後の字が全部ずれて入る。種類を総当たりで見る。
+  test('draws every kind of part with a Japanese value, a label, a note and a title', () => {
+    // どの種類でも図が描け、題と注釈の字が出る。
     for (const type of partTypeNames()) {
       const kind = lookupPartType(type)?.kind;
       const row = kind === 'two-terminal'
         ? `  X1: ${type} 2,2 4,2 日本 l=名前 i=電流`
         : kind === 'one-terminal' ? `  X1: ${type} 2,2` : `  X1: ${type} 4,4 日本`;
-      const { tex, notes } = generate('title: 題', 'parts:', row, 'notes:', '  - text 1,8: 注釈');
+      const result = compile('title: 題', 'parts:', row, 'notes:', '  - text 1,8: 注釈');
 
-      expect(markCount(tex ?? ''), type).toBe(notes.length);
-      expect(notes.at(-1)?.text, type).toBe('題');
+      // 1 行で書けない種類 (ic) は書き方のエラーで、図は描かない。
+      if (result.errors.length > 0) continue;
+      expect(result.svg, type).not.toBeNull();
+      expect(svgTextRows(result.svg ?? ''), type).toEqual(expect.arrayContaining(['題', '注釈']));
     }
   });
 });
@@ -129,90 +96,66 @@ describe('機器の箱の幅', () => {
   });
 });
 
-describe('トランジスタの型番の置き場', () => {
-  test('moves a Japanese value of three characters off the stem, as it does a long part number', () => {
-    // 全角 3 字は半角 6 字ぶんの幅。記号の下の真ん中に置くと、下へ出る線に掛かる。
-    const { tex } = generate('parts:', '  Q1: npn 3,3 増幅器');
-
-    expect(tex).toContain('anchor=north east] at (part-Q1.south -| part-Q1.emitter)');
-  });
-});
-
-describe('TeX の標準のフォントで化ける ASCII の字', () => {
-  test('keeps < > & " out of the fence TeX and fills them in on the SVG', () => {
-    const { tex, notes } = generate('parts:', '  R1: resistor 1,1 3,1 A&B l=X<Y');
-
-    expect(tex).not.toContain('A&B');
-    expect(tex).not.toContain('X<Y');
-    expect(textsOf(notes)).toEqual(['X<Y', 'A&B']);
-  });
-
-  test('sets them in the loaded font in the tex it writes out, with the ampersand spelled out', () => {
-    const { doc } = parseFence('parts:\n  R1: resistor 1,1 3,1 A&B\n');
-    const { tex } = generateTex(buildCircuit(doc).circuit, { style: { ...doc.style, stamp: false }, target: 'latex' });
-
-    expect(tex).toContain('\\circuittext{A\\&B}');
-    expect(tex).toContain('\\usepackage{fontspec}');
-  });
-});
-
-describe('TeX の記法の字 (約束 3: 書き手の字から任意の TeX を作らせない)', () => {
-  const BACKSLASH = String.fromCodePoint(92);
-  const EVIL = `}${BACKSLASH}input{x}`;
-  const rows = [
-    `title: 題 ${EVIL}`,
-    'parts:',
-    `  R1: resistor 1,1 3,1 ${EVIL} l=${BACKSLASH}evil{y} i=$5#1`,
-    '  R2: resistor 1,3 3,3 v=a^b~c',
-    `  Q1: npn 5,2 ${EVIL}`,
-    '  DUT:',
-    '    type: device',
-    '    at: 8,2',
-    `    label: "${BACKSLASH}${BACKSLASH}input{z}"`,
-    '    pins: [VCC, GND]',
-    'notes:',
-    `  - text 1,5: '${EVIL} $x$ #1 a^b a~b [k]'`,
+describe('< > & " \' を含む字 (約束 3: 書き手の字は実体参照にして図に入れる)', () => {
+  // 字が通る道ごとに 1 つずつ。どれも字そのままが図の字として読め、SVG の中身には危ない形が残らない。
+  const PATHS: readonly (readonly [string, readonly string[]])[] = [
+    ['title', ['title: A' + EVIL, 'parts:', '  R1: resistor 1,1 3,1']],
+    ['part value', ['parts:', '  R1: resistor 1,1 3,1 A' + EVIL]],
+    ['l= label', ['parts:', '  R1: resistor 1,1 3,1 l=A' + EVIL]],
+    ['i= label', ['parts:', '  R1: resistor 1,1 3,1 i=A' + EVIL]],
+    ['v= label', ['parts:', '  R1: resistor 1,1 3,1 v=A' + EVIL]],
+    ['value of an op amp', ['parts:', '  U1: opamp 5,3 A' + EVIL]],
+    ['value of a transistor', ['parts:', '  Q1: npn 5,3 A' + EVIL]],
+    ['model of a DIP', ['parts:', '  U1: dip8 5,3 A' + EVIL]],
+    ['label of a device', ['parts:', '  M1:', '    type: device', '    at: 5,3', '    label: "A<script>&\\"\'"', '    pins: [A, B]']],
+    ['text note', ['parts:', '  R1: resistor 1,1 3,1', 'notes:', '  - text 1,5: \'A<script>&"\'\'\'']],
   ];
 
-  test('accepts them, and hands none of them to the fence TeX', () => {
-    const { doc, errors: parseErrors } = parseFence(`${rows.join('\n')}\n`);
-    const built = buildCircuit(doc!);
-    const { tex, notes } = generateTex(built.circuit, { style: { ...doc!.style, stamp: false } });
+  test.each(PATHS)('escapes %s in the figure and keeps the text', (_path, rows) => {
+    const result = compile(...rows);
 
-    expect(parseErrors).toEqual([]);
-    expect(built.errors).toEqual([]);
-    // 書き手の字は 1 つも TeX に入らない (目印の X だけが入る)。
-    for (const raw of ['input', 'evil', '$5', '#1', 'a^b', '~c', '$x$', '[k]']) expect(tex, raw).not.toContain(raw);
-    // 字は SVG に差し込む側に、書かれたとおりにある。
-    expect(textsOf(notes)).toEqual(expect.arrayContaining([EVIL, `${BACKSLASH}evil{y}`, '$5#1', 'a^b~c', `${BACKSLASH}input{z}`]));
+    expect(result.errors).toEqual([]);
+    expectEscaped(result.svg);
+    expect(svgTextRows(result.svg ?? '').some((row) => row.includes('<script>&"'))).toBe(true);
   });
 
-  test('spells every one of them out in the tex it writes out', () => {
-    const { doc } = parseFence(`${rows.join('\n')}\n`);
-    const { tex } = generateTex(buildCircuit(doc!).circuit, { style: { ...doc!.style, stamp: false }, target: 'latex' });
+  test('escapes the fence written out by a source note, and the value that sits in it', () => {
+    const result = compile('parts:', '  R1: resistor 1,1 3,1 A<b>&', 'notes:', '  - source 1,5');
 
-    // 命令として読まれる形が 1 つも残らない: 逆斜線は綴り直され、波括弧は字になる。
-    expect(tex).not.toContain(`${BACKSLASH}input`);
-    expect(tex).not.toContain(`${BACKSLASH}evil`);
-    expect(tex).toContain(`${BACKSLASH}circuittext{${BACKSLASH}}${BACKSLASH}textbackslash{}input${BACKSLASH}{x${BACKSLASH}}}`);
-    expect(tex).toContain(`${BACKSLASH}textbackslash{}evil${BACKSLASH}{y${BACKSLASH}}`);
-    expect(tex).toContain(`${BACKSLASH}$5${BACKSLASH}#1`);
-    expect(tex).toContain(`a${BACKSLASH}textasciicircum{}b${BACKSLASH}textasciitilde{}c`);
+    expect(result.errors).toEqual([]);
+    expectEscaped(result.svg);
+    expect(svgTextRows(result.svg ?? '')).toContain('  R1: resistor 1,1 3,1 A<b>&');
+  });
+
+  test('refuses an id and a pin name with those characters, and draws nothing from them', () => {
+    const id = compile('parts:', '  R<script>1: resistor 1,1 3,1');
+    const pin = compile('parts:', '  M1:', '    type: device', '    at: 5,3', '    pins: [A, B<c]');
+
+    expect(id.errors).not.toEqual([]);
+    expect(pin.errors).not.toEqual([]);
+    expectEscaped(id.svg ?? '');
+    expectEscaped(pin.svg ?? '');
+  });
+
+  test('keeps them out of the text of the error that tells about the figure', () => {
+    // 図の字ではなく帯の字だが、図と一緒に HTML へ入る道なので、字そのままで返ることだけ確かめる。
+    const result = compile('parts:', '  R1: resistr 1,1 3,1 A' + EVIL);
+
+    expect(result.errors).not.toEqual([]);
+    expect(result.svg ?? '').not.toContain('<script');
   });
 });
 
 describe('値が $…$ の形のとき (値は数式として読まない)', () => {
-  test('writes one mark per text it fills in, so later parts keep their own text', () => {
-    const { tex, notes } = generate(
+  test('writes the value as it is, so later parts keep their own text', () => {
+    const rows = textsOf(
       'parts:',
       '  R1: resistor 1,1 3,1 $x$',
       '  R2: resistor 1,3 3,3 a<b',
       '  U1: "opamp 5,5 $y$"',
     );
 
-    // 部品の ID (R1 R2 U1) も目印。値の `$x$` は数式でなく書かれたままの字。
-    expect(textsOf(notes)).toEqual(['R1', '$x$', 'R2', 'a<b', '$y$', 'U1']);
-    expect(markCount(tex)).toBe(notes.length);
+    expect(rows).toEqual(expect.arrayContaining(['R1', '$x$', 'R2', 'a<b', '$y$', 'U1']));
   });
 });
 
@@ -229,11 +172,7 @@ describe('字の幅の見積もり (52 の docs/181)', () => {
     expect(textEm('α')).toBeCloseTo(textEm('あ'));
   });
 
-  test('fills a value with a kanji outside the BMP in as one text', () => {
-    const { tex, notes } = generate('parts:', '  R1: resistor 1,1 3,1 𠮷田 l=Müller');
-
-    expect(tex).not.toContain('𠮷');
-    expect(tex).not.toContain('Müller');
-    expect(textsOf(notes)).toEqual(['Müller', '𠮷田']);
+  test('writes a value with a kanji outside the BMP as one text', () => {
+    expect(textsOf('parts:', '  R1: resistor 1,1 3,1 𠮷田 l=Müller')).toEqual(expect.arrayContaining(['Müller', '𠮷田']));
   });
 });

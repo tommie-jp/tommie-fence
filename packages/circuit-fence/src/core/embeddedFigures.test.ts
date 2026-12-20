@@ -123,7 +123,7 @@ describe('貼った図', () => {
     const mine = documents.filter((path) => dirname(path) === directory);
     const wanted = mine
       .flatMap((path) => stemsOf(path))
-      .flatMap((stem) => ['png', 'svg', 'tex'].map((extension) => `${stem}.${extension}`))
+      .flatMap((stem) => ['png', 'svg'].map((extension) => `${stem}.${extension}`))
       .sort();
 
     expect(readdirSync(join(ROOT, directory, 'out')).sort()).toEqual(wanted);
