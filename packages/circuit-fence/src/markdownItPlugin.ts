@@ -8,9 +8,6 @@ import type { CardReader, CardTable } from 'fence-kit';
 
 const LANGUAGE = 'circuit';
 
-/** 読めたのに描けなかった図 (描き手が知らない物がある。今の文法では起きないはず) の言い分。 */
-const UNDRAWABLE = 'この図には、描き手がまだ描けない物があります (不具合です。図を添えて知らせてください)';
-
 /**
  * ```circuit フェンスを図に差し替える markdown-it プラグイン。
  *
@@ -58,12 +55,9 @@ function bodyOf(
   offset: number,
   cards: CardTable | undefined,
 ): { readonly html: string; readonly theme: Theme } {
-  const { tex, netlist, theme, width, errors, notices, debug, drawn } =
-    compileCircuit(source, { ...(cards === undefined ? {} : { cards }), draw: true });
-  if (tex === null) return { html: renderErrorCard(shiftErrors(errors, offset)), theme };
-  if (drawn === undefined || drawn === null) {
-    return { html: renderErrorCard(shiftErrors([...errors, { message: UNDRAWABLE, line: null }], offset)), theme };
-  }
+  const { svg: drawn, netlist, theme, width, errors, notices, debug } =
+    compileCircuit(source, cards === undefined ? {} : { cards });
+  if (drawn === null) return { html: renderErrorCard(shiftErrors(errors, offset)), theme };
 
   // 色と大きさだけここで当てる (仕上げの順番は core/render/finish.ts が持っている)。注釈の字はもう入っている。
   //

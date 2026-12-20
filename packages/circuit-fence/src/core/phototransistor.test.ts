@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { compileCircuit } from './index.ts';
-import { markedText } from './tex/markedText.ts';
+import { svgTextRows } from './testing/svgText.ts';
 import { PART_NAMES, PART_PREFIXES, lookupPartType, lookupPin } from './parts.ts';
 
 /**
@@ -26,21 +26,24 @@ describe('フォトトランジスタ', () => {
     const result = compileCircuit(circuit('parts:', '  Q1: phototransistor 3,3'));
 
     expect(result.errors).toEqual([]);
-    expect(result.tex).toContain('\\node[npn, photo, nobase] (part-Q1) at (x3y3)');
+    expect(result.svg).not.toBeNull();
+    expect(svgTextRows(result.svg ?? '')).toContain('Q1');
   });
 
   test('keeps the name off the side the light arrows come from', () => {
     // ピンの無い左の辺は空いて見えるが、光の矢が出ている。名札は右へ。
-    const marked = (source: string): string => {
-      const { tex, notes } = compileCircuit(source);
-      return markedText({ tex: tex ?? '', notes });
+    const namePlace = (source: string): { x: number; y: number } => {
+      const found = /<text x="([-\d.]+)" y="([-\d.]+)"[^>]*>Q<tspan/.exec(compileCircuit(source).svg ?? '');
+      return { x: Number(found?.[1]), y: Number(found?.[2]) };
     };
-    const upright = marked(circuit('parts:', '  Q1: phototransistor 3,3'));
-    const turned = marked(circuit('parts:', '  Q1: phototransistor 3,3 r90'));
+    // 3,3 の部品の中心 (コレクタとエミッタの線の x、ベースの線の y)。
+    const pinX = 113.811;
+    const upright = namePlace(circuit('parts:', '  Q1: phototransistor 3,3', 'style:', '  stamp: off'));
+    const turned = namePlace(circuit('parts:', '  Q1: phototransistor 3,3 r90', 'style:', '  stamp: off'));
 
-    expect(upright).toContain('\\node[anchor=west] at (part-Q1.east) {«Q1»}');
+    expect(upright.x).toBeGreaterThan(pinX);
     // 回すと矢は上から来る (左 → 上)。ピンは左右なので、名札は下へ。
-    expect(turned).not.toMatch(/anchor=south\] at \(part-Q1\.[a-z]+\) \{«Q1»\}/);
+    expect(turned.y).toBeGreaterThan(pinX);
   });
 
   test('asks for both legs when neither is wired', () => {

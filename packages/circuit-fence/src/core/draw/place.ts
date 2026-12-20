@@ -3,7 +3,7 @@ import { gateNumbersOf } from '../gateNumbers.ts';
 import { pinLabelText, pinPlaces } from '../parts.ts';
 import type { PartType, Turn } from '../parts.ts';
 import { escapeHtml } from '../render/html.ts';
-import { TEXT_PT as TEX_TEXT_PT } from '../tex/marks.ts';
+import { TEXT_SIZES as TEX_TEXT_PT } from './layout.ts';
 import { gateNumberPlace, pinNamePlace } from '../tex/multiPlace.ts';
 import type { MultiTerminalPart } from '../types.ts';
 import type { FigureText } from '../tex/figureText.ts';
@@ -61,7 +61,7 @@ const MARK_HEIGHT: Readonly<Record<number, number>> = { [TEX_TEXT_PT.tiny]: 3.39
 export const hasPinFont = (type: PartType): boolean => Object.hasOwn(FONT_PT, type.pinFont ?? '\\tiny');
 
 /**
- * ピンの名前 (tex/generate.ts の `pinNameNodes` と同じ置き方)。目印は余白 0 のノードの `X` で、
+ * ピンの名前。目印は余白 0 のノードの `X` で、
  * 差し込む字は `X` の左端から (右の列は左へ) 伸びる。上下の辺の名前は目印の点を軸に回す。
  */
 export function putPinNames(canvas: Canvas, type: PartType, turn: Turn, anchorPoint: (name: string) => Vec, wire: number): void {
@@ -85,7 +85,7 @@ export function putPinNames(canvas: Canvas, type: PartType, turn: Turn, anchorPo
 }
 
 /**
- * ゲートのピンの番号 (tex/generate.ts の `gateNumberNodes` と同じ置き方)。目印は余白 0 のノードの `X` (`\\scriptsize`) で、
+ * ゲートのピンの番号。目印は余白 0 のノードの `X` (`\\scriptsize`) で、
  * 左のピンの番号は `X` の左端で終わり、ほかは左端から右へ伸びる。
  */
 export function putGateNumbers(

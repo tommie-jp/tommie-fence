@@ -2,8 +2,6 @@ import { lookupBoardPart, lookupConnectorSymbol, lookupDiscrete, lookupNamedChip
 import type { DiscreteKind } from 'fence-kit';
 import { DGFET_SHAPE, dipSwitchShapeName, OPTO_SHAPE, RELAY_SHAPE, REGULATOR_SHAPE, SMA_SHAPE, TAPPED_TRANSFORMER_SHAPES, deviceBox, deviceShapeName, connectorShapeName } from './tex/shapes.ts';
 import type { BoardPart, NamedChip } from 'fence-kit';
-import { BOXED_RESISTORS } from './standard.ts';
-import type { Standard } from './standard.ts';
 import type { DeviceBox } from './tex/shapes.ts';
 import { lookupIcPinout } from './icLayouts.ts';
 import type { IcPinout } from './icLayouts.ts';
@@ -150,7 +148,7 @@ export type PartType = {
   readonly latexSymbol?: string;
   /**
    * 丸の中に自分で描く中身。丸だけの `esource` に置き換えた電源が持つ
-   * (理由は下の「電源」の頭)。描くのは `tex/generate.ts` の sourceInner。
+   * (理由は下の「電源」の頭)。描くのは `draw/drawCircuit.ts`。
    */
   readonly inner?: SourceInner;
   /**
@@ -262,7 +260,7 @@ export type PartType = {
    * 2 端子の記号で、**値を出す側 (`a^`) に光の矢が張り出す**か (LED・
    * フォトダイオード)。circuitikz は矢を記号の枠に数えないので、`a^` に任せると
    * 値の字が矢に重なる (どの向きに置いても。実機で焼いて確かめた)。持つ種類は
-   * 値を矢の先より外の別ノードに置く (`tex/generate.ts` の `lightValueNode`)。
+   * 値を矢の先より外の別ノードに置く。
    */
   readonly lightArrows?: boolean;
   /**
@@ -705,7 +703,7 @@ function dipSwitchBox(chip: NamedChip): PartType {
   };
 }
 
-/** DIP スイッチの種類名。記号は連の数ごとに宣言する (`generate.ts`)。 */
+/** DIP スイッチの種類名。記号は連の数ごとに描く。 */
 export const DIP_SWITCHES: readonly string[] = ['dip-switch4', 'dip-switch8'];
 
 /**
@@ -724,7 +722,7 @@ const isSeg7 = (type: string): boolean => Object.hasOwn(SEG7_ORDERS, type);
 
 /**
  * 7 セグの箱の寸法。幅は**箱に刷る型番**が入るだけ取る (書かなければ表の品名)。
- * **TeX の宣言もこれから**書く (`generate.ts`)。機器 (`device`) と同じく、
+ * 描き手もこれから箱を組む。機器 (`device`) と同じく、
  * 型番が長ければ箱も広がる。
  */
 export const seg7DeviceBox = (type: string, label: string | null): DeviceBox =>
@@ -801,7 +799,7 @@ export function icChip(pinout: IcPinout): PartType {
   const named = namedDip(pinout.names.length, pinout.names, false);
   return {
     kind: 'multi-terminal',
-    // 形はピンの間隔 (図の pitch) で変わるので、描く所 (`tex/generate.ts`) が決める。
+    // 形はピンの間隔 (図の pitch) で変わるので、描く所 (`draw/`) が決める。
     symbol: IC,
     options: ['draw', 'font=\\scriptsize'],
     orient: NO_ORIENT,
@@ -1681,45 +1679,12 @@ export function partTypeOf(part: PartSpec): PartType | null {
   return lookupPartType(part.type);
 }
 
-/**
- * その TeX で使う circuitikz の記号名。
- * 知らない種類は書かれた名前をそのまま返す (検証を通っていれば起きない)。
- */
-export function symbolFor(typeName: string, target: TexTarget): string {
-  const type = lookupPartType(typeName);
-  return type === null ? typeName : symbolOf(type, target);
-}
-
-/** 表を手に持っているときの記号名 (機器は部品ごとに表を作るので、名前では引けない)。 */
-export const symbolOf = (type: PartType, target: TexTarget): string =>
-  (target === 'latex' ? (type.latexSymbol ?? type.symbol) : type.symbol);
-
-/**
- * その記号に必ず付ける circuitikz のオプション。
- * **circuitikz の版で向きが違う記号があるので、書き出す `.tex` では別を使う**
- * ことがある (持っていない種類はどちらでも同じ)。
- */
-export function optionsFor(typeName: string, target: TexTarget): readonly string[] {
-  const type = lookupPartType(typeName);
-  return type === null ? [] : optionsOf(type, target);
-}
-
 export const optionsOf = (type: PartType, target: TexTarget): readonly string[] =>
   (target === 'latex' ? type.latexOptions : undefined) ?? type.options ?? [];
 
 /** 2 端子を置いた向き。`dy` は上が正 (TikZ の座標)。斜めは近いほうの軸に寄せる。 */
 export const laidOf = (dx: number, dy: number): Laid =>
   (Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'right' : 'left') : (dy >= 0 ? 'up' : 'down'));
-
-/** 可変の矢を右上へ向けるオプション。矢の無い種類は空。 */
-export function tunableOptions(typeName: string, target: TexTarget, laid: Laid, standard: Standard): readonly string[] {
-  const tunable = lookupPartType(typeName)?.tunable;
-  if (tunable === undefined) return [];
-  const turns = target === 'latex'
-    ? tunable.latex
-    : (BOXED_RESISTORS[standard] ? tunable.fenceBoxed : undefined) ?? tunable.fence;
-  return turns[laid];
-}
 
 /**
  * 書かれたピン名を circuitikz のアンカー名にする。読めなければ null。
@@ -1813,7 +1778,7 @@ export function pinPlaces(type: PartType, turn: Turn = NO_TURN): readonly {
  *
  * 字は縁から箱の中へ伸びるので、外側の端は**右の辺だけが字の末尾**で、
  * ほかの辺 (左・上・下) は字の先頭になる。だから右の列だけ名前が先。
- * 図に置く側 (`generate.ts`) と字を差し込む側 (`drawNotes.ts`) の両方が
+ * 図に置く側 (`draw/`) とマップの側の両方が
  * ここを呼ぶ — 2 か所で組み立てると、片方だけ並びが変わる。
  */
 export function pinLabelText(type: PartType, index: number, side: PinSide): string {

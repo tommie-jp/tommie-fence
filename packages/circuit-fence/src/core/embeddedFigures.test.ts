@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { compileCircuit, errorLine } from './index.ts';
 import { extractCircuitFences, outputStem } from './fences.ts';
-import { standaloneTex } from './tex/generate.ts';
 import type { FenceBlock } from './fences.ts';
 
 /**
@@ -18,8 +17,7 @@ import type { FenceBlock } from './fences.ts';
  * 字形はプレビューに同梱の webfont が解決している。フォントの無い場所では
  * `Ω` が `¬` に化ける (焼き方は scripts/figures.mjs)。
  *
- * 作り直しは `npm run examples` / `npm run docs`。コミットしてある `.tex` を
- * 期待値にして、図が実装から遅れたら気づける形にしておく (SVG と PNG は
+ * 作り直しは `npm run examples` / `npm run docs`。図が描けなくなったら気づける形にしておく (SVG と PNG は
  * 環境で変わりうるのでバイト一致は見ない)。
  */
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -109,20 +107,15 @@ describe('貼った図', () => {
     expect(problems).toEqual([]);
   });
 
-  test.each(documents)('%s の図がコミットしてある TeX と一致する', (path) => {
-    const stems = stemsOf(path);
-
-    for (const [index, fence] of fencesOf(path).entries()) {
-      const { tex, errors } = compileCircuit(fence.source);
+  test.each(documents)('%s の図はどれもエラーなく描ける', (path) => {
+    for (const fence of fencesOf(path)) {
+      const { svg, errors } = compileCircuit(fence.source);
 
       expect(errors.map(errorLine)).toEqual([]);
-      expect(tex).not.toBeNull();
-      // 書き出す .tex は CLI と同じく LaTeX に渡せる形 (文書クラス付き)。
-      expect(`${standaloneTex(tex ?? '', 'fence')}\n`).toBe(
-        readFileSync(join(outDirOf(path), `${stems[index]}.tex`), 'utf8'),
-      );
+      expect(svg).not.toBeNull();
     }
   });
+
 
   test.each(DIRECTORIES)('%s/out に置き去りの出力が無い', (directory) => {
     // フェンスを消して作り直しても、消えた番号の出力は残る (render は消さない)。
@@ -130,7 +123,7 @@ describe('貼った図', () => {
     const mine = documents.filter((path) => dirname(path) === directory);
     const wanted = mine
       .flatMap((path) => stemsOf(path))
-      .flatMap((stem) => ['png', 'svg', 'tex'].map((extension) => `${stem}.${extension}`))
+      .flatMap((stem) => ['png', 'svg'].map((extension) => `${stem}.${extension}`))
       .sort();
 
     expect(readdirSync(join(ROOT, directory, 'out')).sort()).toEqual(wanted);

@@ -13,7 +13,7 @@ describe('checkCardText', () => {
     const checked = checkCardText(textOf(index), `card${index}.part.yaml`);
     expect(checked.lines).toEqual([]);
     expect(checked.figures.length).toBeGreaterThan(0);
-    for (const figure of checked.figures) expect(figure.svg ?? figure.tex).not.toBeNull();
+    for (const figure of checked.figures) expect(figure.svg).not.toBeNull();
   });
 
   test('draws the board only where boards exist', () => {

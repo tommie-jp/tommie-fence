@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { compileCircuit } from './index.ts';
 import { PART_NAMES, PART_PREFIXES, lookupPartType } from './parts.ts';
-import { markedText } from './tex/markedText.ts';
+import { svgTextRows } from './testing/svgText.ts';
 
 /**
  * モータ (52 の docs/66 の段 2)。**丸に M** の 2 端子。circuitikz 1.0 には
@@ -29,8 +29,8 @@ describe('モータ', () => {
     ));
 
     expect(result.errors).toEqual([]);
-    // 丸の中の M は目印 (字は SVG に差し込む)。
-    expect(markedText({ tex: result.tex ?? '', notes: result.notes })).toMatch(/to\[rmeter, t=«M»/);
+    // 丸の中の M。
+    expect(svgTextRows(result.svg ?? '')).toContain('M');
     expect(result.netlist.find((net) => net.refs.includes('M1.1'))?.refs).toContain('B1.1');
   });
 });

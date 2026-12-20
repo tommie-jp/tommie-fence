@@ -3,6 +3,7 @@ import { compileCircuit } from './index.ts';
 import { gridMap } from './edit/map.ts';
 import { PART_NAMES, PART_PREFIXES, lookupPartType, lookupPin, partTypeOf } from './parts.ts';
 import { parseFence } from './parser/parseFence.ts';
+import { svgTextRows } from './testing/svgText.ts';
 import { spellPartBlock } from './write/spellPart.ts';
 
 /**
@@ -64,7 +65,8 @@ describe('図', () => {
     const result = compileCircuit(circuit(...LM35, '  R1: resistor 6,3 6,5 1k', 'wires:', '  - U1.Vout |- 6,3'));
 
     expect(result.errors).toEqual([]);
-    expect(result.tex).toContain('pgfdeclareshape{reg3}');
+    expect(result.svg).not.toBeNull();
+    expect(svgTextRows(result.svg ?? '')).toEqual(expect.arrayContaining(['LM35', '+Vs', 'Vout', 'GND']));
     expect(result.netlist.find((net) => net.refs.includes('R1.1'))?.refs).toContain('U1.Vout');
   });
 

@@ -5,7 +5,7 @@ import { DEVICE, IC, SEG7_TYPES, isMapForm, isTurned, partTypeOf, seg7DeviceBox 
 import type { PartType } from '../parts.ts';
 import { headerStepOf } from '../pinGrid.ts';
 import { labelText, valueText } from '../tex/figureText.ts';
-import { TEXT_PT as TEX_TEXT_PT } from '../tex/marks.ts';
+import { TEXT_SIZES as TEX_TEXT_PT } from './layout.ts';
 import { namePlace } from '../tex/multiPlace.ts';
 import { NO_UNIT } from '../tex/partText.ts';
 import { icBox, icGeometry, icStepOf } from '../tex/icShape.ts';

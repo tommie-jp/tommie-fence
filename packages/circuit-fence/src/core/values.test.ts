@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { compileCircuit } from './index.ts';
-import { markedText } from './tex/markedText.ts';
+import { svgTextRows } from './testing/svgText.ts';
 
 /**
  * **数には単位を要る** (直下の CLAUDE.md の文法の方針 1)。
@@ -8,11 +8,8 @@ import { markedText } from './tex/markedText.ts';
  * 素の数を受けるのは単位が 1 つに決まる所 (抵抗の Ω、電圧源の V) だけ。
  */
 const compile = (part: string) => compileCircuit(`parts:\n  ${part}\n`);
-/** 図の字を目印に差し込む字へ書き戻した TeX。 */
-const marked = (part: string): string => {
-  const { tex, notes } = compile(part);
-  return markedText({ tex: tex ?? '', notes });
-};
+/** 図に書かれた字の並び。 */
+const marked = (part: string): string[] => svgTextRows(compile(part).svg ?? '');
 const messages = (part: string): string => compile(part).errors.map((error) => error.message).join('\n');
 
 describe('値の素の数', () => {
@@ -28,7 +25,7 @@ describe('値の素の数', () => {
     const result = compile('C1: capacitor 1,1 3,1 47');
 
     expect(result.errors[0]?.line).toBe(2);
-    expect(result.tex).not.toContain('47');
+    expect(svgTextRows(result.svg ?? '').join('')).not.toContain('47');
   });
 
   test('keeps accepting a bare number of ohms and volts', () => {
@@ -42,9 +39,9 @@ describe('値の素の数', () => {
     expect(messages('C1: capacitor 1,1 3,1 47pF')).toBe('');
     expect(messages('C1: capacitor 1,1 3,1 1F')).toBe('');
     expect(messages('X1: crystal 1,1 3,1 16MHz')).toBe('');
-    expect(marked('C1: capacitor 1,1 3,1 47pF')).toContain('a^=«47 pF»');
-    expect(marked('C1: capacitor 1,1 3,1 47p')).toContain('a^=«47 pF»');
-    expect(marked('V1: vsource 1,1 3,1 5V')).toContain('a^=«5 V»');
+    expect(marked('C1: capacitor 1,1 3,1 47pF')).toContain('47 pF');
+    expect(marked('C1: capacitor 1,1 3,1 47p')).toContain('47 pF');
+    expect(marked('V1: vsource 1,1 3,1 5V')).toContain('5 V');
   });
 
   test('refuses a capital K, which it would draw as it is written', () => {
@@ -76,7 +73,7 @@ describe('抵抗値の書き違い', () => {
     const result = compile('R1: resistor 1,1 3,1 1meg');
 
     expect(result.errors[0]?.message).toContain('330 / 10k / 4.7k / 1M');
-    expect(result.tex).not.toContain('meg');
+    expect(svgTextRows(result.svg ?? '').join('')).not.toContain('meg');
   });
 
   test('refuses a capital K in the 4K7 spelling too', () => {
@@ -97,20 +94,20 @@ describe('抵抗値の書き違い', () => {
  */
 describe('4k7 の書き方', () => {
   test('draws 4k7 and 8k2 the same as 4.7k and 8.2k', () => {
-    expect(marked('R1: resistor 1,1 3,1 4k7')).toBe(marked('R1: resistor 1,1 3,1 4.7k'));
-    expect(marked('R1: resistor 1,1 3,1 8k2')).toBe(marked('R1: resistor 1,1 3,1 8.2k'));
-    expect(marked('R1: resistor 1,1 3,1 1M5')).toBe(marked('R1: resistor 1,1 3,1 1.5M'));
+    expect(marked('R1: resistor 1,1 3,1 4k7')).toEqual(marked('R1: resistor 1,1 3,1 4.7k'));
+    expect(marked('R1: resistor 1,1 3,1 8k2')).toEqual(marked('R1: resistor 1,1 3,1 8.2k'));
+    expect(marked('R1: resistor 1,1 3,1 1M5')).toEqual(marked('R1: resistor 1,1 3,1 1.5M'));
   });
 
   test('reads R as the decimal point without a prefix', () => {
-    expect(marked('R1: resistor 1,1 3,1 2R2')).toBe(marked('R1: resistor 1,1 3,1 2.2'));
+    expect(marked('R1: resistor 1,1 3,1 2R2')).toEqual(marked('R1: resistor 1,1 3,1 2.2'));
   });
 
   test('leaves 2R as it is written (the R-2R ladder writes it as a symbol)', () => {
-    expect(marked('R1: resistor 1,1 3,1 2R')).toContain('a^=«2R»');
+    expect(marked('R1: resistor 1,1 3,1 2R')).toContain('2R');
   });
 
   test('does not read the 4k7 spelling for a part that is not a resistor', () => {
-    expect(marked('C1: capacitor 1,1 3,1 4n7')).toContain('a^=«4n7»');
+    expect(marked('C1: capacitor 1,1 3,1 4n7')).toContain('4n7');
   });
 });

@@ -1,7 +1,7 @@
 import { headerStepOf, evenShiftOf } from '../pinGrid.ts';
 import { turnSide } from '../parts.ts';
 import type { PartType, PinSide, Turn } from '../parts.ts';
-import { BIPOLE_LENGTH, DEFAULT_WIRE_WIDTH } from '../tex/generate.ts';
+import { BIPOLE_LENGTH, DEFAULT_WIRE_WIDTH } from './layout.ts';
 import { INK } from './canvas.ts';
 import type { Canvas } from './canvas.ts';
 import { PT_PER_CM } from './metrics.ts';
@@ -49,7 +49,7 @@ export function dipShape(type: PartType, partType: string, pitch: number): Captu
   const step = headerStepOf(pitch) * PT_PER_CM;
   const half = (width * rlen) / 2;
   const up = (count * step) / 4;
-  // 片側の本数が偶数なら、箱を半刻み下へずらす (tex/generate.ts の `dipGridOptions`)。
+  // 片側の本数が偶数なら、箱を半刻み下へずらす。
   const cy = -evenShiftOf(count / 2) * step;
   const other = EXTERNAL_PIN * rlen;
   const top = cy - up;

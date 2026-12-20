@@ -15,7 +15,7 @@ import type { Ran } from './ran.ts';
 export type CircuitDrawing = {
   readonly source: string;
   readonly offset: number;
-  readonly compiled: Pick<CompileResult, 'theme' | 'width' | 'drawn'>;
+  readonly compiled: Pick<CompileResult, 'theme' | 'width' | 'svg'>;
 };
 
 /** 読めなかった行 1 件 (CLI の `reportErrors` の 1 件ぶん)。 */
@@ -30,11 +30,11 @@ const checkHeading = (label: string, unread: number): string =>
   (unread === 0 ? `${label}: 読めました` : `${label}: ${unread} 件読めませんでした`);
 
 export function runCircuit(source: string, label: string, offset: number): Ran {
-  const compiled = compileCircuit(source, { erc: true, draw: true });
+  const compiled = compileCircuit(source, { erc: true });
   const errors = shiftErrors(compiled.errors, offset).map(errorEntry);
   const base = { svg: '', readings: [], errors };
 
-  if (compiled.tex === null) {
+  if (compiled.svg === null) {
     return {
       ...base,
       stdout: [],

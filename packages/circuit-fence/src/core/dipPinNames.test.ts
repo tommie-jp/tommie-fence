@@ -3,6 +3,7 @@ import { compileCircuit } from './index.ts';
 import { gridMap } from './edit/map.ts';
 import { lookupPin, partTypeOf, pinHint } from './parts.ts';
 import { parseFence } from './parser/parseFence.ts';
+import { svgTextRows } from './testing/svgText.ts';
 
 /**
  * DIP のピンの名前 (52 の docs/95 の段 2)。**型番が fence-kit のピンの名前の表にあれば**、
@@ -106,25 +107,19 @@ describe('図とネットリスト', () => {
 
   test('prints the name and the number on each pin, the number at the outer end', () => {
     const result = compileCircuit(timer);
-    const texts = result.notes.map((note) => note.text);
+    const texts = svgTextRows(result.svg ?? '');
 
     expect(texts).toContain('1 GND');
     expect(texts).toContain('VCC 8');
-    expect(result.tex).toContain('hide numbers');
-  });
-
-  test('writes the same words into the exported .tex', () => {
-    const tex = compileCircuit(timer, { target: 'latex' }).tex ?? '';
-
-    expect(tex).toContain('{1 GND}');
-    expect(tex).toContain('{VCC 8}');
+    // 名前を刷る DIP は番号だけの字を別に刷らない。
+    expect(texts).not.toContain('1');
   });
 
   test('keeps the names upright on all four turns', () => {
     for (const turn of ['', ' r90', ' r180', ' r270']) {
       const result = compileCircuit(circuit('parts:', `  U1: dip8 4,3 NE555${turn}`));
       expect(result.errors).toEqual([]);
-      expect(result.notes.filter((note) => /GND|VCC/.test(note.text))).toHaveLength(2);
+      expect(svgTextRows(result.svg ?? '').filter((row) => /GND|VCC/.test(row))).toHaveLength(2);
     }
   });
 
@@ -140,7 +135,8 @@ describe('図とネットリスト', () => {
     expect(notice).toContain('LM9999');
     expect(notice).toContain('番号');
     expect(notice).toContain('NE555');
-    expect(result.tex).not.toContain('hide numbers');
+    // 番号だけを刷る。
+    expect(svgTextRows(result.svg ?? '')).toEqual(expect.arrayContaining(['1', '2', '3', '4', '5', '6', '7', '8']));
   });
 
   test('says nothing when no model is written', () => {

@@ -25,7 +25,7 @@ const READERS: Readonly<Record<string, {
     read: (source) => {
       const compiled = compileCircuit(source);
       // 図にできなかった回路図はネットリストが空で返る。読めなかった所として数える。
-      return { netlist: compiled.netlist, failed: compiled.tex === null ? Math.max(compiled.errors.length, 1) : compiled.errors.length };
+      return { netlist: compiled.netlist, failed: compiled.svg === null ? Math.max(compiled.errors.length, 1) : compiled.errors.length };
     },
   },
   breadboard: {

@@ -126,7 +126,7 @@ export const needsTextFont = (text: string): boolean => hasUnicode(text) || TEXT
 
 /**
  * ≒ (U+2252)。cp932 の字のうち、書き出す `.tex` のフォント (Noto Sans CJK JP) に字形が無いただ 1 つの字。
- * 数式の記号に綴り直す (`\circuitnearly` は generate.ts の前文が定義する)。
+ * 数式の記号に綴り直す。
  */
 const NEARLY_EQUAL = '\u2252';
 const NEARLY_EQUAL_TEX = '\\circuitnearly{}';

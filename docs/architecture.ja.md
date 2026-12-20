@@ -230,12 +230,10 @@ if (ERC を頼まれた? (check のとき)) then (はい)
   :checkErc\nつないでも動かない所\n(model/erc.ts);
 endif
 :drawCircuit\n記号の表と線から SVG を組む\n(draw/drawCircuit.ts);
-:CompileResult\n{ drawn, netlist, erc, errors, notices };
+:CompileResult\n{ svg, netlist, erc, errors, notices };
 stop
 @enduml
 ```
-
-(内部には、TeX の文字列を組む段 (`tex/generate.ts`) と使える字の表がまだ残っている。外すのは次の段で、図には影響しない。)
 
 プレビューは、控えも順番待ちも要らない。
 
@@ -246,7 +244,7 @@ participant "VS Code\nプレビュー" as prev
 participant "circuitPlugin\n(markdownItPlugin.ts)" as plug
 
 prev -> plug : md.render(文書)
-plug -> plug : compileCircuit (draw: true)\n→ drawn (SVG)
+plug -> plug : compileCircuit\n→ svg
 plug -> plug : finishSvg\n色の塗り替え・大きさ・注釈
 plug --> prev : 図
 @enduml

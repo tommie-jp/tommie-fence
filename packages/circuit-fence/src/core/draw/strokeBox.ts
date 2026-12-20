@@ -1,4 +1,4 @@
-import { DEFAULT_WIRE_WIDTH } from '../tex/generate.ts';
+import { DEFAULT_WIRE_WIDTH } from './layout.ts';
 import type { SymbolPath } from './symbols.generated.ts';
 
 /**

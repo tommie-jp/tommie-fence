@@ -12,13 +12,13 @@ import { isTurned, laidOf, lookupPartType, partTypeOf } from '../parts.ts';
 import type { Laid } from '../parts.ts';
 import { EMPTY_STYLE } from '../parser/style.ts';
 import { escapeHtml } from '../render/html.ts';
-import { BOX_CORNER, BOX_PAD, NOTE_RADIUS, arrowGap, listingOf, trimSegment } from '../tex/drawNotes.ts';
+import { BOX_CORNER, BOX_PAD, NOTE_RADIUS, arrowGap, listingOf, trimSegment } from './layout.ts';
 import { labelText, plainText, supplyText, valueText } from '../tex/figureText.ts';
 import type { FigureText } from '../tex/figureText.ts';
 import {
   BIPOLE_LENGTH, DEFAULT_WIRE_WIDTH, GRID_DOT_OPACITY, JUNCTION_ENDS, LIGHT_ARROW_REACH, LIGHT_VALUE_GAP, anchorFacing, cellsOf,
-  groundScale,
-} from '../tex/generate.ts';
+  gridExtent, groundScale,
+} from './layout.ts';
 import { unitOf } from '../tex/partText.ts';
 import type { Standard } from '../standard.ts';
 import type {
@@ -41,16 +41,14 @@ import type { CapturedSymbol, PathCommand } from './symbols.generated.ts';
 import type { PlacedLabel } from './labelPlace.ts';
 
 /**
- * 回路図を、TeX を使わずに SVG で描く (52 の docs/185 の区切り 2a)。
+ * 回路図を SVG で描く (52 の docs/185)。図を描く唯一の道。
  *
- * **正は TeX (circuitikz) の図。** 寸法・字の置き場・外枠・描く順は、TeX に描かせた図を測って写してある。
- * 同じフェンスをどちらで描いても同じ図になることを `scripts/draw-diff.mjs` で突き合わせる。
+ * 寸法・字の置き場・外枠・描く順は、かつて TeX (circuitikz) に描かせた図を測って写した。
  *
- * 描けるのは `drawableOf` が通した図だけ。1 つでも描けない物があれば null を返し、呼ぶ側は TeX に描かせる。
- * 出す SVG は TeX のエンジンが出す素の SVG と同じ約束 (線は `#000`、升目は `gray`) なので、
- * 仕上げ (`render/finish.ts` の色の塗り替えと大きさ) をそのまま通せる。
+ * 描けるのは `drawableOf` が通した図だけ。1 つでも描けない物があれば null を返す (コアが UNDRAWABLE のエラーを出す)。
+ * 出す SVG は線が `#000`、升目が `gray` の素の色なので、仕上げ (`render/finish.ts` の色の塗り替えと大きさ) をそのまま通せる。
  *
- * 座標は pt で、y は上向き (TeX と同じ)。裏返すのは canvas。
+ * 座標は pt で、y は上向き (TikZ と同じ)。裏返すのは canvas。
  */
 
 /** 2 端子の記号の長さ (pt)。記号の寸法はどれもこの長さとの比で決まる。 */
@@ -60,7 +58,7 @@ const GRID_LABEL_PT = 7;
 const NODE_RADIUS = 0.04 * UNIT;
 /** 升目の色。描き上がったあとグリッドの色に塗り替わる。 */
 const GRAY = 'gray';
-const DEFAULT_STANDARD: Standard = 'american';
+export const DEFAULT_STANDARD: Standard = 'american';
 
 /** 自前で描ける 2 端子の記号。体の半分の長さ・字を掛ける縁までの距離・描き方。 */
 type Bipole = {
@@ -180,7 +178,7 @@ const capturedBipole = (symbol: CapturedSymbol, sized = false): Bipole => ({
 /** 形を描いても外枠を広げない画面 (外枠は呼ぶ側が TeX の図から読んだ数で広げる)。 */
 const quiet = (canvas: Canvas): Canvas => ({ ...canvas, shape: (d, look) => canvas.shape(d, look, []), hold: () => undefined });
 
-/** 直流電源の丸の中の + と −。**先に書いた番地が + 側**で、棒は図にまっすぐ描く (tex/generate.ts の `directCurrentSigns` と同じ)。 */
+/** 直流電源の丸の中の + と −。**先に書いた番地が + 側**で、棒は図にまっすぐ描く。 */
 const DC_REACH = 0.6 * 0.3 * UNIT;
 const DC_BAR = DC_REACH * 0.75;
 const DC_GAP = DC_REACH - DC_BAR / 2;
@@ -238,7 +236,7 @@ function bipoleOf(part: TwoTerminalPart, standard: Standard, wire: number): Bipo
 }
 
 
-/** 2 端子を置いた向き (tex/generate.ts と同じく、図の座標の差で決める)。 */
+/** 2 端子を置いた向き (図の座標の差で決める)。 */
 function laidOfPart(part: TwoTerminalPart): Laid {
   const from = toPoint(part.from, DEFAULT_PITCH);
   const to = toPoint(part.to, DEFAULT_PITCH);
@@ -416,7 +414,7 @@ function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, w
   if (standard === 'american') drawVoltage(canvas, shaped, ends, across, direction, wire);
   else drawVoltageArc(canvas, shaped, standard, ends, { centre, along, across }, direction, wire);
   if (part.value !== null && type?.lightArrows === true) {
-    // 光の矢のある記号の値は、矢の先より外に置く (tex/generate.ts の `lightValueNode` と同じ)。部品の線の後の別のノードなので、字の順も後。
+    // 光の矢のある記号の値は、矢の先より外に置く。部品の線の後の別のノードなので、字の順も後。
     const unit = unitOf(part.type, part.value);
     putBeside(canvas, valueText(part.value, unit.tex, unit.scaled), centre, across, (LIGHT_ARROW_REACH + LIGHT_VALUE_GAP) * PT_PER_CM, wire);
   }
@@ -483,12 +481,10 @@ function drawOneTerminal(canvas: Canvas, part: OneTerminalPart, pitch: number, w
   canvas.hold({ left: x - half, right: x + half, bottom: baseline - 0.5 * cap, top: y });
 }
 
-/** 升目の点と番号。決まりは tex/generate.ts の `drawGrid` と同じ (広すぎる升目は描かない)。 */
+/** 升目の点と番号。広すぎる升目は描かない (そう言うのは layout.ts の `gridNotices`)。 */
 function drawGrid(canvas: Canvas, used: readonly Address[], style: StyleSpec, pitch: number, wire: number): void {
-  const corner = style.gridTo;
-  const lastRow = Math.ceil(Math.max(0, ...used.map((cell) => cell.row), corner?.row ?? 0));
-  const lastCol = Math.ceil(Math.max(0, ...used.map((cell) => cell.col), corner?.col ?? 0));
-  if ((lastRow + 1) * (lastCol + 1) > LIMITS.gridCells) return;
+  const { lastRow, lastCol, cells } = gridExtent(used, style.gridTo);
+  if (cells > LIMITS.gridCells) return;
 
   const dot = Math.max(0.4, pitch * 0.55);
   const margin = pitch * 0.42 * PT_PER_CM;
@@ -531,7 +527,7 @@ const holdMark = (canvas: Canvas, x: number, y: number, size: number): void => {
   canvas.hold({ left: x, right: x + CAP_WIDTH * size, bottom: y - (CAP_HEIGHT * size) / 2, top: y + (CAP_HEIGHT * size) / 2 });
 };
 
-/** 字の注釈。番地が字の端 (寄せで決まる) で、高さは字の真ん中。場所の取り方は tex/drawNotes.ts と同じ。 */
+/** 字の注釈。番地が字の端 (寄せで決まる) で、高さは字の真ん中。場所の取り方は circuitikz の写し。 */
 function drawTextNote(canvas: Canvas, note: TextNote, pitch: number, wire: number): void {
   const point = toPoint(note.at, pitch);
   const size = notePt(note.size);
@@ -595,7 +591,7 @@ export function tipOf(wire: number): { readonly start: number; readonly back: nu
   };
 }
 
-/** 形の注釈 (丸・枠・指し棒・線)。置き方は tex/drawNotes.ts と同じ。 */
+/** 形の注釈 (丸・枠・指し棒・線)。置き方は circuitikz の写し。 */
 function drawShapeNote(
   canvas: Canvas, note: CircleNote | BoxNote | ArrowNote | LineNote, circuit: Circuit,
   byId: ReadonlyMap<string, PartSpec>, pitch: number, wire: number,
@@ -695,6 +691,15 @@ export type DrawOptions = {
  * 検証済みの図を SVG にする。自前で描けない図は null (呼ぶ側は TeX に描かせる)。
  * 描く順は TeX の図と同じ: 升目 → 部品 → 配線 → 分岐の黒丸 → 注釈 → 題 → 刻印。
  */
+/**
+ * 部品のアンカー (ピンの名前、または胴の縁の `east` `north` `west` `south`) の位置 (pt、上が +y)。
+ * 線の端を決めるのと同じ数え方で、fence-check の幾何 (model/scene.ts) もこれを使う。
+ */
+export function partAnchorPoint(part: PartSpec, anchor: string, pitch: number, standard: Standard, wire: number): Vec | null {
+  if (part.kind === 'two-terminal') return bipolePinPoint(part, anchor, pitch, standard, wire);
+  return part.kind === 'multi-terminal' ? pinPoint(part, anchor, pitch, standard) : null;
+}
+
 export const drawCircuit = (circuit: Circuit, options: DrawOptions = {}): string | null => paint(circuit, options)?.svg() ?? null;
 
 /**
@@ -728,8 +733,7 @@ function paint(circuit: Circuit, options: DrawOptions): Canvas | null {
   const endOf = (end: Endpoint): Vec | null => {
     if (end.kind === 'cell') return cm(toPoint(end.address, pitch));
     const part = byId.get(end.part);
-    if (part?.kind === 'two-terminal') return bipolePinPoint(part, end.pin, pitch, standard, wire);
-    return part?.kind === 'multi-terminal' ? pinPoint(part, end.pin, pitch, standard) : null;
+    return part === undefined ? null : partAnchorPoint(part, end.pin, pitch, standard, wire);
   };
   const portArrows = portArrowsOf(circuit);
   for (const line of circuit.wires) {

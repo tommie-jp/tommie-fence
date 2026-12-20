@@ -146,8 +146,8 @@ function and loads as a library. Use it when you embed the drawing on a server.
 ```js
 import { compileCircuit, VERSION } from 'circuit-fence/core'
 
-const { drawn, errors } = compileCircuit(source, { draw: true })
-// drawn is the SVG (built synchronously by the own drawer; null if it cannot draw).
+const { svg, errors } = compileCircuit(source)
+// svg is the drawing (built synchronously by the own drawer; null if it cannot draw).
 // errors carry line numbers
 ```
 

@@ -3,8 +3,8 @@ import { compileCircuit } from './index.ts';
 import { deviceChip, lookupPin } from './parts.ts';
 import { parseAddress } from './model/address.ts';
 import { parseFence } from './parser/parseFence.ts';
-import { markedText } from './tex/markedText.ts';
-import { deviceBox, deviceShapeTex } from './tex/shapes.ts';
+import { deviceBox } from './tex/shapes.ts';
+import { svgTextRows } from './testing/svgText.ts';
 
 /**
  * 基板の外の機器・モジュール (`device`。52 の docs/66 の段 1)。**実体配線図の 2 つと
@@ -14,11 +14,8 @@ import { deviceBox, deviceShapeTex } from './tex/shapes.ts';
 
 const circuit = (...rows: string[]): string => [...rows, ''].join('\n');
 
-/** 図の字を目印に差し込む字へ書き戻した TeX (字は TeX に組ませない)。 */
-const markedTex = (source: string): string => {
-  const { tex, notes } = compileCircuit(source);
-  return markedText({ tex: tex ?? '', notes: notes ?? [] });
-};
+/** 図に書かれた字の並び。 */
+const figureTexts = (source: string): string[] => svgTextRows(compileCircuit(source).svg ?? '');
 
 const SENSOR = [
   'parts:',
@@ -153,21 +150,10 @@ describe('図', () => {
     expect(result.errors[0]?.message).toContain('TRIG');
   });
 
-  test('declares each box size once and writes the label inside', () => {
-    const source = circuit(
-      ...SENSOR,
-      '  M2:',
-      '    type: device',
-      '    at: 12,4',
-      '    label: HC-SR04',
-      '    pins: [VCC, TRIG, ECHO, GND]',
-    );
-    const tex = markedTex(source);
-    const declaration = deviceShapeTex(deviceBox(['VCC', 'TRIG', 'ECHO', 'GND'], 'HC-SR04'))[1] ?? '';
+  test('writes the label and the pin names inside the box', () => {
+    const rows = figureTexts(circuit(...SENSOR));
 
-    expect(tex.split(declaration).length - 1).toBe(1);
-    // 型番の `-` はハイフンのまま (SVG の字として差し込む)。箱の中に書く。
-    expect(tex).toContain('{«HC-SR04»}');
+    expect(rows).toEqual(expect.arrayContaining(['HC-SR04', 'VCC', 'TRIG', 'ECHO', 'GND']));
   });
 
   test('widens the box for longer names and keeps the words of a label apart', () => {
@@ -176,8 +162,8 @@ describe('図', () => {
 
     expect(long.halfWidth).toBeGreaterThan(short.halfWidth);
     expect(long.nameArea).toBeGreaterThan(short.nameArea);
-    expect(markedTex(circuit('parts:', '  M1:', '    type: device', '    at: 5,4', '    label: Analog Discovery', '    pins: [A, B]')))
-      .toContain('«Analog Discovery»');
+    expect(figureTexts(circuit('parts:', '  M1:', '    type: device', '    at: 5,4', '    label: Analog Discovery', '    pins: [A, B]')))
+      .toContain('Analog Discovery');
   });
 
   test('does not nag about pins the circuit leaves alone', () => {

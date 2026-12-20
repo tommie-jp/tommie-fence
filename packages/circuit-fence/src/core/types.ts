@@ -1,6 +1,6 @@
 // フェンス構文から TeX 生成までで共有する型。DOM にも Node にも依存しない。
 
-import { formatAddress, texNameOfAddress } from './model/address.ts';
+import { formatAddress } from './model/address.ts';
 import type { Address, WireOperator } from './model/address.ts';
 import type { NoteAlign, NoteLeading, NoteSize } from './notes.ts';
 import type { Turn } from './parts.ts';
@@ -224,29 +224,12 @@ export const cellOf = (endpoint: Endpoint): Address | null =>
   endpoint.kind === 'cell' ? endpoint.address : null;
 
 /**
- * 多端子部品を TikZ のノードとして呼ぶときの名前。
- * 番地の座標と同じ名前空間なので、接頭辞を付けて分ける
- * (`a1` という ID の部品が座標 a1 を上書きしてしまわないように)。
- */
-export const nodeNameOf = (partId: string): string => `part-${partId}`;
-
-/**
  * 端 1 つの呼び名。ネットリストに出る名前であり、節点を見分ける鍵でもある。
  * 1 か所で決めておかないと、綴りの違いだけでネットが割れる。
  * **書き手が書いたとおりの見た目**にする (`U1.+`)。
  */
 export const nameOfEndpoint = (endpoint: Endpoint): string =>
   endpoint.kind === 'cell' ? formatAddress(endpoint.address) : `${endpoint.part}.${endpoint.pin}`;
-
-/**
- * 端 1 つを TikZ の座標として書くときの綴り。
- * ノード名には接頭辞が付いているので、ネットリストの名前とは別に作る
- * (`part-U1.+`)。内部の都合なので図にもネットリストにも出さない。
- */
-export const texNameOfEndpoint = (endpoint: Endpoint): string =>
-  endpoint.kind === 'cell'
-    ? texNameOfAddress(endpoint.address)
-    : `${nodeNameOf(endpoint.part)}.${endpoint.pin}`;
 
 /** `style:` に書ける図の見た目。null は「書かれていない」= 既定のまま。 */
 export type StyleSpec = {

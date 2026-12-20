@@ -19,7 +19,7 @@ export type CheckedCard = {
   readonly table: CardTable | null;
   readonly lines: readonly CardLine[];
   /** 確かめの図。カードが読めなければ空。 */
-  readonly figures: readonly (PreviewFence & { readonly svg: string | null; readonly tex: string | null })[];
+  readonly figures: readonly (PreviewFence & { readonly svg: string | null })[];
 };
 
 /** 1 枚のカードの字を検め、その部品 1 個の図を 3 つのフェンスで組む。 */
@@ -38,14 +38,13 @@ export function checkCardText(text: string, label: string): CheckedCard {
     const drawn = draw(fence, table);
     for (const message of drawn.errors) lines.push({ severity: 'error', text: `${label}: ${fence.fence} の図: 誤り: ${message}` });
     for (const message of drawn.notices) lines.push({ severity: 'notice', text: `${label}: ${fence.fence} の図: お知らせ: ${message}` });
-    return { ...fence, svg: drawn.svg, tex: drawn.tex };
+    return { ...fence, svg: drawn.svg };
   });
   return { card: read.card, table, lines, figures };
 }
 
 type Drawn = {
   readonly svg: string | null;
-  readonly tex: string | null;
   readonly errors: readonly string[];
   readonly notices: readonly string[];
 };
@@ -56,15 +55,15 @@ function draw(fence: PreviewFence, cards: CardTable): Drawn {
   switch (fence.fence) {
     case 'breadboard': {
       const result = renderBreadboard(fence.source, { cards });
-      return { svg: result.svg || null, tex: null, errors: texts(result.errors), notices: texts(result.notices) };
+      return { svg: result.svg || null, errors: texts(result.errors), notices: texts(result.notices) };
     }
     case 'perfboard': {
       const result = renderPerfboard(fence.source, { cards });
-      return { svg: result.svg || null, tex: null, errors: texts(result.errors), notices: texts(result.notices) };
+      return { svg: result.svg || null, errors: texts(result.errors), notices: texts(result.notices) };
     }
     case 'circuit': {
       const result = compileCircuit(fence.source, { cards });
-      return { svg: null, tex: result.tex, errors: texts(result.errors), notices: texts(result.notices) };
+      return { svg: result.svg, errors: texts(result.errors), notices: texts(result.notices) };
     }
   }
 }

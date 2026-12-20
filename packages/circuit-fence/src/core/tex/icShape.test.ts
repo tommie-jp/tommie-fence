@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lookupIcPinout } from '../icLayouts.ts';
-import { icBox, icShapeTex, icStepOf } from './icShape.ts';
+import { icBox, icStepOf } from './icShape.ts';
 
 const pinout555 = () => {
   const pinout = lookupIcPinout('TLC555');
@@ -57,17 +57,5 @@ describe('IC の箱 (ic)', () => {
 
   it.each([[1, 0.5], [1.2, 0.6], [2, 1], [0.6, 0.6], [3, 0.75]])('pitch %s のピンの間隔は %s cm (番地の刻みに乗る)', (pitch, step) => {
     expect(icStepOf(pitch)).toBeCloseTo(step);
-  });
-
-  it('宣言に 8 本ぶんのピンの先と縁のアンカーを書く', () => {
-    // Act
-    const tex = icShapeTex(icBox(pinout555(), 0.5)).join('\n');
-
-    // Assert
-    expect(tex).toContain('\\pgfdeclareshape{icTLC555s500}');
-    for (let pin = 1; pin <= 8; pin += 1) {
-      expect(tex).toContain(`\\anchor{pin ${pin}}`);
-      expect(tex).toContain(`\\anchor{bpin ${pin}}`);
-    }
   });
 });

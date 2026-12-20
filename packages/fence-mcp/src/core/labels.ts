@@ -25,7 +25,7 @@ function spoken(name: string): string | null {
 export function crowdedLabelsOf(source: string, cards?: CardTable): string[] {
   let scenes: ReturnType<typeof scenesOfCircuit>;
   try {
-    scenes = scenesOfCircuit(source, null, cards);
+    scenes = scenesOfCircuit(source, cards);
   } catch {
     // 幾何に起こせない図では言わない (読めなかった所は、確かめた段でもう言ってある)。
     return [];

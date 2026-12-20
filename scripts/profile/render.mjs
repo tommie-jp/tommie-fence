@@ -7,7 +7,7 @@
 //
 // - Markdown からフェンスを取り出し、フェンス 1 つを **暖めてから --runs 回**描いて中央値と 95 パーセンタイルを出す
 //   (時間は 1 回の値で判断しない)
-// - 回路図は SVG を描くまで (`compileCircuit` に `draw: true`。TeX は使わない)
+// - 回路図は SVG を描くまで (`compileCircuit`)
 // - 関数の上位は V8 の CPU プロファイラ (inspector) で取り、関数とファイルにまとめる。**ソースの .ts をそのまま読む**ので
 //   (`node --experimental-transform-types`)、束ねた 1 本ではなくファイルの単位で出る
 // - ヒープは、全部のフェンスを何巡も描いて GC したあとの大きさを並べる (増え続ければ漏れ)
@@ -66,7 +66,7 @@ for (const job of jobs) {
     const started = performance.now();
     const result = job.fence.draw(fresh(index));
     samples.push(performance.now() - started);
-    output = (result.svg ?? result.tex ?? '').length;
+    output = (result.svg ?? '').length;
   }
   // 控えが当たるとき (マップの試し当ては同じ本文を何度も読む)。
   const cached = [];

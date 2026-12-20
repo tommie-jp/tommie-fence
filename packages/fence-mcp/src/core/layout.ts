@@ -24,7 +24,7 @@ const isSceneFence = (kind: string): kind is SceneFence => (SCENE_FENCES as read
 const makersOf = (cards: CardTable | undefined): SceneMakers => (cards === undefined
   ? { circuit: scenesOfCircuit, breadboard: scenesOfBreadboard, perfboard: scenesOfPerfboard }
   : {
-    circuit: (source) => scenesOfCircuit(source, null, cards),
+    circuit: (source) => scenesOfCircuit(source, cards),
     breadboard: (source) => scenesOfBreadboard(source, { cards }),
     perfboard: (source) => scenesOfPerfboard(source, { cards }),
   });

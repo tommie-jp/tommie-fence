@@ -143,32 +143,6 @@ export function icGeometry(box: IcBox): IcGeometry {
   };
 }
 
-const point = ([x, y]: CmPoint): string => `\\pgfpoint{${num(x)}cm}{${num(y)}cm}`;
-
-/** 形の宣言。**使う型番のぶんだけ**前口上に書く (機器の箱と同じ)。 */
-export function icShapeTex(box: IcBox): string[] {
-  const { anchors, corners, leads } = icGeometry(box);
-  const at = (name: string): string => point(anchors[name] ?? [0, 0]);
-  return [
-    '\\makeatletter',
-    `\\pgfdeclareshape{${box.name}}{`,
-    '  \\anchor{center}{\\pgfpointorigin}',
-    // 型番は箱の真ん中。`text` は字の左下を置く点なので半分ずつ戻す。
-    '  \\anchor{text}{\\pgfpoint{-.5\\wd\\pgfnodeparttextbox}{-.5\\ht\\pgfnodeparttextbox}}',
-    ...['north', 'south', 'east', 'west', 'north west'].map((name) => `  \\anchor{${name}}{${at(name)}}`),
-    ...box.places.flatMap((place) => [
-      `  \\anchor{pin ${place.pin}}{${at(`pin ${place.pin}`)}}`,
-      `  \\anchor{bpin ${place.pin}}{${at(`bpin ${place.pin}`)}}`,
-    ]),
-    '  \\backgroundpath{',
-    `    \\pgfpathrectanglecorners{${point(corners[0])}}{${point(corners[1])}}`,
-    ...leads.map(([tip, edge]) => `    \\pgfpathmoveto{${point(tip)}}\\pgfpathlineto{${point(edge)}}`),
-    '  }',
-    '}',
-    '\\makeatother',
-  ];
-}
-
 /** ピンの出る辺だけ (間隔に依らない)。並びは `icBox` の `places` と同じ。 */
 export const icSides = (pinout: IcPinout): readonly { readonly pin: number; readonly side: IcSide }[] =>
   SIDES.flatMap((side) => pinout.layout[side].map((name) => ({ pin: pinout.names.indexOf(name) + 1, side })));

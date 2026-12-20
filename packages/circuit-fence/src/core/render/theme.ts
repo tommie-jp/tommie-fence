@@ -17,7 +17,7 @@ export type Theme = {
   readonly paper: string;
   /**
    * グリッドの色。**行英字・列数字がこの色そのままで出る**ので、読める濃さにする。
-   * 点は TeX 側で薄めて描くので (tex/generate.ts の GRID_DOT_OPACITY)、
+   * 点は描き手が薄めて描くので (draw/layout.ts の GRID_DOT_OPACITY)、
    * ここを回路より薄い色にすると点が消えてしまう。
    */
   readonly grid: string;

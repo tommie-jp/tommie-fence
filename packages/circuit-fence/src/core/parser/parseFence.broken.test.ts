@@ -81,8 +81,8 @@ describe('読めない行があっても編集できる', () => {
 
 describe('図は読めた所まで描く', () => {
   test('転んだ行があっても、読めた部品で図が組める', () => {
-    const { tex, errors } = compileCircuit(BROKEN_NOTE);
-    expect(tex).not.toBeNull();
+    const { svg, errors } = compileCircuit(BROKEN_NOTE);
+    expect(svg).not.toBeNull();
     expect(errors.length).toBeGreaterThan(0);
   });
 });

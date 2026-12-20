@@ -235,17 +235,6 @@ export function oldSpellingHint(text: string): string | null {
   return `${text} は旧い綴りです。${formatAddress(older)} と書きます`;
 }
 
-/**
- * TikZ の座標に付ける名前。**英字と数字だけ**にする — `,` は TikZ が座標の
- * 区切りと読み、`.` はノードのピン (`(U1.north)`) と読む。`2.5,1.25` は
- * `x2p5y1p25` (小数点を `p`、列の頭に `x`、行の頭に `y`)。英字で始まるので、
- * TikZ が数の座標と取り違えることもない。
- */
-export const texNameOfAddress = (address: Address): string => {
-  const [x = '', y = ''] = formatAddress(address).split(',');
-  return `x${x.replace('.', 'p')}y${y.replace('.', 'p')}`;
-};
-
 /** -0 を 0 に正す。TeX に `-0` と書かれると読みにくく、出力も揺れるため。 */
 const normalize = (value: number): number => (value === 0 ? 0 : value);
 

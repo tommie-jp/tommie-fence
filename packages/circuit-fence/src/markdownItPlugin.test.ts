@@ -11,7 +11,7 @@ const md = () => new MarkdownIt().use(circuitPlugin());
 /** フェンスの中身を、プラグインと同じく自前で描いた素の SVG の横幅 (viewBox)。 */
 const drawnWidth = (fence: string): number => {
   const source = fence.split('\n').slice(1, -1).join('\n');
-  const drawn = compileCircuit(`${source}\n`, { draw: true }).drawn ?? '';
+  const drawn = compileCircuit(`${source}\n`).svg ?? '';
   return Number(/viewBox="[-\d.]+ [-\d.]+ ([\d.]+)/.exec(drawn)?.[1]);
 };
 

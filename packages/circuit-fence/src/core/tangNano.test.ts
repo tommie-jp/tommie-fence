@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { compileCircuit } from './index.ts';
 import { PART_NAMES, PART_PREFIXES, lookupPartType, lookupPin } from './parts.ts';
-import { markedText } from './tex/markedText.ts';
+import { svgTextRows } from './testing/svgText.ts';
 
 /** Tang Nano 9K。ピンの名前は実体配線図の 2 つと同じ表 (fence-kit)。 */
 describe('Tang Nano 9K', () => {
@@ -21,8 +21,7 @@ describe('Tang Nano 9K', () => {
     ].join('\n'));
 
     expect(result.errors).toEqual([]);
-    expect(result.tex).toContain('num pins=48');
-    expect(markedText({ tex: result.tex ?? '', notes: result.notes })).toContain('«GW1NR');
+    expect(svgTextRows(result.svg ?? '').some((row) => row.includes('GW1NR'))).toBe(true);
     expect(result.netlist.find((net) => net.refs.includes('R1.1'))?.refs).toContain('U1.IO25');
   });
 });
@@ -39,7 +38,6 @@ describe('Tang Nano 20K', () => {
     expect(PART_PREFIXES['tang-nano-20k']).toBe('U');
     expect(lookupPin(type, 'GND39')).not.toBeNull();
     expect(result.errors).toEqual([]);
-    expect(result.tex).toContain('num pins=40');
-    expect(markedText({ tex: result.tex ?? '', notes: result.notes })).toContain('«GW2AR');
+    expect(svgTextRows(result.svg ?? '').some((row) => row.includes('GW2AR'))).toBe(true);
   });
 });

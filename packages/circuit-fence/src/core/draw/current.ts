@@ -1,6 +1,6 @@
-import { BIPOLE_LENGTH, CURRENT_ARROW_SCALE, CURRENT_LABEL_SEP } from '../tex/generate.ts';
+import { BIPOLE_LENGTH, CURRENT_ARROW_SCALE, CURRENT_LABEL_SEP } from './layout.ts';
 import { labelText } from '../tex/figureText.ts';
-import { TEXT_PT as TEX_TEXT_PT } from '../tex/marks.ts';
+import { TEXT_SIZES as TEX_TEXT_PT } from './layout.ts';
 import type { TwoTerminalPart } from '../types.ts';
 import type { Canvas } from './canvas.ts';
 import { DEG, PT_PER_CM } from './metrics.ts';

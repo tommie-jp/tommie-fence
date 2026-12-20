@@ -10,30 +10,22 @@ import { parseFence } from './parser/parseFence.ts';
 import { resolveTheme } from './render/theme.ts';
 import type { Theme } from './render/theme.ts';
 import { drawCircuit } from './draw/drawCircuit.ts';
-import { generateTex } from './tex/generate.ts';
-import type { FenceError, NoteOverlay, TexTarget } from './types.ts';
+import { gridNotices } from './draw/layout.ts';
+import type { FenceError } from './types.ts';
 
 export type CompileResult = {
-  /** 図にできたときの circuitikz TeX。1 つも描けなかったときは null。 */
-  readonly tex: string | null;
-  /** TeX の行 → 元の YAML の行。TeX が落ちたときに行番号を引き戻すのに使う。 */
-  readonly lineMap: ReadonlyMap<number, number>;
+  /**
+   * 描き上がった回路図の SVG (自前の描き手。52 の docs/185)。字はもう入っている。
+   * 呼ぶ側は `finishSvg` で塗り替えと大きさを仕上げる。部品が 1 つも読めなかったとき、
+   * または描けない物が混ざっているとき (`isDrawable`) は null。
+   */
+  readonly svg: string | null;
   /** グリッドの導通から導いたネットリスト。図にできなかったときは空。 */
   readonly netlist: readonly Net[];
   /** 描き上がった SVG を塗り替えるための配色。 */
   readonly theme: Theme;
   /** 出力の横ドット数。指定が無ければ null (図のままの大きさ)。 */
   readonly width: number | null;
-  /**
-   * 描き上がった SVG に差し込む注釈の字。**塗り替えより先に**当てる
-   * (色を書かなかった注釈は黒で出て、そのあと recolorSvg が文字色に塗り替える)。
-   */
-  readonly notes: readonly NoteOverlay[];
-  /**
-   * TeX を使わずに描いた SVG (`draw: true` で組み、自前で描ける図のときだけ。52 の docs/185)。
-   * あれば TeX を回さずにこれを仕上げに通す (字はもう入っているので `notes` は当てない)。
-   */
-  readonly drawn?: string | null;
   /** 読めなかったところ。図が描けていても空とは限らない。 */
   readonly errors: readonly FenceError[];
   /**
@@ -61,20 +53,12 @@ export type CompileResult = {
   readonly debug: boolean;
 };
 
-const EMPTY_LINE_MAP: ReadonlyMap<number, number> = new Map();
-
 /**
- * フェンスの中身 (YAML) を circuitikz TeX とネットリストにする。
+ * フェンスの中身 (YAML) を回路図の SVG とネットリストにする。
  * DOM も Node も使わない同期の純関数なので、VS Code のプレビュー・CLI・
  * サーバー側描画のどこからでも同じように呼べる。
  */
 export type CompileOptions = {
-  /**
-   * どの TeX 向けに組むか。省略時はフェンス (プレビューと CLI の SVG)。
-   * `latex` にすると、フェンスでは断る日本語の値が通り、単位が siunitx で組まれ、
-   * オペアンプが本物の記号になる。
-   */
-  readonly target?: TexTarget;
   /**
    * ERC (**組んでも動かない**の指摘) も出すか。省略時は出さない。
    *
@@ -85,23 +69,19 @@ export type CompileOptions = {
    */
   readonly erc?: boolean;
   /**
-   * 自前で描ける図は SVG も組むか (結果の `drawn`)。省略時は組まない。
-   * **試している間の口** — 自前で描ける種類が揃うまでは、呼ぶ側が明示したときだけ使う (52 の docs/185)。
-   */
-  readonly draw?: boolean;
-  /**
    * 手元の部品カードの表 (52 の docs/158)。**組んでいる間だけ**型番の表の次に引く。
-   * 表を引くのは TeX を書き出すまでの同期の部分なので、TeX の描画 (非同期) には要らない。
    */
   readonly cards?: CardTable;
 };
+
+/** 描き手が描けない物を含む図に返すエラー。今は描けない種類が無いので、出たら不具合。 */
+export const UNDRAWABLE = 'この図には、描き手がまだ描けない物があります (不具合です。図を添えて知らせてください)';
 
 export function compileCircuit(fence: string, options: CompileOptions = {}): CompileResult {
   return withCards(options.cards, () => compile(fence, options));
 }
 
 function compile(fence: string, options: CompileOptions): CompileResult {
-  const target = options.target ?? 'fence';
   // 読む前に改行を揃える。ここから先は `\n` だけを見ればよい
   // (行を trim して読むところと、1 字ずつ検めるところで食い違わせない)。
   const source = normalizeNewlines(fence);
@@ -122,12 +102,10 @@ function compile(fence: string, options: CompileOptions): CompileResult {
     // 「部品がありません」を足すと、直しに行く先の無いエラーが増えるだけ。
     const nothingWritten = errors.length === 0;
     return {
-      tex: null,
-      lineMap: EMPTY_LINE_MAP,
+      svg: null,
       netlist: [],
       theme,
       width: doc.style.width,
-      notes: [],
       errors: nothingWritten
         ? [fenceError('部品がありません (parts: に「ID: 種類 番地 番地 値」を並べます)', null)]
         : withSource([...errors, ...themeErrors]),
@@ -142,32 +120,28 @@ function compile(fence: string, options: CompileOptions): CompileResult {
   // **`check: off` は ERC にも効く。** 書いた人が検査を外したのだから、
   // 別の名前の検査だけ生き残るのは筋が通らない。
   const erc = options.erc === true && doc.style.check !== false ? checkErc(circuit, netlist) : [];
-  const { tex, lineMap, messages: texMessages, notes } = generateTex(circuit, {
-    style: doc.style,
-    target,
-    source: doc.source,
-  });
+  const svg = drawCircuit(circuit, { style: doc.style, source: doc.source });
+  // 描けない物が 1 つでもある図は描かない (一部だけ描くと記号の形が混ざる)。どの呼ぶ側でも同じ文で言う。
+  const drawErrors = svg === null ? [fenceError(UNDRAWABLE, null)] : [];
 
   // `expect:` で承知したお知らせに理由を付ける (52 の docs/145)。ERC は check でしか走らないので、
   // 走らせていないときは当たらない承知を古びたと言わない。
   const said = applyExpectations(source, {
-    errors: withSource([...errors, ...modelErrors, ...themeErrors]),
+    errors: withSource([...errors, ...modelErrors, ...themeErrors, ...drawErrors]),
     // 図は組めたが指定が効かなかったところ。行は style の項目に付けられない
     // ので (どの項目かは文面で分かる) 行なしで出す。
-    notices: withSource([...texMessages.map((message) => fenceError(message, null)), ...notices]),
+    notices: withSource([
+      ...gridNotices(circuit, doc.style.grid, doc.style.gridTo).map((message) => fenceError(message, null)),
+      ...notices,
+    ]),
     erc: withSource(erc),
   }, { error: fenceError, notice: fenceError }, 0, options.erc === true);
 
   return {
-    tex,
-    lineMap,
+    svg,
     netlist,
     theme,
     width: doc.style.width,
-    notes,
-    ...(options.draw === true && target === 'fence'
-      ? { drawn: drawCircuit(circuit, { style: doc.style, source: doc.source }) }
-      : {}),
     errors: said.errors,
     notices: said.notices,
     erc: said.erc,
@@ -178,7 +152,6 @@ function compile(fence: string, options: CompileOptions): CompileResult {
 export { recolorSvg, resizeSvg, scaleSvgToText, DEFAULT_THEME, LIGHT_THEME } from './render/theme.ts';
 export { applyNotes } from './render/noteText.ts';
 export { finishSvg, markSvg } from './render/finish.ts';
-export { embedFonts, texFontFamilies } from './render/fonts.ts';
 export { STAMP_TEXT, VERSION } from './version.ts';
 export type { Theme } from './render/theme.ts';
 export { errorLine, messageLine, renderErrorBanner, renderErrorCard } from './render/errorCard.ts';
@@ -188,8 +161,7 @@ export { renderNetlist } from './render/netlistHtml.ts';
 export { extractCircuitFences, outputStem } from './fences.ts';
 export type { FenceBlock } from './fences.ts';
 export type { Net } from './model/nets.ts';
-export type { FenceError, NoteOverlay, TexTarget } from './types.ts';
-export { standaloneTex } from './tex/generate.ts';
+export type { FenceError, NoteOverlay } from './types.ts';
 // 旧い番地の綴り (`a1f5`) を `x,y` に書き直す口 (52 の docs/126)。教科書の一括変換・
 // 拡張のクイックフィックス・playground の「書き換える」釦が同じ物を使う。
 export { legacyParseAddress, oldSpellingHint } from './model/address.ts';
@@ -199,6 +171,5 @@ export type { MigrateResult } from './migrate.ts';
 // **殻へ渡す口。** 掴んで動かす editor はこの 1 つを受け取って動く
 // (52 の docs/19 — 拡張は 1 つ、コアは 3 つのまま)。
 export { createCircuitEditor } from './edit/fenceEditor.ts';
-export { pinProbe, readPinProbe, scenesOfCircuit } from './model/scene.ts';
-export type { ProbedPoints } from './model/scene.ts';
+export { scenesOfCircuit } from './model/scene.ts';
 export type { LookSource } from './edit/fenceEditor.ts';

@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vitest';
 import {
   DEFAULT_NOTE_ALIGN, DEFAULT_NOTE_SIZE, NOTE_ALIGNS, NOTE_COLOR_NAMES, NOTE_COLORS, NOTE_INK,
   NOTE_LEADINGS, NOTE_MARK_COLOR, NOTE_SIZE_NAMES, isNoteAlign, isNoteLeading, isNoteSize,
-  noteColor, noteEm, noteFontTex, noteLine, noteSourceLine, noteSpan, noteWidth,
-  svgTextAnchorOf, texAnchorOf, texColorOf,
+  noteColor, noteEm, noteLine, noteSourceLine, noteSpan, noteWidth,
+  svgTextAnchorOf,
 } from './notes.ts';
 import type { NoteLeading, NoteSize } from './notes.ts';
 
@@ -53,9 +53,6 @@ describe('注釈の色', () => {
     expect(Object.values(NOTE_COLORS)).not.toContain(NOTE_MARK_COLOR);
   });
 
-  test('TeX に渡す色の名前は表から作る (書き手の字がそのまま入らない)', () => {
-    expect(texColorOf('red')).toMatch(/^[A-Za-z]+$/);
-  });
 });
 
 describe('注釈の大きさ', () => {
@@ -86,17 +83,6 @@ describe('注釈の大きさ', () => {
       if (index === 0) continue;
       expect(em).toBeGreaterThan(sizes[index - 1] ?? 0);
     }
-  });
-
-  // 図に入る大きさは、実機に通した TeX の指定だけにする (CLAUDE.md 約束 6)。
-  test('TeX に渡す指定は表から作る (書き手の字がそのまま入らない)', () => {
-    for (const size of LADDER) {
-      expect(noteFontTex(size, false)).toMatch(/^\\[A-Za-z]+$/);
-    }
-  });
-
-  test('太字は TeX の指定を書き足す', () => {
-    expect(noteFontTex('normal', true)).toBe(`${noteFontTex('normal', false)}\\bfseries`);
   });
 
   test('行送りも字の大きさで決まる', () => {
@@ -196,12 +182,6 @@ describe('注釈の寄せ', () => {
     expect(isNoteAlign('center')).toBe(true);
     expect(isNoteAlign('middle')).toBe(false);
     expect(isNoteAlign('toString')).toBe(false);
-  });
-
-  test('TikZ のアンカーは表から作る', () => {
-    expect(texAnchorOf('left')).toBe('west');
-    expect(texAnchorOf('right')).toBe('east');
-    expect(texAnchorOf('center')).toBe('center');
   });
 
   // 左寄せは今までと同じ出力にしたいので、属性を足さない。
