@@ -88,12 +88,32 @@ export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard,
   if (type === null || symbol === null) return false;
   // 線の太さで形の変わる記号 (トランジスタの矢じり・XOR の 2 本目の弧) は、線の太さ 0.8 pt の図でだけ描く。
   if (wire !== DEFAULT_WIRE_WIDTH && symbol.widthBound === true) return false;
-  // 記号の中の字 (IEC のゲートの `&`) は記号と一緒に回す。反転すると TeX は字を鏡文字にするので、反転した物は TeX に任せる。
-  if (symbol.texts !== undefined && part.turn.mirror) return false;
   // ピンの名前を刷る箱は、名前を置く縁 (`bpin K`) を取り出してある種類だけ。
   const labelled = type.pinLabels === undefined
     || (hasPinFont(type) && type.pinLabels.every((_label, index) => Object.hasOwn(symbol.anchors, `bpin ${index + 1}`)));
   return labelled && type.nameAtCorner !== true;
+}
+
+/** 記号の中の字の送り幅 (em)。TeX が刷る cmr10・cmsy10 の字送り。 */
+const INNER_ADVANCE: Readonly<Record<string, number>> = { '&': 0.777779, '=': 0.777779, '≥': 0.777779, '1': 0.5 };
+
+type InnerText = NonNullable<CapturedMultipole['texts']>[number];
+
+/**
+ * 記号の中の字 (IEC のゲートの `&` `≥1`)。TeX の 1 字ずつの左端と基線に、記号と一緒に回して刷る。
+ * **反転した記号でも字は鏡文字にしない** — TeX は字ごと反転して読めない字を刷るが、ここでは字の並び (左端の字から右端の字の
+ * 送りの終わりまで) の置き場だけを記号の真ん中を軸に左右に返し、字の順と向きはそのままにする。
+ */
+function putInnerTexts(canvas: Canvas, texts: readonly InnerText[], at: Vec, turn: Turn): void {
+  if (texts.length === 0) return;
+  const upright = placeOf(at, { ...turn, mirror: false });
+  const left = Math.min(...texts.map((inner) => inner.x));
+  const right = Math.max(...texts.map((inner) => inner.x + (INNER_ADVANCE[inner.text] ?? 0) * inner.size));
+  for (const inner of texts) {
+    const x = turn.mirror ? inner.x - left - right : inner.x;
+    const point = upright(x, inner.y);
+    canvas.text(escapeHtml(inner.text), point.x, point.y, { size: inner.size, color: INK, rotate: turn.rotate });
+  }
 }
 
 const num = (value: number): string => String(Math.round(value * 1000) / 1000);
@@ -235,11 +255,7 @@ export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: nu
     const at = symbol.anchors[name] ?? [0, 0];
     return place(at[0], at[1]);
   };
-  // 記号の中の字 (IEC のゲートの `&` `≥1`)。TeX の 1 字ずつの左端と基線に刷る。
-  for (const inner of symbol.texts ?? []) {
-    const at = place(inner.x, inner.y);
-    canvas.text(escapeHtml(inner.text), at.x, at.y, { size: inner.size, color: INK, rotate: turn.rotate });
-  }
+  putInnerTexts(canvas, symbol.texts ?? [], { x: point.x * PT_PER_CM, y: point.y * PT_PER_CM }, turn);
   // circuitikz が記号の中に刷る DIP のピンの番号は、記号と一緒に (名札より前に) 置く。
   if (isDip(part.type) && showsDipNumbers(type)) putDipNumbers(canvas, Object.keys(type.pinRow ?? {}).length, turn, anchorPoint);
   const valueSide = drawValues(canvas, part, type, anchorPoint, wire);

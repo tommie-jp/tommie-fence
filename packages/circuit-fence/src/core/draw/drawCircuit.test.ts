@@ -302,9 +302,22 @@ describe('IEC の論理ゲート (standard: european)', () => {
     expect(texts(gate('U1: xor 2,2') ?? '')).toEqual(['=', '1', 'U1']);
   });
 
-  test('turns the sign with the gate, and leaves a mirrored gate to TeX (which mirrors the glyphs)', () => {
+  test('turns the sign with the gate', () => {
     expect(gate('U1: and 2,2 r90')).toMatch(/<text [^>]*transform="rotate\(90 /);
-    expect(gate('U1: and 2,2 mirror')).toBeNull();
+  });
+
+  // TeX は反転したゲートの字を鏡文字にする (読めない)。自前では字を反転せず、字の並びの置き場だけを左右に返す。
+  test('draws a mirrored gate with the sign readable, its run of glyphs moved to the mirrored place', () => {
+    const xs = (svg: string): number[] => [...svg.matchAll(/<text [^>]*\bx="([-\d.]+)"[^>]*>(?:≥|1)</g)].map((m) => Number(m[1]));
+    const plain = gate('U1: or 2,2') ?? '';
+    const mirrored = gate('U1: or 2,2 mirror') ?? '';
+    expect(texts(mirrored)).toEqual(['≥', '1', 'U1']);
+    expect(mirrored).not.toMatch(/scale\(-1/);
+    const [a, b] = xs(plain);
+    const [c, d] = xs(mirrored);
+    // 字の順 (≥ が左、1 が右) と間隔は同じ。並び全体 (左端の ≥ から 1 の右端まで) は、ゲートの真ん中を軸に左右に返る。
+    expect((d ?? 0) - (c ?? 0)).toBeCloseTo((b ?? 0) - (a ?? 0), 2);
+    expect((c ?? 0) - (a ?? 0)).not.toBeCloseTo(0, 0);
   });
 });
 
