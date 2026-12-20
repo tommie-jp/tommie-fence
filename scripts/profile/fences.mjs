@@ -22,7 +22,7 @@ export async function loadFences({ only = null, onLoaded = () => {} } = {}) {
   return [
     { name: 'bread', extract: bread.extractBreadboardFences, draw: (source) => bread.renderBreadboard(source) },
     { name: 'perf', extract: perf.extractPerfboardFences, draw: (source) => perf.renderPerfboard(source) },
-    { name: 'circuit', extract: circuit.extractCircuitFences, draw: (source) => circuit.compileCircuit(source) },
+    { name: 'circuit', extract: circuit.extractCircuitFences, draw: (source) => circuit.compileCircuit(source, { draw: true }) },
     { name: 'copper', extract: copper.extractCopperFences, draw: (source) => copper.renderCopper(source) },
     { name: 'vna', extract: vna.extractVnaFences, draw: (source) => vna.renderVna(source) },
     { name: 'scope', extract: scope.extractScopeFences, draw: (source) => scope.renderScope(source) },
