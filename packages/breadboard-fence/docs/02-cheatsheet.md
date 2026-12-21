@@ -13,6 +13,7 @@ points:                # 任意。番地に名前を付ける
 board: half            # mini (17 列) / half (30 列、既定) / full (63 列)。継ぐなら size: と stack: 2 のマップ
 style: dark            # テーマ名か、下の表のマップ
 parts-list: below      # below (既定) / none
+view: U1.LED c12       # 任意。並べた物 (部品 U1・載った部品 U1.LED・ピン U1.IO15・穴 c12) を囲む矩形だけを 2 倍で描く。check は全体のまま
 lang: ja               # 図の中の固定の字 (部品リストの見出しなど)。ja (既定) / en
 parts:                 # ID: 種類 番地 … [値 か l=ラベル] [cap=側[:横,縦]] [shift=向き]
   R1: resistor a5 a10 10k

@@ -267,6 +267,29 @@ function drawName(part: PlacedOnboard, pitch: number, size: number, ink: ChipInk
   return svgText(part.centre.x, y, part.name, style);
 }
 
+/** 字の幅の見積もり (字の大きさに対する比。英数字)。切り抜きの範囲を決めるだけなので粗くてよい。 */
+const NAME_WIDTH = 0.62;
+
+/**
+ * 置いた部品 1 つが図の中で占める矩形 (形・後光・名前まで)。図の一部を切り抜くとき (`view:`) に、囲む範囲を決める。
+ * 名前の置き場は種類ごとに違うので、形の周りに名前の長さの分だけ広げる (LED は上下左右、ほかは HDMI の側)。
+ */
+export function onboardBounds(part: PlacedOnboard, pitch: number, scale: number): { readonly x: number; readonly y: number; readonly width: number; readonly height: number } {
+  const size = scale * PIN_FONT * NAME_SCALE;
+  const [halfAlong, halfAcross] = halfSpan(part, pitch);
+  const { width, height } = extent(part, 2 * halfAlong, 2 * halfAcross);
+  const name = part.name.length * size * NAME_WIDTH + NAME_GAP;
+  const line = size * 1.2 + NAME_GAP;
+  const box = { left: part.centre.x - width / 2, right: part.centre.x + width / 2, top: part.centre.y - height / 2, bottom: part.centre.y + height / 2 };
+  const grown = part.kind === 'led'
+    ? { left: box.left - line, right: box.right + line, top: box.top - line, bottom: box.bottom + line }
+    : {
+      left: box.left - Math.max(0, -part.toward.x) * name, right: box.right + Math.max(0, part.toward.x) * name,
+      top: box.top - Math.max(0, -part.toward.y) * name, bottom: box.bottom + Math.max(0, part.toward.y) * name,
+    };
+  return { x: grown.left, y: grown.top, width: grown.right - grown.left, height: grown.bottom - grown.top };
+}
+
 /**
  * 置いた部品の絵。裏の物 (`back`) はボードの地のすぐ上 (USB の口やチップより下) に、表の物 (`front`) は
  * チップより上・ピンの名前より下に、呼ぶ側が重ねる。`withNames` が false なら形と LED の番号だけ。`lang` は裏の物に添える語の言語。

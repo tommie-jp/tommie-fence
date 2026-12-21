@@ -27,6 +27,8 @@ export type DocumentOptions = {
    * **図が使ったものだけ**を渡す (使っていない定義を抱えた SVG を貼らせない)。
    */
   readonly defs?: string;
+  /** 刻印の右の端 (切り抜いた図)。書かなければ基板の右の縁。 */
+  readonly stampRight?: number;
 };
 
 /** 刻印を基板の縁からどれだけ内へ置くか。 */
@@ -57,7 +59,7 @@ export function renderDocument(layout: Layout, body: string, options: DocumentOp
 
   const stamped = stamp
     ? svgText(
-      layout.board.x + layout.board.width - STAMP_INSET,
+      options.stampRight ?? layout.board.x + layout.board.width - STAMP_INSET,
       size.height - STAMP_INSET,
       STAMP_TEXT,
       { anchor: 'end', fill: theme.palette.label, 'font-size': num(theme.metrics.textSize) },

@@ -31,7 +31,7 @@ export type FenceError = {
  * フェンスの一番外側に書けるキー。知らないキーを名指すのにも使う。
  * **Phase 0 では語彙を決めるだけ**で、中身の検証は Phase 1 以降。
  */
-export const TOP_LEVEL_KEYS = ['title', 'points', 'unused', 'shorted', 'board', 'style', 'lang', 'parts', 'wires', 'notes', 'expect'] as const;
+export const TOP_LEVEL_KEYS = ['title', 'points', 'unused', 'shorted', 'board', 'style', 'lang', 'view', 'parts', 'wires', 'notes', 'expect'] as const;
 
 export type TopLevelKey = (typeof TOP_LEVEL_KEYS)[number];
 
@@ -345,7 +345,12 @@ export type UnusedSpec = {
   readonly line: number | null;
 };
 
+/** `view:` に書いた、囲みたい物の並び (部品・ボードに載った部品・ピン・穴)。読むのは置いた後 (`render/view.ts`)。 */
+export type ViewSpec = { readonly targets: readonly string[]; readonly line: number | null };
+
 export type FenceDocument = {
+  /** 図の一部だけを描く (`view: U1.LED c12`)。書かなければ null か無し。 */
+  readonly view?: ViewSpec | null;
   readonly board: Board;
   /** `board:` に名前 (または実寸) で書かれた基板の名前。穴数の直書きなら null。部品表に出す。 */
   readonly boardName: string | null;

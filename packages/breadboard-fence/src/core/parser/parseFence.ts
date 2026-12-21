@@ -7,7 +7,7 @@ import {
   BOARD_SIZES, COLUMN_NUMBERS, DEFAULT_BOARD, DEFAULT_PARTS_LIST, LETTER_CASES, MAX_STACK, PARTS_LIST_MODES,
 } from '../types.ts';
 import type {
-  BoardSpec, CableSpec, FenceDocument, FenceError, NoteSpec, PartSpec, PartsListMode, Result, StyleSpec, WireSpec,
+  BoardSpec, CableSpec, FenceDocument, FenceError, NoteSpec, PartSpec, PartsListMode, Result, StyleSpec, ViewSpec, WireSpec,
 } from '../types.ts';
 import { splitPartType } from '../parts/variants.ts';
 import { partValueProblem, readPlateColor, rememberRecentPerCards, resolveLang } from 'fence-kit';
@@ -28,7 +28,7 @@ const pick = <T extends string>(allowed: readonly T[], value: string | null): T 
 const MAX_YAML_MESSAGE = 120;
 
 /** フェンスの一番外側に書けるキー。読めなかったときの案内はここから作る。 */
-export const TOP_LEVEL_KEYS = ['title', 'points', 'board', 'style', 'parts', 'parts-list', 'lang', 'wires', 'notes', 'expect'] as const;
+export const TOP_LEVEL_KEYS = ['title', 'points', 'board', 'style', 'parts', 'parts-list', 'view', 'lang', 'wires', 'notes', 'expect'] as const;
 
 /**
  * 読んだ結果。**`doc` は必ずある** — YAML が転んでも、読めた所は返す
@@ -39,6 +39,18 @@ export type ParseResult = { readonly doc: FenceDocument; readonly errors: readon
 
 const scalarText = (node: unknown): string | null =>
   isScalar(node) && typeof node.value === 'string' ? node.value : null;
+
+const VIEW_HELP = 'view: の後に、囲みたい物を空白で区切って並べます (部品 U1、ボードに載った部品 U1.LED、ピン U1.IO15、穴 c12。例: view: U1.LED U1.WS2812)';
+
+/** `view:` の値。1 行 (`U1.LED c12`) でも並び (`[U1.LED, c12]`) でもよい。読めなければ null。 */
+function viewTargets(node: unknown): readonly string[] | null {
+  if (isSeq(node)) {
+    const items = node.items.map((item) => scalarText(item)?.trim() ?? '');
+    return items.every((item) => item !== '' && !/\s/.test(item)) ? items : null;
+  }
+  const text = scalarText(node);
+  return text === null ? null : text.split(/\s+/).filter(Boolean);
+}
 
 /**
  * フェンスの中身 (YAML) を検証済みのモデルに変換する。
@@ -86,6 +98,8 @@ function readFence(source: string): ParseResult {
   let boardRailsWritten = false;
   let style: StyleSpec = EMPTY_STYLE;
   let partsList: PartsListMode = DEFAULT_PARTS_LIST;
+  let partsListWritten = false;
+  let view: ViewSpec | null = null;
   let title: string | null = null;
   let lang: Lang | null = null;
 
@@ -102,6 +116,8 @@ function readFence(source: string): ParseResult {
       board,
       style,
       partsList,
+      partsListWritten,
+      view,
       lang,
       points: new Map([...points].map(([name, def]) => [name, def.addr])),
       parts: resolveParts(parts, points),
@@ -165,8 +181,13 @@ function readFence(source: string): ParseResult {
     } else if (key === 'parts-list') {
       const mode = pick(PARTS_LIST_MODES, scalarText(pair.value));
       // 読めなかったときは直前の値のまま (board と同じ、後勝ちだが不正値では上書きしない)。
-      if (mode) partsList = mode;
-      else errors.push(fenceError('parts-list は below・symbols・none のどれかです', lineOf(pair.value as Node) ?? line));
+      if (mode) { partsList = mode; partsListWritten = true; } else errors.push(fenceError('parts-list は below・symbols・none のどれかです', lineOf(pair.value as Node) ?? line));
+    } else if (key === 'view') {
+      const targets = viewTargets(pair.value);
+      if (view !== null) errors.push(fenceError('view: が 2 回書かれています (囲みたい物は 1 つの view: に並べます)', line));
+      else if (targets === null || targets.length === 0) errors.push(fenceError(VIEW_HELP, line));
+      else if (targets.length > LIMITS.viewTargets) errors.push(fenceError(`view: に並べられるのは ${LIMITS.viewTargets} 個までです`, line));
+      else view = { targets, line };
     } else if (key === 'lang') {
       const resolved = resolveLang(undefined, scalarText(pair.value));
       if (resolved.error !== null) errors.push(fenceError(resolved.error, line));

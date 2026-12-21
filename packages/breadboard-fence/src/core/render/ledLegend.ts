@@ -26,6 +26,13 @@ export function ledLegendHeight(parts: readonly PlacedPart[], theme: RenderTheme
   return height === 0 ? 0 : height + GAP;
 }
 
+/** LED の状態の凡例が要る幅 (左右の余白まで)。切り抜いた図 (`view:`) の幅の下限になる。凡例の無い図では 0。 */
+export function ledLegendWidth(parts: readonly PlacedPart[], theme: RenderTheme, lang: Lang): number {
+  const look = lookOf(theme, lang);
+  const { width } = ledLegendSize(ledLegendStates(parts), look);
+  return width === 0 ? 0 : width + 2 * look.size * PAD_RATIO;
+}
+
 /** LED の状態の凡例。部品リストのすぐ上に、同じ幅と地の色の帯で置く。 */
 export function renderLedLegend(parts: readonly PlacedPart[], x: number, y: number, width: number, theme: RenderTheme, lang: Lang): string {
   const states = ledLegendStates(parts);

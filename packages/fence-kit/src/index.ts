@@ -112,7 +112,7 @@ export {
   drawConnector, hasPadFeet, lookupConnector, lookupConnectorSymbol,
 } from './parts/connectors.ts';
 export type { Connector, ConnectorFacing, ConnectorShape } from './parts/connectors.ts';
-export { drawOnboard, onboardPinNotes, onboardPins, placeOnboard, readOnboardChoice } from './parts/boardOnboard.ts';
+export { drawOnboard, onboardBounds, onboardPinNotes, onboardPins, placeOnboard, readOnboardChoice } from './parts/boardOnboard.ts';
 export type { OnboardChoice, PlacedOnboard } from './parts/boardOnboard.ts';
 export { readLedStates } from './parts/boardLit.ts';
 export type { LedChoice, LedStates, LedWritten } from './parts/boardLit.ts';

@@ -11,7 +11,7 @@ import type { SheetListing, SheetPartsList } from './render/sheetPartsList.ts';
 import { createLayout } from './model/layout.ts';
 import type { Layout } from './model/layout.ts';
 import { computeNets } from './model/nets.ts';
-import type { NetMember } from './model/nets.ts';
+import { internalLinks, netMembers } from './model/partNets.ts';
 import { parseFence } from './parser/parseFence.ts';
 import { drawnOverHoles, placeParts } from './placement/place.ts';
 import { relocateParts } from './placement/relocate.ts';
@@ -19,6 +19,7 @@ import type { Relocated, WireEnd } from './placement/relocate.ts';
 import { endExit, pathCorridor } from './placement/wirePath.ts';
 import { routeWire, routeWires } from './router/route.ts';
 import { renderDocument } from './render/document.ts';
+import { planView } from './render/view.ts';
 import type { RenderedWire } from './render/document.ts';
 import { drawnPoints } from './render/wires.ts';
 import { deviceBandHeight, layoutDevices, sideBandWidth } from './render/devices.ts';
@@ -356,7 +357,13 @@ function renderOneSheet(input: string, options: OneSheetOptions): RenderResult &
 
   const cables = planCables(parsed.doc.cables, parts, layout, placements, errors);
   const listed = [...parts, ...cableListParts(parsed.doc.cables, cables)];
-  options.onListed?.({ parts: listed, board, layout, mode: parsed.doc.partsList });
+  // 図の一部だけを描く (`view:`)。切るのは絵だけで、ネットリストと検査は全体のまま。掴むための図は全体を描く。
+  const viewed = planView(parsed.doc, { sheets: options.sheetList !== undefined, edit: options.edit === true }, {
+    parts, devices: placements, board, layout, theme: style.theme, drops,
+  });
+  errors.push(...viewed.errors);
+  const { partsList, rect: view } = viewed;
+  options.onListed?.({ parts: listed, board, layout, mode: partsList });
 
   const svg = renderDocument({
     ...(options.sheetList === undefined ? {} : { sheetList: options.sheetList }),
@@ -380,7 +387,8 @@ function renderOneSheet(input: string, options: OneSheetOptions): RenderResult &
     sourceLines: options.edit !== true && notes.some((note) => note.spec.kind === 'source')
       ? sourceListing(source)
       : [],
-    partsList: parsed.doc.partsList,
+    partsList,
+    view,
     lang: language.lang,
   });
 
@@ -615,36 +623,6 @@ function anchorOfPart(
     ry: (bottom - top) / 2 + NOTE_PART_PAD,
     part: true,
   };
-}
-
-function netMembers(parts: readonly PlacedPart[]): NetMember[] {
-  return parts.flatMap((part) =>
-    [...part.pins, ...(part.pads ?? [])].map((pin) => ({
-      ref: `${part.id}.${pin.name}`,
-      strip: pin.address ? stripOf(pin.address) : devicePinStrip(part.id, pin.name),
-    })),
-  );
-}
-
-/**
- * 部品の中で常につながっているピン (タクトスイッチの同じ側どうしなど) を、
- * 配線と同じ結び目としてネットに効かせる。ここを黙っていると、
- * **押していないのにつながっている穴**が別のネットに見えてしまう。
- */
-function internalLinks(parts: readonly PlacedPart[]): (readonly [StripId, StripId])[] {
-  return parts.flatMap((part) => {
-    const stripOfPin = (name: string): StripId | null => {
-      const pin = part.pins.find((candidate) => candidate.name === name);
-      if (!pin) return null;
-      return pin.address ? stripOf(pin.address) : devicePinStrip(part.id, pin.name);
-    };
-
-    return part.bridges.flatMap(([from, to]) => {
-      const a = stripOfPin(from);
-      const b = stripOfPin(to);
-      return a && b ? [[a, b] as const] : [];
-    });
-  });
 }
 
 /** 部品の寄せ (`relocateParts`) が見る盤面: 配線が塞ぐ穴と、縦に走って通り過ぎる穴。 */

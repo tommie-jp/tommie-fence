@@ -31,6 +31,8 @@ export const LIMITS = {
   shorted: 50,
   /** 図の題の長さ。 */
   titleLength: 60,
+  /** `view:` に並べる物の数。これより多いなら図を分けたほうが読める。 */
+  viewTargets: 12,
   /** 基板の外の機器 1 つが持てるピンの数と、ピンの名前の長さ。 */
   devicePins: 64,
   pinNameLength: 24,

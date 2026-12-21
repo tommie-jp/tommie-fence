@@ -156,3 +156,25 @@ parts:
 
 描くのは色あいで、明るさは描かない。何色かは凡例に字でも出る (`RGB LED 緑 (#00ff00)`) ので、白黒で刷っても読める。
 9K には RGB LED が無いので、`rgb=` を書くと断る。
+
+## LED の周りだけを描く
+
+同じ配線の図を並べて、違うのが LED の点き方だけなら、**`view:`** で LED の周りだけを描ける。
+並べるのは囲みたい物の名前 — 下の図は LED の並び (`U1.LED`) と RGB LED (`U1.WS2812`) を囲む矩形だけを、2 倍にして描く。
+縁の破線は、ボードをそこで切っている印。
+
+```bread
+# ブレッドボードの実体配線図 (tommie-fence の bread フェンス)
+title: 図06 LED の周りだけを描く (図05 と同じ配線)
+board: half
+view: U1.LED U1.WS2812
+parts:
+  U1: tang-nano-20k @ b5 led=1,2,3 blink=0 rgb=green
+  W1:
+    type: usb-cable
+    from: U1.USB
+```
+
+![図06 LED の周りだけを描く (図05 と同じ配線)](out/22-tang-nano-led-6.svg)
+
+切るのは絵だけで、`check` のネットリストは図05 と同じ。部品リストは出ない (`parts-list: below` を書けば出る)。

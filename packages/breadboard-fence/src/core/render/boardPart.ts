@@ -1,4 +1,4 @@
-import { boardBox, boardChip, boardLegends, boardPadFont, boardPadNames, boardPads, lookupBoardPart, pinLabel } from 'fence-kit';
+import { boardBox, boardChip, boardLegends, boardPadFont, boardPadNames, boardPads, lookupBoardPart, onboardBounds, pinLabel, placeOnboard } from 'fence-kit';
 import type { Lang } from 'fence-kit';
 import { HOLE_ROWS } from '../types.ts';
 import type { Layout } from '../model/layout.ts';
@@ -199,4 +199,16 @@ export function renderBoardPart(part: PlacedPart, layout: Layout, theme: RenderT
     { haloOpacity: 1, inkOpacity: 1 },
   );
   return `${drawn}${label}`;
+}
+
+/**
+ * ボードに載った部品 (`U1.LED`) が図の中で占める矩形。描いていない物 (`onboard=` で外した・裏の物) は null。
+ * 図の一部を切り抜く `view:` が、囲む範囲を決めるのに使う。
+ */
+export function onboardRectOf(part: PlacedPart, layout: Layout, theme: RenderTheme, name: string): Rect | null {
+  const points = pinPoints(part, layout);
+  if (!points || points.length === 0) return null;
+  const placed = placeOnboard(points, pinOneOf(part), lookupBoardPart(part.type), layout.pitch, part.onboard ?? null, part.leds ?? null)
+    .find((one) => one.name.toUpperCase() === name.toUpperCase());
+  return placed === undefined ? null : onboardBounds(placed, layout.pitch, textScale(theme));
 }
