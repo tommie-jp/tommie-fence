@@ -104,6 +104,9 @@ export function boardChip(options: BoardChipOptions): string {
   const chipName = definition
     ? svgText(centre.x, centre.y + 3, definition.chip, { 'font-size': num(scale * 7), fill: ink.chipText })
     : '';
+  const productName = definition && definition.rowSpan >= PRODUCT_MIN_ROW_SPAN
+    ? boardProductName(definition, centre, chipSide, scale, ink)
+    : '';
 
   const stubs = points
     .map((point) => element('rect', {
@@ -156,7 +159,28 @@ export function boardChip(options: BoardChipOptions): string {
   // **USB の口は基板の上に載る部品** (実物も上面実装)。基板より後に描き、口の内側に種類 (`micro-B`) を刷る。
   // 裏の物 (TF の口の破線) はボードの地のすぐ上、表の物はチップより上でピンの名前より下。
   return `${definition?.hdmi ? drawBoardHdmi(box, centre, alongX, nearStart, pitch) : ''}${shell}${antenna(definition, box, centre, alongX, nearStart, ink.pin)}`
-    + `${parts.back}${usb}${usbStamp}${chip}${chipName}${stubs}${parts.front}${legends}${pads}`;
+    + `${parts.back}${usb}${usbStamp}${chip}${chipName}${productName}${stubs}${parts.front}${legends}${pads}`;
+}
+
+/** ボードの名前の字の大きさ (チップの型番の 7 より一回り大きい)。 */
+const PRODUCT_FONT = 9;
+/** チップの下の縁から名前の字の上までの間 (px)。 */
+const PRODUCT_GAP = 4;
+/**
+ * 名前を刷るボードの 2 列の間 (ピッチ数)。Tang Nano 9K (9)・20K (8) は空く。
+ * Pico (7) はチップの下にピンの名前 (`10 GP7`) が届いて字が重なるので刷らない。
+ */
+const PRODUCT_MIN_ROW_SPAN = 8;
+
+/**
+ * ボードの名前 (`Tang Nano 20K`) を**チップのすぐ下**に刷る。胴の下の部品名 (`U1 Tang Nano 20K`) は
+ * 目立たず、チップの型番 (`GW2AR-18`) だけではどのボードか分かりにくいため。字は回さない (向きに依らず横書き)。
+ */
+function boardProductName(definition: BoardPart, centre: ChipPoint, chipSide: number, scale: number, ink: ChipInk): string {
+  const size = PRODUCT_FONT * scale;
+  return element('g', { class: 'cf-board-name' }, svgText(centre.x, centre.y + chipSide / 2 + PRODUCT_GAP + size * 0.8, definition.name, {
+    'font-size': num(size), 'font-weight': 'bold', fill: ink.chipText,
+  }));
 }
 
 const USB_STAMP_FONT = 6.5;

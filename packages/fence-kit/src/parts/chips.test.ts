@@ -379,6 +379,18 @@ describe('boardChip', () => {
     expect(svg).toMatch(/rotate\(-90\)"><text[^>]*>SPEAKER_N</);
   });
 
+  test('prints the board name just under the chip of a Tang Nano, but not on a Pico', () => {
+    const named = (model: string, span: number): RegExpExecArray | null => {
+      const board = lookupBoardPart(model);
+      const svg = boardChip({ points: twoRows(40, span), names: board?.pins ?? [], definition: board, pitch: PITCH, scale: 1, ink: INK });
+      return /class="cf-board-name"><text x="[\d.]+" y="([\d.]+)"[^>]*>([^<]+)</.exec(svg);
+    };
+    expect(named('tang-nano-20k', 8)?.[2]).toBe('Tang Nano 20K');
+    expect(named('tang-nano-9k', 9)?.[2]).toBe('Tang Nano 9K');
+    // Pico は 2 列の間が 7 ピッチで、チップの下にピンの名前が届くので刷らない。
+    expect(named('pico', 7)).toBeNull();
+  });
+
   test('draws the SWD pads with their names inside the board, toward pin 1', () => {
     const svg = drawn(0);
 
