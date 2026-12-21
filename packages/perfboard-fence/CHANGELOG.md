@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.88.0] - 2026-12-22
+
 ### Changed
 
 - **Tang Nano 9K・20K は、チップ (`GW1NR-9`・`GW2AR-18`) のすぐ下にボードの名前 (`Tang Nano 20K`) を太字で刷る**。
