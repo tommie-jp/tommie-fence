@@ -2,6 +2,8 @@ import { element } from '../markup.ts';
 import { num } from '../svg.ts';
 import { lookupBoardPart } from './boards.ts';
 import type { BoardOnboard } from './boards.ts';
+import { readRgbColour } from './boardRgb.ts';
+import type { RgbState } from './boardRgb.ts';
 import type { ChipPoint } from './chips.ts';
 
 /*
@@ -16,8 +18,17 @@ import type { ChipPoint } from './chips.ts';
  */
 export const LIT = { lamp: '#ffb000', rim: '#fff2c2', ray: '#ffd24a', off: '#3d444d', offRim: '#aab2bc', offDigit: '#e8eaed' } as const;
 
-/** LED の状態。どちらにも無い番号は消灯。 */
-export type LedStates = { readonly lit: readonly number[]; readonly blink: readonly number[] };
+/**
+ * LED の状態。どちらにも無い番号は消灯。
+ * `unstated` は `rgb=` だけを書いた図 — 番号の付いた LED は状態を示さない絵のまま (暗く塗らない)。
+ * `rgb` は RGB LED の状態 (`rgb=`)。無ければ RGB LED は状態を示さない絵。
+ */
+export type LedStates = {
+  readonly lit: readonly number[];
+  readonly blink: readonly number[];
+  readonly unstated?: true;
+  readonly rgb?: RgbState;
+};
 
 /** 光の筋の始まりと終わり (形の端から。ピッチ。**上下で対称**。これより長いとピンの名前に触れる)、根元と先の開き (形の真ん中から。ピッチ)。 */
 const RAY = { from: 0.09, to: 0.26, root: 0.1, tip: 0.2, width: 0.055 } as const;
@@ -56,13 +67,13 @@ function rayFrame({ centre, width, height, run, pitch }: LitCell): { readonly ha
 const SIDES = [-1, 1] as const;
 const FANS = [-1, 0, 1] as const;
 
-/** 点いた LED 1 つの後光。**形より先に描く** (形と番号はこの上に載る)。 */
-export function drawHalo(cell: LitCell): string {
+/** 点いた LED 1 つの後光。**形より先に描く** (形と番号はこの上に載る)。`ray` は筋の色 (RGB LED はその色)。 */
+export function drawHalo(cell: LitCell, ray: string = LIT.ray): string {
   const { centre, width, height, pitch } = cell;
   const glow = GLOW.map(({ grow, opacity }) => element('rect', {
     x: num(centre.x - width / 2 - grow * pitch), y: num(centre.y - height / 2 - grow * pitch),
     width: num(width + 2 * grow * pitch), height: num(height + 2 * grow * pitch),
-    rx: num(grow * pitch), fill: LIT.ray, 'fill-opacity': opacity,
+    rx: num(grow * pitch), fill: ray, 'fill-opacity': opacity,
   })).join('');
   const { half, at } = rayFrame(cell);
   const point = (spread: number, far: number): string => {
@@ -71,7 +82,7 @@ export function drawHalo(cell: LitCell): string {
   };
   const rays = SIDES.flatMap((side) => FANS.map((fan) =>
     `M${point(fan * RAY.root, side * (half + RAY.from * pitch))}L${point(fan * RAY.tip, side * (half + RAY.to * pitch))}`)).join('');
-  return glow + element('path', { d: rays, fill: 'none', stroke: LIT.ray, 'stroke-width': num(RAY.width * pitch), 'stroke-linecap': 'round' });
+  return glow + element('path', { d: rays, fill: 'none', stroke: ray, 'stroke-width': num(RAY.width * pitch), 'stroke-linecap': 'round' });
 }
 
 /** 点滅する LED 1 つの後光。筋を丸い点で描き、にじみは付けない (点灯との差を残す)。 */
@@ -89,14 +100,14 @@ export function drawBlinkHalf({ centre, width, height }: Pick<LitCell, 'centre' 
   return element('path', { d: `M${num(left)} ${num(top)}H${num(left + width)}L${num(left)} ${num(top + height)}Z`, fill: LIT.lamp });
 }
 
-/** 部品の行に書いた綴り (`led=` と `blink=` の後ろ)。書いていなければ undefined。 */
-export type LedWritten = { readonly led?: string | undefined; readonly blink?: string | undefined };
+/** 部品の行に書いた綴り (`led=` `blink=` `rgb=` の後ろ)。書いていなければ undefined。 */
+export type LedWritten = { readonly led?: string | undefined; readonly blink?: string | undefined; readonly rgb?: string | undefined };
 
 export type LedChoice =
   | { readonly ok: true; readonly leds: LedStates }
   | { readonly ok: false; readonly message: string; readonly token: string };
 
-type LedTag = keyof LedWritten;
+type LedTag = 'led' | 'blink';
 const MEANING: Readonly<Record<LedTag, string>> = { led: '点いている', blink: '点滅する' };
 const EXAMPLE: Readonly<Record<LedTag, string>> = { led: 'led=0,2,3', blink: 'blink=2,3' };
 const isNone = (word: string): boolean => word.toUpperCase() === 'NONE';
@@ -132,13 +143,50 @@ const numbersOf = (rows: readonly BoardOnboard[]): readonly number[] =>
 /** 図に描く LED の番号。 */
 export const visibleLedNumbers = (type: string, shown: readonly string[] | null): readonly number[] => numbersOf(ledRows(type, shown).visible);
 
+/** 図に描く RGB LED の名前 (`onboard=` を書いていなければ表の物) と、ボードが持つ RGB LED の名前。 */
+function rgbRows(type: string, shown: readonly string[] | null): { readonly names: readonly string[]; readonly visible: boolean } {
+  const rows = (lookupBoardPart(type)?.onboard ?? []).filter((part) => part.kind === 'rgb-led');
+  return { names: rows.map((row) => row.name), visible: rows.some((row) => (shown === null ? row.side === 'front' : shown.includes(row.name))) };
+}
+
+/** 部品の行の `rgb=red` を読む。RGB LED の無いボードと、`onboard=` で外した図では断る。 */
+function readRgbState(type: string, written: string, shown: readonly string[] | null):
+  | { readonly ok: true; readonly rgb: RgbState }
+  | { readonly ok: false; readonly message: string; readonly token: string } {
+  const { names, visible } = rgbRows(type, shown);
+  if (names.length === 0) {
+    return { ok: false, token: written, message: `${type} には RGB LED がありません (rgb= を書けるのは、RGB LED の載ったボードです。例: tang-nano-20k)` };
+  }
+  if (!visible) return { ok: false, token: written, message: `rgb= に書く RGB LED が onboard= に入っていません (onboard= に ${names.join(' ')} を足します)` };
+  return readRgbColour(written);
+}
+
+/**
+ * 部品の行の `led=0,4` `blink=2,3` `rgb=red` を読む。`rgb=` は RGB LED の色 (`readRgbColour`) で、番号の付いた LED とは
+ * 別々に効く — `rgb=` だけの図では番号の付いた LED は状態を示さない絵のまま、`led=` だけの図では RGB LED がそのまま。
+ */
+export function readLedStates(type: string, written: LedWritten, shown: readonly string[] | null): LedChoice {
+  const { led, blink, rgb } = written;
+  const numbered = led === undefined && blink === undefined ? null : readNumberedStates(type, { led, blink }, shown);
+  if (numbered !== null && !numbered.ok) return numbered;
+  const colour = rgb === undefined ? null : readRgbState(type, rgb, shown);
+  if (colour !== null && !colour.ok) return colour;
+  return {
+    ok: true,
+    leds: {
+      ...(numbered === null ? { lit: [], blink: [], unstated: true } : numbered.leds),
+      ...(colour === null ? {} : { rgb: colour.rgb }),
+    },
+  };
+}
+
 /**
  * 部品の行の `led=0,4` と `blink=2,3` を読む。書くのは**点いている・点滅する LED の番号** (図の形の中に刷る番号) で、
  * 書かなかった番号は消灯。全部消えた絵は `led=none`。
  * 信号の 0 / 1 の並びは受けない — 負論理のボードで点く・消えるが逆になり、並びの端もどちらが 0 番か決まらない。
  * `shown` は `onboard=` で選んだ名前 (書いていなければ null)。
  */
-export function readLedStates(type: string, written: LedWritten, shown: readonly string[] | null): LedChoice {
+function readNumberedStates(type: string, written: Pick<LedWritten, LedTag>, shown: readonly string[] | null): LedChoice {
   const { led, blink } = written;
   const tag: LedTag = led === undefined ? 'blink' : 'led';
   const refuse = (message: string, token = led ?? blink ?? ''): LedChoice => ({ ok: false, message, token });

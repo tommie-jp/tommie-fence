@@ -1034,6 +1034,36 @@ parts:
 - 図だけの話で、ネットリストと部品表には出ない
 - 例は [examples/22-tang-nano-led.md](../examples/22-tang-nano-led.md) (20K と 9K。点ける Verilog とピンの制約つき)
 
+#### RGB LED の色を描く (`rgb=`)
+
+部品の行に **`rgb=色`** を書くと、ボードに載った RGB LED (Tang Nano 20K の `WS2812`) を、その色で点いた絵にする。
+
+```yaml
+parts:
+  U1: tang-nano-20k @ b5 rgb=red            # 赤で点灯
+  U1: tang-nano-20k @ b5 rgb=#1f0800        # 16 進で書く (送る値をそのまま書ける)
+  U1: tang-nano-20k @ b5 rgb=off led=0      # RGB LED は消灯、LED の 0 番は点灯
+```
+
+| 書き方 | 意味 | 絵 |
+| --- | --- | --- |
+| `rgb=red` | 色の名前。`red` `green` `blue` `yellow` `cyan` `magenta` `white` `orange` の 8 つ | その色の塗りと、実線の光の筋 |
+| `rgb=#ff8000` | 6 桁の 16 進 (`#rrggbb`) | 同じ。**色あいだけを描く** |
+| `rgb=off` | 消灯 (`#000000` も同じ) | 暗い塗りと細い枠 |
+| 書かない | 状態を示さない | 明るい樹脂の色 (今までと同じ) |
+
+- **描くのは色あいで、明るさは描かない。** 16 進で書いた色は、いちばん大きい成分が 255 になるように引き伸ばして塗る
+  (`#1f0000` も `#ff0000` も同じ赤)。近くで見る LED は値を小さく抑えるので、そのまま塗ると消灯と見分けられない
+- **凡例に色が字で出る** (`RGB LED 赤 (#ff0000)`。`lang: en` では `RGB LED red (#ff0000)`)。16 進で書いた色は、書いた値を出す
+  (`RGB LED #1f0800`)。色の見え方が違う人にも白黒の印刷でも、何色かを字で読める
+- `led=` `blink=` とは別々に効く。`rgb=` だけを書いた図では、番号の付いた LED は状態を示さない絵のまま
+  (消灯で描きたければ `led=none` を並べる)
+- `#` の前に空白を置かない (`rgb= #ff8000` は YAML のコメントになる)。3 桁 (`#f80`) と、ほかの色の名前 (`lime`) は断る
+- RGB LED の無いボード (Tang Nano 9K・Pico など) に書いたときと、`onboard=` で `WS2812` を外したときは断る
+- 絵は動かない。色が移る様子は、代表の 1 色で描くか、図を並べる
+- 図だけの話で、ネットリストと部品表には出ない
+- 例は [examples/22-tang-nano-led.md](../examples/22-tang-nano-led.md) の「RGB LED の色も描く」
+
 ### SWD のパッド (Debug Probe の D)
 
 40 ピンとは別に、**3 つのデバッグ用のパッド**がある。穴には挿さらないので、ボード外の機器の
@@ -1614,7 +1644,7 @@ GitHub でもそのまま読める。
 | [11-sensors.md](../examples/11-sensors.md) | CdS・サーミスタ、ダイオードの仲間 |
 | [12-notes.md](../examples/12-notes.md) | 図の題と注釈 |
 | [13-points.md](../examples/13-points.md) | 番地に名前を付ける、配線をつないで書く |
-| [22-tang-nano-led.md](../examples/22-tang-nano-led.md) | Tang Nano 20K・9K のボードに載った LED を点ける (`led=`)・点滅させる (`blink=`)。Verilog とピンの制約つき |
+| [22-tang-nano-led.md](../examples/22-tang-nano-led.md) | Tang Nano 20K・9K のボードに載った LED を点ける (`led=`)・点滅させる (`blink=`)、20K の RGB LED の色を描く (`rgb=`)。Verilog とピンの制約つき |
 
 読めなくしてある例は [examples/errors/](../examples/errors/)。
 

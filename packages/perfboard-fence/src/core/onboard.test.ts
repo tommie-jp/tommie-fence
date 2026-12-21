@@ -94,6 +94,42 @@ describe('onboard parts of a board on a perfboard', () => {
     const part = parseFence(fence('parts:', '  U1: tang-nano-20k c3 led=0,2')).doc.parts[0];
     expect(part === undefined ? null : spellPart(part)).toBe('U1: tang-nano-20k c3 led=0,2');
   });
+
+  test('draws the RGB LED in the colour of rgb=, with a legend that names it in words', () => {
+    const draw = (line: string, ...rest: string[]) => renderPerfboard(fence('parts:', `  U1: ${line}`, ...rest));
+    const red = draw('tang-nano-20k c3 rgb=red');
+    expect(red.errors).toEqual([]);
+    expect(withoutLegend(red.svg)).toContain('fill="#ff0000"');
+    expect(red.svg).toContain('>RGB LED 赤 (#ff0000)<');
+    // rgb= だけの図では、番号の付いた LED を暗く塗らない。
+    expect(withoutLegend(red.svg)).not.toContain('fill="#3d444d"');
+    expect(red.svg).not.toContain('>消灯<');
+    expect(draw('tang-nano-20k c3 rgb=red', 'lang: en').svg).toContain('>RGB LED red (#ff0000)<');
+    // 16 進は色あいだけを描き (いちばん大きい成分を 255 に)、凡例には書いた値を出す。
+    const dim = draw('tang-nano-20k c3 rgb=#1F0000 led=0');
+    expect(dim.errors).toEqual([]);
+    expect(withoutLegend(dim.svg)).toContain('fill="#ff0000"');
+    expect(dim.svg).toContain('>RGB LED #1f0000<');
+    expect(dim.svg).toContain('>点灯<');
+    expect(draw('tang-nano-20k c3 rgb=off').svg).toContain('>RGB LED 消灯<');
+    expect(draw('tang-nano-20k c3').svg).not.toContain('RGB LED');
+  });
+
+  test('refuses rgb= it cannot draw and says what can be written', () => {
+    const errorOf = (line: string): string => messages(renderPerfboard(fence('parts:', `  U1: ${line}`)).errors);
+    expect(errorOf('tang-nano-20k c3 rgb=lime')).toContain('red green blue yellow cyan magenta white orange');
+    expect(errorOf('tang-nano-20k c3 rgb=#fff')).toContain('6 桁の 16 進');
+    expect(errorOf('tang-nano-20k c3 rgb=red rgb=blue')).toContain('rgb= が 2 回');
+    expect(errorOf('tang-nano-9k c3 rgb=red')).toContain('RGB LED がありません');
+    expect(errorOf('tang-nano-20k c3 onboard=S1 rgb=red')).toContain('onboard= に WS2812 を足します');
+  });
+
+  test('keeps rgb= when the part line is written back', () => {
+    for (const line of ['U1: tang-nano-20k c3 rgb=red', 'U1: tang-nano-20k c3 led=0 blink=1 rgb=#ff8000', 'U1: tang-nano-20k c3 rgb=off']) {
+      const part = parseFence(fence('parts:', `  ${line}`)).doc.parts[0];
+      expect(part === undefined ? null : spellPart(part)).toBe(line);
+    }
+  });
 });
 
 describe('legend of the LED states', () => {

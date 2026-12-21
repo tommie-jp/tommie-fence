@@ -116,6 +116,8 @@ export { drawOnboard, onboardPinNotes, onboardPins, placeOnboard, readOnboardCho
 export type { OnboardChoice, PlacedOnboard } from './parts/boardOnboard.ts';
 export { readLedStates } from './parts/boardLit.ts';
 export type { LedChoice, LedStates, LedWritten } from './parts/boardLit.ts';
+export { RGB_NAMES } from './parts/boardRgb.ts';
+export type { RgbName, RgbState } from './parts/boardRgb.ts';
 export { drawLedLegend, ledLegendSize, ledLegendStates } from './parts/ledLegend.ts';
 export type { LedLegendLook, LedLegendPart, LedLegendState } from './parts/ledLegend.ts';
 export { boardBox, boardChip, boardHdmiPort, boardLegends, boardUsbPort, boardPadFont, boardPadNames, boardPads, chipAlongX, dipBox, dipChip, dipSocketBox, segmentFace, sipBox, sipHeader, sipLegendDepth, sipLegends } from './parts/chips.ts';

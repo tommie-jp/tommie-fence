@@ -5,6 +5,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- **部品の行の `rgb=red` で、ボードに載った RGB LED (Tang Nano 20K の `WS2812`) を、その色で点いた絵にする。**
+  色は名前 8 つ (`red` `green` `blue` `yellow` `cyan` `magenta` `white` `orange`) か 6 桁の 16 進 (`rgb=#ff8000`)、消灯は `rgb=off`。
+  描くのは色あいで、明るさは描かない (16 進はいちばん大きい成分を 255 に引き伸ばす)。凡例に色を字で出す (`RGB LED 赤 (#ff0000)`)。
+  RGB LED の無いボードと、読めない色は断る。`led=` `blink=` とは別々に効く
+- 例 `examples/22-tang-nano-led.md` に「RGB LED の色も描く」(図05)
+
 ## [0.91.1] - 2026-12-18
 
 ### Fixed

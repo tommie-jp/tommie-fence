@@ -29,7 +29,7 @@
 | [19-gallery-chips.md](19-gallery-chips.md) | 部品ギャラリー: ピンの名前の表にある型番を全部 (DIP・1 列・DIP 化キット・変換基板) |
 | [20-gallery-discretes.md](20-gallery-discretes.md) | 部品ギャラリー: 型番のあるトランジスタ・FET・レギュレータを全部 |
 | [21-gallery-boards.md](21-gallery-boards.md) | 部品ギャラリー: マイコンボード・ピンに名前のある DIP 型・7 セグ・ボード外の機器を全部 |
-| [22-tang-nano-led.md](22-tang-nano-led.md) | Tang Nano 20K・9K のボードに載った LED を点ける (`led=`)・点滅させる (`blink=`)。Verilog とピンの制約つき |
+| [22-tang-nano-led.md](22-tang-nano-led.md) | Tang Nano 20K・9K のボードに載った LED を点ける (`led=`)・点滅させる (`blink=`)、20K の RGB LED の色を描く (`rgb=`)。Verilog とピンの制約つき |
 
 **部品ギャラリー (18〜21) は表から書き出した物**で、手では直さない。部品の表
 (fence-kit の `pinouts.ts` など) や種類・姿を足したら、`npm run gallery` で書き出し直してから

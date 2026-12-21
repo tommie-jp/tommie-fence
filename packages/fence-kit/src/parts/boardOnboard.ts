@@ -3,6 +3,8 @@ import { element } from '../markup.ts';
 import { num, svgText } from '../svg.ts';
 import { drawBlinkHalf, drawBlinkHalo, drawHalo, LIT, LIT_REACH } from './boardLit.ts';
 import type { LedStates } from './boardLit.ts';
+import { rgbInk } from './boardRgb.ts';
+import type { RgbState } from './boardRgb.ts';
 import { lookupBoardPart } from './boards.ts';
 import type { BoardOnboard, BoardPart, OnboardKind } from './boards.ts';
 import { boardFrame, round2 } from './boardPads.ts';
@@ -32,7 +34,7 @@ export type PlacedOnboard = {
   readonly size?: readonly [number, number];
   /** 並びの最初の番号。あれば形の中に刷る。 */
   readonly first?: number;
-  /** LED の状態 (`led=0,4 blink=2,3`)。無ければ状態を示さない絵 (明るい樹脂の色)。 */
+  /** LED の状態 (`led=0,4 blink=2,3`)。無ければ状態を示さない絵 (明るい樹脂の色)。RGB LED は中の `rgb` (`rgb=red`) だけを見る。 */
   readonly leds?: LedStates;
 };
 
@@ -64,18 +66,20 @@ export function placeOnboard(
         name: part.name, kind: part.kind, side: part.side, centre: { x: round2(centre.x), y: round2(centre.y) }, cells,
         toward, sideward: frame.side, across: part.across, run: part.run, ...(part.size === undefined ? {} : { size: part.size }),
         ...(part.first === undefined ? {} : { first: part.first }),
-        ...(part.kind !== 'led' || part.first === undefined || leds === null ? {} : { leds }),
+        ...(leds !== null && (part.kind === 'rgb-led' || (part.kind === 'led' && part.first !== undefined)) ? { leds } : {}),
       };
     });
 }
 
 /** LED 1 つの形。凡例の見本も同じ形で描く。 */
 export const LED_SHAPE = [0.32, 0.55] as const;
+/** RGB LED の形。凡例の見本も同じ形で描く。 */
+export const RGB_SHAPE = [0.8, 0.8] as const;
 /** 形の大きさ (ピッチ数。列に沿う向き × またぐ向き)。LED は並ぶ向きに細い。 */
 const SHAPE: Readonly<Record<Exclude<OnboardKind, 'slot'>, readonly [number, number]>> = {
   button: [1.0, 1.0],
   led: LED_SHAPE,
-  'rgb-led': [0.8, 0.8],
+  'rgb-led': RGB_SHAPE,
 };
 /** 部品の色。**ボードの地 (暗い) の上で読める明るい色**にする (実物も金物と白い樹脂)。 */
 const LOOK = { metal: '#d5d9df', cap: '#f2f3f5', resin: '#efeee6', dot: '#d9d7cc', edge: '#7d858f', hidden: '#aab2bc', digit: '#22262c' } as const;
@@ -102,7 +106,7 @@ type LedState = 'lit' | 'blink' | 'off' | 'plain';
 
 /** 並びの中の `index` 番目の LED の状態。 */
 function ledState({ first, leds }: PlacedOnboard, index: number): LedState {
-  if (first === undefined || leds === undefined) return 'plain';
+  if (first === undefined || leds === undefined || leds.unstated) return 'plain';
   if (leds.lit.includes(first + index)) return 'lit';
   return leds.blink.includes(first + index) ? 'blink' : 'off';
 }
@@ -119,6 +123,42 @@ export function drawLed(centre: ChipPoint, width: number, height: number, state:
   }
 }
 
+/** RGB LED の丸 (レンズ) の半径と、スイッチの丸の半径 (ピッチ)。 */
+const LENS = 0.22;
+const CAP = 0.32;
+
+/** RGB LED の状態 (`rgb=`)。書いていなければ undefined (状態を示さない絵)。 */
+const rgbOf = (part: PlacedOnboard): RgbState | undefined => (part.kind === 'rgb-led' ? part.leds?.rgb : undefined);
+
+/** 点いている RGB LED か。 */
+const isRgbLit = (part: PlacedOnboard): boolean => typeof rgbOf(part)?.colour === 'string';
+
+/**
+ * RGB LED 1 つ (四角い胴と丸いレンズ)。凡例の見本も同じ形で描く。`state` が undefined なら状態を示さない絵。
+ * 点灯は胴をその色で塗り、レンズを白に寄せる (真ん中がいちばん明るい)。消灯は `led=` の消灯と同じ暗い塗り。
+ */
+export function drawRgbLed(centre: ChipPoint, width: number, height: number, pitch: number, state: RgbState | undefined): string {
+  const lens = (attrs: Readonly<Record<string, string | number>>): string =>
+    element('circle', { cx: num(centre.x), cy: num(centre.y), r: num(LENS * pitch), ...attrs });
+  if (state === undefined) {
+    return rect(centre, width, height, { rx: 1.5, fill: LOOK.resin, stroke: LOOK.edge, 'stroke-width': 0.6 })
+      + lens({ fill: LOOK.dot, stroke: LOOK.edge, 'stroke-width': 0.6 });
+  }
+  if (state.colour === null) {
+    return rect(centre, width, height, { rx: 1.5, fill: LIT.off, stroke: LIT.offRim, 'stroke-width': 0.8 })
+      + lens({ fill: 'none', stroke: LIT.offRim, 'stroke-width': 0.6 });
+  }
+  const ink = rgbInk(state.colour);
+  return rect(centre, width, height, { rx: 1.5, fill: ink.lamp, stroke: ink.rim, 'stroke-width': 1 }) + lens({ fill: ink.rim });
+}
+
+/** 後光を出す向きを決める「並ぶ向き」。筋はこれと直角に出る。 */
+function runOf(part: PlacedOnboard): ChipPoint {
+  // RGB LED の筋は列に沿って出す — またぐ向きには隣のスイッチとピンの名前がある (20K の UPDATE と 25・26 番)。
+  if (part.kind === 'rgb-led') return part.sideward;
+  return part.run === 'along' ? part.toward : part.sideward;
+}
+
 function drawShape(part: PlacedOnboard, pitch: number): string {
   if (part.kind === 'slot') {
     const [along, across] = cellSize(part);
@@ -131,20 +171,20 @@ function drawShape(part: PlacedOnboard, pitch: number): string {
   const [along, across] = cellSize(part);
   const { width, height } = extent(part, along * pitch, across * pitch);
   // 後光は並びの全部の形より下 (隣の消えた LED に光をかぶせない)。
-  const run = part.run === 'along' ? part.toward : part.sideward;
+  const run = runOf(part);
+  const rgb = rgbOf(part);
   const halos = part.cells.map((centre, index) => {
+    if (typeof rgb?.colour === 'string') return drawHalo({ centre, width, height, run, pitch }, rgbInk(rgb.colour).ray);
     const state = ledState(part, index);
     if (state !== 'lit' && state !== 'blink') return '';
     return (state === 'lit' ? drawHalo : drawBlinkHalo)({ centre, width, height, run, pitch });
   }).join('');
   return halos + part.cells.map((cell, index) => {
     if (part.kind === 'led') return drawLed(cell, width, height, ledState(part, index));
-    const body = rect(cell, width, height, {
-      rx: 1.5, fill: part.kind === 'button' ? LOOK.metal : LOOK.resin, stroke: LOOK.edge, 'stroke-width': 0.6,
-    });
-    const radius = (part.kind === 'button' ? 0.32 : 0.22) * pitch;
+    if (part.kind === 'rgb-led') return drawRgbLed(cell, width, height, pitch, rgb);
+    const body = rect(cell, width, height, { rx: 1.5, fill: LOOK.metal, stroke: LOOK.edge, 'stroke-width': 0.6 });
     return body + element('circle', {
-      cx: num(cell.x), cy: num(cell.y), r: num(radius), fill: part.kind === 'button' ? LOOK.cap : LOOK.dot, stroke: LOOK.edge, 'stroke-width': 0.6,
+      cx: num(cell.x), cy: num(cell.y), r: num(CAP * pitch), fill: LOOK.cap, stroke: LOOK.edge, 'stroke-width': 0.6,
     });
   }).join('');
 }
@@ -162,6 +202,8 @@ function halfSpan(part: PlacedOnboard, pitch: number): readonly [number, number]
   const [a, b] = part.cells;
   const spread = a === undefined || b === undefined ? 0 : ((part.cells.length - 1) / 2) * Math.hypot(b.x - a.x, b.y - a.y);
   const halo = part.cells.some((_, index) => ['lit', 'blink'].includes(ledState(part, index))) ? LIT_REACH : 0;
+  // 点いた RGB LED の筋は列に沿って出るので、名前 (形の HDMI の側の隣) をその先へ逃がす。
+  if (isRgbLit(part)) return [(along / 2 + LIT_REACH) * pitch, (across / 2) * pitch];
   return part.run === 'along'
     ? [(along / 2) * pitch + spread, (across / 2 + halo) * pitch]
     : [(along / 2 + halo) * pitch, (across / 2) * pitch + spread];

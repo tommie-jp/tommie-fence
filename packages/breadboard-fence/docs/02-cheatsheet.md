@@ -44,7 +44,7 @@ notes:                 # 任意。図に重ねる印と字
 | タクトスイッチ | `ID: button @ 穴` | `SW1: button @ e5` |
 | DIP / ヘッダ | `ID: dipN @ 穴 [r180] [型番]` | `U1: dip8 @ e5 NE555` |
 | 幅広 DIP (0.6 インチ) | `ID: dipN/wide @ 穴 [r180] [型番]` | `U1: dip28/wide @ d10 62256` |
-| マイコンボード | `ID: 種類 @ 穴 [r180] [use=…] [onboard=…] [led=…] [blink=…]` | `MCU: pico2 @ h5`、`U1: tang-nano-9k @ b5 onboard=TF` (載った部品のどれを描くか。書かなければ表の物だけ)、`U1: tang-nano-20k @ b5 led=0,4 blink=2,3` (点灯・点滅する LED の番号。信号の 0 / 1 ではない。ほかは消灯、全部消灯は `led=none`) |
+| マイコンボード | `ID: 種類 @ 穴 [r180] [use=…] [onboard=…] [led=…] [blink=…] [rgb=…]` | `MCU: pico2 @ h5`、`U1: tang-nano-9k @ b5 onboard=TF` (載った部品のどれを描くか。書かなければ表の物だけ)、`U1: tang-nano-20k @ b5 led=0,4 blink=2,3` (点灯・点滅する LED の番号。信号の 0 / 1 ではない。ほかは消灯、全部消灯は `led=none`)、`U1: tang-nano-20k @ b5 rgb=red` (20K の RGB LED の色。名前は `red` `green` `blue` `yellow` `cyan` `magenta` `white` `orange`、ほかは `rgb=#ff8000`、消灯は `rgb=off`。色あいだけを描き、色は凡例に字で出る) |
 | 名前つきの DIP 型 | `ID: 種類 @ 穴 [r180]` | `K1: relay @ f10` |
 | ボード外の機器 | マップ形式 (下記) | |
 

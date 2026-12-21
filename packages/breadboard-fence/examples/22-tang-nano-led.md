@@ -133,3 +133,26 @@ parts:
 
 点滅の周期は絵に出ないので、題か本文に書く。波形は [logic-fence](../../logic-fence/) か
 [scope-fence](../../scope-fence/) の画面で見せる。
+
+## RGB LED の色も描く
+
+Tang Nano 20K には、6 つの LED とは別に RGB LED (基板の印字は `WS2812`、FPGA の 79 番) が載っている。
+部品の行に **`rgb=色`** と書くと、その色で点いた絵になる。色は名前 (`red` `green` `blue` `yellow` `cyan` `magenta` `white` `orange`) か
+6 桁の 16 進 (`rgb=#ff8000`)、消灯は `rgb=off`。
+下の図は RGB LED が緑、LED の 1・2・3 が点灯、0 が点滅。
+
+```bread
+# ブレッドボードの実体配線図 (tommie-fence の bread フェンス)
+title: 図05 Tang Nano 20K の RGB LED を緑で点ける
+board: half
+parts:
+  U1: tang-nano-20k @ b5 led=1,2,3 blink=0 rgb=green
+  W1:
+    type: usb-cable
+    from: U1.USB
+```
+
+![図05 Tang Nano 20K の RGB LED を緑で点ける](out/22-tang-nano-led-5.svg)
+
+描くのは色あいで、明るさは描かない。何色かは凡例に字でも出る (`RGB LED 緑 (#00ff00)`) ので、白黒で刷っても読める。
+9K には RGB LED が無いので、`rgb=` を書くと断る。

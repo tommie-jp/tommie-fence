@@ -262,7 +262,7 @@ USB コネクタが usb-a / usb-c (ピンは VBUS / GND / D+ / D- の順に書�
 | [11-sensors.md](examples/11-sensors.md) | CdS・サーミスタの分圧、ダイオードの仲間、ガラス封止の部品 |
 | [12-notes.md](examples/12-notes.md) | 図の題と注釈 (印・枠・指し棒・字・フェンスの書き出し) |
 | [13-points.md](examples/13-points.md) | 番地に名前を付ける (`points:`)、配線をつないで書く、`l=` |
-| [22-tang-nano-led.md](examples/22-tang-nano-led.md) | Tang Nano 20K・9K のボードに載った LED を点ける (`led=`)・点滅させる (`blink=`)。Verilog とピンの制約つき |
+| [22-tang-nano-led.md](examples/22-tang-nano-led.md) | Tang Nano 20K・9K のボードに載った LED を点ける (`led=`)・点滅させる (`blink=`)、20K の RGB LED の色を描く (`rgb=`)。Verilog とピンの制約つき |
 
 ![1 石中波ラジオの配線図](examples/out/09-am-radio.png)
 

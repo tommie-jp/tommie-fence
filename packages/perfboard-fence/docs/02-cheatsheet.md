@@ -106,7 +106,7 @@ board:                  # マップ。size: は必須 (スカラーと同じ綴�
 | DIP | `ID: dipN 穴 [向き] [型番]` (胴の左上の穴) | `U1: dip8 e6 NE555` |
 | SIP | `ID: sipN 穴 [向き] [型番] [基板の色]` (1 番ピンの穴) | `J1: sip4 c8 r90` |
 | 名前つきの DIP 型 | `ID: 種類 穴 [向き]` (胴の左上の穴) | `K1: relay c3` |
-| マイコンボード | `ID: 種類 穴 [r180] [use=…] [onboard=…] [led=…] [blink=…]` | `MCU: pico2 e5` |
+| マイコンボード | `ID: 種類 穴 [r180] [use=…] [onboard=…] [led=…] [blink=…] [rgb=…]` | `MCU: pico2 e5` |
 | 基板の外の機器・USB ケーブル | マップ形式 (下記) | |
 
 - ID は英数字と `_` `-` で 32 字まで。同じ ID は 1 つだけ
@@ -194,6 +194,7 @@ ldr=photoresistor  ntc=thermistor-ntc  ptc=thermistor-ptc  xtal=crystal  scr=thy
 | 使う機能 | Pico シリーズだけ。`use=ピン:機能` | `MCU: pico2 e5 use=GP0:UART0_TX,ADC1` |
 | 載った部品 | Tang Nano だけ。描く物を選ぶ (`none` で無し) | `U1: tang-nano-9k e5 onboard=TF` |
 | LED の状態 | Tang Nano だけ。点灯・点滅の番号 (`led=none` で全部消灯) | `U2: tang-nano-20k r5 led=0,4 blink=2,3` |
+| RGB LED の色 | Tang Nano 20K だけ。色の名前 (`red` `green` `blue` `yellow` `cyan` `magenta` `white` `orange`)・`#rrggbb`・`off`。色あいだけを描き、色は凡例に字で出る | `U2: tang-nano-20k r5 rgb=red` |
 
 基板の色の語彙は `board: color:` と同じ (`bare` は除く)。`#RRGGBB` は行ごと引用する (`J2: "sip5 b3 KY-040 #2c5fa8"`)。
 
