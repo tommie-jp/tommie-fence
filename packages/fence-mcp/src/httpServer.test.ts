@@ -117,7 +117,10 @@ describe('公開版の受け口 (Streamable HTTP)', () => {
     const { url } = await open();
     const health = await fetch(`${url}/healthz`);
     expect([health.status, await health.text()]).toEqual([200, 'ok\n']);
-    expect(await (await fetch(url)).text()).toContain('/mcp');
+    const about = await (await fetch(url)).text();
+    expect(about).toContain('/mcp');
+    // 手前の中継でキーを確かめて公開することがある。どの置き方でも正しいことだけを言う。
+    expect(about).not.toContain('認証なし');
     expect((await fetch(`${url}/admin`)).status).toBe(404);
   });
 

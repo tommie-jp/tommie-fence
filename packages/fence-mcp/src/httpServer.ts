@@ -16,7 +16,8 @@ import type { ServerLang } from './words/index.ts';
  * 公開版の受け口 (Streamable HTTP)。`node:http` の受け手を 1 つ返す — 入口 (`http.ts`) がこれを待ち受けに差す。
  *
  * - **状態を持たない。** 要求 1 つごとに MCP のサーバーを作って捨てる。セッションは無く、図面はどこにも残さない
- * - **認証なし。** 道具は読むだけで、サーバーの上のファイルも開かない (`path` は現れない)。守るのは上限のほう
+ * - **認証を持たない。** 道具は読むだけで、サーバーの上のファイルも開かない (`path` は現れない)。守るのは上限のほう。
+ *   人を限るときは手前の中継で確かめる (トップの 1 行は、どちらの置き方でも正しいことだけを言う)
  * - **ログに図の中身を書かない。** 残すのは、決まった語 (道 / JSON-RPC のメソッド / 道具の名前) と数だけ。
  *   相手の住所も、要求の中の字も、失敗の文面も書かない (どれも相手が自由に決められる字で、中身が混ざりうる)
  *
@@ -155,7 +156,7 @@ type Entry = { bytesIn: number; rpc?: string; tool?: string; error?: string };
 export function createListener({ host, config, log = () => undefined, now = Date.now, run, limits = HTTP_LIMITS }: HttpOptions): RequestListener {
   const limiter = createRateLimiter({ perMinute: config.ratePerMinute, now });
   const toolNames = new Set(toolsOf(host).map(({ name }) => name));
-  const about = `tommie-fence の MCP サーバー (fence-mcp ${VERSION})。MCP の入口は /mcp です (Streamable HTTP、認証なし)。\n`;
+  const about = `tommie-fence の MCP サーバー (fence-mcp ${VERSION})。MCP の入口は /mcp です (Streamable HTTP)。\n`;
   const maxReceiving = limits.receiving ?? HTTP_LIMITS.receiving;
   const maxPerClient = limits.receivingPerClient ?? HTTP_LIMITS.receivingPerClient;
   let inFlight = 0;
