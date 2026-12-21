@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.86.0] - 2026-12-22
+
 ### Added
 
 - **部品の行の `rgb=red` で、ボードに載った RGB LED (Tang Nano 20K の `WS2812`) を、その色で点いた絵にする** (breadboard と同じ書き方)。
