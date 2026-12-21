@@ -5,12 +5,6 @@
 
 ## [Unreleased]
 
-### Added
-
-- 部品の行の `rgb=red` (ボードに載った RGB LED の色) を読む `readRgbColour` と、点灯 (その色の塗りと光の筋)・消灯の絵 `drawRgbLed`。
-  `readLedStates` が `rgb=` も読み、`LedStates` に `rgb` (RGB LED の状態) と `unstated` (`rgb=` だけの図) が増えた。
-  凡例 (`ledLegendStates`) は RGB LED の項目 (`{ rgb }`) を番号の付いた LED の後ろに並べ、色を字で書く
-
 ## [0.64.1] - 2026-12-18
 
 ### Fixed
