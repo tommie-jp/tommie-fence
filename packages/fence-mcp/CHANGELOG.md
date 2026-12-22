@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-22
+
 ### Added
 
 - **負荷を測る `npm run load` を足した** (`scripts/load.mjs`)。AI が図を 1 枚描くときの呼び出しをまねた人を、
