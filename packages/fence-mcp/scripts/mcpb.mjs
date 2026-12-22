@@ -88,7 +88,8 @@ function closureOf(names, from) {
     }
     const marker = `${sep}node_modules${sep}`;
     const at = dir.indexOf(marker);
-    const key = dir.slice(at + marker.length);
+    // キーは `/` で区切る (`@img/sharp-win32-x64`)。Windows の `\` のままだと、OS ごとの実装と見分けられない。
+    const key = dir.slice(at + marker.length).split(sep).join('/');
     if (found.has(key)) return;
     found.set(key, dir);
     const manifest = readJson(join(dir, 'package.json'));

@@ -96,6 +96,12 @@ describe('log', () => {
 });
 
 describe('paint', () => {
+  // paint.ts は 9 つのコアを全部読むので、初めの取り込みだけ重い (Windows の CI で 5 秒を超えた)。
+  // 取り込みをここで済ませ、試験ごとの時間には数えない。
+  beforeAll(async () => {
+    await import('./paint.ts');
+  }, 60_000);
+
   const [fence] = fencesIn('```breadboard\ntitle: t\nboard: half\nparts:\n  R1: resistor a5 a10 330\n```\n');
 
   test('ネットリストは表になる。空なら何も出ない', async () => {
