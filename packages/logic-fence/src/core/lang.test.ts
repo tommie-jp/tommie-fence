@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { extractLogicFences, renderLogic } from './index.ts';
+import { fileURLToPath } from 'node:url';
 
 const JAPANESE = /[　-〿぀-ヿ㐀-䶿一-鿿＀-￯]/u;
 const textsOf = (svg: string): string[] => [...svg.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].map((match) => (match[1] ?? '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
@@ -65,7 +66,7 @@ describe('lang: en leaves no fixed Japanese text', () => {
   test('every example and textbook logic fence', () => {
     let count = 0;
     for (const root of roots) {
-      const base = root.startsWith('/') ? root : new URL(`../../${root}`, import.meta.url).pathname;
+      const base = root.startsWith('/') ? root : fileURLToPath(new URL(`../../${root}`, import.meta.url));
       for (const file of files(base)) {
         for (const fence of extractLogicFences(readFileSync(file, 'utf8'))) {
           const result = renderLogic(`lang: en\n${fence.source}`);

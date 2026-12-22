@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // デスクトップ拡張 (.mcpb) を開いた中身だけで動かして、起動・回路図と基板図の PNG・読める範囲を確かめる。
 //
-//   node packages/fence-mcp/scripts/mcpb-smoke.mjs <開いたフォルダ> <PNG を置くフォルダ> [見本の PNG]
+//   node packages/fence-mcp/scripts/mcpb-smoke.mjs <開いたフォルダ> <PNG を置くフォルダ>
 //
-// 見本 (Linux で焼いた同じ回路図) を渡すと、抵抗の値「330 Ω」の所を見比べる。TeX のフォントが見つからないと、
-// 図は出るのに記号だけが化ける (Ω が ¬ になる) ので、「PNG が返った」だけでは足りない。
+// 字は、その OS のフォント (sans-serif の系統) で描く。字体は OS ごとに違うのが正しいので、Linux の図と画素で見比べはしない
+// (TeX のフォントで描いていた頃は見比べていた。circuit-fence 0.65.0 で字を TeX の外に出してから、比べる意味がなくなった)。
+// 字の出来は、CI が上げる各 OS の PNG を目で見る。
 //
 // CI が macOS と Windows で回す (.github/workflows/mcpb.yml)。**依存を入れない機械で回す**ので、Node に入っている物だけで書く。
 // 起こし方 (コマンド・引数・環境変数) は manifest.json から読む。Claude Desktop と同じ道を通すため。
@@ -12,13 +13,12 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 
-const [openedArg, outArg, sampleArg] = process.argv.slice(2);
+const [openedArg, outArg] = process.argv.slice(2);
 if (openedArg === undefined || outArg === undefined) {
-  console.error('使い方: mcpb-smoke.mjs <開いたフォルダ> <PNG を置くフォルダ> [見本の PNG]');
+  console.error('使い方: mcpb-smoke.mjs <開いたフォルダ> <PNG を置くフォルダ>');
   process.exit(2);
 }
 const opened = resolve(openedArg);
@@ -99,22 +99,6 @@ async function draw(name, argumentsOf) {
   return png;
 }
 
-/** 「330 Ω」の字がある所 (回路図の左上から)。 */
-const VALUE_BOX = { left: 182, top: 78, width: 74, height: 28 };
-/** 明るさの差の平均。同じフォントなら縁のにじみの差だけ、別のフォントなら字の形ごと違う。 */
-const MAX_DIFFERENCE = 12;
-
-async function sameLetters(png, sample) {
-  const sharp = createRequire(join(opened, 'server', 'server.cjs'))('sharp');
-  const read = (input) => sharp(input).extract(VALUE_BOX).greyscale().raw().toBuffer();
-  const [mine, theirs] = [await read(png), await read(sample)];
-  const dark = theirs.filter((value) => value < 128).length;
-  assert.ok(dark > 50, '見本の、比べる所に字がありません (VALUE_BOX を直します)');
-  const difference = mine.reduce((sum, value, index) => sum + Math.abs(value - theirs[index]), 0) / mine.length;
-  console.log(`  字の見本との差: ${difference.toFixed(1)} (${MAX_DIFFERENCE} まで)`);
-  assert.ok(difference <= MAX_DIFFERENCE, '回路図の字が見本と違います。TeX のフォントが使われていません (Ω などが化けます)');
-}
-
 const { result: hello } = await ask('initialize', {
   protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'mcpb-smoke', version: '0' },
 });
@@ -128,8 +112,7 @@ console.log(`  起動: ${process.platform} ${process.arch} Node ${process.versio
 assert.match(said(await call('fence_guide', { kind: 'circuit', doc: 'drawing' })), /点検表/);
 console.log('  手引き: 描き方の流儀が入っている');
 
-const circuit = await draw('circuit', { kind: 'circuit', source: CIRCUIT });
-if (sampleArg !== undefined) await sameLetters(circuit, resolve(sampleArg));
+await draw('circuit', { kind: 'circuit', source: CIRCUIT });
 await draw('perf', { path: inside });
 
 const refused = await call('fence_check', { path: outside });

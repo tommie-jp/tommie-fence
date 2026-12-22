@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { extractGraphFences, renderGraph } from './index.ts';
+import { fileURLToPath } from 'node:url';
 
 const JAPANESE = /[　-〿぀-ヿ㐀-䶿一-鿿＀-￯]/u;
 const textsOf = (svg: string): string[] => [...svg.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].map((match) => (match[1] ?? '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
@@ -71,7 +72,7 @@ describe('lang: en leaves no fixed Japanese text', () => {
   test('every example and textbook graph fence', () => {
     let count = 0;
     for (const root of roots) {
-      const base = root.startsWith('/') ? root : new URL(`../../${root}`, import.meta.url).pathname;
+      const base = root.startsWith('/') ? root : fileURLToPath(new URL(`../../${root}`, import.meta.url));
       for (const file of files(base)) {
         for (const fence of extractGraphFences(readFileSync(file, 'utf8'))) {
           const csv = (): string => 'x (Hz),y (dB)\n1000,0\n2000,-3\n';

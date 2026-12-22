@@ -360,12 +360,19 @@ export type CableSpec = {
   readonly line: number;
 };
 
+/** `view:` に書いた、囲みたい物の並び (部品・ボードに載った部品・ピン・穴)。読むのは置いた後 (`render/view.ts`)。 */
+export type ViewSpec = { readonly targets: readonly string[]; readonly line: number | null };
+
 export type FenceDocument = {
   /** 図の左上に載せる 1 行の題。書かなければ null。 */
   readonly title: string | null;
   readonly board: BoardSpec;
   readonly style: StyleSpec;
   readonly partsList: PartsListMode;
+  /** `parts-list:` を自分で書いたか。`view:` の図は、書いていなければ部品リストを出さない。 */
+  readonly partsListWritten?: boolean;
+  /** 図の一部だけを描く (`view: U1.LED c12`)。書かなければ null か無し。 */
+  readonly view?: ViewSpec | null;
   /** 図の中の固定の字の言語。YAML の `lang:`。書かなければ null (呼び出し側の指定か既定の ja)。 */
   readonly lang: Lang | null;
   /** `points:` の名前 → 穴番地。番地はもう部品や配線に埋め込んであり、ネット名に使う。 */

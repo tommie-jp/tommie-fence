@@ -81,7 +81,10 @@ function markdownIn(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     if (name === 'node_modules' || name.startsWith('.')) return [];
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) return markdownIn(path);
+    // 行き先の無いリンク (別の作業で消えたファイルを指す物) は飛ばす。
+    const stat = statSync(path, { throwIfNoEntry: false });
+    if (stat === undefined) return [];
+    if (stat.isDirectory()) return markdownIn(path);
     return name.endsWith('.md') ? [path] : [];
   });
 }

@@ -2,6 +2,7 @@ import { invisibleNotes, applyExpectations, deviceWireColor, element, hasSheets,
 import { perfboardScene } from './render/scene.ts';
 import { attachSourceText } from './errors.ts';
 import { createLayout } from './model/layout.ts';
+import type { Band } from './model/layout.ts';
 import { parseFence } from './parser/parseFence.ts';
 import { placeParts } from './placement/place.ts';
 import { renderAxisLabels, renderPlate } from './render/board.ts';
@@ -19,6 +20,7 @@ import { NOTE_SIDE_PAD, noteBands, noteOverhang, renderNotes } from './render/no
 import { hatchDefs } from './render/hatch.ts';
 import { legendColors, legendSize, paintedColors, renderLegend } from './render/legend.ts';
 import { ledLegendBandSize, renderLedLegend } from './render/ledLegend.ts';
+import { composeView, resolveView } from './render/view.ts';
 import { boardRow, partsIcons, partsListSize, partsListing, renderPartsList } from './render/partsList.ts';
 import { renderSourceListing, sourceBandSize, sourceListing } from './render/sourceListing.ts';
 import { backSideLayout, renderBackSide } from './render/backSide.ts';
@@ -89,6 +91,9 @@ export type RenderResult = {
  * ERC と当たり判定をかけ、題を付けて書き出す。3 ピン・DIP、注釈は次 (52 の docs/05)。
  */
 /** 描き方の選び (既定は今までどおり)。 */
+/** 切り抜いた図の刻印を、画布の右の縁からどれだけ内へ置くか (`render/view.ts` の縁の余白と同じ)。 */
+const VIEW_STAMP_INSET = 14;
+
 export type RenderOptions = {
   /** 掴むための層を重ねる (マップのエディタ用)。**既定では出さない**。 */
   readonly edit?: boolean;
@@ -106,6 +111,8 @@ export type RenderOptions = {
    * 書かなければ `style: stamp:` のとおり。
    */
   readonly stamp?: boolean;
+  /** `sheets:` の図の 1 枚として描いている (中でだけ使う)。`view:` を断る。 */
+  readonly inSheets?: boolean;
   /**
    * 図の中の固定の字 (部品表の見出し・色の凡例・半田面の見出し) の言語。YAML の `lang:` より先。
    * 書かなければ ja。エラーとお知らせの文は言語によらず日本語。
@@ -172,7 +179,7 @@ function renderAllSheets(input: string, options: RenderOptions): RenderResult {
   return renderSheets(
     source,
     options,
-    (text, inner) => renderOneSheet(text, { ...inner, ...(options.lang === undefined ? {} : { lang: options.lang }) }),
+    (text, inner) => renderOneSheet(text, { ...inner, inSheets: true, ...(options.lang === undefined ? {} : { lang: options.lang }) }),
     {
       makeError: (message, line, isNotice) => attachSourceText(
         [isNotice ? notice(message, line) : fenceError(message, line)], source,
@@ -492,8 +499,7 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
   // 描いた名札の帯 (fence-check の幾何)。`renderParts` が置き場を決めるたびに知らせてくる。
   const captionLog: { owner: string; box: Rect }[] = [];
   // 配線は基板の上、部品の下。線が部品の胴を隠すと、何が載っているか読めなくなる。
-  const drawn = renderTitle(title, layout, THEME)
-      + renderPlate(board, layout, PLATE)
+  const figureDrawn = renderPlate(board, layout, PLATE)
       // スロット用の銅箔は基板の上、配線の下。**挿す穴ではない**ので、
       // 部品や線に隠れても困らない。
       + renderSlots(board, layout, PLATE)
@@ -533,9 +539,9 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
       // 注釈よりは下 (書いた人の印を隠さない)。
       + renderAxisLabels(board, layout, PLATE, style.labels, rowLabelShifts)
       // 注釈は一番上。**指したものが下に隠れると印の意味が無くなる。**
-      + renderNotes(notes, layout, PLATE, options.edit === true)
-      // 凡例・部品表・書き出しは基板の外の帯。図とは重ならないので、順番はどこでもよい。
-      + (layout.legendBand === null
+      + renderNotes(notes, layout, PLATE, options.edit === true);
+  // 凡例・部品表・書き出しは基板の外の帯。図とは重ならないので、順番はどこでもよい。
+  const bandsDrawn = (layout.legendBand === null
         ? ''
         : renderLegend(painted, layout.legendBand, THEME, bare.board.width, lang))
       + (layout.ledLegendBand === null ? '' : renderLedLegend(placement.parts, layout.ledLegendBand, THEME, lang))
@@ -544,7 +550,29 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
         : renderPartsList(listed, layout.listBand, THEME, listNotes[0]?.color ?? null, listIcons, lang))
       + (layout.sourceBand === null
         ? ''
-        : renderSourceListing(listing, layout.sourceBand, THEME, sourceNotes[0]?.color ?? null))
+        : renderSourceListing(listing, layout.sourceBand, THEME, sourceNotes[0]?.color ?? null));
+  // 図の一部だけを描く (`view:`)。切るのは絵だけで、ネットリストと検査は全体のまま。掴むための図は全体を描く。
+  const viewSpec = parsed.doc.view ?? null;
+  const viewErrors: FenceError[] = [];
+  let view: Rect | null = null;
+  if (viewSpec !== null && options.inSheets === true) {
+    viewErrors.push(fenceError('view: は sheets: の図には書けません (切り抜く枚を別のフェンスに分けます)', viewSpec.line));
+  } else if (viewSpec !== null && back !== null) {
+    viewErrors.push(fenceError('view: は半田面を並べる図 (style: back: on) には書けません', viewSpec.line));
+  } else if (viewSpec !== null && options.edit !== true) {
+    const resolved = resolveView(viewSpec, { parts: placement.parts, devices: placedDevices.placed, board, layout, captions: captionLog });
+    viewErrors.push(...resolved.errors);
+    view = resolved.rect;
+    if (view !== null) viewErrors.push(notice('view: に書いた範囲だけを描いています (ネットリストと検査は図の全体に掛けます)', viewSpec.line));
+  }
+  const cropped = view === null ? null : composeView(view, layout, THEME, {
+    figure: figureDrawn,
+    bands: bandsDrawn,
+    bandRects: [layout.legendBand, layout.ledLegendBand, layout.listBand, layout.sourceBand].filter((band): band is Band => band !== null),
+    title: (narrow) => renderTitle(title, narrow, THEME),
+    hasTitle: title !== null,
+  });
+  const drawn = renderTitle(title, layout, THEME) + figureDrawn + bandsDrawn
       // 半田面は基板のすぐ下。裏返すのは基板 (列の並び) だけで、字はそのまま。
       + (back === null || layout.backTop === null
         ? ''
@@ -570,18 +598,23 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
 
   const svg = renderDocument(
     layout,
-    spilled
-      ? element('g', { transform: `translate(${num(spillLeft)} ${num(spillTop)})` }, drawn)
-      : drawn,
+    cropped !== null
+      ? cropped.body
+      : spilled
+        ? element('g', { transform: `translate(${num(spillLeft)} ${num(spillTop)})` }, drawn)
+        : drawn,
     {
       theme: THEME,
       width: style.width,
       stamp: style.stamp && options.stamp !== false,
       // 網は基板の地の上に敷く (隙間から基板が透けると、同じ網が違う濃さに見える)。
       defs: hatchDefs(painted, THEME.palette.caption, PLATE.palette.plate),
-      canvas: spilled
-        ? { width: layout.width + spillLeft + spillRight, height: layout.height + spillTop + spillBottom }
-        : null,
+      canvas: cropped !== null
+        ? { width: cropped.width, height: cropped.height }
+        : spilled
+          ? { width: layout.width + spillLeft + spillRight, height: layout.height + spillTop + spillBottom }
+          : null,
+      ...(cropped === null ? {} : { stampRight: cropped.width - VIEW_STAMP_INSET }),
     },
   );
 
@@ -590,7 +623,7 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
   const collected = [
     ...parsed.errors, ...pointErrors, ...placement.errors, ...unnamedDipNotices(placement.parts), ...toroidNotices(placement.parts),
     ...onboardNotices(placement.parts, [...wiring.wires.flatMap((wire) => [wire.from, wire.to]), ...wiring.deviceWires.map((wire) => wire.hole)]),
-    ...wiring.errors, ...cableErrors, ...noteErrors,
+    ...wiring.errors, ...cableErrors, ...noteErrors, ...viewErrors,
     ...placedDevices.notices, ...fit, ...notChecked,
     ...(language.error === null ? [] : [fenceError(language.error, null)]),
   ];

@@ -10,7 +10,7 @@ import type { ResolvedNote } from './notes.ts';
 import { renderHits } from './hits.ts';
 import { renderPart } from './parts.ts';
 import { CAPTION_CLASS, uprightBodyRectOf } from './partCommon.ts';
-import { ledLegendHeight, renderLedLegend } from './ledLegend.ts';
+import { ledLegendHeight, ledLegendWidth, renderLedLegend } from './ledLegend.ts';
 import { partsListHeight, partsListLine, renderPartsList } from './partsList.ts';
 import type { RenderTheme } from './theme.ts';
 import { sheetCaptionText } from './sheetPartsList.ts';
@@ -74,7 +74,12 @@ export type DocumentInput = {
   readonly lang?: Lang;
   /** 掴むための層。**null なら今までどおりの図**。 */
   readonly edit?: EditLayer | null;
+  /** 描く範囲 (`view:`。図の座標)。null か無ければ全体を描く。 */
+  readonly view?: Rect | null;
 };
+
+/** 切り抜いた図 (`view:`) の倍率・切り口の破線・下の帯との間・図の幅の下限 (題と凡例が切れない幅)。 */
+const VIEW = { zoom: 2, dash: '6 4', gap: 12, top: 6, minWidth: 420 } as const;
 
 /** 部品表の 1 枚ぶん。`caption` は `sheets:` の図でだけ付く。 */
 type ListPlate = {
@@ -136,7 +141,15 @@ export function renderDocument(input: DocumentInput): string {
   const head = titleHeight(input.title, theme);
   // 注釈の字は基板の下へはみ出すことがある (`- source` はフェンス全体を書き出す)。
   // 切らずに画布のほうを伸ばす。横は基板の幅で `…` に切る (render/notes.ts)。
-  const figure = Math.max(layout.height, notesBottom(input.notes, theme, input.sourceLines) + OUTER_PAD);
+  const view = input.edit ? null : input.view ?? null;
+  // 切り抜いた図は、図の座標とは別の画布に置く (左右の余白・切り抜いた絵・下の帯)。帯の幅は絵の幅と下限の大きいほう。
+  const crop = view === null ? null : { width: view.width * VIEW.zoom, height: view.height * VIEW.zoom };
+  const bandWidth = crop === null ? layout.board.width : Math.max(crop.width, VIEW.minWidth, ledLegendWidth(input.parts, theme, lang));
+  const bandX = crop === null ? layout.board.x : OUTER_PAD;
+  const canvasWidth = crop === null ? layout.width : bandWidth + 2 * OUTER_PAD;
+  const figure = crop !== null
+    ? VIEW.top + crop.height + VIEW.gap
+    : Math.max(layout.height, notesBottom(input.notes, theme, input.sourceLines) + OUTER_PAD);
   // 基板の外に置いた字は、画布を伸ばすのではなく自分の帯を持つ (部品リストと同じ)。
   const outside = outsideNotesHeight(input.notes, theme, input.sourceLines);
   // 刻みは自分の 1 行を持つ。図の下の縁 (基板・部品表・注釈の帯) に重ねない。
@@ -145,11 +158,11 @@ export function renderDocument(input: DocumentInput): string {
 
   // 座標系 (viewBox) は動かさず、外側の大きさだけを指定の横幅に合わせる。
   // ピッチを変えるとレイアウトも配線の経路も総取り替えになるので、拡大縮小はここだけで済ませる。
-  const scale = style.width === null ? 1 : style.width / layout.width;
+  const scale = style.width === null ? 1 : style.width / canvasWidth;
 
   const canvas = theme.palette.canvas === null
     ? ''
-    : element('rect', { x: 0, y: 0, width: num(layout.width), height: num(height), fill: theme.palette.canvas });
+    : element('rect', { x: 0, y: 0, width: num(canvasWidth), height: num(height), fill: theme.palette.canvas });
 
   // 縁取りは全部先に敷いてから線を重ねる。1 本ずつ「縁取り→線」で描くと、
   // 交差したところで後の配線の縁取りが先の配線を塗り潰してしまう。
@@ -201,7 +214,7 @@ export function renderDocument(input: DocumentInput): string {
       )),
     ];
   };
-  const body = [
+  const drawing = [
     renderBoard(input.board, layout, theme, covered, lettered),
     ...wireLayer(false),
     renderHiddenColumnNumbers(input.board, layout, theme, covered, input.wires.map((wire) => wire.points)),
@@ -224,9 +237,12 @@ export function renderDocument(input: DocumentInput): string {
       }),
     // 注釈は基板・部品・配線の上に重ねる。回路の一員ではないので最後に置く。
     renderNotes(input.notes, layout, theme, input.sourceLines, edit !== null),
-    renderLedLegend(input.parts, layout.board.x, figure, layout.board.width, theme, lang),
-    renderPlates(plates, layout.board.x, figure + legend, layout.board.width, theme, lang),
-    renderOutsideNotes(input.notes, layout.board.x, figure + list, layout.board.width, theme, input.sourceLines),
+  ].filter(Boolean);
+  const body = [
+    ...(view === null || crop === null ? drawing : [renderCrop(drawing, view, crop, bandX + (bandWidth - crop.width) / 2, theme)]),
+    renderLedLegend(input.parts, bandX, figure, bandWidth, theme, lang),
+    renderPlates(plates, bandX, figure + legend, bandWidth, theme, lang),
+    renderOutsideNotes(input.notes, bandX, figure + list, bandWidth, theme, input.sourceLines),
     // 掴む層は**いちばん上**。下に敷くと、部品や配線が押しを先に取ってしまう。
     edit === null ? '' : renderHits(input.board, layout, edit.used, edit.names),
   ].filter(Boolean);
@@ -237,16 +253,16 @@ export function renderDocument(input: DocumentInput): string {
 
   // 刻まない図にも版を属性で残す。あとから「どの版が描いた図か」を
   // 図そのものに聞けるようにしておく (見た目は変えない)。
-  const open = `<svg xmlns="http://www.w3.org/2000/svg" width="${num(layout.width * scale)}"`
-    + ` height="${num(height * scale)}" viewBox="0 0 ${num(layout.width)} ${num(height)}"`
+  const open = `<svg xmlns="http://www.w3.org/2000/svg" width="${num(canvasWidth * scale)}"`
+    + ` height="${num(height * scale)}" viewBox="0 0 ${num(canvasWidth)} ${num(height)}"`
     + ` data-breadboard-fence="${VERSION}" role="img">`;
 
   return [
     open,
     ...[canvas].filter(Boolean),
-    renderTitle(input.title, layout.board.x, layout.board.width, theme),
+    renderTitle(input.title, bandX, bandWidth, theme),
     ...shifted,
-    style.stamp ? renderStamp(layout, height, theme) : '',
+    style.stamp ? renderStamp(bandX + bandWidth, height, theme) : '',
     '</svg>',
   ].filter(Boolean).join('\n');
 }
@@ -304,6 +320,21 @@ function wireEndHits(points: readonly Point[], line: number, theme: RenderStyle[
     .join('');
 }
 
+/**
+ * 切り抜いた図 (`view:`)。図の座標のままの絵を**入れ子の svg** に入れ、その `viewBox` で範囲と倍率を決める
+ * (入れ子の svg は外にはみ出した物を描かない。`clipPath` と違って id が要らないので、1 つの頁に図をいくつ貼ってもぶつからない)。
+ * 縁は破線 — 基板やボードをそこで切っていて、図が全体ではないことを示す。
+ */
+function renderCrop(drawing: readonly string[], view: Rect, crop: { readonly width: number; readonly height: number }, x: number, theme: RenderStyle['theme']): string {
+  const inner = `<svg x="${num(x)}" y="${num(VIEW.top)}" width="${num(crop.width)}" height="${num(crop.height)}"`
+    + ` viewBox="${num(view.x)} ${num(view.y)} ${num(view.width)} ${num(view.height)}">\n${drawing.join('\n')}\n</svg>`;
+  const frame = { x: num(x), y: num(VIEW.top), width: num(crop.width), height: num(crop.height), fill: 'none' };
+  // 明るい線を下に敷く。暗い基板の上では破線の切れ目が明るく、明るい地の上では破線そのものが見える。
+  const under = element('rect', { ...frame, stroke: theme.palette.canvas ?? '#ffffff', 'stroke-width': 2 });
+  const edge = element('rect', { ...frame, class: 'view-edge', stroke: theme.palette.partText, 'stroke-width': 2, 'stroke-dasharray': VIEW.dash });
+  return inner + under + edge;
+}
+
 /** 刻みの行の高さ (字の大きさに対する比)。注釈の `loose` の行送りと同じ。 */
 const STAMP_LINE = 1.4;
 
@@ -311,8 +342,8 @@ const STAMP_LINE = 1.4;
  * 右下に刻む版。字は書けない (処理系が埋めるものなので)。
  * **字の大きさは注釈 (`notes:`) の既定 (`normal` = 図の字の大きさ) と同じ** — 9 つのフェンスでそろえる。
  */
-function renderStamp(layout: Layout, height: number, theme: RenderStyle['theme']): string {
-  return svgText(layout.board.x + layout.board.width, height - 4, STAMP_TEXT, {
+function renderStamp(right: number, height: number, theme: RenderStyle['theme']): string {
+  return svgText(right, height - 4, STAMP_TEXT, {
     'font-size': num(theme.metrics.textSize),
     fill: theme.palette.partText,
     'fill-opacity': 0.55,

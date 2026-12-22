@@ -143,6 +143,9 @@ Every example is followed by the drawing it produces (`examples/out/`), so the
 files read as documentation in the Markdown preview. Rebuild them with
 `npm run examples --workspace=<package>`.
 
+Which OSes and hosts (CLI, VS Code extension, playground, MCP server) have been tested, and how
+Japanese text is supported, is listed in [docs/tested-environments.ja.md](docs/tested-environments.ja.md) (Japanese).
+
 ## Development
 
 How it works (package layout, how one drawing is made, how the extension wires

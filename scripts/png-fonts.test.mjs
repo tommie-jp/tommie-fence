@@ -38,6 +38,8 @@ test('Noto Sans CJK JP が入っていれば、sans-serif はそれに当たる'
   const installed = matchSansSerif({ ...process.env, FONTCONFIG_FILE: FONTS_CONF });
   if (installed === null) return t.skip('fc-match が無い');
   const hasNoto = execFileSync('fc-list', [':', 'family'], { encoding: 'utf8' }).includes(WANT_FAMILY);
+  // CI はフォントを入れてから回すので、無ければ飛ばさず落とす (入れ忘れを黙って通さない)。
+  if (!hasNoto && process.env.REQUIRE_NOTO === '1') assert.fail(`${WANT_FAMILY} が入っていない (CI では入れる)`);
   if (!hasNoto) return t.skip(`${WANT_FAMILY} が入っていない`);
   assert.match(installed, new RegExp(WANT_FAMILY));
 });

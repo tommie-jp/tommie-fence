@@ -22,6 +22,8 @@ export const LIMITS = {
   /** 注釈の字の行の数 (`\n` で改行した字)。 */
   noteLines: 8,
   titleLength: 60,
+  /** `view:` に並べる物の数。これより多いなら図を分けたほうが読める。 */
+  viewTargets: 12,
   /**
    * `- source` が図に書き出すフェンスの行数。**切ったことは図に書く**ので
    * 黙って消えない (`fence-kit` の `keptSourceLines`)。

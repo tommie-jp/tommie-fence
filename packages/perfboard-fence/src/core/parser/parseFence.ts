@@ -18,7 +18,7 @@ import { isSeq } from 'yaml';
 import { TOP_LEVEL_KEYS } from '../types.ts';
 import type {
   BoardMaterial, Board, DeviceSpec, FenceDocument, FenceError, NoteSpec, PartSpec, PointSpec, StyleSpec, UnusedSpec, WireSpec,
-  CableSpec,
+  CableSpec, ViewSpec,
 } from '../types.ts';
 
 /** yaml のメッセージはライブラリ側の文言なので、載せる長さを切る。 */
@@ -45,6 +45,18 @@ export type ParseResult = { readonly doc: FenceDocument; readonly errors: readon
 const emptyDocument = (): FenceDocument => ({
   board: DEFAULT_BOARD, boardName: null, title: null, lang: null, parts: [], wires: [], points: [], unused: [], shorted: [], style: EMPTY_STYLE, notes: [], devices: [], cables: [],
 });
+
+const VIEW_HELP = 'view: の後に、囲みたい物を空白で区切って並べます (部品 U1、ボードに載った部品 U1.LED、ピン U1.IO15、穴 c12。例: view: U1.LED U1.WS2812)';
+
+/** `view:` の値。1 行 (`U1.LED c12`) でも並び (`[U1.LED, c12]`) でもよい。読めなければ null。 */
+function viewTargets(node: unknown): readonly string[] | null {
+  if (isSeq(node)) {
+    const items = node.items.map((item) => scalarText(item)?.trim() ?? '');
+    return items.every((item) => item !== '' && !/\s/.test(item)) ? items : null;
+  }
+  const text = scalarText(node);
+  return text === null ? null : text.split(/\s+/).filter(Boolean);
+}
 
 const scalarText = (node: unknown): string | null => {
   if (!isScalar(node)) return null;
@@ -132,6 +144,7 @@ function readFence(source: string): ParseResult {
   let boardName: string | null = null;
   let title: string | null = null;
   let lang: Lang | null = null;
+  let view: ViewSpec | null = null;
   let style: StyleSpec = EMPTY_STYLE;
   let styleWritten = false;
   const notes: NoteSpec[] = [];
@@ -405,6 +418,15 @@ function readFence(source: string): ParseResult {
       title = written.trim() === '' ? null : written;
       continue;
     }
+    if (key === 'view') {
+      const at = lineOf((pair.value ?? pair.key) as Node);
+      const targets = viewTargets(pair.value);
+      if (view !== null) errors.push(fenceError('view: が 2 回書かれています (囲みたい物は 1 つの view: に並べます)', at, key));
+      else if (targets === null || targets.length === 0) errors.push(fenceError(VIEW_HELP, at));
+      else if (targets.length > LIMITS.viewTargets) errors.push(fenceError(`view: に並べられるのは ${LIMITS.viewTargets} 個までです`, at));
+      else view = { targets, line: at };
+      continue;
+    }
     if (key === 'lang') {
       const resolved = resolveLang(undefined, scalarText(pair.value));
       if (resolved.error !== null) errors.push(fenceError(resolved.error, lineOf((pair.value ?? pair.key) as Node)));
@@ -675,7 +697,7 @@ function readFence(source: string): ParseResult {
   }
 
   return {
-    doc: { board: board ?? DEFAULT_BOARD, boardName, title, lang, style, parts, devices, cables, wires, points, unused, shorted, notes },
+    doc: { board: board ?? DEFAULT_BOARD, boardName, title, lang, view, style, parts, devices, cables, wires, points, unused, shorted, notes },
     errors,
   };
 }

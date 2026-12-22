@@ -40,6 +40,8 @@ const ONBOARD_TAG = /^onboard=(.*)$/;
 /** `led=0,4 blink=2,3` — 点いている・点滅するオンボードの LED の番号 (fence-kit の `readLedStates`)。 */
 const LED_TAG = /^led=(.*)$/;
 const BLINK_TAG = /^blink=(.*)$/;
+/** `rgb=red` — オンボードの RGB LED の色 (色の名前・`#rrggbb`・`off`。同じく `readLedStates`)。 */
+const RGB_TAG = /^rgb=(.*)$/;
 const SHIFT_WORDS: readonly BodyShift[] = ['up', 'down', 'left', 'right'];
 /** ずらせる量の上限 (穴の数)。これより遠いと、どの部品の名札か分からなくなる。 */
 const CAPTION_REACH = 10;
@@ -137,14 +139,18 @@ export function parseCompactPart(
     if (ledTags.length > 1) return fail(`部品 ${safeToken(id)}: led= が 2 回書かれています`, line, ledTags[1]);
     const blinkTags = turned.value.rest.filter((token) => BLINK_TAG.test(token));
     if (blinkTags.length > 1) return fail(`部品 ${safeToken(id)}: blink= が 2 回書かれています`, line, blinkTags[1]);
+    const rgbTags = turned.value.rest.filter((token) => RGB_TAG.test(token));
+    if (rgbTags.length > 1) return fail(`部品 ${safeToken(id)}: rgb= が 2 回書かれています`, line, rgbTags[1]);
     let ledsOf: Pick<PartSpec, 'leds' | 'ledsWritten'> = {};
-    if (ledTags[0] !== undefined || blinkTags[0] !== undefined) {
-      const ledsWritten = { led: LED_TAG.exec(ledTags[0] ?? '')?.[1], blink: BLINK_TAG.exec(blinkTags[0] ?? '')?.[1] };
+    if (ledTags[0] !== undefined || blinkTags[0] !== undefined || rgbTags[0] !== undefined) {
+      const ledsWritten = {
+        led: LED_TAG.exec(ledTags[0] ?? '')?.[1], blink: BLINK_TAG.exec(blinkTags[0] ?? '')?.[1], rgb: RGB_TAG.exec(rgbTags[0] ?? '')?.[1],
+      };
       const read = readLedStates(type, ledsWritten, onboardOf.onboard ?? null);
-      if (!read.ok) return fail(`部品 ${safeToken(id)}: ${read.message}`, line, read.token || (ledTags[0] ?? blinkTags[0]));
+      if (!read.ok) return fail(`部品 ${safeToken(id)}: ${read.message}`, line, read.token || (ledTags[0] ?? blinkTags[0] ?? rgbTags[0]));
       ledsOf = { leds: read.leds, ledsWritten };
     }
-    const taken = (token: string): boolean => [USE_TAG, ONBOARD_TAG, LED_TAG, BLINK_TAG].some((tag) => tag.test(token));
+    const taken = (token: string): boolean => [USE_TAG, ONBOARD_TAG, LED_TAG, BLINK_TAG, RGB_TAG].some((tag) => tag.test(token));
     const turn = { ...turned, value: { ...turned.value, rest: turned.value.rest.filter((token) => !taken(token)) } };
 
     // 名札と胴の置き場所は、@ で置く部品 (DIP・ボードなど) には効かない。ラベルに飲み込まない。

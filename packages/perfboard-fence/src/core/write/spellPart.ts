@@ -38,5 +38,6 @@ export function spellPart(part: PartSpec): string {
     ...(part.onboardWritten === undefined ? [] : [`onboard=${part.onboardWritten}`]),
     ...(part.ledsWritten?.led === undefined ? [] : [`led=${part.ledsWritten.led}`]),
     ...(part.ledsWritten?.blink === undefined ? [] : [`blink=${part.ledsWritten.blink}`]),
+    ...(part.ledsWritten?.rgb === undefined ? [] : [`rgb=${part.ledsWritten.rgb}`]),
   ].join(' ');
 }

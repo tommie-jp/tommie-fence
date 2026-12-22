@@ -25,8 +25,12 @@ const fail = (message: string, token?: string): Parsed<never> =>
  */
 export type WrittenPart = Omit<PartSpec, 'line'>;
 
-/** `led=0,4 blink=2,3` — 点いている・点滅するオンボードの LED の番号 (breadboard と同じ。fence-kit の `readLedStates`)。 */
-const LED_TAG = /^(led|blink)=(.*)$/;
+/**
+ * `led=0,4 blink=2,3` — 点いている・点滅するオンボードの LED の番号。`rgb=red` — RGB LED の色
+ * (breadboard と同じ。fence-kit の `readLedStates`)。
+ */
+const LED_TAG = /^(led|blink|rgb)=(.*)$/;
+const LED_TAGS = ['led', 'blink', 'rgb'] as const;
 
 /** 番地らしさを見る基板の大きさ (穴の数)。 */
 export type BoardExtent = Spelling & { readonly cols: number };
@@ -151,7 +155,7 @@ export function parsePartLine(id: string, line: string, board: BoardExtent = ANY
   for (const token of after) {
     const led = LED_TAG.exec(token);
     if (led) {
-      const tag = led[1] === 'led' ? 'led' : 'blink';
+      const tag = LED_TAGS.find((name) => name === led[1]) ?? 'led';
       if (ledsWritten[tag] !== undefined) return fail(`${safeToken(written)}: ${tag}= が 2 回書かれています`, token);
       ledsWritten = { ...ledsWritten, [tag]: led[2] ?? '' };
       continue;
@@ -195,9 +199,10 @@ export function parsePartLine(id: string, line: string, board: BoardExtent = ANY
   }
 
   let ledsOf: Pick<PartSpec, 'leds' | 'ledsWritten'> = {};
-  if (ledsWritten.led !== undefined || ledsWritten.blink !== undefined) {
+  const firstLedTag = LED_TAGS.find((name) => ledsWritten[name] !== undefined);
+  if (firstLedTag !== undefined) {
     const read = readLedStates(type, ledsWritten, onboardOf.onboard ?? null);
-    if (!read.ok) return fail(`${safeToken(written)}: ${read.message}`, read.token || (ledsWritten.led === undefined ? 'blink=' : 'led='));
+    if (!read.ok) return fail(`${safeToken(written)}: ${read.message}`, read.token || `${firstLedTag}=`);
     ledsOf = { leds: read.leds, ledsWritten };
   }
 
