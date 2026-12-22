@@ -3,8 +3,9 @@
 tommie-fence がどの OS とどの使い方で動くと確かめてあるかの一覧。2026-12-22 時点。
 
 **対象にする OS は Windows 11・macOS・Linux の 3 つ。** Node.js は 20 以上 (どのパッケージも `engines` に書いてある)。
-ただし、確かめた深さは OS と使い方ごとに違う。試験を全部回しているのは Linux だけで、
-Windows と macOS は CI の一部と手での確認にとどまる。下の表の印は次のとおり。
+ただし、確かめた深さは OS と使い方ごとに違う。全パッケージの単体試験とビルドは 3 つの OS の CI で回している。
+型検査・lint・例の図の作り直し・本物の VS Code の中の試験は Linux だけで回す (OS に依らないか、Linux でしか回せないため)。
+下の表の印は次のとおり。
 
 | 印 | 意味 |
 | --- | --- |
@@ -16,13 +17,14 @@ Windows と macOS は CI の一部と手での確認にとどまる。下の表�
 
 | 使い方 | Linux | Windows 11 | macOS |
 | --- | --- | --- | --- |
-| CLI (`circuit-fence` などの 9 つと `fence-check`) | CI | 未 | 未 |
-| VS Code 拡張 (デスクトップ) | CI・手 | 手 (WSL につないで) | 未 |
+| CLI (`circuit-fence` などの 9 つと `fence-check`) | CI | CI | CI |
+| VS Code 拡張 (デスクトップ) | CI・手 | CI (単体試験)・手 (WSL につないで) | CI (単体試験) |
 | VS Code 拡張 (web 版) | CI (Chromium) | — | — |
-| playground (ブラウザ) | CI (単体試験) | 未 | 未 |
-| MCP サーバー (手元版・stdio) | CI・手 | CI・手 (デスクトップ拡張) | CI (デスクトップ拡張) |
+| playground (ブラウザ) | CI (単体試験) | CI (単体試験) | CI (単体試験) |
+| MCP サーバー (手元版・stdio) | CI・手 | CI・手 (デスクトップ拡張) | CI |
 | MCP サーバー (公開版・HTTP) | 手 (サーバーは Linux の Docker) | — | — |
 
+「単体試験」は Node の上で回す試験で、本物の VS Code やブラウザの中では動かしていない。
 playground は iPhone (Safari・Chrome、ホーム画面に置いた形も) で手で確かめてある。
 
 ## CLI
@@ -31,8 +33,8 @@ playground は iPhone (Safari・Chrome、ホーム画面に置いた形も) で�
 | --- | --- | --- | --- |
 | Linux (ubuntu-latest) | 全パッケージの型検査・単体試験・ビルド、例と文法の図の作り直し (SVG がコミット済みの物と 1 バイトも違わないこと)、`npm pack` の中身 | CI | [ci.yml](../.github/workflows/ci.yml) |
 | Linux (Windows 11 の WSL2、Ubuntu) | 教科書の図を CLI で描き、`check` で確かめる | 手 | 普段の作業の環境 |
-| Windows 11 | — | 未 | 依存はどれも Node と sharp だけで、OS に依存する所は少ない |
-| macOS | — | 未 | 同上 |
+| Windows (windows-latest) | 全パッケージの単体試験とビルド | CI | [ci.yml](../.github/workflows/ci.yml) の `test (windows-latest)`。改行は LF のまま取り出して回す。CI の機械は Windows Server で、Windows 11 そのものではない |
+| macOS (macos-15、arm64) | 全パッケージの単体試験とビルド | CI | 同じく `test (macos-15)`。Intel の macOS では回していない |
 
 ## VS Code 拡張
 
@@ -43,8 +45,9 @@ playground は iPhone (Safari・Chrome、ホーム画面に置いた形も) で�
 | Linux (ubuntu-latest) | 本物の VS Code (stable と下限の 1.90) の中で、有効化・プレビューが立つか・Problems に載るか | CI | 画面の無い機械なので `xvfb-run` の中で |
 | web 版 (Chromium) | `@vscode/test-web` で、同じ試験を web の拡張として | CI | `.md` の隣の CSV を読む `data:` はデスクトップだけ |
 | Windows 11 + WSL2 (Remote - WSL) | プレビュー・マップの編集を普段使っている | 手 | 拡張は WSL の側で動き、画面は Windows の VS Code |
-| Windows 11 (WSL を使わない) | — | 未 | |
-| macOS | — | 未 | |
+| Windows (windows-latest)・macOS (macos-15) | 拡張の単体試験とビルド (`vscode` はスタブ) | CI | 本物の VS Code の中では動かしていない |
+| Windows 11 (WSL を使わない) | 本物の VS Code の中 | 未 | |
+| macOS | 本物の VS Code の中 | 未 | |
 
 ## playground
 
@@ -54,6 +57,7 @@ GitHub Pages に置いた 1 枚の頁。サーバーは要らない。
 | --- | --- | --- | --- |
 | Linux (ubuntu-latest) | 型検査・単体試験 (頁の一部は jsdom)・ビルド。通れば Pages に出す | CI | [pages.yml](../.github/workflows/pages.yml) |
 | iPhone (Safari・Chrome) | 図を描く・マップで部品を動かす・ファイルの保存、ホーム画面に置いた形 (PWA) | 手 (2026-09) | |
+| Windows (windows-latest)・macOS (macos-15) | 単体試験 (頁の一部は jsdom)・ビルド | CI | ブラウザの中では動かしていない |
 | Windows 11 / macOS のブラウザ | — | 未 | 普段は WSL から開いた Windows のブラウザで使っている |
 
 ## MCP サーバー (fence-mcp)
@@ -75,6 +79,7 @@ GitHub Pages に置いた 1 枚の頁。サーバーは要らない。
 | 渡し方 | 環境 | 確かめたこと | 印 | メモ |
 | --- | --- | --- | --- | --- |
 | 手元版 | Linux (ubuntu-latest) | 束ねたサーバーを起こして MCP で話し、各フェンスの CLI と結果を 1 字ずつ突き合わせる。PNG も焼く | CI | [ci.yml](../.github/workflows/ci.yml) の `check (fence-mcp)` |
+| 手元版 | Windows (windows-latest)・macOS (macos-15) | Linux と同じ試験 (サーバーを起こして話す・CLI との突き合わせ・PNG) | CI | `test (windows-latest)`・`test (macos-15)` |
 | 手元版 | Linux (WSL2) + Claude Code | 6 つの道具を普段使っている | 手 | |
 | デスクトップ拡張 | Windows (windows-latest)・macOS (macos-15 = arm64、macos-15-intel = x64) | 同じ `.mcpb` を開いた中身だけで起動・道具の一覧・回路図と基板図の PNG・読める範囲の外を断る | CI | [mcpb.yml](../.github/workflows/mcpb.yml)。各 OS の PNG を成果物に上げる |
 | デスクトップ拡張 | Windows 11 + Claude Desktop | 回路図・ブレッドボード図・ユニバーサル基板図・スミスチャートを描く、会話の中に図の画面が出る | 手 (2026-12-17) | 日本語の値と BMP の外の漢字 (`𠮷`) も出た (2026-12-18) |
