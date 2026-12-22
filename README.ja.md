@@ -125,6 +125,9 @@ tommie-fence
 あるので、Markdown プレビューで開くとそのまま読み物になる。作り直しは
 `npm run examples --workspace=<パッケージ>`。
 
+どの OS と使い方 (CLI・VS Code 拡張・playground・MCP サーバー) で確かめてあるか、日本語の字の対応は
+[docs/tested-environments.ja.md](docs/tested-environments.ja.md) にまとめてある。
+
 ## 開発
 
 しくみ (パッケージの構成・1 枚の図ができるまで・拡張への組み込み) は
