@@ -43,7 +43,8 @@ jobs:
       - run: |
           version="$(node -p "require('./.build/mcpb/tommie-fence/manifest.json').version")"
           npx -y @anthropic-ai/mcpb@2.1.2 pack .build/mcpb/tommie-fence "tommie-fence-$version.mcpb"
-      # Linux でも同じ手順で動かす (ここの機械に日本語のフォントは無いので、題の日本語は豆腐になる)。
+      # Linux でも同じ手順で動かす。日本語の字のフォントを先に入れる (無いと題の日本語が豆腐になる)。
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends fonts-noto-cjk
       - run: npm run mcpb --workspace=fence-mcp -- --targets host --out "$RUNNER_TEMP/host"
       - run: node packages/fence-mcp/scripts/mcpb-smoke.mjs "$RUNNER_TEMP/host" png
       - uses: actions/upload-artifact@v7

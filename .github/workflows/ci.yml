@@ -20,6 +20,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      # PNG の日本語の字 (scripts/fonts.conf が sans-serif を寄せる先)。無いと豆腐になる。
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends fonts-noto-cjk
       - run: node --test scripts/fence-labels.test.mjs
       - run: node scripts/fence-labels.mjs --check
       # 例の PNG は本文から指している物だけを追跡する (scripts/images.mjs)。
@@ -28,8 +30,10 @@ jobs:
       # 1 ファイル 800 行まで。越えたまま残るファイルは、それ以上大きくしない (scripts/file-size.mjs)。
       - run: node --test scripts/file-size.test.mjs
       - run: node scripts/file-size.mjs
-      # PNG を焼くときの字形 (scripts/png-fonts.mjs)。
+      # PNG を焼くときの字形 (scripts/png-fonts.mjs)。フォントを入れたので、無ければ飛ばさず落とす。
       - run: node --test scripts/png-fonts.test.mjs
+        env:
+          REQUIRE_NOTO: '1'
 
   # 型の情報を使う ESLint (非同期の取りこぼし)。パッケージごとに順に回す (scripts/lint.mjs)。
   lint:
@@ -156,6 +160,8 @@ jobs:
           cache: npm
           # lock はリポジトリ直下の 1 本だけ (npm workspaces)。
           cache-dependency-path: package-lock.json
+      # PNG の日本語の字 (scripts/fonts.conf が sans-serif を寄せる先)。無いと豆腐になる。
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends fonts-noto-cjk
       - run: npm ci
       - run: npm run typecheck --workspace=${{ matrix.pkg }}
       - run: npm test --workspace=${{ matrix.pkg }}

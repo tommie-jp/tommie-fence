@@ -92,7 +92,7 @@ TeX のフォントは使わない。
 | --- | --- | --- | --- |
 | Windows 11 | 游ゴシック・メイリオなど OS のフォント | CI・手 | 入れる物は無い |
 | macOS | ヒラギノ角ゴシック | CI | 入れる物は無い |
-| Linux | Noto Sans CJK JP | 手 | **日本語のフォントを入れる必要がある** (Ubuntu なら `fonts-noto-cjk`)。無いと日本語は豆腐 (□) になる。CI の Linux には入れていないので、CI の図の日本語は豆腐になる |
+| Linux | Noto Sans CJK JP | CI・手 | **日本語のフォントを入れる必要がある** (Ubuntu なら `fonts-noto-cjk`)。無いと日本語は豆腐 (□) になる。CI は入れてから回し、`sans-serif` が Noto Sans CJK JP に当たることを試験で見る |
 | iPhone | OS のフォント | 手 | |
 
 PNG を焼くとき (CLI・MCP サーバー) は fontconfig が字体を選び、`sans-serif` を Noto Sans CJK JP に寄せる。
