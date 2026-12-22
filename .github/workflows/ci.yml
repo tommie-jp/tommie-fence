@@ -204,6 +204,52 @@ jobs:
             exit 1
           fi
 
+  # **Windows と macOS でも試験とビルドを回す。** OS ごとに 1 ジョブで、全パッケージを順に回し、
+  # 落ちたパッケージを最後にまとめて言う (1 つ落ちても残りは回す)。型検査・lint・例の図の差分は
+  # OS に依らないので、上の Linux のジョブだけで見る。
+  os:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-15 は arm64。
+        os: [windows-latest, macos-15]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # 改行は LF のまま取り出す。Windows の git の既定 (autocrlf) は試験の入力と見本を CRLF に変え、
+      # OS の違いでない所で落ちる。CRLF の入力は fence-kit の改行の正規化の試験が見ている。
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: 全パッケージの試験とビルド
+        run: |
+          failed=()
+          for dir in packages/*; do
+            [ -f "$dir/package.json" ] || continue
+            pkg="${dir#packages/}"
+            echo "::group::$pkg"
+            ok=1
+            npm test --workspace="$dir" || ok=0
+            if node -e "process.exit(require('./$dir/package.json').scripts?.build ? 0 : 1)"; then
+              npm run build --workspace="$dir" || ok=0
+            fi
+            echo "::endgroup::"
+            [ "$ok" = 1 ] || { echo "::error::$pkg が落ちた"; failed+=("$pkg"); }
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            echo "落ちたパッケージ: ${failed[*]}" >&2
+            exit 1
+          fi
+
   # **拡張を本物の VS Code の中で試す** (52 の docs/57)。単体試験は vscode を
   # スタブにしているので、有効化・manifest の綴り・webview が立つか・Problems に
   # 載るかは、ここでしか見えない。デスクトップ (Electron) と web (Chromium) の両方。
