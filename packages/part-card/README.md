@@ -24,6 +24,9 @@ source: TI SN74LS00 (SDLS025), pin diagram (N)   # required: where the order was
   whether the order is right.
 - `part-card vendor-kicad <library/symbol>` copies a KiCad symbol (and its parent) into `.tommie-fence/kicad/`, so a circuit
   figure can draw it with `U1: kicad 5,4 Sensor_Temperature/LM75B`.
+- `part-card search <words>` finds symbols in the official KiCad libraries (about 23,000) by model number, English
+  description, pin name or common Japanese terms. Build the index once with `part-card kicad-fetch` (downloads about 12 MB
+  from gitlab.com) or `part-card kicad-index` (uses an installed KiCad). Needs Node.js 22.13 or later.
 - The fence CLIs read the cards too (`--cards <dir>`, `--no-cards`, `--strict-cards`).
 - Local cards are read only by desktop VS Code and the CLIs. To make a part available everywhere (the web extension,
   the playground), move the card to `packages/fence-kit/parts/` and run `npm run cards` and `npm run rows`.

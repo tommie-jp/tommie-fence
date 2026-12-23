@@ -93,6 +93,7 @@ workspaces.
 tommie-fence
 ├── packages/fence-kit          shared: newline normalisation, fence extraction, markup escaping
 ├── packages/part-card         reads part cards (*.part.yaml)
+├── packages/part-index        full-text search over the official KiCad symbols
 ├── packages/kicad-symbols     bundled KiCad symbols (verbatim copies; CC-BY-SA 4.0)
 ├── packages/circuit-fence     library + CLI
 ├── packages/breadboard-fence  library + CLI

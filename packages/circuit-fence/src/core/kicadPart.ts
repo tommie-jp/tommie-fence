@@ -72,7 +72,7 @@ function choose(id: string, value: string | null): Chosen {
     const [lib = '', name = ''] = value.split('/');
     const near = [...bundledKicadRefs(), ...cardKicadRefs()].filter((ref) => ref.toLowerCase().includes((name || lib).toLowerCase())).slice(0, 6);
     const hint = near.length > 0 ? `近い物: ${near.join(' / ')}` : `内蔵は ${bundledKicadRefs().slice(0, 6).join(' / ')} など ${bundledKicadRefs().length} 個`;
-    const vendor = name === '' ? '' : `。KiCad のライブラリにある記号なら、part-card vendor-kicad ${value} で手元 (.tommie-fence/kicad/) に写すと描けます`;
+    const vendor = name === '' ? '' : `。KiCad のライブラリにある記号なら、手元 (.tommie-fence/kicad/) に写すと描けます (VS Code の命令「KiCad の記号を探して挿入」か、part-card vendor-kicad ${value})`;
     return { problem: `${KICAD} の記号 ${value} は内蔵にも手元の写しにもありません (${hint})${vendor}` };
   }
   if (!found.result.ok) return { problem: `${KICAD} の記号 ${value} を読めません: ${found.result.error}` };
@@ -166,15 +166,42 @@ function renamedOf(unit: KicadUnit): string {
   return `、呼び名の読み替え: ${shown}${renamed.length > MAX_RENAMED ? ` ほか ${renamed.length - MAX_RENAMED} 本` : ''}`;
 }
 
-/** お知らせ: どの記号で描いたか、ピンの名前の出どころ、置かなかったユニット。 */
-export function kicadNotice(id: string, value: string | null): string | null {
-  const unit = kicadUnitOf(id, value);
-  if (unit === null) return null;
-  const names = unit.card !== null ? `ピンの名前は部品カード ${unit.card} から`
-    : unit.given === 0 ? 'ピンの名前は KiCad のまま (データシートで未確認)'
-      : `ピンの名前は ${unit.given} 本を手元の pins.yaml から${unit.given < unit.pins.length ? '、残りは KiCad のまま (データシートで未確認)' : ''}`;
-  const multi = unit.symbol.units > 1 ? `、ユニット ${unit.unit}/${unit.symbol.units}` : '';
-  return `${id} は KiCad の記号 ${unit.ref}${unit.local ? ' (手元の写し)' : ''} で描きました (${names}${multi}${renamedOf(unit)})`;
+/** お知らせ 1 件。`id` はお知らせを置く部品 (組の先頭)。 */
+export type KicadNotice = { readonly id: string; readonly message: string };
+
+const UNCONFIRMED = ' KiCad のまま (データシートで未確認)';
+
+/** ピンの名前の出どころ (`one`)。同じ出どころ (`key`) の部品は 1 件にまとめ、部品ごとに違う分は `extra` に出す。 */
+function sourceOf(unit: KicadUnit): { readonly key: string; readonly one: string; readonly extra: string } {
+  if (unit.card !== null) return { key: '部品カードから', one: `部品カード ${unit.card} から`, extra: unit.card === unit.symbol.name ? '' : `、部品カード ${unit.card}` };
+  if (unit.given === 0) return { key: UNCONFIRMED, one: UNCONFIRMED, extra: '' };
+  const one = ` ${unit.given} 本を手元の pins.yaml から${unit.given < unit.pins.length ? `、残りは${UNCONFIRMED}` : ''}`;
+  return { key: one, one, extra: '' };
+}
+
+/**
+ * お知らせ: どの記号で描いたか、ピンの名前の出どころ、置かなかったユニット。
+ * **名前の出どころが同じ部品は 1 件にまとめる** — 正しく描けた図に、部品の数だけ同じ字が並ばないように。
+ */
+export function kicadNotices(parts: readonly { readonly id: string; readonly value: string | null }[]): readonly KicadNotice[] {
+  const groups = new Map<string, { readonly id: string; readonly unit: KicadUnit }[]>();
+  for (const { id, value } of parts) {
+    const unit = kicadUnitOf(id, value);
+    if (unit === null) continue;
+    const key = `${unit.local ? ' (手元の写し)' : ''} で描きました (ピンの名前は${sourceOf(unit).key}`;
+    groups.set(key, [...(groups.get(key) ?? []), { id, unit }]);
+  }
+  const detail = (unit: KicadUnit): string => `${unit.symbol.units > 1 ? `、ユニット ${unit.unit}/${unit.symbol.units}` : ''}${renamedOf(unit)}`;
+  return [...groups].flatMap(([key, group]): KicadNotice[] => {
+    const [first] = group;
+    if (first === undefined) return [];
+    if (group.length === 1) {
+      const { id, unit } = first;
+      return [{ id, message: `${id} は KiCad の記号 ${unit.ref}${unit.local ? ' (手元の写し)' : ''} で描きました (ピンの名前は${sourceOf(unit).one}${detail(unit)})` }];
+    }
+    const listed = group.map(({ id, unit }) => `${id} = ${unit.ref}${sourceOf(unit).extra}${detail(unit)}`).join(' / ');
+    return [{ id: first.id, message: `${group.length} 個の部品は KiCad の記号${key}): ${listed}` }];
+  });
 }
 
 /** KiCad の 2.54 mm が図で何 cm か。働きで並べた IC のピンの間隔の半分 (既定の間隔なら 0.5 cm = 番地の 1/4)。 */

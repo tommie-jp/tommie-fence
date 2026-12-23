@@ -34,9 +34,9 @@ const diagnostic = (line: number, message: string, severity: 'error' | 'notice')
 };
 
 /**
- * 起動時に呼ぶ。`changed` はカードが変わったときに呼ぶ (プレビューの描き直しと、フェンスの Problems の組み直し)。
+ * 起動時に呼ぶ。返すのは、置き場を今すぐ読み直す口 (拡張が自分で記号を写したとき)。`changed` はカードが変わったときに呼ぶ (プレビューの描き直しと、フェンスの Problems の組み直し)。
  */
-export function registerCards(context: vscode.ExtensionContext, changed: () => void): void {
+export function registerCards(context: vscode.ExtensionContext, changed: () => void): () => void {
   const own = createCardStore({
     stopFor: (path) => vscode.workspace.getWorkspaceFolder(vscode.Uri.file(path))?.uri.fsPath ?? null,
     enabled: () => vscode.workspace.isTrusted,
@@ -99,4 +99,5 @@ export function registerCards(context: vscode.ExtensionContext, changed: () => v
     { dispose: () => setCardLookup(null) },
   );
   void publish();
+  return reload;
 }

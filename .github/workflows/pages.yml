@@ -41,8 +41,16 @@ jobs:
       # 型チェックとテストを通してから組む。頁が壊れたまま出るのを防ぐ。
       - run: npm run check --workspace=playground
 
-      # --production: minify する・.map を出さない (396 KB → 上げるのはこれだけ)。
-      - run: npm run build --workspace=playground -- --production
+      # KiCad の公式の記号ライブラリ (12 MB)。版は固定なので、1 度取ったら使い回す (part-index が指紋を確かめる)。
+      - uses: actions/cache@v6
+        with:
+          path: .kicad-cache
+          key: kicad-${{ hashFiles('packages/part-index/src/**') }}
+
+      # --production: minify する・.map を出さない。--kicad: 記号の索引とライブラリも置く (約 18 MB)。
+      - run: npm run build --workspace=playground -- --production --kicad
+        env:
+          TOMMIE_FENCE_CACHE: ${{ github.workspace }}/.kicad-cache
 
       - uses: actions/upload-pages-artifact@v5
         with:

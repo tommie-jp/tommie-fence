@@ -22,6 +22,9 @@ export const LIMITS = {
   sameChars: 80,
   /** `fence_parts` が 1 回に全部の欄を返す部品の数と、名前だけ並べる数。 */
   parts: 8,
+  /** `fence_parts` が添える KiCad の記号の数と、1 つの文書のためにライブラリから読む記号の数。 */
+  kicadHits: 10,
+  kicadSymbols: 40,
   partNames: 60,
   /** `fence_parts` の探す言葉の字数。 */
   queryChars: 80,

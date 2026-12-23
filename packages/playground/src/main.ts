@@ -4,6 +4,8 @@ import { renderTry } from './page/demo.ts';
 import { els } from './page/els.ts';
 import { listenExamples, loadExamples, openFirstExample, unpickExample } from './page/examples.ts';
 import { listenFiles, openShared, openUrl } from './page/files.ts';
+import { listenKicad } from './page/kicad.ts';
+import { bringSymbols } from './page/kicadSymbols.ts';
 import { applyLanguage, showDocName, showFrom, syncLead } from './page/labels.ts';
 import { keepOffline, listenGestures, listenSheet, startLayout } from './page/layout.ts';
 import { note, renderLog, say, warn } from './page/log.ts';
@@ -15,7 +17,7 @@ import { paintFence } from './page/paint.ts';
 import { listenQr } from './page/qr.ts';
 import { buildSilk, listenSilk, syncSilk } from './page/silk.ts';
 import { showWhere } from './page/where.ts';
-import { onChange, ws } from './page/workspace.ts';
+import { changed, onChange, ws } from './page/workspace.ts';
 import type { Change } from './page/workspace.ts';
 
 /**
@@ -86,6 +88,8 @@ function sync(kind: Change): void {
   syncSilk();
   if (plan.map) refreshMap();
   openFigureForMapless(kind);
+  // 内蔵に無い KiCad の記号を使う図なら、頁の置き場から取って来て描き直す。
+  if (plan.figure) void bringSymbols(ws.text()).then((came) => { if (came) changed('text'); });
 
   if (kind !== 'open') return;
   showFrom(ws.doc);
@@ -153,6 +157,7 @@ async function start(): Promise<void> {
   listenExamples();
   listenFiles();
   listenQr();
+  listenKicad();
   buildSilk();
   listenSilk();
   listenAttach();

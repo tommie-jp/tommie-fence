@@ -61,6 +61,9 @@
   S 式を読むのは fence-kit の純関数 (`src/kicad/`)。内蔵に無い記号は、利用者が `.tommie-fence/kicad/` へ写した物を読む
   (`part-card vendor-kicad`。読み込みは `packages/part-card/src/kicadDir.ts`、表は部品カードと同じ `CardTable`)。**MIT のパッケージのソースに KiCad 由来の字を写さない**
   (試験の入力も手で書いた S 式にする)。Release の対象ではない (束に入って配られる)
+- `packages/part-index` — KiCad の公式の記号 (約 23,000 個) の全文検索 (52 の docs/197 の期 C)。版を固定した公式ライブラリを取り、
+  SQLite の索引を控えの場所に作る。使うのは `part-card search`・拡張のコマンド・手元版の MCP・playground (WASM)。
+  **図を描く経路には入れない** — 描くのは写した `.kicad_sym` だけで、公開版の MCP にも入れない。Release の対象ではない
 - `packages/fence-check` — circuit / breadboard / perfboard の図の崩れ (胴の重なり・線が胴を
   通る・線の十字と 4 方向の交点・名札の衝突) を数える CLI (52 の docs/148)。**自分では描かない** —
   各コアの `scenesOf*` が返す幾何 (fence-kit の `Scene`) を見るだけ。`compare` は、同じ回路を描いた図の

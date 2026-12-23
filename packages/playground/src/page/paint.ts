@@ -4,6 +4,7 @@ import type { NetRow } from '../fences.ts';
 import type { DocFence } from '../document.ts';
 import { attached } from './data.ts';
 import { els } from './els.ts';
+import { kicadCards } from './kicadSymbols.ts';
 
 /**
  * Markdown の窓の右側 — いまのフェンス 1 本の**公開する図**と、
@@ -83,7 +84,7 @@ export function paintFence(fence: DocFence | null, { open, hasDoc }: PaintOption
   }
 
   const files = attached();
-  const output = render(fence.kind, fence.source, sourceOf(files));
+  const output = render(fence.kind, fence.source, sourceOf(files), kicadCards());
   // `data:` の名前を添えていなければ、頁の釦を案内する (コアの断りは頁の釦を知らない)。
   const missing = missingNote(fence.source, files);
 

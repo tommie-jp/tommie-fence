@@ -1,8 +1,10 @@
 import { createRequire } from 'node:module';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
 import { writeExamples } from './scripts/examples.mjs';
 import { iconPng } from './scripts/icon.mjs';
+import { writeKicad } from './scripts/kicad.mjs';
 
 /**
  * ページ 1 枚ぶんの組み立て。**外部から取ってくるものは無い** —
@@ -26,6 +28,13 @@ await mkdir('dist', { recursive: true });
 // 取りこぼしたら writeExamples が止める。
 const examples = await writeExamples();
 console.log(`examples: ${examples.length} 本の .md`);
+
+/**
+ * KiCad の公式の記号 (52 の docs/197 の段 C5)。**`--kicad` を付けたときだけ**入れる (12 MB を取りに行くので、
+ * 手元の組み立てと試験では省く。省いた頁は、探す窓で「入っていません」と言う)。
+ */
+if (process.argv.includes('--kicad')) console.log(`kicad: 記号 ${await writeKicad('dist/kicad')} 個`);
+await cp(fileURLToPath(new URL('sqlite3.wasm', import.meta.resolve('@sqlite.org/sqlite-wasm'))), 'dist/sqlite3.wasm');
 
 for (const name of ['index.html', 'style.css']) {
   await cp(`src/${name}`, `dist/${name}`);

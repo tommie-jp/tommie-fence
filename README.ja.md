@@ -76,6 +76,7 @@ Markdown の行番号とその行の中身で返るエラー (vna・scope・spec
 tommie-fence
 ├── packages/fence-kit          共有: 改行の正規化、フェンス抽出、markup のエスケープ
 ├── packages/part-card         部品カード (*.part.yaml) を読む
+├── packages/part-index        KiCad の公式の記号の全文検索
 ├── packages/kicad-symbols     内蔵の KiCad の記号 (公式ライブラリの写し。CC-BY-SA 4.0)
 ├── packages/circuit-fence     ライブラリ + CLI
 ├── packages/breadboard-fence  ライブラリ + CLI

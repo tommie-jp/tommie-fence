@@ -22,5 +22,20 @@
   "Moved the node at {0} to {1} ({2})": "{0} の節点を {1} へ動かしました ({2})",
   "Moved the node at {0} to {1} ({2}). {3}": "{0} の節点を {1} へ動かしました ({2})。{3}",
   "{0}{1} — used in {2} places": "{0}{1} — {2} か所",
-  "Image for GitHub: {0}": "GitHub 用の画像: {0}"
+  "Image for GitHub: {0}": "GitHub 用の画像: {0}",
+  "Download (about 12 MB)": "取って来る (約 12 MB)",
+  "Use the installed KiCad": "入れてある KiCad を使う",
+  "To search the official KiCad symbols, an index has to be made once": "KiCad の公式の記号を探すには、最初に 1 度だけ索引を作ります",
+  "The official library is downloaded from gitlab.com and kept in the cache folder of this machine. It is licensed under CC-BY-SA 4.0 with the KiCad exception.": "公式ライブラリを gitlab.com から取り、この機械の控えの置き場に置きます。ライセンスは CC-BY-SA 4.0 (KiCad の例外つき) です。",
+  "Preparing the KiCad symbols": "KiCad の記号を用意しています",
+  "No symbol matches": "当たる記号がありません",
+  "{0} pins, bundled": "ピン {0} 本・内蔵",
+  "{0} pins": "ピン {0} 本",
+  "There is no KiCad symbol {0}": "KiCad の記号 {0} はありません",
+  "Part number, words or pin names (555, temperature sensor I2C, SDA SCL) — {0} symbols": "型番・言葉・ピンの名前 (555、温度センサ I2C、SDA SCL) — 記号 {0} 個",
+  "Open a Markdown file and put the cursor where the symbol goes, then run this again": "Markdown のファイルを開き、記号を足す所にカーソルを置いてから実行します",
+  "This symbol is copied next to your documents. Save the file in a trusted workspace folder, then run this again": "この記号は文書の近くへ写して使います。信頼したワークスペースのフォルダにファイルを保存してから実行します",
+  "Copying {0}": "{0} を写しています",
+  "Added {0} ({1})": "{0} ({1}) を足しました",
+  "Added {0} ({1}). Its pin names come from KiCad: check them against the datasheet": "{0} ({1}) を足しました。ピンの名前は KiCad のままなので、データシートで確かめます"
 }

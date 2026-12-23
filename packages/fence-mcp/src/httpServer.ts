@@ -24,8 +24,8 @@ import type { ServerLang } from './words/index.ts';
  * 道は 3 つ: `/mcp` (POST だけ)、`/healthz` (生きているか)、`/` (何のサーバーかを 1 行で)。
  */
 
-/** サーバーの上のファイルを読む口 (`local`) は、型の上でも渡せない。 */
-export type PublicHost = Omit<Host, 'local'>;
+/** サーバーの上のファイルを読む口 (`local`) と、その機械の KiCad を引く口 (`kicad`) は、型の上でも渡せない。 */
+export type PublicHost = Omit<Host, 'local' | 'kicad'>;
 
 export type AccessEntry = {
   readonly time: string;

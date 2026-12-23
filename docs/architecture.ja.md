@@ -66,6 +66,7 @@ package "コア (9 つのフェンス)" {
 package "共通" {
   [fence-kit] as kit
   [part-card\n(*.part.yaml を読む)] as card
+  [part-index\n(KiCad の記号の全文検索。\n描く経路には入らない)] as index
   [kicad-symbols\n(内蔵の KiCad の記号。\nCC-BY-SA 4.0)] as kicad
 }
 
@@ -452,11 +453,12 @@ circuit-fence render <ファイルかディレクトリ...> --out <出力先>   
 - マップは **iframe を webview の代わりにする**。拡張と同じ `postMessage` の形を
   写したので、殻も文法も 1 行も変えずに動く。頁が肩代わりするのは送り口
   (`acquireVsCodeApi`)・色の変数 (`--vscode-*`)・カーソルの 3 つ
+- KiCad の公式の記号を探して足せる。索引と記号は頁と同じ場所から、使うときだけ取る
 
 ### fence-check (packages/fence-check)
 
 circuit / breadboard / perfboard の `scenesOf*` が返す幾何を見て、図の崩れを数える。
-自分では描かない。部品カードを検査する `part-card` コマンドも持つ。
+自分では描かない。部品カードを検査し、KiCad の記号を探して写す `part-card` コマンドも持つ (探すのは part-index)。
 `compare` は、同じ回路を描いた図 (回路図・ブレッドボード図・基板図) のネットリストを突き合わせる。
 比べる関数は fence-kit の `compareNetlists` で、題が同じ図を組にするのはここの `compareFigures`。
 

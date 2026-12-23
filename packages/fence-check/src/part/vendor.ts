@@ -3,6 +3,9 @@ import { kicadPinIds, kicadPlainName, readKicadSymbol } from 'fence-kit';
 import type { KicadSymbol } from 'fence-kit';
 import { isBundledKicadRef } from 'kicad-symbols';
 import { findCardDir, installedKicadDirs, takeKicadSymbol, writeKicadSymbol } from 'part-card/node';
+import type { KicadTaken } from 'part-card/node';
+import { openIndex, takeFromIndex } from 'part-index/node';
+import type { KicadIndex } from 'part-index/node';
 
 /**
  * `part-card vendor-kicad`: KiCad の記号を手元へ写す (52 の docs/197 の段 B1)。
@@ -12,7 +15,8 @@ export const VENDOR_USAGE = `  part-card vendor-kicad <ライブラリ/記号...
 
   KiCad の記号 (と親) を .tommie-fence/kicad/ へ写します。写した記号は circuit フェンスで
   「U1: kicad 5,4 ライブラリ/記号」と描けます。--from は KiCad の symbols のディレクトリか、
-  .kicad_sym のファイル (部品メーカーや自作のライブラリ)。省くと、入れてある KiCad を探します。
+  .kicad_sym のファイル (部品メーカーや自作のライブラリ)。省くと、search の索引の元 (取って来た公式
+  ライブラリ) と、入れてある KiCad を順に探します。索引があれば、記号の名前だけでも書けます (NE555P)。
   --to を省くと、今の場所から上へ辿って見つけた .tommie-fence/ (無ければここに作る) へ書きます。
   中身の違う写しがあれば書きません (--force で上書き)。`;
 
@@ -60,6 +64,29 @@ export function describeKicadSymbol(ref: string, symbol: KicadSymbol): readonly 
   return lines;
 }
 
+/** 索引を開く。使えなければ (無い・壊れている・古い Node) 入れてある KiCad だけで進め、理由は言う。 */
+function indexFor(warn: (line: string) => void): KicadIndex | null {
+  try {
+    return openIndex();
+  } catch (error) {
+    warn(`お知らせ: ${error instanceof Error ? error.message : String(error)}`);
+    return null;
+  }
+}
+
+/** `--from` を省いたときの探し方: 索引の元 → 入れてある KiCad。名前だけの参照は索引で 1 つに決まるときだけ通す。 */
+function takeAnywhere(ref: string, index: KicadIndex | null): KicadTaken {
+  if (index === null) return takeKicadSymbol(ref, installedKicadDirs());
+  const refs = ref.includes('/') ? [ref] : index.refsNamed(ref);
+  if (refs.length > 1) return { ok: false, error: `${ref} は ${refs.length} つのライブラリにあります。どれかを書きます: ${refs.join(' / ')}` };
+  const [full] = refs;
+  if (full === undefined) return { ok: false, error: `${ref} という名前の記号は索引にありません。part-card search で探します` };
+  const [taken = { ok: false, error: `${full} を取り出せません` } as const] = takeFromIndex(index, [full]);
+  if (taken.ok) return taken;
+  const installed = takeKicadSymbol(full, installedKicadDirs());
+  return installed.ok ? installed : taken;
+}
+
 /** 終了コードを返す (1 つでも写せなければ 1、書き方の誤りは 2)。 */
 export function vendorMain(argv: readonly string[], out = console.log, warn = console.error, cwd = process.cwd()): number {
   const args = parse(argv);
@@ -67,13 +94,14 @@ export function vendorMain(argv: readonly string[], out = console.log, warn = co
     warn(`${args}\n\n使い方:\n${VENDOR_USAGE}`);
     return 2;
   }
-  const from = args.from === null ? installedKicadDirs() : [args.from];
+  const { from } = args;
+  const index = from === null ? indexFor(warn) : null;
   const cards = findCardDir(cwd);
   const dir = args.to ?? (cards === null ? join(cwd, '.tommie-fence', 'kicad') : join(dirname(cards), 'kicad'));
   let failed = 0;
   for (const ref of args.refs) {
     try {
-      const taken = takeKicadSymbol(ref, from);
+      const taken = from === null ? takeAnywhere(ref, index) : takeKicadSymbol(ref, [from]);
       if (!taken.ok) {
         warn(`誤り: ${taken.error}`);
         failed += 1;
@@ -106,5 +134,6 @@ export function vendorMain(argv: readonly string[], out = console.log, warn = co
       failed += 1;
     }
   }
+  index?.close();
   return failed === 0 ? 0 : 1;
 }

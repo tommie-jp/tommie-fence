@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { bannerOf } from './core/banner.ts';
 import { ConfigError, rootOf, serverLangOf, viewWanted } from './host/env.ts';
+import { localKicad } from './host/kicad.ts';
 import { libraryNear } from './host/library.ts';
 import { readLocal } from './host/local.ts';
 import { bakePng } from './host/png.ts';
@@ -45,6 +46,7 @@ const server = createServer({
   library,
   drawers: { png: bakePng },
   local: (path, kind) => readLocal(path, kind, root),
+  kicad: localKicad,
   ...(view === undefined ? {} : { view }),
 }, lang);
 

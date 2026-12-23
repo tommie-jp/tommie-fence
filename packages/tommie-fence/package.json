@@ -2,7 +2,7 @@
   "name": "tommie-fence",
   "displayName": "tommie-fence",
   "description": "%description%",
-  "version": "0.144.0",
+  "version": "0.145.0",
   "private": true,
   "type": "module",
   "publisher": "tommie",
@@ -55,6 +55,7 @@
     "logic-fence": "*",
     "markdown-it": "^15.0.0",
     "part-card": "*",
+    "part-index": "*",
     "perfboard-fence": "*",
     "scope-fence": "*",
     "spectrum-fence": "*",
@@ -212,6 +213,11 @@
         "command": "circuit-fence.movePoint",
         "title": "%command.movePoint%",
         "category": "tommie-fence"
+      },
+      {
+        "command": "tommie-fence.insertKicadSymbol",
+        "title": "%command.insertKicadSymbol%",
+        "category": "tommie-fence"
       }
     ],
     "menus": {
@@ -234,6 +240,10 @@
         {
           "command": "circuit-fence.movePoint",
           "when": "editorLangId == markdown"
+        },
+        {
+          "command": "tommie-fence.insertKicadSymbol",
+          "when": "editorLangId == markdown && !isWeb"
         }
       ]
     },

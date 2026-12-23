@@ -33,6 +33,7 @@
     "fence-kit": "*",
     "kicad-symbols": "*",
     "part-card": "*",
+    "part-index": "*",
     "perfboard-fence": "*",
     "typescript": "^5.9.3",
     "vitest": "^4.1.11",

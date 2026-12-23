@@ -112,18 +112,39 @@ part-card preview .tommie-fence/parts/74LS00.part.yaml   # 隣の preview/ に S
 | `--no-cards` | 読まない |
 | `--strict-cards` | 手元のカードの型番を使った図を誤りにする (公開する図の確かめに) |
 
+## KiCad の記号を探す
+
+KiCad の公式の記号 (約 23,000 個) を、言葉から探せます。先に索引を 1 度だけ作ります (Node.js 22.13 以上)。
+
+```bash
+part-card kicad-fetch                 # 公式ライブラリ (約 12 MB) を gitlab.com から取って索引を作る
+part-card kicad-index                 # 取らずに、入れてある KiCad から索引を作る
+part-card search 555
+part-card search 温度センサ I2C
+part-card search SDA SCL --pins 8     # ピンの名前と本数で
+```
+
+- 書いた言葉の全部に当たる記号を出します。型番の一部・英語の説明・ピンの名前・ライブラリの名前と、おもな日本語
+  (レギュレータ・オペアンプ・温度センサなど) で探せます。表に無い日本語は、そう言って断ります
+- `--library <ライブラリ>` `--pins <本数>` で絞り、`--limit <個数>` で出す数を変えます
+- 見つけた記号は、次の `vendor-kicad` で手元へ写すと描けます (内蔵の記号は写さずに描けます)
+- 索引とライブラリは OS のふつうの控えの場所 (Linux なら `~/.cache/tommie-fence`) に置きます。`TOMMIE_FENCE_CACHE` で変えられ、
+  消しても作り直せます
+- VS Code (デスクトップ版) はコマンド「KiCad の記号を探して挿入」で、[playground](https://tommie-jp.github.io/tommie-fence/) は
+  「記号を探す」で、探してそのまま図に足せます
+
 ## KiCad の記号を手元へ写す
 
 回路図の `kicad` (`U1: kicad 5,4 Timer/NE555P`) は、内蔵に無い記号も、手元へ写せば描けます。
 
 ```bash
-part-card vendor-kicad Sensor_Temperature/LM75B            # 入れてある KiCad から写す
+part-card vendor-kicad Sensor_Temperature/LM75B            # 索引を作ったライブラリか、入れてある KiCad から写す
 part-card vendor-kicad LM75B --from ./Sensor_Temperature.kicad_sym   # ライブラリのファイルから
 ```
 
 - 書き先は `.tommie-fence/kicad/<ライブラリ>.kicad_symdir/<記号>.kicad_sym`。派生の記号は親も一緒に写します。改行のほかは変えません
 - 写し元は、KiCad の symbols のディレクトリ・`*.kicad_symdir`・全部の記号が入った `*.kicad_sym` のどれか。`--from` を省くと、
-  環境変数 (`KICAD_SYMBOL_DIR` `KICAD10_SYMBOL_DIR` など) と、KiCad のふつうの置き場 (新しい版が先) を探します
+  `kicad-fetch` `kicad-index` で索引を作ったライブラリ、環境変数 (`KICAD_SYMBOL_DIR` `KICAD10_SYMBOL_DIR` など) と、KiCad のふつうの置き場 (新しい版が先) を探します
 - 写したあと、図に書く行・ピンの呼び名・番号だけで指すピンを出します
 - 中身の違う写しがあれば書きません。上書きするなら `--force`
 
@@ -145,7 +166,7 @@ KiCad の公式ライブラリの記号は CC-BY-SA 4.0 (例外つき) です。
 | 出ること | 直し方 |
 | --- | --- |
 | 「型番 … は表にありません」 | 置き場 (`.tommie-fence/parts/`) と拡張子 (`.part.yaml`) を見る。Problems にカードの誤りが出ていないか見る |
-| 「内蔵にも手元の写しにもありません」 | KiCad の記号を `part-card vendor-kicad` で写す (上) |
+| 「内蔵にも手元の写しにもありません」 | KiCad の記号を `part-card search` で探し、`part-card vendor-kicad` で写す (上) |
 | 「ピンの数が合いません」 | `pins:` の本数と `package:` の数を合わせる |
 | 「同梱の表にあります」 | その型番は既に表にある。カードは要らない。並びが違うと思うなら、公開側の表を直す |
 | ほかの人の環境・web 版で図が誤りになる | 手元のカードはその場所に無い。下の「公開側へ足す」 |
@@ -168,6 +189,6 @@ web 版の VS Code・playground・フェンスを束ねて使うほかのアプ�
 - `part-card/schema.json` — JSON Schema
 - `scripts/bake.mjs` `scripts/rows.mjs` — `npm run cards` `npm run rows` の中身
 
-カードを確かめる CLI (`part-card check` / `preview` / `vendor-kicad`) は [fence-check](../fence-check/) のパッケージにあります
+カードを確かめる CLI (`part-card check` / `preview` / `vendor-kicad` / `search`) は [fence-check](../fence-check/) のパッケージにあります
 (3 つのフェンスを束ねるため)。このリポジトリで
 `npm run build -w fence-check` したあと、`node packages/fence-check/dist/part-card.cjs …` で動きます (このページの `part-card` はこれの略)。

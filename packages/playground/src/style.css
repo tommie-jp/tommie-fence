@@ -42,6 +42,39 @@ h1 { font-size: 1.5rem; margin: 0 0 4px; }
    その分を一文と図に渡す (52 の docs/41)。 */
 .foot .ver { font-family: var(--mono); }
 
+/* KiCad の記号を探す窓 (52 の docs/197 の段 C5)。 */
+.kicad-box {
+  width: min(640px, calc(100vw - 24px));
+  max-height: min(80vh, 720px);
+  box-sizing: border-box;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--paper);
+}
+.kicad-box[open] { display: flex; flex-direction: column; gap: 8px; }
+.kicad-box::backdrop { background: rgb(0 0 0 / 40%); }
+.kicad-box input { width: 100%; box-sizing: border-box; padding: 8px; font-size: 16px; }
+.kicad-said, .kicad-from { margin: 0; font-size: 0.8rem; color: var(--dim); }
+.kicad-hits { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.kicad-hits button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.kicad-hits button:hover, .kicad-hits button:focus-visible { background: var(--ground); }
+.kicad-hits span { font-size: 0.8rem; color: var(--dim); }
+
 /* いま開いている文書を指すリンクの QR (52 の docs/44)。 */
 .qr-box {
   border: 1px solid var(--line); border-radius: 10px;

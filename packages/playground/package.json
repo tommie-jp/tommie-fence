@@ -19,14 +19,17 @@
     "check": "npm run typecheck && npm run test"
   },
   "devDependencies": {
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
     "@types/node": "^24.10.1",
     "@vitest/coverage-v8": "^4.1.11",
     "breadboard-fence": "*",
     "circuit-fence": "*",
     "copper-fence": "*",
     "esbuild": "^0.28.2",
+    "fence-kit": "*",
     "graph-fence": "*",
     "logic-fence": "*",
+    "part-index": "*",
     "perfboard-fence": "*",
     "qrcode-generator": "^2.0.4",
     "scope-fence": "*",

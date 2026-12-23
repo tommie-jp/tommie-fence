@@ -97,3 +97,8 @@ The `kicad` part of the circuit fence draws symbols from the
 bundled; they are licensed under CC-BY-SA 4.0 with the KiCad library exception
 ([notice](https://github.com/tommie-jp/tommie-fence/blob/main/packages/kicad-symbols/NOTICE.md)).
 Under that exception, drawings rendered from them are not required to carry the license.
+
+The command **KiCad の記号を探して挿入** (desktop only) searches the full official library (about 23,000 symbols). On first use
+it asks before downloading the library (about 12 MB, a fixed version, from gitlab.com) and keeps it in the user cache directory;
+if KiCad is installed, it can use that instead. The symbol you pick is copied into `.tommie-fence/kicad/` in the workspace.
+Nothing you type is sent anywhere.

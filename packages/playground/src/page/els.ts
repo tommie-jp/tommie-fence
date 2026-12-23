@@ -32,6 +32,12 @@ export const els = {
   qrUrl: need('qr-url'),
   qrKind: need('qr-kind'),
   qrCode: need('qr-code'),
+  // KiCad の記号を探す窓
+  kicad: need<HTMLButtonElement>('kicad'),
+  kicadBox: need<HTMLDialogElement>('kicad-box'),
+  kicadQuery: need<HTMLInputElement>('kicad-query'),
+  kicadSaid: need('kicad-said'),
+  kicadHits: need('kicad-hits'),
   // Markdown の窓
   mdBox: need<HTMLDialogElement>('md-box'),
   fence: need<HTMLSelectElement>('fence'),

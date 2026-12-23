@@ -127,7 +127,8 @@ describe('置き場を読む', () => {
   test('単一ファイルのライブラリと外を指すリンクは、読まずに言う', () => {
     put(join(kicad, 'Big.kicad_sym'), lib(BASE));
     mkdirSync(join(kicad, 'My.kicad_symdir'));
-    symlinkSync('/etc/hostname', join(kicad, 'My.kicad_symdir', 'X.kicad_sym'));
+    put(join(root, 'outside.txt'), '外のファイル');
+    symlinkSync(join(root, 'outside.txt'), join(kicad, 'My.kicad_symdir', 'X.kicad_sym'));
     const read = loadCardDir(join(root, '.tommie-fence', 'parts'));
     expect(read.table.kicad).toBeUndefined();
     expect(cardIssueLines(read).join('\n')).toContain('part-card vendor-kicad <記号> --from');

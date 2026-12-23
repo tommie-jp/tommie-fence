@@ -18,6 +18,14 @@ export const targets = [
     external: ['vscode'],
   },
   {
+    // KiCad のライブラリを取る・索引を作る・記号を取り出す所 (52 の docs/197 の期 C)。数秒かかるので、
+    // 拡張ホストを止めないよう別のスレッドで動かす。`worker_threads` は入口をパスで受け取るので別に出す。
+    entryPoints: ['src/kicad/worker.ts'],
+    outfile: 'dist/kicad-worker.cjs',
+    format: 'cjs',
+    platform: 'node',
+  },
+  {
     // vscode.dev / github.dev 用。文書の隣のファイルと部品カードを読む口が無い。
     entryPoints: ['src/extension.web.ts'],
     outfile: 'dist/extension.web.cjs',
