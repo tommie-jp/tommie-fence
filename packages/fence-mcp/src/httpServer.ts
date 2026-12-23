@@ -1,5 +1,6 @@
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { SUPPORTED_PROTOCOL_VERSIONS } from '@modelcontextprotocol/sdk/types.js';
 import { VERSION } from './core/version.ts';
 import { HTTP_LIMITS } from './host/config.ts';
 import type { HttpConfig } from './host/config.ts';
@@ -27,6 +28,9 @@ import type { ServerLang } from './words/index.ts';
 /** サーバーの上のファイルを読む口 (`local`) と、その機械の KiCad を引く口 (`kicad`) は、型の上でも渡せない。 */
 export type PublicHost = Omit<Host, 'local' | 'kicad'>;
 
+/** 400 で断った理由。`version` は知らない版のプロトコル、`json` は読めない本文、`other` はそのほか。 */
+export type Refused = 'version' | 'json' | 'other';
+
 export type AccessEntry = {
   readonly time: string;
   readonly method: string;
@@ -38,6 +42,8 @@ export type AccessEntry = {
   readonly rpc?: string;
   /** `tools/call` が呼んだ道具 (このサーバーの道具の名前だけ)。 */
   readonly tool?: string;
+  /** 400 で断った理由。`server/discover` の `version` は、新しい版を話せる相手の探りで、害は無い。 */
+  readonly refused?: Refused;
   /** 思わぬ失敗の、例外の種類と場所。**文面は書かない。** */
   readonly error?: string;
 };
@@ -61,7 +67,7 @@ export type HttpOptions = {
 const HTTP_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
 const PATHS = new Set(['/mcp', '/healthz', '/']);
 const RPC_METHODS = new Set([
-  'initialize', 'ping', 'tools/list', 'tools/call', 'resources/list', 'resources/read', 'resources/templates/list',
+  'initialize', 'server/discover', 'ping', 'tools/list', 'tools/call', 'resources/list', 'resources/read', 'resources/templates/list',
   'prompts/list', 'notifications/initialized', 'notifications/cancelled',
 ]);
 
@@ -151,7 +157,13 @@ function describeRpc(parsed: unknown, toolNames: ReadonlySet<string>): Rpc {
 
 const hostnameOf = (header: string | undefined): string => (header ?? '').trim().toLowerCase().replace(/:\d+$/, '');
 
-type Entry = { bytesIn: number; rpc?: string; tool?: string; error?: string };
+type Entry = { bytesIn: number; rpc?: string; tool?: string; refused?: Refused; error?: string };
+
+/** SDK が 400 で断った理由。**相手が書いた版の字は書かず**、知らない版だったことだけを残す。 */
+function refusedBySdk(req: IncomingMessage): Refused {
+  const version = req.headers['mcp-protocol-version'];
+  return typeof version === 'string' && !SUPPORTED_PROTOCOL_VERSIONS.includes(version) ? 'version' : 'other';
+}
 
 export function createListener({ host, config, log = () => undefined, now = Date.now, run, limits = HTTP_LIMITS }: HttpOptions): RequestListener {
   const limiter = createRateLimiter({ perMinute: config.ratePerMinute, now });
@@ -222,6 +234,7 @@ export function createListener({ host, config, log = () => undefined, now = Date
     try {
       parsed = JSON.parse(body.text);
     } catch {
+      entry.refused = 'json';
       rpcError(res, 400, 'JSON として読めませんでした', {}, -32700);
       return;
     }
@@ -294,6 +307,7 @@ export function createListener({ host, config, log = () => undefined, now = Date
     }
     const entry: Entry = { bytesIn: 0 };
     res.once('close', () => {
+      if (res.statusCode === 400) entry.refused ??= refusedBySdk(req);
       log({
         time: new Date(started).toISOString(),
         method: HTTP_METHODS.has(req.method ?? '') ? (req.method ?? 'other') : 'other',

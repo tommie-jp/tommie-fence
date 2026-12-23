@@ -224,6 +224,31 @@ describe('公開版の受け口 (Streamable HTTP)', () => {
     expect(new Set((await logged(log, 2)).map(({ path }) => path))).toEqual(new Set(['/mcp']));
   });
 
+  it('400 で断った要求には、理由を決まった語で残す (版の探り・知らない版・読めない JSON・ほか)', async () => {
+    const { url, log } = await open();
+    const future = { 'mcp-protocol-version': '2099-01-01' };
+    const statuses = [
+      await post(url, { jsonrpc: '2.0', id: 1, method: 'server/discover', params: {} }, future),
+      await post(url, callTool('fence_guide', {}), future),
+      await post(url, '{"jsonrpc": ', future),
+      await post(url, { hello: SECRET }),
+      await post(url, callTool('fence_guide', {})),
+    ].map(({ status }) => status);
+    expect(statuses).toEqual([400, 400, 400, 400, 200]);
+
+    const entries = await logged(log, 5);
+    expect(entries.map(({ rpc, refused }) => ({ rpc, refused }))).toEqual([
+      { rpc: 'server/discover', refused: 'version' },
+      { rpc: 'tools/call', refused: 'version' },
+      { rpc: undefined, refused: 'json' },
+      { rpc: 'other', refused: 'other' },
+      { rpc: 'tools/call', refused: undefined },
+    ]);
+    // 相手が書いた版の字は残さない。
+    expect(JSON.stringify(entries)).not.toContain('2099');
+    expect(JSON.stringify(entries)).not.toContain(SECRET);
+  });
+
   it('ログに残すのは決まった語と数だけ。図の中身も、要求の中の字も、相手の住所も書かない', async () => {
     const { url, log } = await open();
     const markdown = PERF.replace('R1: resistor c3 c7 330', `R1: resistor c3 c7 330 "${SECRET}"`);
