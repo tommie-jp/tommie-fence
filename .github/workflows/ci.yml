@@ -204,7 +204,7 @@ jobs:
             exit 1
           fi
 
-  # **Windows と macOS でも試験とビルドを回す。** OS ごとに 1 ジョブで、全パッケージを順に回し、
+  # **Windows でも試験とビルドを回す。** OS ごとに 1 ジョブで、全パッケージを順に回し、
   # 落ちたパッケージを最後にまとめて言う (1 つ落ちても残りは回す)。型検査・lint・例の図の差分は
   # OS に依らないので、上の Linux のジョブだけで見る。
   os:
@@ -214,9 +214,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS は Intel で回す。arm64 (macos-15) は空きが足りず、割り当てられないまま 15 分で打ち切られて
-        # CI が落ち続けた (2026-12-23)。arm64 では mcpb.yml が、束ねた sharp と PNG を見る。
-        os: [windows-latest, macos-15-intel]
+        # macOS は当分サポートの対象にしないので回さない (2026-12-23)。戻すときは macos-15-intel を足す
+        # (arm64 の macos-15 はランナーの空きが足りず、始まる前に打ち切られて CI が落ち続けた)。
+        os: [windows-latest]
     defaults:
       run:
         shell: bash

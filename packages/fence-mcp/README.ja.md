@@ -305,7 +305,7 @@ Claude Desktop に、ファイル 1 つで手元版を入れるための束。�
 
 #### 入れ方
 
-**Claude Desktop (macOS・Windows のアプリ) の設定から入れる** ([公式の説明](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop))。
+**Claude Desktop (Windows のアプリ) の設定から入れる** ([公式の説明](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop))。
 画面の名前は、アプリの版と言語で少し違うことがある。
 
 1. [Release の一覧](https://github.com/tommie-jp/tommie-fence/releases) で、いちばん新しい `fence-mcp-v<版>` を開き、
@@ -359,12 +359,12 @@ npx @anthropic-ai/mcpb pack .build/mcpb/tommie-fence "tommie-fence-<版>.mcpb"  
 
 できる物は約 40 MB (開くと約 100 MB)。
 
-macOS (arm64・x64) と Windows (x64) では、CI ([mcpb.yml](../../.github/workflows/mcpb.yml)) が同じ `.mcpb` を開き、
+Windows (x64) では、CI ([mcpb.yml](../../.github/workflows/mcpb.yml)) が同じ `.mcpb` を開き、
 中身だけで起きること・回路図と基板図が PNG になること・読める範囲の外を断ることを見ている
 ([scripts/mcpb-smoke.mjs](scripts/mcpb-smoke.mjs))。字はその OS のフォントで描くので、各 OS の PNG (成果物の `png-*`) を目で見る。できた `.mcpb` は、その実行の成果物 (`tommie-fence-mcpb`) から取れる。
 版を決めて配る物は、`fence-mcp-v<版>` のタグを打つと [Release](https://github.com/tommie-jp/tommie-fence/releases) に付く (release.yml が同じ手順で詰める)。
 Windows の Claude Desktop に入れて、回路図・ブレッドボード図・ユニバーサル基板図・スミスチャートが描けることを
-確かめた (2026-12-17)。**macOS の Claude Desktop では、まだ確かめていない。**
+確かめた (2026-12-17)。**macOS は当分サポートの対象外。** 束には macOS 用の `sharp` も入れてあるが、動くことは確かめていない。
 
 ### 同梱物のライセンス
 

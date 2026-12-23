@@ -2,7 +2,7 @@
 
 ## インストール (Claude Desktop)
 
-Claude Desktop (macOS・Windows のアプリ) に入れるデスクトップ拡張。図は手元の機械の中で描き、外へは何も送らない。
+Claude Desktop (Windows のアプリ) に入れるデスクトップ拡張。図は手元の機械の中で描き、外へは何も送らない。
 **Release の URL からは直に入れられない** ので、いったんファイルを落としてから入れる。
 画面の名前は、アプリの版と言語で少し違うことがある。
 
@@ -26,7 +26,7 @@ Claude Desktop (macOS・Windows のアプリ) に入れるデスクトップ拡�
 
 ### 動く所
 
-Windows (x64) と macOS (arm64・x64)。Linux 版の Claude Desktop は無い。
+Windows (x64)。macOS は当分サポートの対象外 (束に中身は入っているが、動くことは確かめていない)。Linux 版の Claude Desktop は無い。
 claude.ai のコネクタ (公開版) と Claude Code での使い方は
 [packages/fence-mcp/README.ja.md](https://github.com/tommie-jp/tommie-fence/blob/{{TAG}}/packages/fence-mcp/README.ja.md)。
 

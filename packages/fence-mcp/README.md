@@ -335,7 +335,7 @@ user's machine; nothing is sent out.
 
 #### Installing it
 
-**Install it from the settings of Claude Desktop (the macOS or Windows app)**
+**Install it from the settings of Claude Desktop (the Windows app)**
 ([official instructions](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop)).
 The names on screen can differ slightly with the version and language of the app.
 
@@ -395,15 +395,15 @@ hash matches the one written there**. The version (`version`) and the supported 
 
 The result is about 40 MB (about 100 MB unpacked).
 
-On macOS (arm64, x64) and Windows (x64), CI ([mcpb.yml](../../.github/workflows/mcpb.yml)) unpacks
+On Windows (x64), CI ([mcpb.yml](../../.github/workflows/mcpb.yml)) unpacks
 that same `.mcpb` and checks that it starts from its own contents, draws a schematic and a board to
 PNG, and that it refuses files outside the allowed folder
 ([scripts/mcpb-smoke.mjs](scripts/mcpb-smoke.mjs)). Text is drawn with the OS's own fonts, so check the PNGs
 from each OS (the `png-*` artifacts) by eye. The `.mcpb` can be downloaded from the run's
 artifacts (`tommie-fence-mcpb`). A versioned `.mcpb` is attached to a
 [Release](https://github.com/tommie-jp/tommie-fence/releases) when a `fence-mcp-v<version>` tag is pushed (release.yml packs it the same way). Installed in Claude Desktop on Windows, it drew
-a schematic, a breadboard layout, a perfboard layout and a Smith chart (2026-12-17). **Claude Desktop on
-macOS has not been verified yet.**
+a schematic, a breadboard layout, a perfboard layout and a Smith chart (2026-12-17). **macOS is not
+supported for now.** The bundle still contains the macOS builds of `sharp`, but they are not tested.
 
 ### Licences of what is bundled
 
