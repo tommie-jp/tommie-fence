@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.66.0] - 2026-12-23
+
 ### Added
 
 - KiCad の記号のピンに、名前の字の大きさ `nameSize` (mm) を足した。記号の中の字には寄せ (`align` `valign`) を足した

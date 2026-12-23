@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.143.0] - 2026-12-23
+
 ### Fixed
 
 - **KiCad の記号 (`kicad`) の字の重なりを直した。** KiCad が字を縮めた名前 (`LM386` の `GAIN` `BYPASS` など) は番号だけにし、
