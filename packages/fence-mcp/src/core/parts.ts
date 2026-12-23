@@ -1,3 +1,4 @@
+import { compileCircuit } from 'circuit-fence/src/core';
 import { boardPartNames, bundledBoardNames, discreteDocTable, lookupBoardPart, moduleDocTable, pinoutDocTable, withCards } from 'fence-kit';
 import type { CardDocs, CardTable, DiscreteRow, ModuleRow, PinoutRow } from 'fence-kit';
 import { LIMITS } from './limits.ts';
@@ -18,6 +19,8 @@ export type PartRow = {
   readonly models: readonly string[];
   /** フェンスに書く種類 (`dip14` `transistor` `pico`)。モジュールは決まった種類が無いので null。 */
   readonly kind: string | null;
+  /** 回路図 (circuit) にそのまま写せる 1 行 (`U1: ic 5,4 NE555`)。決められなければ null。 */
+  readonly circuit?: string | null;
   /** パッケージ・製品の名前 (データシートの呼び方)。無ければ null。 */
   readonly package: string | null;
   readonly pins: readonly string[];
@@ -102,12 +105,34 @@ const fold = (text: string): string => text.normalize('NFKC').toLowerCase();
 
 const haystack = (row: PartRow): string => fold([...row.models, row.kind ?? '', row.package ?? '', row.role, TABLE_READING[row.table]].join('\n'));
 
+/** 働きの言葉から決まる、回路図の記号の種類。 */
+const SYMBOLS: readonly (readonly [RegExp, string])[] = [
+  [/^NPN/, 'npn'], [/^PNP/, 'pnp'], [/^N チャネル.*MOSFET/, 'nmos'], [/^P チャネル.*MOSFET/, 'pmos'], [/^N チャネル JFET/, 'njfet'], [/^P チャネル JFET/, 'pjfet'],
+];
+
+const reads = (line: string): boolean => {
+  const { errors, notices } = compileCircuit(`parts:\n  ${line}`);
+  return errors.length + notices.length === 0;
+};
+
+/**
+ * 回路図に写せる 1 行。IC は、働きで並ぶ `ic` で書けるならそれ (`dip8` はピンが番号の順なので、線が回り込む)。
+ * **お知らせも出ずに読めると確かめた行だけを言う。**
+ */
+function circuitLine({ table, models, kind, role }: PartRow): string | null {
+  const model = models[0] ?? '';
+  const types = table === 'chip' ? ['ic', kind] : table === 'discrete' ? [kind === 'regulator' ? kind : SYMBOLS.find(([words]) => words.test(role))?.[1]] : [];
+  const lines = types.flatMap((type) => (type === null || type === undefined ? [] : [`${table === 'chip' || type === 'regulator' ? 'U1' : 'Q1'}: ${type} 5,4 ${model}`]));
+  return lines.find(reads) ?? null;
+}
+
 function rowLines(row: PartRow): string[] {
   const [first = '', ...aliases] = row.models;
   const kind = [row.kind, row.package].filter((part) => part !== null).join(' / ');
   return [
     `${first}${aliases.length === 0 ? '' : ` (別名 ${aliases.join(' ')})`} — ${row.role} [${TABLE_READING[row.table]}${row.local ? '、手元の部品カード' : ''}]`,
     ...(kind === '' ? [] : [`  種類: ${kind}`]),
+    ...(typeof row.circuit === 'string' ? [`  回路図 (circuit) には、この 1 行で置く: ${row.circuit}`] : []),
     `  ピン (${row.order}): ${row.pins.join(' ')}`,
     ...(row.note === null ? [] : [`  注: ${row.note}`]),
     ...(row.source === null ? [] : [`  確かめた資料: ${row.source}`]),
@@ -171,7 +196,7 @@ export function parts(args: { readonly query?: string | undefined }, cards?: Car
       ];
       return { text: none.join('\n'), report: { total: 0, parts: [], more: [], notes: none } };
     }
-    const full = found.slice(0, LIMITS.parts);
+    const full = found.slice(0, LIMITS.parts).map((row) => ({ ...row, circuit: circuitLine(row) }));
     const rest = found.slice(LIMITS.parts).map((row) => row.models[0] ?? '');
     const more = rest.slice(0, LIMITS.partNames);
     return {

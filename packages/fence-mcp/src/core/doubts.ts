@@ -2,10 +2,10 @@ import { looksOfCircuit } from 'circuit-fence/src/core';
 import type { PinCell } from 'circuit-fence/src/core';
 import type { CardTable } from 'fence-kit';
 import type { PinRow } from './pins.ts';
-import type { NetRow } from './ran.ts';
+import type { NetRow, Ran } from './ran.ts';
 
 /**
- * 回路図の、**組んでも動かないかもしれない所**。IC の電源・GND のピンの空きと、抵抗を共用する並列の LED。
+ * 回路図の、**組んでも動かないかもしれない所**。短絡した部品と、IC の電源・GND のピンの空きと、抵抗を共用する並列の LED。
  *
  * コアの ERC は、ピンの多い箱の余ったピンを言わない (使わないピンがあるのが普通なので)。しかし電源と GND だけは
  * 要らないことがまず無く、図の上では GND の記号がピンに触れていても、番地が重なるだけではつながらない
@@ -47,10 +47,19 @@ function sharedDoubts(leds: readonly string[], netlist: readonly NetRow[]): stri
     `${ids.join(' と ')} が並列で、電流を決める抵抗を共用しています。順方向電圧のわずかな差で電流が片方に寄るので、LED 1 個ごとに抵抗を 1 本ずつ直列に入れます`);
 }
 
+/** 両端が同じネットに来ている部品 (コアの ERC の指摘)。わざとだと書いた物 (`expect:`) は言わない。 */
+const shortDoubts = (erc: readonly string[], netlist: readonly NetRow[]): string[] => erc.flatMap((entry) => {
+  const id = /([^\s:]+) の両端が同じネットに来ています/.exec(entry)?.[1];
+  if (id === undefined || entry.includes('[想定どおり')) return [];
+  const net = netlist.find(({ refs }) => refs.includes(`${id}.1`));
+  return [`${id} が配線で短絡しています${net === undefined ? '' : ` (両端がネット ${net.name}: ${net.refs.join(', ')})`}。`
+    + 'つながるはずの無い線どうしが、途中で触れているか重なっています。その線を別の行か列へ回します'];
+});
+
 /** 図 1 枚の、確かめる所。無ければ空。 */
-export function doubtsOf(source: string, netlist: readonly NetRow[], pins: readonly PinRow[], cards?: CardTable): string[] {
+export function doubtsOf(source: string, { netlist, erc }: Pick<Ran, 'netlist' | 'erc'>, pins: readonly PinRow[], cards?: CardTable): string[] {
   const wired = new Set(netlist.flatMap(({ refs }) => refs));
-  return [...pins.flatMap((row) => powerDoubts(row, wired)), ...sharedDoubts(looksOfCircuit(source, cards)?.leds ?? [], netlist)];
+  return [...shortDoubts(erc, netlist), ...pins.flatMap((row) => powerDoubts(row, wired)), ...sharedDoubts(looksOfCircuit(source, cards)?.leds ?? [], netlist)];
 }
 
 /** 文面に足す行。 */

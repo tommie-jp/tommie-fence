@@ -72,6 +72,14 @@ describe('動かないかもしれない所', () => {
     expect(said('parts:\n  U1: ic 9,8 NE555')).toEqual([]);
   });
 
+  it('配線で短絡した部品を、どのネットかまで言い、まだ完成ではないと締める', () => {
+    const source = 'parts:\n  V1: vcc 1,1 5V\n  R1: resistor 1,1 1,3 330\n  C1: capacitor 1,3 1,5 10u\n  G1: ground 1,5\nwires:\n  - 1,3 -- 3,3 -- 3,5 -- 1,5';
+    expect(said(source)[0]).toMatch(/^C1 が配線で短絡しています \(両端がネット GND: .*R1\.2/);
+    const { text } = checkDocument({ whole: false, name: 'x.md', markdown: ['```circuit', source, '```'].join('\n') });
+    expect(text).toContain('まだ完成ではありません');
+    expect(text).not.toContain('直す所はありません');
+  });
+
   it('抵抗を共用する並列の LED を言い、1 本ずつあれば言わない', () => {
     const shared = ['parts:', '  V1: vcc 1,1 5V', '  R1: resistor 1,1 1,3 150', '  D1: led 1,3 1,5 red', '  D2: led 3,3 3,5 red', '  G1: ground 1,5', 'wires:', '  - 1,3 -- 3,3', '  - 1,5 -- 3,5'];
     expect(said(shared.join('\n'))[0]).toContain('D1 と D2 が並列');

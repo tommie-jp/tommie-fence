@@ -41,7 +41,7 @@ export function overview(library: Library): string {
     '',
     '進め方:',
     '1. fence_guide に kind を渡して、はじめの 1 枚 (circuit は quickstart。ふつうの回路図はこれだけで書ける) か早見表 (cheatsheet) を読む。細かい所は doc: syntax。長い文書は目次が返るので、section で節を選ぶ',
-    '2. fence_examples で近い例を探して、書き方を写す。型番とピンの名前は fence_parts で引く',
+    '2. fence_examples で近い例を探して、書き方を写す。型番とピンの名前は fence_parts で引く (回路図に写せる 1 行も返る)',
     '3. 込み入った図は、配置を決める前に fence_guide に kind と doc: drawing を渡して、描き方の流儀と点検表を読む',
     '4. フェンスを書いたら fence_check で確かめ、読めなかった所・お知らせ・検査 (ERC) を直す',
     '5. 同じ回路を回路図・ブレッドボード図・基板図に描いたら、fence_compare でネットリストを突き合わせる (回路図が基準)',

@@ -612,7 +612,7 @@ describe('2 端子部品のピン', () => {
     const { errors } = build('parts:', '  R1: resistor 1,1 3,1', 'wires:', '  - R1.w -- 2,3');
 
     expect(errors.map((error) => error.message)).toEqual([
-      '部品 R1 (resistor) にピンの名前はありません',
+      expect.stringMatching(/^部品 R1 \(resistor\) にピンの名前はありません。端の番地で指します: \d+,\d+ か \d+,\d+$/),
     ]);
   });
 

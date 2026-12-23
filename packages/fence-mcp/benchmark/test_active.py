@@ -47,10 +47,20 @@ class ActiveTest(unittest.TestCase):
         groups = [g.replace(" U1.RESET", "").replace(" U1.TRIG", "") for g in BLINK_NETS]
         self.assertEqual(len(check_blinker(BLINK, nets(*groups, "U1.TRIG"))[1]), 2)
 
+    def test_reports_shorted_timing_capacitor(self):
+        groups = (BLINK_NETS[0], BLINK_NETS[1], "RB.2 C1.1 U1.THRES U1.TRIG C1.2 D1.2 G1 U1.GND", *BLINK_NETS[4:])
+        self.assertTrue(check_blinker(BLINK, nets(*groups))[1])
+
     def test_accepts_led_sinking_into_output(self):
         groups = ("VCC RA.1 U1.VCC U1.RESET R3.1", "RA.2 RB.1 U1.DISCH", "RB.2 C1.1 U1.THRES U1.TRIG",
                   "C1.2 G1 U1.GND", "R3.2 D1.1", "D1.2 U1.OUT")
         self.assertEqual(check_blinker(BLINK, nets(*groups)), ([], []))
+
+    def test_does_not_route_led_through_supply(self):
+        # 電源と GND の間のパスコンを回り込んで、時間を決める抵抗まで LED の枝に数えない
+        parts = [("C2", "capacitor", "9,2 9,6 100n"), *BLINK]
+        groups = ("VCC RA.1 U1.VCC U1.RESET D1.1 C2.1", *BLINK_NETS[1:3], "C1.2 G1 U1.GND C2.2", "R3.2 U1.OUT", "D1.2 R3.1")
+        self.assertEqual(check_blinker(parts, nets(*groups)), ([], []))
 
     def test_reads_capacitance_and_aliases(self):
         self.assertAlmostEqual(farads("1,3 1,4 4.7uF"), 4.7e-6)

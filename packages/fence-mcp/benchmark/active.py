@@ -51,10 +51,10 @@ def _five_volt_nets(parts, nets):
     return plus or every, ground
 
 
-def _led_branch(parts, nets, starts, goals, limits):
+def _led_branch(parts, nets, starts, goals, limits, walls):
     """starts から goals まで、LED と抵抗を直列に通る道があるか。(値の誤り, つなぎ方の誤り)。"""
     kinds = {name: (kind, rest) for name, kind, rest in parts}
-    paths = [p for s in starts for p in led_paths(parts, nets, s, goals)]
+    paths = [p for s in starts for p in led_paths(parts, nets, s, goals, walls=walls)]
     paths = [p for p in paths if any(kinds[n][0] == "led" for n in p)]
     if not paths:
         return [], ["LED に電流が流れる道が無い (向きか配線の誤り)"]
@@ -72,7 +72,7 @@ def check_transistor(parts, netlist):
     if None in (base, collector, emitter):
         return spec, ["トランジスターのピンがどこかつながっていない"]
     wrong = [] if emitter in ground else ["エミッターが GND につながっていない"]
-    values, broken = _led_branch(parts, nets, plus, {collector}, SWITCH_OHMS)
+    values, broken = _led_branch(parts, nets, plus, {collector}, SWITCH_OHMS, plus | ground)
     inputs = [(name, rest) for name, kind, rest in parts if kind == "resistor"
               for ends in [{nets.get(f"{name}.1"), nets.get(f"{name}.2")}]
               if base in ends and not (ends - {base}) & (plus | ground | {collector})]
@@ -86,6 +86,8 @@ def check_transistor(parts, netlist):
 
 def _frequency(parts, nets, plus, ground, timing, discharge, output):
     """無安定の周波数 (Hz)。回路の形が違えば None、値が読めなければ 0。"""
+    if timing in plus | ground or discharge in plus | ground or timing == discharge:
+        return None  # コンデンサーか抵抗が短絡している
     caps = [c for g in ground for c in _between(parts, nets, ("capacitor", "ecap"), timing, g)]
     upper = [r for p in plus for r in _between(parts, nets, ("resistor",), p, discharge)]
     lower = _between(parts, nets, ("resistor",), discharge, timing)
@@ -115,8 +117,8 @@ def check_blinker(parts, netlist):
     elif not _within(hertz, BLINK_HZ):
         spec = [*spec, f"点滅が {hertz:.2f} Hz (約 1 Hz のはず)"]
     # LED は OUT から GND へ流しても、5V から OUT へ吸い込んでもよい
-    source = _led_branch(parts, nets, {pins["OUT"]}, ground, LED_OHMS)
-    sink = _led_branch(parts, nets, plus, {pins["OUT"]}, LED_OHMS)
+    source = _led_branch(parts, nets, {pins["OUT"]}, ground, LED_OHMS, plus | ground)
+    sink = _led_branch(parts, nets, plus, {pins["OUT"]}, LED_OHMS, plus | ground)
     values, broken = sink if source[1] and not sink[1] else source
     return spec + values, wrong + broken
 

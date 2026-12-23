@@ -35,8 +35,9 @@ output, standard error and the exit status over all 107 examples and the error e
   each pin lands (`U1 (5,5): 左 CLK(10) 3.25,5 / 右 QA(9) 6.75,2.5 …`; `figures[].pins` in the structured
   result). The width of a box depends on the type and `pitch`, so the source alone does not tell. Without
   this, an AI draws again and again to read the positions off the picture
-- **Places on a schematic that may not work as drawn.** An IC whose supply or ground pin is not connected, and
-  LEDs in parallel that share one resistor, each with how to fix it (`figures[].doubts`). A ground symbol placed
+- **Places on a schematic that may not work as drawn.** An IC whose supply or ground pin is not connected,
+  a part shorted by the wiring, and LEDs in parallel that share one resistor, each with how to fix it
+  (`figures[].doubts`). When there is one, the text ends by saying that the figure is not finished. A ground symbol placed
   on the address of an IC pin touches it in the picture but does not connect to it. Some figures only show
   labels, so neither `ok` nor the count of notices changes
 - **Tips that make a schematic easier to read.** Three of them — parts too far apart, a supply drawn as a

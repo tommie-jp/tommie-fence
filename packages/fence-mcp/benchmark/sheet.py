@@ -36,9 +36,9 @@ HEAD, PODIUM = 340, 4  # 一番上のおすすめの欄の高さと、載せる�
 NOTE, NOTE_LINE = 250, 46  # 図の下のコメント欄の高さと行の高さ
 
 
-def latest(version=None):
-    """(題, AI) → 点に数える回のうち最新のもの。version があれば、その fence-mcp で流した回だけを見る。"""
-    rows = load()
+def latest(version=None, only=None):
+    """(題, AI) → 点に数える回のうち最新のもの。version があれば、その fence-mcp で流した回だけを、only があればその AI だけを見る。"""
+    rows = [r for r in load() if only is None or r["ai"] in only]
     return {(r["number"], r["ai"]): r for r in countable(same_version(rows, version) if version else rows)}
 
 
@@ -191,8 +191,10 @@ def markdown(found, comments, graphs):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", metavar="版", help="この版の fence-mcp で流した回だけで作る (例: 0.13.0)")
+    parser.add_argument("--ai", help="この AI だけを載せる (カンマ区切り。例: claude,copilot,codex)")
+    args = parser.parse_args()
     comments = json.loads((HERE / "comments.json").read_text())
-    found = latest(parser.parse_args().version)
+    found = latest(args.version, args.ai and args.ai.split(","))
     numbers = sorted({n for n, _ in found})
     ais = [ai for ai in AIS if any(a == ai for _, a in found)]
     sheet = Image.new("RGB", (WIDTH * len(ais), HEAD + (HEIGHT + BAND + NOTE) * len(numbers)), "white")

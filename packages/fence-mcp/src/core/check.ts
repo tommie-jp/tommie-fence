@@ -62,7 +62,7 @@ export function runDocument(doc: Doc, context: Context = {}): { readonly figures
     const labels = job.kind === 'circuit' && ran.failed === 0 ? crowdedLabelsOf(job.source, context.cards) : [];
     // 読めなかった所があっても言う (置けた部品のピンの場所は、直す手がかりになる)。
     const pins = ran.circuit === null ? [] : pinRowsOf(job.source, context.cards);
-    const doubts = job.kind === 'circuit' && ran.failed === 0 ? doubtsOf(job.source, ran.netlist, pins, context.cards) : [];
+    const doubts = job.kind === 'circuit' && ran.failed === 0 ? doubtsOf(job.source, ran, pins, context.cards) : [];
     const tips = job.kind === 'circuit' && ran.failed === 0 ? tipsOf(job.source, context.cards) : [];
     return { ...job, ran, labels, pins, doubts, tips };
   });
@@ -225,6 +225,8 @@ export function summaryLine(figures: readonly Figure[]): string {
  * (ベンチマークのトランジスタの題で、できた図を直しているうちに時間切れになった)。
  */
 export function doneLines(figures: readonly Figure[], layoutTotal: number, next: string): string[] {
+  const doubts = figures.reduce((sum, figure) => sum + figure.doubts.length, 0);
+  if (doubts > 0) return [`**まだ完成ではありません。** 「このままでは動かないかもしれない所」が ${doubts} 件あります。直してから、もう一度 fence_check に渡します。`];
   const isClean = layoutTotal === 0 && figures.length > 0 && figures.every(({ kind, ran, labels, doubts, tips }) =>
     kind === 'circuit' && ran.failed === 0 && ran.notices.length + ran.erc.length + labels.length + doubts.length + tips.length === 0);
   return isClean ? [`直す所はありません。${next}`] : [];

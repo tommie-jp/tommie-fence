@@ -15,9 +15,10 @@ export type KicadLibrary = {
 };
 
 /** 答えに足す行。当たらなければ空。 */
-export function kicadLines(found: KicadFound): readonly string[] {
+export function kicadLines(found: KicadFound, hasRow = false): readonly string[] {
   if (found.total === 0) return [];
   return [
+    ...(hasRow ? ['', '上の 1 行で足ります。次は、KiCad の形で描いてほしいと頼まれたときだけ使います (ピンが細かく並び、線を引くのが難しくなります)。'] : []),
     `KiCad の公式の記号では ${found.total} 個${found.total > found.hits.length ? ` (先頭の ${found.hits.length} 個。英語の言葉か型番を足すと絞れます)` : ''}。`
     + '回路図 (circuit) に「U1: kicad 5,4 ライブラリ/記号」と書くと、この形で描けます:',
     ...found.hits.map((hit) => `  ${hit.ref}${hit.bundled ? ' [内蔵]' : ''} — ${hit.description} (ピン ${hit.pins} 本${hit.units > 1 ? `、${hit.units} ユニット。ID の末尾に A・B … を付けて選ぶ` : ''})`),

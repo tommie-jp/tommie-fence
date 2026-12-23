@@ -2,6 +2,7 @@ import { fenceError, safeToken } from '../errors.ts';
 import { LIMITS } from '../limits.ts';
 import { gateNumbersOf } from '../gateNumbers.ts';
 import { KICAD, kicadNotices, kicadPinLine } from '../kicadPart.ts';
+import { endsHint } from './partEnds.ts';
 import { DEFAULT_PITCH, cornerOf, formatAddress, isNearlyZero, isSameAddress, oldSpellingHint, parseAddress } from './address.ts';
 import { icPinLine } from '../icPinLine.ts';
 import { gridPinLine } from '../pinGrid.ts';
@@ -587,7 +588,7 @@ function resolveEndpoint(
   // (ポテンショメータのように 2 端子でもピンを 1 本持つ種類がある)。
   const type = partTypeOf(part);
   if (type === null || type.pins === undefined) {
-    errors.push(fenceError(`部品 ${safeToken(part.id)} (${safeToken(part.type)}) にピンの名前はありません`, line));
+    errors.push(fenceError(`部品 ${safeToken(part.id)} (${safeToken(part.type)}) にピンの名前はありません。${endsHint(part)}`, line));
     return null;
   }
 

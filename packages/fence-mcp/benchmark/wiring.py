@@ -17,8 +17,8 @@ def supply_and_ground(parts, nets):
     return plus - {None}, ground - {None}
 
 
-def led_paths(parts, nets, at, goals, used=()):
-    """at から goals まで、2 端子の部品を通る道の全部。LED は 1 → 2 の向きだけ通す。"""
+def led_paths(parts, nets, at, goals, used=(), walls=frozenset()):
+    """at から goals まで、2 端子の部品を通る道の全部。LED は 1 → 2 の向きだけ通す。walls の網は通り抜けない。"""
     if at in goals:
         return [used]
     found = []
@@ -27,8 +27,8 @@ def led_paths(parts, nets, at, goals, used=()):
         if name in used or kind.startswith(SUPPLIES) or None in (a, b) or a == b:
             continue
         for start, end in ((a, b),) if kind == "led" else ((a, b), (b, a)):
-            if start == at:
-                found += led_paths(parts, nets, end, goals, (*used, name))
+            if start == at and (end in goals or end not in walls):
+                found += led_paths(parts, nets, end, goals, (*used, name), walls)
     return found
 
 

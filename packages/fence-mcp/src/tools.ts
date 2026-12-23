@@ -250,6 +250,7 @@ const partsOutput = {
     table: z.string(),
     models: z.array(z.string()),
     kind: textOrNull('Kind of part, or the shape it is placed as (dip8 and so on)'),
+    circuit: textOrNull('Line that places the part on a schematic').optional(),
     package: textOrNull('Package or product name'),
     pins: z.array(z.string()),
     order: z.string(),
@@ -376,7 +377,7 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
         const noted = [...(cards?.notes ?? []), ...(typeof found === 'string' && report.total === 0 ? [`KiCad の記号: ${found}`] : [])];
         const kicad = found === null || typeof found === 'string' || found.total === 0 ? null : found;
         return {
-          content: [{ type: 'text', text: [...noted, ...(kicad === null ? [] : kicadLines(kicad)), said].join('\n') }],
+          content: [{ type: 'text', text: [...noted, ...(kicad === null || report.total > 0 ? [] : kicadLines(kicad)), said, ...(kicad === null || report.total === 0 ? [] : kicadLines(kicad, true))].join('\n') }],
           structuredContent: { ...report, ...(kicad === null ? {} : { kicad }), notes: [...noted, ...report.notes] },
         };
       }),

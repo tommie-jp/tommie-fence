@@ -7,6 +7,7 @@ import type { Address } from '../model/address.ts';
 import type { FenceError, NoteSpec, PartSpec, Result, StyleSpec, WireSpec } from '../types.ts';
 import { NOTE_CHARSET, describeChars, isNoteDrawable, unusableChars } from '../tex/escape.ts';
 import { rememberRecentPerCards } from 'fence-kit';
+import { explainPartNames } from './partNames.ts';
 import { NO_POINTS, parseCompactPart, parseNoteLine, parseNoteText, parseWireLine } from './compact.ts';
 import type { Points } from './compact.ts';
 import { parseDevicePart } from './device.ts';
@@ -213,7 +214,7 @@ function readFence(source: string): ParseResult {
   // 名前と部品 ID が同じだと、注釈の指し先がどちらを指すのか決められない。
   errors.push(...collidingPoints(contents, parts, lineOf));
 
-  return { doc: { source, title, points, parts, wires, notes, style }, errors };
+  return { doc: { source, title, points, parts, wires, notes, style }, errors: explainPartNames(errors, parts) };
 }
 
 /**
