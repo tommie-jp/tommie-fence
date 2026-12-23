@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.73.0] - 2026-12-23
+
 ### Added
 
 - **KiCad の記号で描く部品 `kicad`** (`U1: kicad 5,4 Timer/NE555P`)。KiCad の公式ライブラリの記号を、S 式のまま読んで

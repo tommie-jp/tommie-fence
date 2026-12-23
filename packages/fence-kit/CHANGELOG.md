@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.65.0] - 2026-12-23
+
 ### Added
 
 - **KiCad の記号 (`.kicad_sym`) を読む純関数** (`parseSexpr`・`readKicadSymbol`・`inKicadUnit`・`kicadNameParts`・`kicadPlainName`)。
