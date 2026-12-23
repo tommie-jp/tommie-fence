@@ -1,9 +1,12 @@
+import { createServer } from 'node:http';
+import type { IncomingHttpHeaders } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { KICAD_COMMIT, KICAD_PIN, cacheDir, digestOf, fetchKicad, indexDirectory, indexPath, openIndex, readArchive, takeFromIndex } from './node.ts';
+import { download, KICAD_COMMIT, KICAD_PIN, cacheDir, digestOf, fetchKicad, indexDirectory, indexPath, openIndex, readArchive, takeFromIndex } from './node.ts';
 import type { KicadIndex } from './node.ts';
 import { sqlite } from './sqlite.ts';
 
@@ -180,4 +183,33 @@ describe('openIndex', () => {
 test('控えの置き場は環境変数で変わる', () => {
   expect(cacheDir({ TOMMIE_FENCE_CACHE: cache })).toBe(cache);
   if (process.platform !== 'win32') expect(cacheDir({ XDG_CACHE_HOME: '/x' })).toBe('/x/tommie-fence');
+});
+
+describe('download', () => {
+  const served = async (status: number, use: (url: string) => Promise<void>): Promise<IncomingHttpHeaders> => {
+    let seen: IncomingHttpHeaders = {};
+    const server = createServer((request, response) => {
+      seen = request.headers;
+      response.writeHead(status).end('中身');
+    });
+    await new Promise<void>((ready) => { server.listen(0, '127.0.0.1', ready); });
+    try {
+      await use(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
+    } finally {
+      server.close();
+    }
+    return seen;
+  };
+
+  test('ブラウザのふりの見出しを付けずに取る (付けると GitLab が 406 で断る)', async () => {
+    const seen = await served(200, async (url) => {
+      expect(Buffer.from(await download(url, () => undefined)).toString()).toBe('中身');
+    });
+    expect(Object.keys(seen).filter((name) => name.startsWith('sec-'))).toEqual([]);
+  });
+
+  test('断られたら番号を言い、つながらなければ理由を言う', async () => {
+    await served(406, async (url) => { await expect(download(url, () => undefined)).rejects.toThrow('HTTP 406'); });
+    await expect(download('http://127.0.0.1:1/', () => undefined)).rejects.toThrow('ECONNREFUSED');
+  });
 });
