@@ -49,8 +49,8 @@ describe('読み手', () => {
 
   test.each([
     ['  U1: kicad 5,4', 'kicad には KiCad の記号を「ライブラリ/記号」で書きます (例: Timer/NE555P。内蔵は'],
-    ['  U1: kicad 5,4 Timer/NE556', 'kicad の記号 Timer/NE556 は内蔵にありません ('],
-    ['  U1: kicad 5,4 NE555P', 'kicad の記号 NE555P は内蔵にありません (近い物: Timer/NE555P)'],
+    ['  U1: kicad 5,4 Timer/NE556', 'kicad の記号 Timer/NE556 は内蔵にも手元の写しにもありません ('],
+    ['  U1: kicad 5,4 NE555P', 'kicad の記号 NE555P は内蔵にも手元の写しにもありません (近い物: Timer/NE555P)'],
     ['  U1: kicad 5,4 74xx/74HC00', '74xx/74HC00 は 5 つのユニットに分かれた記号です。ID の末尾の大文字でユニットを選びます (U1A・U1B'],
     ['  U1F: kicad 5,4 74xx/74HC00', '74xx/74HC00 のユニットは 5 つです (U1F の F は 6 つ目)'],
     ['  U1: kicad 5,4 r90 Timer/NE555P', 'kicad は回せません'],

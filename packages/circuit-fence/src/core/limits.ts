@@ -57,8 +57,8 @@ export const LIMITS = {
   sourceLines: 1000,
   /** `10k` `100n` のような値。単位を綴った書き方まで許してもこの長さで足りる。 */
   valueLength: 24,
-  /** KiCad の記号の参照 (`ライブラリ/記号`)。公式ライブラリの長い名前 (`MCU_Microchip_ATmega/ATmega328P-P`) が入る長さ。 */
-  kicadRefLength: 64,
+  /** KiCad の記号の参照 (`ライブラリ/記号`)。公式ライブラリの長い名前 (最長 70 字) が入る長さ。 */
+  kicadRefLength: 80,
   /**
    * 機器 (`device`) のピンの本数。**ピンヘッダ (`sip40`) と同じ上限** — 箱の片側に
    * 並べて読めるのはこのあたりまで。

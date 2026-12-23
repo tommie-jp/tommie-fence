@@ -200,7 +200,9 @@ function bodyBox(unit: KicadUnit, place: Placer): { readonly left: number; reado
   }
   const xs = points.map((point) => point.x);
   const ys = points.map((point) => point.y);
-  return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };
+  // 引数に広げない (点の多い絵で引数の数の上限を越える)。
+  const [least, most] = [(values: readonly number[]) => values.reduce((a, b) => Math.min(a, b), Infinity), (values: readonly number[]) => values.reduce((a, b) => Math.max(a, b), -Infinity)];
+  return { left: least(xs), right: most(xs), bottom: least(ys), top: most(ys) };
 }
 
 export function drawKicad(canvas: Canvas, part: MultiTerminalPart, pitch: number, wire: number): void {

@@ -1,3 +1,5 @@
+import { readKicadSymbol } from '../../kicad/symbol.ts';
+import type { KicadResult } from '../../kicad/symbol.ts';
 import type { BoardPart } from '../boards.ts';
 import type { DiscreteRow } from '../discretes.ts';
 import type { ModuleRow } from '../modules.ts';
@@ -95,6 +97,33 @@ export function cardBoard(type: string): BoardPart | undefined {
   if (board !== undefined) active?.used.add(type);
   return board;
 }
+
+/** 手元の KiCad の記号を読んだ結果と、確かめてあるピンの名前。 */
+export type CardKicad = { readonly result: KicadResult; readonly pins: Readonly<Record<string, string>> | null };
+
+/** 表ごとの、読んだ記号の控え。表はファイルが変わると作り直されるので、古い記号は残らない。 */
+const kicadReads = new WeakMap<CardTable, Map<string, CardKicad>>();
+
+/** 手元へ写した KiCad の記号を引く (`ライブラリ/記号`)。無ければ undefined。親 (`extends`) も同じライブラリの写しから読む。 */
+export function cardKicad(ref: string): CardKicad | undefined {
+  const files = active?.table.kicad;
+  if (active === null || files === undefined || !Object.hasOwn(files, ref)) return undefined;
+  active.used.add(ref);
+  const reads = kicadReads.get(active.table) ?? new Map<string, CardKicad>();
+  kicadReads.set(active.table, reads);
+  const known = reads.get(ref);
+  if (known !== undefined) return known;
+  const [library = '', name = ''] = ref.split('/');
+  const read: CardKicad = {
+    result: readKicadSymbol(name, (wanted) => (Object.hasOwn(files, `${library}/${wanted}`) ? files[`${library}/${wanted}`]?.text ?? null : null)),
+    pins: files[ref]?.pins ?? null,
+  };
+  reads.set(ref, read);
+  return read;
+}
+
+/** 手元へ写してある KiCad の記号の参照 (近い名前を言うのに使う)。 */
+export const cardKicadRefs = (): readonly string[] => Object.keys(active?.table.kicad ?? {});
 
 /** 今有効なカードの表 (無ければ null)。読み取りの控えを表ごとに分けるのに使う。 */
 export const activeCardTable = (): CardTable | null => active?.table ?? null;

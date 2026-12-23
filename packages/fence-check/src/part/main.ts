@@ -8,6 +8,7 @@ import { CARD_SUFFIX } from 'part-card/node';
 import { MAX_CARD_BYTES, cardTooLarge } from 'part-card';
 import { checkCardText } from './run.ts';
 import type { CheckedCard } from './run.ts';
+import { VENDOR_USAGE, vendorMain } from './vendor.ts';
 
 /**
  * 部品カードを確かめる CLI (52 の docs/158 の 2-5・2-6)。
@@ -16,6 +17,7 @@ import type { CheckedCard } from './run.ts';
  *   フェンスの言うこと (知らない姿など) も出す。誤りがあれば 1 を返す
  * - `part-card preview <カード…> [--out <dir>]`: 同じ図を SVG に書く。**並びが正しいかは機械では
  *   見られない** — 書いた図をデータシートの端子図と並べて、1 番ピンの位置と全部の名前を見比べる
+ * - `part-card vendor-kicad <ライブラリ/記号…>`: KiCad の記号を手元へ写す (`vendor.ts`)
  */
 
 const USAGE = `使い方:
@@ -27,13 +29,15 @@ const USAGE = `使い方:
   breadboard・perfboard・circuit で組んで、フェンスの言うことも出します (誤りがあれば終了コード 1)。
   preview は同じ図を SVG に書きます。--out を省くと、カードの隣の preview/ に書きます。
   書いた図とデータシートの端子図を並べ、1 番ピンの位置と全部のピンの名前を見比べてください
-  (並びが正しいかは機械では見られません)。`;
+  (並びが正しいかは機械では見られません)。
+
+${VENDOR_USAGE}`;
 
 type Args = { readonly verb: 'check' | 'preview'; readonly targets: readonly string[]; readonly out: string | null };
 
 function parseArgs(argv: readonly string[]): Args | string {
   const [verb, ...rest] = argv;
-  if (verb !== 'check' && verb !== 'preview') return 'check か preview を指定します';
+  if (verb !== 'check' && verb !== 'preview') return 'check・preview・vendor-kicad のどれかを指定します';
   const targets: string[] = [];
   let out: string | null = null;
   for (let index = 0; index < rest.length; index += 1) {
@@ -89,6 +93,7 @@ async function writePreview(path: string, checked: CheckedCard, out: string | nu
 }
 
 async function main(argv: readonly string[]): Promise<number> {
+  if (argv[0] === 'vendor-kicad') return vendorMain(argv.slice(1));
   const args = parseArgs(argv);
   if (typeof args === 'string') {
     console.error(`${args}\n\n${USAGE}`);

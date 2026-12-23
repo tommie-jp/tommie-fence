@@ -5,6 +5,15 @@
 
 ## [Unreleased]
 
+## [0.67.0] - 2026-12-23
+
+### Added
+
+- 部品カードの表 (`CardTable`) に、手元の KiCad の記号 `kicad` を足した。引く口は `cardKicad` `cardKicadRefs`
+- `kicadPinIds` — KiCad のピンの名前を、図に書ける呼び名にする
+- `extractKicadSymbol` `scanKicadLibrary` `kicadParentOf` — 全部の記号を 1 つに持つ `.kicad_sym` から、記号と親を切り出す
+- `readKicadSymbol` に、ピン・ユニット・図形の点・名前の長さ・座標の上限を置いた (公式ライブラリの記号は全部通る)
+
 ## [0.66.0] - 2026-12-23
 
 ### Added
