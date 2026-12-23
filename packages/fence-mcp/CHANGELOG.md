@@ -16,6 +16,11 @@
 - **`fence_render` が画像を返したら、文面の終わりに 1 行を足す。** 画像が利用者に見えないクライアントもあるので、
   見えていないときは playground のリンクを返事に載せるか `format: svg` で呼び直す、と言う
   (Gemini のカスタムアプリでは、画像の本体が会話に出なかった)
+- **`fence_check` と `fence_render` が、図の崩れの件数を、頼まれなくても 1 行で言う** (circuit / breadboard / perfboard)。
+  今までは `layout: true` を知らない相手に、線が部品を横切っていても「読めなかった所はありません」しか届かなかった。
+  構造化した結果では `notes` に載る。`ok` は変えない
+- **`fence_check` の `layout: true` が、1 件ごとに読める文 (`線 3,2-7,2 が C1 の上を通っています`) と、項目ごとの直し方を言う。**
+  構造化した結果では `layout.findings[].said` と `layout.notes`。fence-check の CLI の文面は変えていない
 - **外の AI から試す手順** ([docs/testing.ja.md](docs/testing.ja.md))。本物のクライアントの AI (Claude Duet、VS Code の Claude Code) に
   貼って使うプロンプトつき。道具の見え方、結果と図の届き方、図に書ける字と長さの範囲を、番号つきの表で報告させる
 - **`npm run inspector`** ([scripts/inspector.mjs](scripts/inspector.mjs))。MCP Inspector の CLI で、道具の一覧・スキーマの移植性・

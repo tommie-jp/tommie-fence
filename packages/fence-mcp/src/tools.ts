@@ -193,6 +193,7 @@ const layoutOutput = z.object({
     unit: z.string(),
     grade: z.string(),
     nets: z.string().optional(),
+    said: z.string(),
   })),
   total: z.number(),
   unseen: z.number(),

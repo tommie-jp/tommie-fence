@@ -54,7 +54,7 @@ export const JA: Words = {
       'フェンスを書いたら、人に見せる前に必ずこれで確かめる。',
       WORKFLOW,
     ].join(''),
-    layout: 'true で、図の崩れ (部品の重なり・線が部品を横切る・線どうしの十字・名札の衝突) も数える。circuit / breadboard / perfboard だけ',
+    layout: 'true で、図の崩れ (部品の重なり・線が部品を横切る・線どうしの十字・名札の衝突) の場所と直し方を 1 件ずつ言う。省くと件数だけを言う。circuit / breadboard / perfboard だけ',
   },
   compare: {
     title: '図どうしを突き合わせる',

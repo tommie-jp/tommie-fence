@@ -58,7 +58,7 @@ export const EN: Words = {
       ' After writing a fence, always check it with this before showing it to a person.',
       WORKFLOW,
     ].join(''),
-    layout: 'true also counts layout problems (overlapping parts, wires crossing parts, wires crossing each other, colliding labels). circuit / breadboard / perfboard only',
+    layout: 'true lists each layout problem (overlapping parts, wires crossing parts, wires crossing each other, colliding labels) with its place and how to fix it. Without it only the number of problems is given. circuit / breadboard / perfboard only',
   },
   compare: {
     title: 'Compare figures of the same circuit',

@@ -32,7 +32,10 @@ output, standard error and the exit status over all 107 examples and the error e
   neither `ok` nor the count of notices changes. Label widths are estimates (a reader's font moves
   them by about 1 px)
 - **Layout faults, with `layout: true`.** Overlapping parts, wires through a part, wires crossing,
-  colliding captions (the same checks as fence-check; circuit / breadboard / perfboard only)
+  colliding captions (the same checks as fence-check; circuit / breadboard / perfboard only). Each
+  fault comes with a plain sentence, and the end of the list says how to fix each kind. Without
+  `layout`, one line gives **only the number** of faults when there are any (they are not listed every
+  time, because a correct figure can have crossings that cannot be avoided). Neither changes `ok`
 
 `fence_render` returns the same text. When it returns an image, it adds one line at the end of the
 text: **some clients do not show the image to the user**, so when it is not visible the AI should put
