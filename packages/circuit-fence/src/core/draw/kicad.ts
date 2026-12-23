@@ -28,6 +28,10 @@ const KICAD_TEXT = 1.27;
 /** これより太い線 (mm) は、太い線として描く (コンデンサの極板)。 */
 const THICK = 0.4;
 const CHAR = 0.6;
+/** 胴の縁からピンの名前までの最小の間 (pt)。オペアンプは 0.127 mm しか空けず、三角の斜めの辺に字が触れる。 */
+const MIN_INSET = 2.5;
+/** 縦のピンの線の左に立つ番号のぶん (pt)。 */
+const NUMBER_ROOM = TEXT_SIZES.tiny + 1;
 
 type Placer = (x: number, y: number) => Vec;
 
@@ -69,9 +73,20 @@ function drawGraphic(canvas: Canvas, graphic: KicadGraphic, place: Placer, scale
   if (graphic.kind === 'text') {
     const at = place(graphic.at[0], graphic.at[1]);
     const size = Math.min(TEXT_SIZES.script, graphic.size * scale);
-    const half = ([...graphic.text].length * size * CHAR) / 2;
-    canvas.text(escapeHtml(graphic.text), at.x, at.y - (CAP_HEIGHT * size) / 2, { size, color: NOTE_INK, align: 'center' });
-    canvas.hold({ left: at.x - half, right: at.x + half, bottom: at.y - size / 2, top: at.y + size / 2 });
+    const length = [...graphic.text].length * size * CHAR;
+    const cap = CAP_HEIGHT * size;
+    // 合わせる点から、字の始まりと基線までの距離 (字の向きで見て)。
+    const start = graphic.align === 'left' ? 0 : graphic.align === 'right' ? -length : -length / 2;
+    const base = graphic.valign === 'bottom' ? 0 : graphic.valign === 'top' ? cap : cap / 2;
+    const look = { size, color: NOTE_INK, align: graphic.align };
+    if (graphic.angle % 180 === 0) {
+      canvas.text(escapeHtml(graphic.text), at.x, at.y - base, look);
+      canvas.hold({ left: at.x + start, right: at.x + start + length, bottom: at.y - base, top: at.y - base + cap });
+    } else {
+      // 縦の字は、KiCad と同じく下から上へ読む。
+      canvas.text(escapeHtml(graphic.text), at.x + base, at.y, { ...look, rotate: 270 });
+      canvas.hold({ left: at.x + base - cap, right: at.x + base, bottom: at.y + start, top: at.y + start + length });
+    }
     return;
   }
   const width = graphic.width > THICK ? wire * 2 : wire;
@@ -137,7 +152,7 @@ function drawPin(canvas: Canvas, unit: KicadUnit, placed: KicadPlacedPin, place:
   if (unit.symbol.showPinNames && plain !== '') {
     // クロックの三角のぶん、名前を内へ寄せる。
     const clocked = pin.shape === 'clock' || pin.shape === 'inverted_clock' ? 1.016 * scale : 0;
-    const inset = unit.symbol.pinNameOffset * scale + (unit.symbol.pinNameOffset === 0 ? 0 : clocked);
+    const inset = unit.symbol.pinNameOffset === 0 ? 0 : Math.max(MIN_INSET, unit.symbol.pinNameOffset * scale) + clocked;
     if (inset === 0) {
       // 縁からの距離が 0 の記号は、名前を線の上に置く (KiCad の決め)。
       canvas.text(nameMarkup(placed), middle.x, middle.y + gap, {
@@ -200,7 +215,8 @@ export function drawKicad(canvas: Canvas, part: MultiTerminalPart, pitch: number
   const pinXs = (side: number): number[] => unit.pins.filter(({ pin }) => !pin.hidden && pin.angle === side).map(({ pin }) => place(pin.x, pin.y).x);
   const put = (text: ReturnType<typeof labelText>, size: number, y: number, vertical: 'south' | 'north', blocked: readonly number[], role: CaptionRole): void => {
     const reach = text.em * size + 8;
-    const clash = blocked.some((x) => x > box.left - 2 && x < box.left + reach);
+    // 縦のピンの番号は線の左に立つので、線の位置だけでなく番号の幅も空ける。角に立つピン (電源だけのユニット) の右は空いている。
+    const clash = blocked.some((x) => x > box.left + 2 && x - NUMBER_ROOM < box.left + reach);
     putNode(canvas, text, size, { x: box.left, y }, `${vertical} ${clash ? 'east' : 'west'}`, wire, undefined, undefined, role);
   };
   put(labelText(part.id, part.id), TEXT_SIZES.normal, box.top, 'south', pinXs(270), 'name');

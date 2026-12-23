@@ -13,6 +13,8 @@ export type KicadPin = {
   readonly number: string;
   /** 書かれたままの名前 (`~{RST}` `V_{CC}`)。名前の無いピンは空。 */
   readonly name: string;
+  /** 名前の字の大きさ (mm。既定は 1.27)。名前が胴に入らない記号は、KiCad がここを縮めている。 */
+  readonly nameSize: number;
   /** 電気的な種類 (`input` `output` `power_in` `passive` …)。 */
   readonly electrical: string;
   /** 図形の種類 (`line` `inverted` `clock` …)。 */
@@ -38,7 +40,15 @@ export type KicadGraphic =
   | (Look & { readonly kind: 'circle'; readonly centre: Point; readonly radius: number })
   | (Look & { readonly kind: 'arc'; readonly start: Point; readonly mid: Point; readonly end: Point })
   | (Look & { readonly kind: 'bezier'; readonly points: readonly Point[] })
-  | { readonly kind: 'text'; readonly unit: number; readonly text: string; readonly at: Point; readonly angle: number; readonly size: number };
+  | {
+      readonly kind: 'text'; readonly unit: number; readonly text: string; readonly at: Point;
+      /** 字の向き (度)。ファイルでは 0.1 度の単位 (`900` = 90 度)。 */
+      readonly angle: number;
+      readonly size: number;
+      /** `at` に字のどこを合わせるか (字の向きで見た左右と上下)。 */
+      readonly align: 'left' | 'center' | 'right';
+      readonly valign: 'top' | 'center' | 'bottom';
+    };
 
 export type KicadSymbol = {
   readonly name: string;
@@ -89,6 +99,14 @@ const lookOf = (node: SList, unit: number): Look => {
 const fontSizeOf = (node: SList | undefined): number =>
   numberAt(childOf(childOf(childOf(node, 'effects'), 'font'), 'size'), 1, 1.27);
 
+const justifyOf = (node: SList): { readonly align: 'left' | 'center' | 'right'; readonly valign: 'top' | 'center' | 'bottom' } => {
+  const words = childOf(childOf(node, 'effects'), 'justify')?.items ?? [];
+  return {
+    align: words.includes('left') ? 'left' : words.includes('right') ? 'right' : 'center',
+    valign: words.includes('top') ? 'top' : words.includes('bottom') ? 'bottom' : 'center',
+  };
+};
+
 function graphicsOf(sub: SList, unit: number): KicadGraphic[] {
   const points = (node: SList): Point[] => childrenOf(childOf(node, 'pts') ?? node, 'xy').map(pointOf);
   return [
@@ -106,7 +124,7 @@ function graphicsOf(sub: SList, unit: number): KicadGraphic[] {
     ...childrenOf(sub, 'bezier').map((node) => ({ kind: 'bezier' as const, ...lookOf(node, unit), points: points(node) })),
     ...childrenOf(sub, 'text').map((node) => ({
       kind: 'text' as const, unit, text: wordAt(node, 1) ?? '', at: pointOf(childOf(node, 'at')),
-      angle: numberAt(childOf(node, 'at'), 3), size: fontSizeOf(node),
+      angle: numberAt(childOf(node, 'at'), 3) / 10, size: fontSizeOf(node), ...justifyOf(node),
     })),
   ];
 }
@@ -118,6 +136,7 @@ const pinsOf = (sub: SList, unit: number): KicadPin[] =>
     return {
       number: wordAt(childOf(node, 'number'), 1) ?? '',
       name: name === '~' ? '' : name,
+      nameSize: fontSizeOf(childOf(node, 'name')),
       electrical: wordAt(node, 1) ?? 'passive',
       shape: wordAt(node, 2) ?? 'line',
       x: numberAt(at, 1), y: numberAt(at, 2),

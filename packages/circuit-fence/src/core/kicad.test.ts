@@ -78,6 +78,30 @@ describe('読み手', () => {
   });
 });
 
+type Box = { readonly text: string; readonly left: number; readonly right: number; readonly top: number; readonly bottom: number };
+
+/** 図の字の箱 (SVG の座標)。幅は 1 字 0.6 em、高さは大文字の高さで見積もる。版の字 (灰色) は除く。 */
+function textBoxes(svg: string): Box[] {
+  return [...svg.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/g)].filter(([, look = '']) => !look.includes('fill="gray"')).map(([whole, look = '']) => {
+    const read = (name: string): number => Number(new RegExp(` ${name}="([-\\d.]+)"`).exec(look)?.[1]);
+    const [x, y, size] = [read('x'), read('y'), read('font-size')];
+    const text = svgTextRows(whole)[0] ?? '';
+    const [width, height] = [[...text].length * size * 0.6, size * 0.7];
+    const before = look.includes('text-anchor="middle"') ? width / 2 : look.includes('text-anchor="end"') ? width : 0;
+    if (!look.includes('rotate(270')) return { text, left: x - before, right: x - before + width, top: y - height, bottom: y };
+    const right = look.includes('dy=') ? x + height / 2 : x;
+    return { text, left: right - height, right, top: y + before - width, bottom: y + before };
+  });
+}
+
+/** 重なっている字の組 (`GAIN × BYPASS`)。 */
+function overlaps(svg: string): string[] {
+  const boxes = textBoxes(svg);
+  return boxes.flatMap((a, index) => boxes.slice(index + 1)
+    .filter((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0)
+    .map((b) => `${a.text} × ${b.text}`));
+}
+
 describe('図', () => {
   test('形・ピンの名前・番号・名札・記号の名前を描く', () => {
     const result = compileCircuit(circuit('parts:', '  U1: kicad 5,4 Timer/NE555P'));
@@ -95,13 +119,44 @@ describe('図', () => {
     expect(result.svg).not.toContain('~{');
   });
 
+  test.each([
+    ['Amplifier_Operational/LM741', ['OFFSET1', 'OFFSET2'], ['1', '5'], 'OFFSET1'],
+    ['Amplifier_Operational/TL071', ['NC', 'NULL'], ['1', '5'], '1'],
+    ['Amplifier_Audio/LM386', ['GAIN1', 'GAIN8', 'BYPASS'], ['1', '7', '8'], 'BYPASS'],
+  ])('KiCad が字を縮めた名前は刷らず番号だけにするが、名前では指せる (%s)', (ref, hidden, numbers, name) => {
+    const result = compileCircuit(circuit('parts:', `  U1: kicad 5,5 ${ref}`, '  R1: resistor 8,5 10,5 1k', 'wires:', `  - U1.${name} |- 8,5`));
+    const rows = svgTextRows(result.svg ?? '');
+
+    expect(result.errors).toEqual([]);
+    expect(rows).toEqual(expect.arrayContaining(numbers));
+    expect(rows.filter((row) => hidden.includes(row))).toEqual([]);
+    expect(result.netlist.find((net) => net.refs.includes('R1.1'))?.refs).toContain(`U1.${name}`);
+  });
+
+  test('オペアンプの入力は符号で刷り、部品カードの名前で指せる', () => {
+    const result = compileCircuit(circuit('parts:', '  U1A: kicad 5,5 Amplifier_Operational/LM358', '  R1: resistor 1,4.75 3,4.75 1k', 'wires:', '  - U1A.IN1+ -- 3,4.75'));
+    const rows = svgTextRows(result.svg ?? '');
+
+    expect(result.errors).toEqual([]);
+    expect(rows).toEqual(expect.arrayContaining(['+', '−']));
+    expect(rows.some((row) => row.startsWith('IN'))).toBe(false);
+  });
+
+  test('記号の中の縦書きの字を縦に描く (MCP3008 の MUX・CNTRL)', () => {
+    const svg = compileCircuit(circuit('parts:', '  U1: kicad 5,5 Analog_ADC/MCP3008')).svg ?? '';
+
+    expect(svg).toMatch(/<text[^>]*rotate\(270[^>]*>MUX</);
+    expect(svg).toMatch(/<text[^>]*rotate\(270[^>]*>CNTRL</);
+    expect(svg).not.toMatch(/<text[^>]*rotate\([^>]*>ADC</);
+  });
+
   test('汎用の記号 (Device/…) には記号の名前を刷らない', () => {
     const result = compileCircuit(circuit('parts:', '  R1: kicad 3,3 Device/R'));
 
     expect(svgTextRows(result.svg ?? '')).not.toContain('R');
   });
 
-  test.each(bundledKicadRefs())('内蔵の %s は全ユニットが描ける', (ref) => {
+  test.each(bundledKicadRefs())('内蔵の %s は全ユニットが描け、字が重ならない', (ref) => {
     const count = kicadUnitOf('U1A', ref)?.symbol.units ?? 0;
     expect(count).toBeGreaterThan(0);
     for (let unit = 0; unit < count; unit += 1) {
@@ -109,6 +164,7 @@ describe('図', () => {
       const result = compileCircuit(circuit('parts:', `  ${id}: kicad 5,5 ${ref}`));
       expect(messages(result.errors), `${ref} ${id}`).toEqual([]);
       expect(result.svg, `${ref} ${id}`).not.toBeNull();
+      expect(overlaps(result.svg ?? ''), `${ref} ${id} の字の重なり`).toEqual([]);
       const type = kicadChipOf(id, ref);
       for (const placed of kicadUnitOf(id, ref)?.pins ?? []) expect(type === null ? null : lookupPin(type, placed.pin.number)).toBe(placed.anchor);
     }
