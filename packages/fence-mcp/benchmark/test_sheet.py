@@ -1,7 +1,7 @@
 import pathlib
 import unittest
 
-from sheet import ranking, stamp_of, tested_days, until
+from sheet import ranking, same_version, stamp_of, tested_days
 
 
 def found(*names):
@@ -15,9 +15,9 @@ class StampTest(unittest.TestCase):
     def test_shows_range_of_days(self):
         self.assertEqual(tested_days(found("20261224-054428", "20261226-010203")), "2026-12-24〜2026-12-26")
 
-    def test_until_drops_newer_tests(self):
-        rows = found("20261224-054428", "20261224-060412")
-        self.assertEqual(list(until(rows.values(), "2026-12-24_0544")), [rows[0, "a"]])
+    def test_same_version_drops_others_and_keeps_unrecorded(self):
+        old, new, dead = ({"versions": v} for v in ({"fence-mcp": "1"}, {"fence-mcp": "2"}, {}))
+        self.assertEqual(same_version([old, new, dead], "1"), [old, dead])
 
 
 class RankingTest(unittest.TestCase):

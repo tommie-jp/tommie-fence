@@ -16,6 +16,7 @@ from rank import countable, load, mean
 from run import AIS, HERE, PLANS
 
 NAMES = {"claude": "Claude Code (Sonnet)", "claude-opus": "Claude Code (Opus)",
+         "claude-fable": "Claude Code (Fable)", "claude-haiku": "Claude Code (Haiku)",
          "copilot": "GitHub Copilot CLI", "codex": "Codex CLI (OpenAI)", "gemini": "Gemini CLI", "grok": "Grok CLI"}
 # 名前の似た別の製品と取り違えやすい物にだけ付ける、画像用の短い注
 ASIDES = {"codex": "※ChatGPT とは別"}
@@ -26,19 +27,19 @@ NOTE_TO_READERS = ("点数は、同じ題を何度か流したときは最新の
 ADVICE_NOTE = "全部の題を流した AI の、平均点の順。1 回ずつの結果なので、数点の差は入れ替わりうる。"
 REPORTS = HERE / "reports"
 WIDTH, HEIGHT, BAND, GAP = 900, 700, 140, 24
-HEAD, PODIUM = 330, 3  # 一番上のおすすめの欄の高さと、載せる順位の数
+HEAD, PODIUM = 430, 5  # 一番上のおすすめの欄の高さと、載せる順位の数
 NOTE, NOTE_LINE = 250, 46  # 図の下のコメント欄の高さと行の高さ
 
 
-def latest(stamp=None):
-    """(題, AI) → 点に数える回のうち最新のもの。stamp があれば、その日時までの回だけを見る。"""
+def latest(version=None):
+    """(題, AI) → 点に数える回のうち最新のもの。version があれば、その fence-mcp で流した回だけを見る。"""
     rows = load()
-    return {(r["number"], r["ai"]): r for r in countable(until(rows, stamp) if stamp else rows)}
+    return {(r["number"], r["ai"]): r for r in countable(same_version(rows, version) if version else rows)}
 
 
-def until(rows, stamp):
-    """stamp (例: 2026-12-24_0544) までにテストした回。"""
-    return [r for r in rows if tested_at(r).replace(" ", "_").replace(":", "") <= stamp]
+def same_version(rows, version):
+    """fence-mcp がその版だった回。動かなかった回など、版の記録が無い回は残す。"""
+    return [r for r in rows if r["versions"].get("fence-mcp", version) == version]
 
 
 def ranking(found):
@@ -51,7 +52,9 @@ def ranking(found):
 def advice(found):
     """おすすめの AI の行。順位は平均点だけで決める。"""
     ranked = ranking(found)
-    lines = [f"{place} 位: {NAMES[ai]} — 平均 {points:.1f} 点 ({PLANS[ai]})" for place, (ai, points) in enumerate(ranked[:PODIUM], 1)]
+    # 同じ点は同じ順位
+    lines = [f"{1 + sum(other > points for _, other in ranked)} 位: {NAMES[ai]} — 平均 {points:.1f} 点 ({PLANS[ai]})"
+             for ai, points in ranked[:PODIUM]]
     free = next((ai for ai, _ in ranked if PLANS[ai] == "無料"), None)
     return [*lines, *([f"無料で使うなら: {NAMES[free]}"] if free else [])]
 
@@ -143,9 +146,9 @@ def markdown(found, comments):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--until", metavar="日時", help="この日時までの回だけで作る (例: 2026-12-24_0544)")
+    parser.add_argument("--version", metavar="版", help="この版の fence-mcp で流した回だけで作る (例: 0.13.0)")
     comments = json.loads((HERE / "comments.json").read_text())
-    found = latest(parser.parse_args().until)
+    found = latest(parser.parse_args().version)
     numbers = sorted({n for n, _ in found})
     ais = [ai for ai in AIS if any(a == ai for _, a in found)]
     sheet = Image.new("RGB", (WIDTH * len(ais), HEAD + (HEIGHT + BAND + NOTE) * len(numbers)), "white")

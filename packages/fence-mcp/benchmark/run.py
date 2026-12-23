@@ -34,9 +34,11 @@ FLAWS = {"wire-part": "線が部品を横切る", "crossing": "線の十字", "d
 
 
 # テストに使ったアカウントの種類 (2026-12-24)。自分のアカウントに合わせて直す
-PLANS = {"claude": "有料", "claude-opus": "有料", "copilot": "無料", "codex": "無料", "gemini": "未確認", "grok": "無料"}
+PLANS = {"claude": "有料", "claude-opus": "有料", "claude-fable": "有料", "claude-haiku": "有料",
+         "copilot": "無料", "codex": "無料", "gemini": "未確認", "grok": "無料"}
 CODEX_MODEL = "gpt-6-luna"
-PRODUCTS = {"claude": "Claude Code", "claude-opus": "Claude Code", "copilot": "GitHub Copilot CLI",
+PRODUCTS = {"claude": "Claude Code", "claude-opus": "Claude Code", "claude-fable": "Claude Code",
+            "claude-haiku": "Claude Code", "copilot": "GitHub Copilot CLI",
             "codex": "Codex CLI", "gemini": "Gemini CLI", "grok": "Grok CLI"}
 
 
@@ -102,6 +104,8 @@ def claude_command(model):
 AIS = {
     "claude": (claude_command("claude-sonnet-5-6"), claude_answer, {}),
     "claude-opus": (claude_command("claude-opus-5-6"), claude_answer, {}),
+    "claude-fable": (claude_command("claude-fable-5-2"), claude_answer, {}),
+    "claude-haiku": (claude_command("claude-haiku-5-5"), claude_answer, {}),
     "copilot": (lambda p: ["copilot", "-p", p, "--model", "auto", "--no-custom-instructions", "--disable-builtin-mcps",
                            "--additional-mcp-config", json.dumps(MCP), "--allow-tool", NAME,
                            "--available-tools", NAME, "--output-format", "json"], copilot_answer, {}),

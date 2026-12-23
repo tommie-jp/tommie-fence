@@ -20,11 +20,11 @@ npm run build --workspace=fence-mcp      # 手元版のサーバーを作る (�
 cd packages/fence-mcp/benchmark
 ./run.py --ai claude,codex --prompts 1,2,3
 ./rank.py --detail                       # 点数の表と内訳
-./sheet.py                               # reports/日時/ に Markdown と画像を作る (--until 2026-12-24_0544 でその時点の結果)
+./sheet.py                               # reports/日時/ に Markdown と画像を作る (--version 0.13.0 でその版の回だけ)
 python3 -m unittest                      # 採点の決まりの試験
 ```
 
-- `--ai` に書けるのは `claude` (Sonnet)・`claude-opus`・`copilot`・`codex`・`gemini`・`grok`。**各アカウントの利用枠を使う**
+- `--ai` に書けるのは `claude` (Sonnet)・`claude-opus`・`claude-fable`・`claude-haiku`・`copilot`・`codex`・`gemini`・`grok`。**各アカウントの利用枠を使う**
 - 空のフォルダーで動かし、利用者の設定・`CLAUDE.md`・skill をなるべく読ませない。CLI の設定ファイルは書き換えない
 - 返事と記録は `results/` に残る (追跡しない)。`rank.py` と `sheet.py` はここを読むので、AI を呼び直さずに採点し直せる
 - 図の PNG の下に、AI とモデルの名前を 1 行足す。図とフェンスは AI が書いたまま
@@ -56,12 +56,14 @@ python3 -m unittest                      # 採点の決まりの試験
 
 ## 最初の結果 (2026-12-24)
 
-fence-mcp 0.13.0・circuit-fence 0.76.0 の手元版。各題 1 回ずつ。図は [結果のページ](reports/2026-12-24_0544/sheet-2026-12-24_0544.md)。
+fence-mcp 0.13.0・circuit-fence 0.76.0 の手元版。各題 1 回ずつ。図は [結果のページ](reports/2026-12-24_0611/sheet-2026-12-24_0611.md)。
 
 | AI | 料金 | モデル | 題 1 | 題 2 | 題 3 | 題 4 | 題 5 | 入門の平均 | 初級の平均 | 平均の秒数 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Claude Code | **有料** | Sonnet 5.6 | 97 | 98 | 99 | 100 | 97 | 98 | 98 | 36 |
 | Claude Code | **有料** | Opus 5.6 | 98 | 95 | 98 | 99 | 96 | 97 | 98 | 42 |
+| Claude Code | **有料** | Fable 5.2 | 96 | 95 | 98 | 100 | 88 | 96 | 94 | 47 |
+| Claude Code | **有料** | Haiku 5.5 | 95 | 82 | 95 | 98 | 84 | 91 | 91 | 58 |
 | GitHub Copilot CLI | 無料 | gpt-6-luna | 97 | 85 | 94 | 92 | 86 | 92 | 89 | 58 |
 | Codex CLI (OpenAI) | 無料 | gpt-6-luna | 87 | 85 | 95 | 84 | 70 | 89 | 77 | 43 |
 | Grok CLI | 無料 | grok-4.7-build | 81 | 80 | 81 | — | — | 81 | — | 277 |
@@ -71,9 +73,11 @@ fence-mcp 0.13.0・circuit-fence 0.76.0 の手元版。各題 1 回ずつ。図�
 
 ### おすすめの AI
 
-1. **Claude Code (Sonnet 5.6)** — 平均 98.2 点 (有料)
-2. **Claude Code (Opus 5.6)** — 平均 97.2 点 (有料)
-3. **GitHub Copilot CLI** — 平均 90.8 点。**無料で使うならこれ**
+- 1 位: **Claude Code (Sonnet 5.6)** — 平均 98.2 点 (有料)
+- 2 位: **Claude Code (Opus 5.6)** — 平均 97.2 点 (有料)
+- 3 位: **Claude Code (Fable 5.2)** — 平均 95.4 点 (有料)
+- 4 位: **GitHub Copilot CLI** — 平均 90.8 点。**無料で使うならこれ**
+- 4 位: **Claude Code (Haiku 5.5)** — 平均 90.8 点 (有料)。Copilot と同点
 
 題 1〜5 を全部流した AI の、平均点の順。Sonnet と Opus の差 1 点は、1 回ずつの結果では差と言えない。Sonnet のほうが少し速い。
 採点の決まりは、参加している Claude Code が書いた (上の「点数の付け方」)。
@@ -84,7 +88,9 @@ ChatGPT のアカウントでログインして使う。ChatGPT のチャット�
 ### 読むときの注意: Claude Code だけ有料
 
 - **Claude Code だけ有料のプランで動かした。** 無料の AI より点が高いのは、ある程度は当たり前。無料の AI どうし (Copilot・Codex・Grok) を比べるのが公平
-- **Claude Code は Sonnet 5.6 と Opus 5.6 の 2 つで測った。** `run.py` では `claude` が Sonnet、`claude-opus` が Opus。どちらも図の減点は無く、差は時間だけ。題 1〜5 では 2 つの差を測れない
+- **Claude Code は 4 つのモデルで測った。** `run.py` では `claude` が Sonnet、ほかは `claude-opus`・`claude-fable`・`claude-haiku`
+- Sonnet と Opus は図の減点が無く、差は時間だけ。題 1〜5 では 2 つの差を測れない
+- Fable と Haiku は 2 つ同時に流した。ほかは 1 つずつなので、時間の点が少し不利かもしれない
 - **Claude Code に無料の枠は無い** (Pro 以上のプランか、従量課金の API が要る)。無料の Claude は、Web 版 (claude.ai) に手で貼って測る
 - Copilot と Codex は同じモデル。点の差は、CLI の違いと、1 回ずつのばらつき
 
@@ -95,6 +101,8 @@ ChatGPT のアカウントでログインして使う。ChatGPT のチャット�
 - Codex の題 4 は、横に広げすぎ、長い注記も入れたので、部品と字が小さい
 - Codex の題 5 は、つなぎ方は正しいが、斜めの線と線の十字が多く、5V も出ていない。例 `25-kicad` の 555 の番地を、形の違う `dip8` に当てはめていた。この例の電源も `vcc 2,2` で、電圧を書いていない
 - Copilot の題 5 は、1 回目を 200 秒あまりで打ち切り、流し直した 2 回目 (140 秒) で採点した
+- Fable は抵抗の計算式や電流の矢印まで図に書く。引かれたのは時間と、題 5 の間の広さだけ
+- Haiku は題 1・3 を 15 秒ほどで描いたが、題 5 は 174 秒かかった。電池を線で引き回す、升目を消し忘れるなど、減点の理由は Copilot と似ている
 - Grok は図の減点が無く、引かれたのは時間だけ
 
 ### MCP を直して流し直した結果
