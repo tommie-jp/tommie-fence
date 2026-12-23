@@ -53,6 +53,11 @@ def table(stats, before, after):
     return "\n".join(lines)
 
 
+def tries_text(stat):
+    old, new = stat["before"]["times"], stat["after"]["times"]
+    return f"{old} 回ずつ" if old == new else f"前 {old} 回、後 {new} 回"
+
+
 def draw(stats, before, after):
     """版ごとの平均を大きい点、1 回ごと (題 1〜5 の平均) を小さい点で描く。"""
     use_font()
@@ -66,7 +71,7 @@ def draw(stats, before, after):
             axes.text(max(one["each"]) + 0.5, height, f"{one['score']:.1f}{change}", va="center", fontsize=12, color=INK)
     for color, version, word in ((BEFORE_COLOR, before, "前"), (COLORS["有料"], after, "後")):
         axes.scatter([], [], s=110, color=color, label=f"{word} ({version})")
-    names = [f"{NAMES[s['ai']]}\n{PLANS[s['ai']]}・{s['before']['times']} 回ずつ" for s in reversed(stats)]
+    names = [f"{NAMES[s['ai']]}\n{PLANS[s['ai']]}・{tries_text(s)}" for s in reversed(stats)]
     axes.set_yticks(range(len(stats)), names)
     axes.set_ylim(-0.6, len(stats) - 0.4)
     axes.set_xlim(80, 100)

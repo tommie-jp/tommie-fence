@@ -96,6 +96,7 @@ def scatter(stats, places, title, x_name, y_name, limits):
         axes.scatter([], [], s=90, color=COLORS[plan], marker=MARKERS[plan], label=f"{plan}の AI")
     axes.legend(loc="lower right", frameon=False, fontsize=12, labelcolor=INK)
     axes.set_ylim(*limits)
+    axes.yaxis.set_major_locator(MultipleLocator(5))
     axes.grid(color=GRID, linewidth=0.8)
     dress(axes, title, x_name, y_name)
     return figure, axes
@@ -176,7 +177,7 @@ def draw_graphs(folder, found, ais, names, plans, outside=()):
     """グラフを folder に置き、(ファイル名, 題) の並びを返す。outside はグラフに載せない AI の説明で、図の下に書く。"""
     use_font()
     stats = averages(found, ais, names, plans)
-    figures = (by_cost(stats, "score", "費用と点数 — 左上ほど、安くて点が高い", "平均点 (100 点満点、縦軸は 80 点から)", (80, 98)),
+    figures = (by_cost(stats, "score", "費用と点数 — 左上ほど、安くて点が高い", "平均点 (100 点満点、縦軸は 80 点から)", (80, 102)),
                by_cost(stats, "work", "費用と図の出来 — 時間と費用の点を除く", "図の出来 (80 点満点、縦軸は 60 点から)", (60, 84)),
                by_time(stats), losses(stats))
     for name, figure in zip(FILES, figures):
