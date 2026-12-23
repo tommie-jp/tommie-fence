@@ -75,6 +75,38 @@ export type KicadResult =
 /** 記号の名前 → その記号のファイルの中身 (`.kicad_sym` の字)。無ければ null。 */
 export type KicadSource = (name: string) => string | null;
 
+/**
+ * 1 つの記号の上限。他人のファイル 1 個でプレビューを止めない・落とさないため。公式ライブラリの最大
+ * (1,900 ピン台の FPGA・27 ユニット・QR コードの絵) は通る。座標は mm。
+ */
+export const KICAD_SYMBOL_LIMITS = { pins: 5_000, units: 200, points: 20_000, nameLength: 200, reach: 10_000 } as const;
+
+function tooBig(pins: readonly KicadPin[], graphics: readonly KicadGraphic[], units: number): string | null {
+  const { pins: maxPins, units: maxUnits, points: maxPoints, nameLength, reach } = KICAD_SYMBOL_LIMITS;
+  if (pins.length > maxPins) return `ピンが多すぎます (${maxPins} 本まで)`;
+  if (units > maxUnits) return `ユニットが多すぎます (${maxUnits} まで)`;
+  const spots: number[] = [];
+  let points = 0;
+  for (const graphic of graphics) {
+    points += 'points' in graphic ? graphic.points.length : 1;
+    if (points > maxPoints) return `図形が多すぎます (${maxPoints} 点まで)`;
+    if (graphic.kind === 'polyline' || graphic.kind === 'bezier') for (const [x, y] of graphic.points) spots.push(x, y);
+    else if (graphic.kind === 'rectangle') spots.push(...graphic.from, ...graphic.to);
+    else if (graphic.kind === 'circle') spots.push(...graphic.centre, graphic.radius);
+    else if (graphic.kind === 'arc') spots.push(...graphic.start, ...graphic.mid, ...graphic.end);
+    else {
+      if (graphic.text.length > nameLength) return `字が長すぎます (${nameLength} 字まで)`;
+      spots.push(...graphic.at, graphic.size);
+    }
+    if (graphic.kind !== 'text') spots.push(graphic.width);
+  }
+  for (const pin of pins) {
+    if (pin.name.length > nameLength || pin.number.length > nameLength) return `ピンの名前が長すぎます (${nameLength} 字まで)`;
+    spots.push(pin.x, pin.y, pin.length, pin.nameSize);
+  }
+  return spots.some((spot) => Math.abs(spot) > reach) ? `座標が大きすぎます (${reach} mm まで)` : null;
+}
+
 /** 親を辿る段数。公式ライブラリは 1 段だが、他のライブラリの重ねも少しは通す。 */
 const MAX_EXTENDS = 4;
 /** ファイル名に使える字だけの名前。`..` や区切りを含む名前で、他のファイルを読ませない。 */
@@ -201,14 +233,19 @@ export function readKicadSymbol(name: string, source: KicadSource): KicadResult 
   if (pins.length === 0) return { ok: false, error: `記号 ${name} にピンがありません` };
   if (pins.some((pin) => pin.number === '')) return { ok: false, error: `記号 ${name} に番号の無いピンがあります` };
 
+  const units = subs.reduce((most, entry) => Math.max(most, entry.unit), 1);
+  const graphics = used.flatMap((entry) => graphicsOf(entry.sub, entry.unit));
+  const excess = tooBig(pins, graphics, units);
+  if (excess !== null) return { ok: false, error: `記号 ${name} の${excess}` };
+
   return {
     ok: true,
     value: {
       name,
       parent: loaded.parent,
-      units: Math.max(1, ...subs.map((entry) => entry.unit)),
+      units,
       pins,
-      graphics: used.flatMap((entry) => graphicsOf(entry.sub, entry.unit)),
+      graphics,
       properties,
       pinNameOffset: numberAt(childOf(pinNames, 'offset'), 1, 0.508),
       showPinNames: !isHidden(pinNames),

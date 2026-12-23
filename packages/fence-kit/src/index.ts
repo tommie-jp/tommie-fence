@@ -75,7 +75,8 @@ export { checkPinNames } from './parts/cards/pinNames.ts';
 export { buildCardTable } from './parts/cards/table.ts';
 export type { CardTableNotice, PlacedCard } from './parts/cards/table.ts';
 export { cardTableOf, chipRows, discreteRows, moduleRows, boardRows } from './parts/cards/convert.ts';
-export { withCards, withCardsUsed } from './parts/cards/scope.ts';
+export { cardKicad, cardKicadRefs, withCards, withCardsUsed } from './parts/cards/scope.ts';
+export type { CardKicad } from './parts/cards/scope.ts';
 export { editorWithCards } from './parts/cards/editor.ts';
 export type { CardSource } from './parts/cards/editor.ts';
 export { EMPTY_CARD_TABLE } from './parts/cards/types.ts';
@@ -85,6 +86,7 @@ export { CARD_DOC_FIELDS } from './parts/cards/types.ts';
 export { FIXTURE_CARDS, fixtureCardTable } from './parts/cards/fixture.ts';
 export type {
   BoardCard, CardDocs, CardIssue, CardReader, CardSpice, CardTable, ChipCard, DiscreteCard, ModuleCard, PartCard, SlimCard,
+  KicadSymbolText,
 } from './parts/cards/types.ts';
 export { drawNamedChip, lookupNamedChip, namedChipBox, namedChipLooks, namedChipTypes } from './parts/namedChips.ts';
 export { lookupGateUnits, lookupPinout, lookupPinoutNames, lookupRole, pinoutModels, pinoutTable } from './parts/pinouts.ts';
@@ -202,5 +204,8 @@ export { OUTSIDE_LIMITS, isOutsidePlace, outsideNotesSize, readOutsideNote, rend
 export type { OutsideBand, OutsideNote, OutsidePlace, OutsideRead, OutsideSize } from './outsideNotes.ts';
 export { KICAD_LIMITS, parseSexpr } from './kicad/sexpr.ts';
 export type { SexprResult, SList, SNode } from './kicad/sexpr.ts';
+export { KICAD_LIBRARY_LIMIT, extractKicadSymbol, kicadParentOf, scanKicadLibrary } from './kicad/library.ts';
+export type { KicadExtract, KicadLibraryScan } from './kicad/library.ts';
+export { kicadPinIds } from './kicad/names.ts';
 export { inKicadUnit, isSafeKicadName, kicadNameParts, kicadPlainName, readKicadSymbol } from './kicad/symbol.ts';
 export type { KicadFill, KicadGraphic, KicadNamePart, KicadPin, KicadResult, KicadSource, KicadSymbol } from './kicad/symbol.ts';

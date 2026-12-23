@@ -1,6 +1,6 @@
-import { inKicadUnit, kicadPlainName } from 'fence-kit';
-import type { KicadGraphic, KicadPin, KicadSymbol } from 'fence-kit';
-import { bundledKicadRefs, bundledKicadSymbol, kicadCardOf, kicadCardPinNames } from 'kicad-symbols';
+import { cardKicad, cardKicadRefs, inKicadUnit, kicadPinIds, kicadPlainName } from 'fence-kit';
+import type { KicadGraphic, KicadPin, KicadResult, KicadSymbol } from 'fence-kit';
+import { bundledKicadRefs, bundledKicadSymbol, isBundledKicadRef, kicadCardOf, kicadCardPinNames } from 'kicad-symbols';
 import type { PartType, PinSide } from './parts.ts';
 import { icStepOf } from './tex/icShape.ts';
 import type { Address } from './model/address.ts';
@@ -8,7 +8,7 @@ import type { Address } from './model/address.ts';
 /**
  * KiCad の記号で描く部品 (`U1: kicad 3,3 Timer/NE555P`。52 の docs/197)。
  *
- * - **値が記号の参照** (`ライブラリ/記号`)。描けるのは内蔵の記号 (`kicad-symbols`) だけ
+ * - **値が記号の参照** (`ライブラリ/記号`)。内蔵の記号 (`kicad-symbols`) → 手元の写し (`.tommie-fence/kicad/`) の順に探す
  * - **ユニットは ID の末尾の大文字** (`U1A` = 1 つ目。ゲートの `U1A: nand` と同じ決め)
  * - ピンは**番号でいつでも指せる** (`U1.3`)。名前は、対応する同梱カードがあればその名前
  *   (データシートで確かめてある)、無ければ KiCad の名前から飾りを落とした物
@@ -36,12 +36,14 @@ export type KicadUnit = {
   readonly graphics: readonly KicadGraphic[];
   /** 名前を借りたカードの型番。借りていなければ null。 */
   readonly card: string | null;
+  /** 手元の `*.pins.yaml` で名前を決めたピンの数。 */
+  readonly given: number;
+  /** 手元の写しから描いたか (内蔵でない)。 */
+  readonly local: boolean;
 };
 
 /** ID の末尾の回路の字 (`U1A` の `A`)。直前が数字のときだけ (`gateNumbers.ts` と同じ)。 */
 const UNIT_LETTER = /^.*\d([A-Z])$/;
-/** 部品カードのピンの名前に使える字 (fence-kit の `pinNames.ts` と同じ)。 */
-const NAME_CHARS = /^[A-Za-z0-9_+\-/.'*]+$/;
 
 /** 名前の字がこれより小さい (mm) ピンは、名前が胴に入らないので KiCad が縮めた物 (LM386 の `GAIN` は 0.508、既定は 1.27)。 */
 const SMALLEST_NAME = 0.8;
@@ -50,28 +52,39 @@ const SIGN = /^[+-]$/;
 
 const letters = (count: number): string => Array.from({ length: Math.min(count, 4) }, (_, index) => String.fromCharCode(65 + index)).join('・');
 
-type Chosen = { readonly symbol: KicadSymbol; readonly unit: number } | { readonly problem: string };
+type Found = { readonly result: KicadResult; readonly pins: Readonly<Record<string, string>> | null; readonly local: boolean };
+
+/** 参照の記号を探す。**内蔵が先** — 手元に写しを置いても、内蔵の記号の図は変わらない。 */
+function find(ref: string): Found | null {
+  if (isBundledKicadRef(ref)) return { result: bundledKicadSymbol(ref), pins: null, local: false };
+  const mine = cardKicad(ref);
+  return mine === undefined ? null : { ...mine, local: true };
+}
+
+type Chosen = { readonly symbol: KicadSymbol; readonly unit: number; readonly found: Found } | { readonly problem: string };
 
 function choose(id: string, value: string | null): Chosen {
   if (value === null) {
     return { problem: `${KICAD} には KiCad の記号を「ライブラリ/記号」で書きます (例: Timer/NE555P。内蔵は ${bundledKicadRefs().length} 個)` };
   }
-  const read = bundledKicadSymbol(value);
-  if (!read.ok) {
+  const found = find(value);
+  if (found === null) {
     const [lib = '', name = ''] = value.split('/');
-    const near = bundledKicadRefs().filter((ref) => ref.toLowerCase().includes((name || lib).toLowerCase())).slice(0, 6);
+    const near = [...bundledKicadRefs(), ...cardKicadRefs()].filter((ref) => ref.toLowerCase().includes((name || lib).toLowerCase())).slice(0, 6);
     const hint = near.length > 0 ? `近い物: ${near.join(' / ')}` : `内蔵は ${bundledKicadRefs().slice(0, 6).join(' / ')} など ${bundledKicadRefs().length} 個`;
-    return { problem: `${KICAD} の記号 ${value} は内蔵にありません (${hint})` };
+    const vendor = name === '' ? '' : `。KiCad のライブラリにある記号なら、part-card vendor-kicad ${value} で手元 (.tommie-fence/kicad/) に写すと描けます`;
+    return { problem: `${KICAD} の記号 ${value} は内蔵にも手元の写しにもありません (${hint})${vendor}` };
   }
-  const symbol = read.value;
+  if (!found.result.ok) return { problem: `${KICAD} の記号 ${value} を読めません: ${found.result.error}` };
+  const symbol = found.result.value;
   const letter = UNIT_LETTER.exec(id)?.[1];
-  if (symbol.units === 1) return { symbol, unit: 1 };
+  if (symbol.units === 1) return { symbol, unit: 1, found };
   if (letter === undefined) {
     return { problem: `${value} は ${symbol.units} つのユニットに分かれた記号です。ID の末尾の大文字でユニットを選びます (${id}A・${id}B … ${letters(symbol.units)})` };
   }
   const unit = letter.charCodeAt(0) - 64;
   if (unit > symbol.units) return { problem: `${value} のユニットは ${symbol.units} つです (${id} の ${letter} は ${unit} つ目)` };
-  return { symbol, unit };
+  return { symbol, unit, found };
 }
 
 /** 1 行の読み手が断る理由。描けるなら null。 */
@@ -80,19 +93,24 @@ export function kicadProblem(id: string, value: string | null): string | null {
   return 'problem' in chosen ? chosen.problem : null;
 }
 
-const units = new Map<string, KicadUnit>();
+// 記号ごとに覚える。手元の写しは表が変わると別の記号になるので、古い字の答えは残らない。
+const units = new WeakMap<KicadSymbol, Map<number, KicadUnit>>();
 
 /** その部品が描くユニット。描けなければ null (読み手が先に断っている)。 */
 export function kicadUnitOf(id: string, value: string | null): KicadUnit | null {
   const chosen = choose(id, value);
   if ('problem' in chosen || value === null) return null;
-  const key = `${value}#${chosen.unit}`;
-  const known = units.get(key);
+  const reads = units.get(chosen.symbol) ?? new Map<number, KicadUnit>();
+  units.set(chosen.symbol, reads);
+  const known = reads.get(chosen.unit);
   if (known !== undefined) return known;
 
   const cardNames = kicadCardPinNames(value);
   const own = inKicadUnit(chosen.symbol.pins, chosen.unit);
-  const cardName = (pin: KicadPin): string | undefined => cardNames?.[Number(pin.number) - 1];
+  const given = chosen.found.pins;
+  /** 確かめてある名前: 部品カードか、手元の `*.pins.yaml`。 */
+  const cardName = (pin: KicadPin): string | undefined =>
+    (given !== null && Object.hasOwn(given, pin.number) ? given[pin.number] : cardNames?.[Number(pin.number) - 1]);
   // **KiCad が名前を刷らないピン (オペアンプの出力など) には、図でも刷らない** — 記号に字の場所が無い。呼び名にはカードの名前を使う。
   // 字を縮めた名前も刷らない (図の大きさでは読めず、元の大きさでは隣に重なる)。番号は刷るので、どのピンかは分かる。
   const labelOf = (pin: KicadPin): string => {
@@ -100,18 +118,16 @@ export function kicadUnitOf(id: string, value: string | null): KicadUnit | null 
     if (SIGN.test(pin.name)) return pin.name === '-' ? '−' : pin.name;
     return cardName(pin) ?? pin.name;
   };
-  const plainOf = (pin: KicadPin): string => cardName(pin) ?? kicadPlainName(pin.name);
-  const usable = (name: string): boolean =>
-    NAME_CHARS.test(name) && !/^\d+$/.test(name) && own.filter((other) => plainOf(other).toLowerCase() === name.toLowerCase()).length === 1;
+  const ids = kicadPinIds(own, cardName);
   const unit: KicadUnit = {
     ref: value, symbol: chosen.symbol, unit: chosen.unit, card: cardNames === null ? null : kicadCardOf(value),
+    given: own.filter((pin) => given !== null && Object.hasOwn(given, pin.number)).length, local: chosen.found.local,
     graphics: inKicadUnit(chosen.symbol.graphics, chosen.unit),
     pins: own.map((pin) => ({
-      pin, anchor: `pin ${pin.number}`, label: labelOf(pin), fromCard: cardNames !== null,
-      id: usable(plainOf(pin)) ? plainOf(pin) : pin.number,
+      pin, anchor: `pin ${pin.number}`, label: labelOf(pin), fromCard: cardName(pin) !== undefined, id: ids.get(pin.number) ?? pin.number,
     })),
   };
-  units.set(key, unit);
+  reads.set(chosen.unit, unit);
   return unit;
 }
 
@@ -140,15 +156,25 @@ export function kicadChipOf(id: string, value: string | null): PartType | null {
   };
 }
 
+const MAX_RENAMED = 6;
+
+/** KiCad の名前から読み替えた呼び名 (番号を付けた・`/` を付けた・`,` を落とした)。飾りを落としただけの物は言わない。 */
+function renamedOf(unit: KicadUnit): string {
+  const renamed = unit.pins.filter((placed) => !placed.fromCard && placed.id !== placed.pin.number && placed.id !== kicadPlainName(placed.pin.name));
+  if (renamed.length === 0) return '';
+  const shown = renamed.slice(0, MAX_RENAMED).map((placed) => `${placed.pin.number} 番の ${kicadPlainName(placed.pin.name)} → ${placed.id}`).join('・');
+  return `、呼び名の読み替え: ${shown}${renamed.length > MAX_RENAMED ? ` ほか ${renamed.length - MAX_RENAMED} 本` : ''}`;
+}
+
 /** お知らせ: どの記号で描いたか、ピンの名前の出どころ、置かなかったユニット。 */
 export function kicadNotice(id: string, value: string | null): string | null {
   const unit = kicadUnitOf(id, value);
   if (unit === null) return null;
-  const names = unit.card === null
-    ? 'ピンの名前は KiCad のまま (データシートで未確認)'
-    : `ピンの名前は部品カード ${unit.card} から`;
+  const names = unit.card !== null ? `ピンの名前は部品カード ${unit.card} から`
+    : unit.given === 0 ? 'ピンの名前は KiCad のまま (データシートで未確認)'
+      : `ピンの名前は ${unit.given} 本を手元の pins.yaml から${unit.given < unit.pins.length ? '、残りは KiCad のまま (データシートで未確認)' : ''}`;
   const multi = unit.symbol.units > 1 ? `、ユニット ${unit.unit}/${unit.symbol.units}` : '';
-  return `${id} は KiCad の記号 ${unit.ref} で描きました (${names}${multi})`;
+  return `${id} は KiCad の記号 ${unit.ref}${unit.local ? ' (手元の写し)' : ''} で描きました (${names}${multi}${renamedOf(unit)})`;
 }
 
 /** KiCad の 2.54 mm が図で何 cm か。働きで並べた IC のピンの間隔の半分 (既定の間隔なら 0.5 cm = 番地の 1/4)。 */

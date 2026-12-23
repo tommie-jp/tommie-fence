@@ -114,6 +114,16 @@ export type CardTable = {
   readonly discretes: readonly DiscreteRow[];
   readonly modules: readonly ModuleRow[];
   readonly boards: readonly { readonly type: string; readonly part: BoardPart }[];
+  /** 手元へ写した KiCad の記号 (52 の docs/197 の期 B)。鍵は `ライブラリ/記号`。描くときに、要る物だけを読む。 */
+  readonly kicad?: Readonly<Record<string, KicadSymbolText>>;
+};
+
+/** 手元の KiCad の記号 1 つ。 */
+export type KicadSymbolText = {
+  /** `.kicad_sym` の字 (逐語)。 */
+  readonly text: string;
+  /** データシートで確かめたピンの名前 (番号 → 名前。`*.pins.yaml`)。 */
+  readonly pins?: Readonly<Record<string, string>>;
 };
 
 /**

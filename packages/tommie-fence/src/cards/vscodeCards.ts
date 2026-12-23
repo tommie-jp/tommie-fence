@@ -7,14 +7,18 @@ import { setCardLookup } from './cardHooks.ts';
  * 部品カードを VS Code につなぐ (52 の docs/158 の 3-2〜3-6)。**デスクトップだけ** — Node の API で
  * ファイルを読むので、web 版の入口は読み込まない。プレビューと殻が訊く口は `cardHooks.ts`。
  *
+ * - KiCad の記号の写し (`.tommie-fence/kicad/`。52 の docs/197 の期 B) も同じ道で読み、同じように見張る
  * - 文書から上へ辿って `.tommie-fence/parts/` を探す (ワークスペースのフォルダより上は見ない)
  * - カードのファイルを見張り、変わったらプレビューを描き直し、Problems を組み直す
  * - 信頼されていないワークスペースでは読まない (信頼されたら読む)
  */
 
 const GLOB = '**/.tommie-fence/parts/*.part.yaml';
-/** `GLOB` に当たるファイルか (VS Code の操作の知らせを振り分ける)。 */
-const isCardFile = (uri: vscode.Uri): boolean => /\/\.tommie-fence\/parts\/[^/]+\.part\.yaml$/.test(uri.path);
+/** 手元へ写した KiCad の記号と、ピンの名前の上書き。 */
+const KICAD_GLOB = '**/.tommie-fence/kicad/*.kicad_symdir/*.{kicad_sym,pins.yaml}';
+/** 2 つの GLOB に当たるファイルか (VS Code の操作の知らせを振り分ける)。 */
+const isCardFile = (uri: vscode.Uri): boolean =>
+  /\/\.tommie-fence\/(?:parts\/[^/]+\.part\.yaml|kicad\/[^/]+\.kicad_symdir\/[^/]+\.(?:kicad_sym|pins\.yaml))$/.test(uri.path);
 const SOURCE = 'tommie-fence (部品カード)';
 /** Problems に並べるために探すカードの上限。 */
 const MAX_FILES = 2000;
@@ -75,13 +79,10 @@ export function registerCards(context: vscode.ExtensionContext, changed: () => v
     if (uris.some(isCardFile)) reload();
   };
 
-  const watcher = vscode.workspace.createFileSystemWatcher(GLOB);
+  const watchers = [GLOB, KICAD_GLOB].map((glob) => vscode.workspace.createFileSystemWatcher(glob));
   context.subscriptions.push(
     collection,
-    watcher,
-    watcher.onDidCreate(reload),
-    watcher.onDidChange(reload),
-    watcher.onDidDelete(reload),
+    ...watchers.flatMap((watcher) => [watcher, watcher.onDidCreate(reload), watcher.onDidChange(reload), watcher.onDidDelete(reload)]),
     vscode.workspace.onDidCreateFiles((event) => reloadIfCard(event.files)),
     vscode.workspace.onDidDeleteFiles((event) => reloadIfCard(event.files)),
     vscode.workspace.onDidRenameFiles((event) => reloadIfCard(event.files.flatMap((one) => [one.oldUri, one.newUri]))),

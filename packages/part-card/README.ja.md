@@ -112,11 +112,40 @@ part-card preview .tommie-fence/parts/74LS00.part.yaml   # 隣の preview/ に S
 | `--no-cards` | 読まない |
 | `--strict-cards` | 手元のカードの型番を使った図を誤りにする (公開する図の確かめに) |
 
+## KiCad の記号を手元へ写す
+
+回路図の `kicad` (`U1: kicad 5,4 Timer/NE555P`) は、内蔵に無い記号も、手元へ写せば描けます。
+
+```bash
+part-card vendor-kicad Sensor_Temperature/LM75B            # 入れてある KiCad から写す
+part-card vendor-kicad LM75B --from ./Sensor_Temperature.kicad_sym   # ライブラリのファイルから
+```
+
+- 書き先は `.tommie-fence/kicad/<ライブラリ>.kicad_symdir/<記号>.kicad_sym`。派生の記号は親も一緒に写します。改行のほかは変えません
+- 写し元は、KiCad の symbols のディレクトリ・`*.kicad_symdir`・全部の記号が入った `*.kicad_sym` のどれか。`--from` を省くと、
+  環境変数 (`KICAD_SYMBOL_DIR` `KICAD10_SYMBOL_DIR` など) と、KiCad のふつうの置き場 (新しい版が先) を探します
+- 写したあと、図に書く行・ピンの呼び名・番号だけで指すピンを出します
+- 中身の違う写しがあれば書きません。上書きするなら `--force`
+
+KiCad の名前が空のピンや、分かりにくい名前は、記号の隣の `<記号>.pins.yaml` に書けます。**直すピンだけ**でよく、`source:` は必須です。
+
+```yaml
+# .tommie-fence/kicad/Sensor_Temperature.kicad_symdir/LM75B.pins.yaml
+source: NXP LM75B のデータシート、端子の表   # 確かめた資料
+pins:                                        # 番号: 名前
+  3: OS
+  8: VCC
+```
+
+KiCad の公式ライブラリの記号は CC-BY-SA 4.0 (例外つき) です。`.tommie-fence/kicad/` ごと公開するときは、同じライセンスと
+出どころの表示が要ります (写すときに `NOTICE.md` を置きます)。描いた図には及びません。
+
 ## うまくいかないとき
 
 | 出ること | 直し方 |
 | --- | --- |
 | 「型番 … は表にありません」 | 置き場 (`.tommie-fence/parts/`) と拡張子 (`.part.yaml`) を見る。Problems にカードの誤りが出ていないか見る |
+| 「内蔵にも手元の写しにもありません」 | KiCad の記号を `part-card vendor-kicad` で写す (上) |
 | 「ピンの数が合いません」 | `pins:` の本数と `package:` の数を合わせる |
 | 「同梱の表にあります」 | その型番は既に表にある。カードは要らない。並びが違うと思うなら、公開側の表を直す |
 | ほかの人の環境・web 版で図が誤りになる | 手元のカードはその場所に無い。下の「公開側へ足す」 |
@@ -139,5 +168,5 @@ web 版の VS Code・playground・フェンスを束ねて使うほかのアプ�
 - `part-card/schema.json` — JSON Schema
 - `scripts/bake.mjs` `scripts/rows.mjs` — `npm run cards` `npm run rows` の中身
 
-カードを確かめる CLI (`part-card check` / `preview`) は [fence-check](../fence-check/) のパッケージにあります
-(3 つのフェンスを束ねるため)。
+カードを確かめる CLI (`part-card check` / `preview` / `vendor-kicad`) は [fence-check](../fence-check/) のパッケージにあります
+(3 つのフェンスを束ねるため)。このリポジトリで `npm run build` したあと、`npx part-card …` で動きます。

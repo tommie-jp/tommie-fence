@@ -82,6 +82,20 @@ describe('記号を読む', () => {
     ]);
   });
 
+  const PIN = '(pin input line (at 0 0 0) (length 1) (name "A") (number "1"))';
+  test.each([
+    ['ピンの数', PIN.repeat(5_001), 'ピンが多すぎます'], ['名前の長さ', PIN.replace('"A"', `"${'~{'.repeat(200)}"`), 'ピンの名前が長すぎます'],
+    ['座標', PIN.replace('at 0', 'at 1e308'), '座標が大きすぎます'], ['点の数', `${PIN}(polyline (pts ${'(xy 0 0)'.repeat(20_001)}))`, '図形が多すぎます'],
+  ])('桁の外れた記号は断る (%s)', (_what, body, said) => {
+    const read = readKicadSymbol('T', () => `(kicad_symbol_lib (symbol "T" (symbol "T_1_1" ${body})))`);
+    expect(read.ok ? '' : read.error).toContain(said);
+  });
+
+  test('ユニットの番号が大きすぎる記号は断る', () => {
+    const read = readKicadSymbol('T', () => `(kicad_symbol_lib (symbol "T" (symbol "T_999999999_1" ${PIN})))`);
+    expect(read.ok ? '' : read.error).toContain('ユニットが多すぎます');
+  });
+
   test('ユニット 0 は全ユニットに共通', () => {
     const read = readKicadSymbol('BASE', source);
     if (!read.ok) throw new Error(read.error);
