@@ -13,14 +13,14 @@ AI に tommie-fence の MCP サーバーを使わせて回路図を描かせ、�
 
 ## 動かし方
 
-Python 3 と、テストする AI の CLI (ログイン済み) が要る。図に名前を入れるので Pillow と Noto Sans CJK も使う。
+Python 3 と、テストする AI の CLI (ログイン済み) が要る。図に名前を入れ、グラフも描くので、Pillow・matplotlib・Noto Sans CJK も使う。
 
 ```bash
 npm run build --workspace=fence-mcp      # 手元版のサーバーを作る (リポジトリの直下で)
 cd packages/fence-mcp/benchmark
 ./run.py --ai claude,codex --prompts 1,2,3
 ./rank.py --detail                       # 点数の表と内訳
-./sheet.py                               # reports/日時/ に Markdown と画像を作る (--version 0.13.0 でその版の回だけ)
+./sheet.py                               # reports/日時/ に Markdown・画像・グラフを作る (--version 0.13.0 でその版の回だけ)
 python3 -m unittest                      # 採点の決まりの試験
 ```
 
@@ -73,6 +73,23 @@ fence-mcp 0.13.0・circuit-fence 0.76.0 の手元版。各題 1 回ずつ。図�
 | Gemini CLI | 未確認 | flash | 0 | 0 | 0 | 0 | 0 | 0 | 動かず | — |
 
 「—」はまだ流していない題。Gemini は題 1 を 1 回流して、Google 側の混雑 (503) で動かなかった。
+
+### グラフ
+
+題 1〜5 を全部流した AI の平均。左上ほど、安くて点が高い。
+
+![費用と点数](reports/2026-12-24_0611/graph-cost-score.png)
+
+点数には費用の点も入るので、安い AI ほど上に出やすい。時間と費用の点を除いた、図の出来 (80 点満点) だけで見ると次のようになる。
+
+![費用と図の出来](reports/2026-12-24_0611/graph-cost-work.png)
+
+高いモデルほど図がきれいとは限らない。Sonnet は 31 円で、70 円の Opus と同じ満点。129 円の Fable は 79 点。
+
+![点を落とした所](reports/2026-12-24_0611/graph-loss.png)
+
+有料の Sonnet・Opus・Fable は主に費用で、Haiku と無料の AI は主に見やすさで点を落とした。
+時間と図の出来のグラフは [結果のページ](reports/2026-12-24_0611/sheet-2026-12-24_0611.md) にある。
 
 ### おすすめの AI
 

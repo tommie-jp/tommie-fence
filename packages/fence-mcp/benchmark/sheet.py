@@ -12,6 +12,7 @@ import shutil
 from PIL import Image, ImageDraw, ImageFont
 
 from caption import FONT
+from graph import draw_graphs
 from rank import countable, load, mean, yen_text
 from run import AIS, HERE, PLANS, YEN_PER_USD
 
@@ -24,6 +25,8 @@ NOTE_TO_READERS = ("点数は、同じ題を何度か流したときは最新の
                    "AI の優劣を決める物ではない。採点の決まりとコメントは、参加している Claude Code が書いた。\n\n"
                    "Codex CLI は OpenAI のコーディング用の AI で、ChatGPT のアカウントで使う。ChatGPT のチャットの画面とは別の物で、"
                    "ChatGPT のチャットはまだ試していない。")
+GRAPH_NOTE = ("全部の題を流した AI だけを載せた。1 枚目の点数には費用の点も入るので、安い AI ほど上に出やすい。"
+              "図の出来だけを見るなら 2 枚目。")
 COST_NOTE = (f"費用は、図 1 枚に使ったトークンの API 料金 (1 ドル {YEN_PER_USD} 円で換算)。"
              "月額のプランで実際に払う額ではない。無料の AI は 0 円とする。")
 ADVICE_NOTE = "全部の題を流した AI の、平均点の順。点には時間と費用も入る。1 回ずつの結果なので、数点の差は入れ替わりうる。"
@@ -131,7 +134,7 @@ def summary(found):
     return "\n".join(rows)
 
 
-def markdown(found, comments):
+def markdown(found, comments, graphs):
     """画像と同じ中身の Markdown。図は画像で置き、フェンスの本文は畳んでおく。"""
     blocks = ["# tommie-fence MCP ベンチマークの結果", f"テストした日: {tested_days(found)} (各題 1 回ずつ)", f"版: {versions_of(found)}", "\n".join((
         f"- [問題と点数の付け方](../../README.ja.md)",
@@ -142,6 +145,7 @@ def markdown(found, comments):
         "## おすすめの AI",
         *(block for plan in ("有料", "無料") for block in (f"### {plan}の AI", "\n".join(f"- {line}" for line in advice(found, plan)))),
         ADVICE_NOTE, COST_NOTE,
+        "## グラフ", GRAPH_NOTE, *(f"![{title}]({name})" for name, title in graphs),
         "## 点数", NOTE_TO_READERS, summary(found)]
     for number in sorted({n for n, _ in found}):
         blocks.append(f"## 題 {number}")
@@ -196,7 +200,8 @@ def main():
         figure = row["stem"].with_suffix(".png")
         if figure.exists():
             shutil.copyfile(figure, folder / figure.name)
-    out.with_suffix(".md").write_text(markdown(found, comments))
+    out.with_suffix(".md").write_text(
+        markdown(found, comments, draw_graphs(folder, found, [ai for ai, _ in ranking(found)], NAMES, PLANS)))
     (REPORTS / "README.md").write_text(index())
     print(out, out.with_suffix(".md"), sep="\n")
 
