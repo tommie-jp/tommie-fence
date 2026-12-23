@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-23
+
 ### Added
 
 - **手元版が、KiCad の公式の記号 (約 23,000 個) を探せる。** 索引 (`part-card kicad-fetch` か `kicad-index`) があれば、

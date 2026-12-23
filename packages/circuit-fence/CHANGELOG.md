@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.75.0] - 2026-12-23
+
 ### Added
 
 - `core/edit/addSymbol` — KiCad の記号を回路図のフェンスに足す純関数 (拡張と playground が使う)
