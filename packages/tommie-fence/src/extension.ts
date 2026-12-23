@@ -9,6 +9,7 @@ import { graphProblems, logicProblems, scopeProblems, spectrumProblems, vnaProbl
 import { NEIGHBOR_READERS, dataForUri, graphDataFrom, scopeDataFrom, spectrumDataFrom, vnaDataFrom } from './neighborData.ts';
 import { cardReader, cardSourceFor } from './cards/cardHooks.ts';
 import { registerCards } from './cards/vscodeCards.ts';
+import { registerFindKicad } from './kicad/find.ts';
 
 /**
  * デスクトップ版の入口。web 版との違いは、文書の隣のファイル (`data:`) と部品カードを読めることだけ。
@@ -34,10 +35,12 @@ export function activate(context: vscode.ExtensionContext) {
     void vscode.commands.executeCommand('markdown.preview.refresh');
   };
   // カードが変わったら、プレビューを描き直し、フェンスの Problems も組み直す。
-  registerCards(context, () => {
+  const reloadCards = registerCards(context, () => {
     refresh();
     refreshProblems();
   });
+  // KiCad の公式の記号を言葉から探して、図に足す (52 の docs/197 の期 C)。Node で索引を引くのでデスクトップだけ。
+  registerFindKicad(context, reloadCards);
   return activateWith({
     imageAfterFence: imageAfterFenceOptions(context, refresh),
     readers: NEIGHBOR_READERS,
