@@ -85,6 +85,14 @@ describe('captions: the names and values the drawer placed (52 docs/148 step C)'
     // 右上がりの部品は反時計回りに 45 度 (SVG の向きでは負)。
     for (const { rect } of scene!.captions) expect(rect.angle).toBeCloseTo(-Math.PI / 4, 3);
   });
+
+  test('a KiCad part gives its name and its symbol name; a generic symbol gives only its name', () => {
+    const [scene] = scenesOfCircuit(fence('parts:', '  U1: kicad 5,4 Timer/NE555P', '  R9: kicad 9,4 Device/R'));
+    expect(scene?.captions.map(({ owner, role }) => `${owner}:${role}`)).toEqual(['U1:name', 'U1:value', 'R9:name']);
+    // 名札は胴の上、記号の名前は胴の下。
+    const [name, value] = scene!.captions;
+    expect(name!.rect.cy).toBeLessThan(value!.rect.cy);
+  });
 });
 
 describe('pin positions come from the drawer (52 docs/148)', () => {
