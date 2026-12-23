@@ -62,13 +62,6 @@ describe('パッケージの姿', () => {
     expect(drawn).toContain(' A ');
   });
 
-  test('turns the flat face over when the caption sits on the other side', () => {
-    const down = drawPackage(part('transistor'), shape({ side: 1 }));
-    const up = drawPackage(part('transistor'), shape({ side: -1 }));
-
-    expect(down).not.toBe(up);
-  });
-
   test('gives the TO-220 a tab, which is how it is told from the TO-92', () => {
     const drawn = drawPackage(part('transistor', 'to220'), shape());
 

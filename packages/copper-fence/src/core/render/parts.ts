@@ -1,5 +1,5 @@
 import {
-  REAL_INK, drawBody, drawPackage, drawsOwnLeads, element, num, sotGlyph, svgText,
+  REAL_INK, drawBody, drawPackage, drawsOwnLeads, element, isTo92Look, num, sotGlyph, svgText,
 } from 'fence-kit';
 import type { BodyPart } from 'fence-kit';
 import type { Layout } from '../model/layout.ts';
@@ -154,6 +154,8 @@ function multiGlyph(layout: Layout, footprint: Footprint, theme: Theme): string 
   return drawPackage(bodyPart(footprint), {
     cx: 0, cy: 0, reach: layout.len(box.height / 2), halfWidth: layout.len(box.width / 2), side: 1,
     plate: theme.palette.substrate, chipBody: theme.palette.box,
+    // ピンは胴の上の辺から出す (`multiShape`) ので、TO-92 の平らな面を上へ向ける。
+    turn: isTo92Look(bodyPart(footprint)) ? 180 : 0,
   }, REAL_INK);
 }
 

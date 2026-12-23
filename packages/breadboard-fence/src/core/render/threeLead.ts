@@ -6,7 +6,7 @@ import {
 import type { CaptionSpot } from './partCommon.ts';
 import { HOLE_ROWS } from '../types.ts';
 import type { HoleRow, Point, Rect } from '../types.ts';
-import { drawPackage, packageExtent, packageHalfWidth, packageReach } from 'fence-kit';
+import { drawPackage, isTo92Look, packageExtent, packageHalfWidth, packageReach, packageTurn } from 'fence-kit';
 import { plateInkOf } from './plate.ts';
 import { insertionDot } from './wires.ts';
 import { BOARD_HALO_OPACITY, BOARD_INK_OPACITY, element, num, svgText } from './svg.ts';
@@ -18,8 +18,8 @@ import type { RenderTheme } from './theme.ts';
  * **パッケージの姿は fence-kit にある** (`parts/packages.ts`)。実物の話で基板に
  * 依らないので、perfboard と同じ絵になる (52 の docs/18)。ここに残るのは基板の
  * 話 — ピンの点、ピン名、キャプション、どちら側に寄せるか。
- * パッケージの向き (TO-92 の平らな面、スイッチの倒れている側) は図では主張しない。
- * 品種や状態で変わるものを図に描くと嘘になるので、どの穴がどのピンかをピン名で示す。
+ * **TO-92 の胴はピンの並びに合わせて回す** (穴の順は「平らな面を手前にして左から」)。
+ * ほかのパッケージの向き (スイッチの倒れている側など) は図では主張しない。
  */
 export const bodyHalfHeight = (part: PlacedPart, layout: Layout): number =>
   packageReach(part, layout.pitch);
@@ -312,6 +312,9 @@ export function renderThreeLead(
   const reach = bodyHalfHeight(part, layout);
   const towardRavine = center.y < layout.ravineNear(center.y) ? 1 : -1;
 
+  const [first, last] = [points[0], points[points.length - 1]];
+  const turn = isTo92Look(part) && first && last ? packageTurn(last.x - first.x, last.y - first.y) : 0;
+
   // **胴から離れたピンは線で胴へつなぐ** (`j14 j18 j22` のように広げて挿したとき)。
   // ピンの四角だけでは、どの穴が胴のピンか読めなかった。隣の穴 (1 ピッチ) のピンは今までどおり四角だけ。
   const halfWidth = bodyHalfWidth(part, layout);
@@ -355,8 +358,9 @@ export function renderThreeLead(
     cy: center.y,
     reach,
     halfWidth: bodyHalfWidth(part, layout),
-    // **キャプションを置く側** = 溝の側 (TO-92 の平らな面は反対)。TO-220 は側に依らず、タブが上。
+    // **キャプションを置く側** = 溝の側。TO-220 は側に依らず、タブが上。
     side: towardRavine > 0 ? 1 : -1,
+    turn,
     plate: theme.palette.plate,
     chipBody: theme.palette.chipBody,
     chipText: theme.palette.chipText,

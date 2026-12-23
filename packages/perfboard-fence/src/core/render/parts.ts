@@ -2,7 +2,7 @@ import {
   BOARD_HALO_OPACITY, BOARD_INK_OPACITY, REAL_INK, boardBox, boardChip, connectorBox, dipChip, directSotSpec, drawBody, drawConnector, drawDipAdapter, drawSipAdapter,
   drawDirectSot, drawPackage, drawsOwnLeads,
   element, fit, hasBody,
-  drawNamedChip, lookupBoardPart, lookupNamedChip, lookupPinout, num, bodySize, packageExtent, packageHalfWidth, packageReach, sipHeader,
+  drawNamedChip, lookupBoardPart, lookupNamedChip, lookupPinout, num, bodySize, packageExtent, packageHalfWidth, packageReach, packageTurn, sipHeader,
   smaBody as drawSmaBody, svgText, chipAlongX, sipBox, sipLegendDepth, transformerCore, transformerExtent, TEXT_HALO_WIDTH, drawModuleOutline, moduleSide,
   partPlateColor, pinLabel, plateInk, plateLook,
 } from 'fence-kit';
@@ -570,9 +570,7 @@ const isBoxed = (part: PlacedPart): boolean => {
 export function packageAngle(part: PlacedPart): number {
   const from = part.pins.at(0)?.address;
   const to = part.pins.at(-1)?.address;
-  if (!from || !to) return 0;
-  const step = Math.round(Math.atan2(to.row - from.row, to.col - from.col) / (Math.PI / 2));
-  return ((step % 4) + 4) % 4 * 90;
+  return !from || !to ? 0 : packageTurn(to.col - from.col, to.row - from.row);
 }
 
 /**
@@ -593,7 +591,15 @@ function renderPackage(part: PlacedPart, layout: Layout, theme: Theme, room?: Pa
   const rect = bodyRect(part, layout);
   if (!rect) return '';
 
-  const drawn = drawPackage(asBody(part), {
+  const angle = packageAngle(part);
+  // 半田面は列が左右反転する。縦に挿した胴は、そのぶん回す向きも反転する (横向きは変わらない)。
+  const mirrored = layout.point({ row: 0, col: 1 }).x < layout.point({ row: 0, col: 0 }).x;
+  // **胴はピンの並びに沿って回す。** 全穴が独立している基板なので 3 ピンをどの向きにも
+  // 挿せる。回さないと TO-92 の平らな面がピンの 1 本を向いてしまい、実物ではありえない
+  // 向きになる (平らな面とピンの並びは平行)。**キャプションは回さない** — 字は
+  // いつも横で読めるほうがよく、向きは胴の形が示す。
+  const shell = drawPackage(asBody(part), {
+    turn: mirrored ? (360 - angle) % 360 : angle,
     cx: rect.cx,
     cy: rect.cy,
     reach: packageReach(asBody(part), layout.pitch),
@@ -604,14 +610,6 @@ function renderPackage(part: PlacedPart, layout: Layout, theme: Theme, room?: Pa
     chipBody: theme.palette.chipBody,
     chipText: theme.palette.chipText,
   }, partInk(theme, part));
-  // **胴はピンの並びに沿って回す。** 全穴が独立している基板なので 3 ピンをどの向きにも
-  // 挿せる。回さないと TO-92 の平らな面がピンの 1 本を向いてしまい、実物ではありえない
-  // 向きになる (平らな面とピンの並びは平行)。**キャプションは回さない** — 字は
-  // いつも横で読めるほうがよく、向きは胴の形が示す。
-  const angle = packageAngle(part);
-  const shell = angle === 0
-    ? drawn
-    : element('g', { transform: `rotate(${num(angle)} ${num(rect.cx)} ${num(rect.cy)})` }, drawn);
 
   const leads = packageLeads(part, asBody(part), { x: rect.cx, y: rect.cy }, angle, layout, theme);
 

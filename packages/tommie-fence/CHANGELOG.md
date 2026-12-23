@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- ブレッドボードとユニバーサル基板の図で、TO-92 の胴の平らな面が実物と違う向きに描かれることがあった。穴の順の向きに合わせた (breadboard-fence・perfboard-fence)
+
 ## [0.146.0] - 2026-12-23
 
 ### Added
