@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-24
+
 ### Added
 
 - **`fence_check` と `fence_render` が、回路図のピンの番地を言う。** IC・トランジスタ・オペアンプ・KiCad の記号などの、
