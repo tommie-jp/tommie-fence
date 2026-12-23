@@ -1273,7 +1273,7 @@ export const PART_TYPES = {
   // セラミックフィルタ。箱は三端子レギュレータと同じ (1 = IN 左、2 = GND 下、3 = OUT 右)。
   'ceramic-filter': ic3Chip(['IN', 'GND', 'OUT']),
   // 働きで並べた IC。型番で並びを引く (`partTypeOf`)。
-  ic: IC_PLACEHOLDER, kicad: { ...IC_PLACEHOLDER, symbol: 'kicad' },
+  ic: IC_PLACEHOLDER, kicad: { ...IC_PLACEHOLDER, symbol: 'kicad', orient: TURNS },
   // デュアルゲート MOSFET (N)。ピン 4 本の記号 (`DUAL_GATE_FET`)。
   'nmos-dg': DUAL_GATE_FET,
 

@@ -1,7 +1,8 @@
 import { cardKicad, cardKicadRefs, inKicadUnit, kicadPinIds, kicadPlainName } from 'fence-kit';
 import type { KicadGraphic, KicadPin, KicadResult, KicadSymbol } from 'fence-kit';
 import { bundledKicadRefs, bundledKicadSymbol, isBundledKicadRef, kicadCardOf, kicadCardPinNames } from 'kicad-symbols';
-import type { PartType, PinSide } from './parts.ts';
+import { turnKicadGraphic, turnKicadPin } from './kicadTurn.ts';
+import type { PartType, PinSide, Turn } from './parts.ts';
 import { icStepOf } from './tex/icShape.ts';
 import type { Address } from './model/address.ts';
 
@@ -12,7 +13,7 @@ import type { Address } from './model/address.ts';
  * - **ユニットは ID の末尾の大文字** (`U1A` = 1 つ目。ゲートの `U1A: nand` と同じ決め)
  * - ピンは**番号でいつでも指せる** (`U1.3`)。名前は、対応する同梱カードがあればその名前
  *   (データシートで確かめてある)、無ければ KiCad の名前から飾りを落とした物
- * - 向きは書けない (記号の中の字の向きが決まらない)
+ * - 向き (`r90` `mirror`) は、ピンと図形を先に回してから描く (`kicadTurn.ts`)
  */
 export const KICAD = 'kicad';
 
@@ -96,8 +97,28 @@ export function kicadProblem(id: string, value: string | null): string | null {
 // 記号ごとに覚える。手元の写しは表が変わると別の記号になるので、古い字の答えは残らない。
 const units = new WeakMap<KicadSymbol, Map<number, KicadUnit>>();
 
-/** その部品が描くユニット。描けなければ null (読み手が先に断っている)。 */
-export function kicadUnitOf(id: string, value: string | null): KicadUnit | null {
+const turnedUnits = new WeakMap<KicadUnit, Map<string, KicadUnit>>();
+
+/** その部品が描くユニットを、書かれた向きに回した物。描けなければ null (読み手が先に断っている)。 */
+export function kicadUnitOf(id: string, value: string | null, turn?: Turn): KicadUnit | null {
+  const unit = plainUnitOf(id, value);
+  if (unit === null || turn === undefined || (turn.rotate === 0 && !turn.mirror)) return unit;
+  const reads = turnedUnits.get(unit) ?? new Map<string, KicadUnit>();
+  turnedUnits.set(unit, reads);
+  const key = `${turn.rotate}${turn.mirror ? 'm' : ''}`;
+  const known = reads.get(key);
+  if (known !== undefined) return known;
+  const turned: KicadUnit = {
+    ...unit,
+    pins: unit.pins.map((placed) => ({ ...placed, pin: turnKicadPin(placed.pin, turn) })),
+    graphics: unit.graphics.map((graphic) => turnKicadGraphic(graphic, turn)),
+  };
+  reads.set(key, turned);
+  return turned;
+}
+
+/** 回していないユニット。 */
+function plainUnitOf(id: string, value: string | null): KicadUnit | null {
   const chosen = choose(id, value);
   if ('problem' in chosen || value === null) return null;
   const reads = units.get(chosen.symbol) ?? new Map<number, KicadUnit>();
@@ -135,7 +156,7 @@ export function kicadUnitOf(id: string, value: string | null): KicadUnit | null 
 export const kicadSideOf = (angle: number): PinSide =>
   (angle === 0 ? 'left' : angle === 180 ? 'right' : angle === 90 ? 'bottom' : 'top');
 
-/** ピンの表 (名前でも番号でも指せる)。描けない部品は null。 */
+/** ピンの表 (名前でも番号でも指せる)。辺は回す前の物 (引く側が向きのぶん回す)。描けない部品は null。 */
 export function kicadChipOf(id: string, value: string | null): PartType | null {
   const unit = kicadUnitOf(id, value);
   if (unit === null) return null;
@@ -143,7 +164,7 @@ export function kicadChipOf(id: string, value: string | null): PartType | null {
   return {
     kind: 'multi-terminal',
     symbol: KICAD,
-    orient: { rotate: false, mirror: false, signs: false },
+    orient: { rotate: true, mirror: true, signs: false },
     unitTex: null,
     unitSi: null,
     pins: Object.fromEntries([
@@ -211,8 +232,8 @@ export const kicadStepOf = (pitch: number): number => icStepOf(pitch) / 2;
  * ピンの結ぶ端が乗る番地の行か列。横へ出るピンは行、縦へ出るピンは列が合えば `--` でまっすぐ入る。
  * KiCad の座標から数えるので、番地の刻みに乗らないピンでも正しく言える。
  */
-export function kicadPinLine(id: string, value: string | null, anchor: string, at: Address, pitch: number): { readonly axis: 'h' | 'v'; readonly value: number } | null {
-  const pin = kicadUnitOf(id, value)?.pins.find((placed) => placed.anchor === anchor)?.pin;
+export function kicadPinLine(id: string, value: string | null, anchor: string, at: Address, pitch: number, turn?: Turn): { readonly axis: 'h' | 'v'; readonly value: number } | null {
+  const pin = kicadUnitOf(id, value, turn)?.pins.find((placed) => placed.anchor === anchor)?.pin;
   if (pin === undefined) return null;
   const cells = kicadStepOf(pitch) / 2.54 / pitch;
   return pin.angle === 0 || pin.angle === 180 ? { axis: 'h', value: at.row - pin.y * cells } : { axis: 'v', value: at.col + pin.x * cells };

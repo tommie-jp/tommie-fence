@@ -28,6 +28,8 @@ const KICAD_TEXT = 1.27;
 /** これより太い線 (mm) は、太い線として描く (コンデンサの極板)。 */
 const THICK = 0.4;
 const CHAR = 0.6;
+/** 縦のピンでも寝かせない名前 (オペアンプの入力の符号)。寝かせると `−` が縦棒に見える。 */
+const UPRIGHT = /^[+−]$/;
 /** 胴の縁からピンの名前までの最小の間 (pt)。オペアンプは 0.127 mm しか空けず、三角の斜めの辺に字が触れる。 */
 const MIN_INSET = 2.5;
 /** 縦のピンの線の左に立つ番号のぶん (pt)。 */
@@ -41,7 +43,7 @@ function placerOf(part: MultiTerminalPart, pitch: number): { readonly place: Pla
   return { place: (x, y) => ({ x: at.x * PT_PER_CM + x * scale, y: at.y * PT_PER_CM + y * scale }), scale };
 }
 
-const unitOf = (part: MultiTerminalPart): KicadUnit | null => kicadUnitOf(part.id, part.value);
+const unitOf = (part: MultiTerminalPart): KicadUnit | null => kicadUnitOf(part.id, part.value, part.turn);
 
 export const isDrawableKicad = (part: MultiTerminalPart): boolean => unitOf(part) !== null;
 
@@ -163,6 +165,11 @@ function drawPin(canvas: Canvas, unit: KicadUnit, placed: KicadPlacedPin, place:
       const x = body.x + dx * inset;
       canvas.text(nameMarkup(placed), x, body.y - (CAP_HEIGHT * nameSize) / 2, { size: nameSize, color: NOTE_INK, align: dx > 0 ? 'left' : 'right' });
       canvas.hold({ left: Math.min(x, x + dx * length), right: Math.max(x, x + dx * length), bottom: body.y - nameSize / 2, top: body.y + nameSize / 2 });
+    } else if (UPRIGHT.test(plain)) {
+      const half = (CAP_HEIGHT * nameSize) / 2;
+      const y = body.y + dy * (inset + half);
+      canvas.text(nameMarkup(placed), body.x, y - half, { size: nameSize, color: NOTE_INK, align: 'center' });
+      canvas.hold({ left: body.x - length / 2, right: body.x + length / 2, bottom: y - half, top: y + half });
     } else {
       const y = body.y + dy * inset;
       canvas.text(nameMarkup(placed), body.x, y, { size: nameSize, color: NOTE_INK, align: dy > 0 ? 'left' : 'right', rotate: 270, centred: true });

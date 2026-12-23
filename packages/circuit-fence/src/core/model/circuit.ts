@@ -405,7 +405,7 @@ function slantedIntoPins(circuit: Circuit, byId: ReadonlyMap<string, PartSpec>, 
     if (axis === 'v' && isNearlyZero(cell.col - part.at.col)) continue;
     // **番地の刻みに乗った箱** (DIP・ボード・機器・ピンヘッダ) はピンの行 (列) を数えて見る
     // (52 の docs/128)。中心線に乗らないピンでも、その行の番地へはまっすぐ届く。
-    const line = type === null ? null : part.type === KICAD ? kicadPinLine(part.id, part.value, pin.pin, part.at, pitch)
+    const line = type === null ? null : part.type === KICAD ? kicadPinLine(part.id, part.value, pin.pin, part.at, pitch, part.turn)
       : gridPinLine(type, pin.pin, part.turn, part.at, pitch);
     if (line?.axis === 'h' && isNearlyZero(cell.row - line.value)) continue;
     if (line?.axis === 'v' && isNearlyZero(cell.col - line.value)) continue;
