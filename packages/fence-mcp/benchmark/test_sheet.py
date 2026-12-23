@@ -1,7 +1,7 @@
 import pathlib
 import unittest
 
-from sheet import advice, ranking, same_version, stamp_of, tested_days
+from sheet import advice, ranking, same_version, stamp_of, tested_days, tested_only
 
 
 def found(*names):
@@ -33,6 +33,11 @@ class RankingTest(unittest.TestCase):
         self.assertEqual([line[:3] for line in advice(rows, "有料")], ["1 位", "1 位"])
         self.assertIn("図 1 枚 5.0 円", advice(rows, "有料")[0])
         self.assertEqual(advice(rows, "無料"), ["1 位: Codex CLI (OpenAI) — 平均 95.0 点"])
+
+    def test_says_when_only_one_product_was_tested(self):
+        rows = {(1, ai): {} for ai in ("claude", "claude-opus", "codex", "copilot")}
+        self.assertEqual(tested_only(rows, "有料"), " (Claude Code のみテスト)")
+        self.assertEqual(tested_only(rows, "無料"), "")
 
 
 if __name__ == "__main__":

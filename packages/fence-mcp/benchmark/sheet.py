@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 from caption import FONT
 from graph import draw_graphs
 from rank import countable, load, mean, yen_text
-from run import AIS, HERE, PLANS, YEN_PER_USD
+from run import AIS, HERE, PLANS, PRODUCTS, YEN_PER_USD
 
 NAMES = {"claude": "Claude Code (Sonnet)", "claude-opus": "Claude Code (Opus)",
          "claude-fable": "Claude Code (Fable)", "claude-haiku": "Claude Code (Haiku)",
@@ -67,6 +67,12 @@ def advice(found, plan):
     lines = [f"{1 + sum(other > points for _, other in ranked)} 位: {NAMES[ai]} — 平均 {points:.1f} 点"
              + (f" (図 1 枚 {spent(found, ai)})" if plan == "有料" else "") for ai, points in ranked[:PODIUM]]
     return lines or ["まだ無い"]
+
+
+def tested_only(found, plan):
+    """その料金の種類で 1 つの製品しか試していなければ、そう書く。例: (Claude Code のみテスト)"""
+    products = {PRODUCTS[ai] for _, ai in found if PLANS[ai] == plan}
+    return f" ({products.pop()} のみテスト)" if len(products) == 1 else ""
 
 
 def price(row, ai):
@@ -143,7 +149,7 @@ def markdown(found, comments, graphs):
         "- [これまでの結果の一覧](../README.md)",
         "- このページは `sheet.py` が作る。手で直さない")),
         "## おすすめの AI",
-        *(block for plan in ("有料", "無料") for block in (f"### {plan}の AI", "\n".join(f"- {line}" for line in advice(found, plan)))),
+        *(block for plan in ("有料", "無料") for block in (f"### {plan}の AI{tested_only(found, plan)}", "\n".join(f"- {line}" for line in advice(found, plan)))),
         ADVICE_NOTE, COST_NOTE,
         "## グラフ", GRAPH_NOTE, *(f"![{title}]({name})" for name, title in graphs),
         "## 点数", NOTE_TO_READERS, summary(found)]
@@ -172,7 +178,7 @@ def main():
     draw, font = ImageDraw.Draw(sheet), ImageFont.truetype(FONT, 48)
     small = ImageFont.truetype(FONT, 34)
     for left, plan in ((GAP, "有料"), (GAP + 2 * WIDTH, "無料")):
-        draw.text((left, 10), f"おすすめの AI ({plan})", fill="#1f3a7a", font=font)
+        draw.text((left, 10), f"おすすめの AI ({plan}){tested_only(found, plan)}", fill="#1f3a7a", font=font)
         for i, line in enumerate(advice(found, plan)):
             draw.text((left, 76 + i * 48), line, fill="#222222", font=small)
     draw.text((GAP, HEAD - 54), ADVICE_NOTE + COST_NOTE, fill="#444444", font=small)
