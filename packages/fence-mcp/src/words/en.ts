@@ -79,6 +79,7 @@ export const EN: Words = {
       'Looks up, by part number or by word, the table of parts whose pins are named automatically when you write the part number (ICs, transistors, regulators, modules, microcontroller boards).',
       ' Returns the part numbers and aliases you can write, the kind to write in a fence (dip8, transistor, pico, ...), the pin names in order, what the part does, notes and the source that was checked.',
       ' Transistor pin order (E C B or E B C) and IC pin numbers differ by part number. Do not write them from memory; look them up here.',
+      ' If the machine running the server has an index of the official KiCad library, it also returns matching symbols you can draw in a schematic (kicad 5,4 Library/Symbol).',
       ' Omit query to list the table. A part number missing from the table can be added with a part card (cards).',
     ].join(''),
     query: 'Part number or search words (NE555, 2SC1815, op-amp, NPN, pico). Words separated by spaces must all match. Omit it to list the table',

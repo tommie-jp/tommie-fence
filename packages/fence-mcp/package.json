@@ -1,7 +1,7 @@
 {
   "name": "fence-mcp",
   "description": "tommie-fence の MCP サーバー。9 つのフェンスの書き方を引く・例を引く・確かめる・図にする、を AI から呼べるようにする",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -48,6 +48,7 @@
     "jsdom": "^23.2.0",
     "logic-fence": "*",
     "part-card": "*",
+    "part-index": "*",
     "perfboard-fence": "*",
     "scope-fence": "*",
     "spectrum-fence": "*",

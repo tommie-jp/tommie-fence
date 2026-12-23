@@ -1,0 +1,65 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { indexDirectory } from 'part-index/node';
+import { toolsOf } from '../tools.ts';
+import type { Host } from '../tools.ts';
+import { localKicad } from './kicad.ts';
+
+/** 手元版の MCP が KiCad の公式の記号を探し、写していない記号も描く (52 の docs/197 の段 C4)。 */
+
+const symbol = (name: string, said: string, body: string): string => `(symbol "${name}" (property "Description" "${said}") ${body})`;
+const BODY = '(symbol "TMP1_1_1" (pin input line (at 0 0 0) (length 2.54) (name "SDA") (number "1")))';
+let root = '';
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'mcp-kicad-'));
+  vi.stubEnv('TOMMIE_FENCE_CACHE', join(root, 'cache'));
+  mkdirSync(join(root, 'symbols'));
+  writeFileSync(join(root, 'symbols', 'My.kicad_sym'), `(kicad_symbol_lib ${symbol('TMP1', 'I2C Temperature Sensor', BODY)} (symbol "TMP2" (extends "TMP1")))`);
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(root, { recursive: true, force: true });
+});
+
+const empty = { docs: [], examples: [] };
+const library = new Proxy({}, { get: () => empty }) as Host['library'];
+const host = (kicad?: Host['kicad']): Host => ({ library, drawers: { png: async () => { throw new Error('使わない'); } }, ...(kicad === undefined ? {} : { kicad }) });
+const call = async (name: string, args: unknown, kicad: Host['kicad'] | undefined = localKicad) => {
+  const result = await toolsOf(host(kicad)).find((tool) => tool.name === name)?.run(args);
+  return { said: result?.content.map((part) => ('text' in part ? part.text : '')).join('\n') ?? '', out: result?.structuredContent ?? {} };
+};
+const FENCE = '```circuit\nparts:\n  U1: kicad 5,4 My/TMP2\n```\n';
+
+test('索引が無ければ、今までと同じに答える', async () => {
+  expect(await call('fence_parts', { query: '温度' })).toEqual(await call('fence_parts', { query: '温度' }, undefined));
+  expect((await call('fence_check', { markdown: FENCE })).said).toContain('内蔵にも手元の写しにもありません');
+});
+
+describe('索引があるとき', () => {
+  beforeEach(() => {
+    indexDirectory(join(root, 'symbols'), join(root, 'cache'));
+  });
+
+  test('fence_parts が KiCad の記号も返す', async () => {
+    const { said, out } = await call('fence_parts', { query: '温度センサ I2C' });
+    expect(said).toContain('My/TMP1 — I2C Temperature Sensor (ピン 1 本)');
+    expect(out['kicad']).toMatchObject({ total: 2, hits: [{ ref: 'My/TMP1', bundled: false }, { ref: 'My/TMP2' }] });
+  });
+
+  test('写していない記号も描き、残すなら写すと言う', async () => {
+    const { said, out } = await call('fence_check', { markdown: FENCE });
+    expect(out['ok']).toBe(true);
+    expect(said).toContain('My/TMP2 は、この機械の KiCad のライブラリから読みました');
+    expect(said).toContain('part-card vendor-kicad');
+  });
+
+  test('ライブラリにも無い記号は、今までどおり断る', async () => {
+    expect((await call('fence_check', { markdown: FENCE.replace('TMP2', 'TMP9') })).said).toContain('My/TMP9 は内蔵にも手元の写しにもありません');
+  });
+
+  test('訳語の無い日本語は、部品の表にも無いときだけ理由を言う', async () => {
+    expect((await call('fence_parts', { query: 'ほげ' })).said).toContain('KiCad の記号: 「ほげ」は訳語の表に無い');
+  });
+});

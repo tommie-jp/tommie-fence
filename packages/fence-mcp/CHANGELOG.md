@@ -7,6 +7,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- **手元版が、KiCad の公式の記号 (約 23,000 個) を探せる。** 索引 (`part-card kicad-fetch` か `kicad-index`) があれば、
+  `fence_parts` が当たった記号の参照とピンを返し、`fence_check` `fence_render` は手元に写していない記号も索引の元から取って描く
+  (どの記号を取ったかを言う)。公開版には無い
+
+### Changed
+
+- KiCad の記号のお知らせを、ピンの名前の出どころごとに 1 件へまとめた (circuit-fence の取り込み)
+
 ## [0.12.0] - 2026-12-23
 
 ### Added

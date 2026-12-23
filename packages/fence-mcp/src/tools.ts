@@ -10,6 +10,8 @@ import { InputError, docOfArgs, kindOf, langOf } from './core/input.ts';
 import { KIND_SPELLINGS } from './core/kinds.ts';
 import type { Kind } from './core/kinds.ts';
 import type { Library } from './core/library.ts';
+import { kicadLines } from './core/kicad.ts';
+import type { KicadLibrary } from './core/kicad.ts';
 import { LIMITS } from './core/limits.ts';
 import { parts } from './core/parts.ts';
 import { renderDocument } from './core/render.ts';
@@ -33,6 +35,8 @@ export type Host = {
    * (公開版がサーバーの上のファイルを読まないことを、型と引数の両方で決める)。
    */
   readonly local?: (path: string, kind: Kind | null) => { readonly doc: Doc; readonly context: Context };
+  /** 手元の KiCad の公式ライブラリを引く口。**手元版だけが渡す。** */
+  readonly kicad?: KicadLibrary;
   /**
    * 会話の中に図を出す画面 (1 つの HTML)。渡さなければ画面は出さない (道具は同じに使える)。
    * 束ねたときに作って隣に置き、入口が読んで渡す。
@@ -128,6 +132,15 @@ type DocInput = z.infer<z.ZodObject<LocalShape>>;
  * 日本語のサーバーは何も足さない (コアの既定に任せる)。
  */
 function documentOf(raw: DocInput, host: Host, serverLang: ServerLang): { readonly doc: Doc; readonly context: Context } {
+  const read = readDocument(raw, host, serverLang);
+  if (host.kicad === undefined) return read;
+  const { doc, context } = read;
+  const { cards, notes } = host.kicad.fill(doc.whole ? doc.source : doc.markdown, context.cards);
+  if (cards === undefined || (cards === context.cards && notes.length === 0)) return read;
+  return { doc, context: { ...context, cards, notes: [...(context.notes ?? []), ...notes] } };
+}
+
+function readDocument(raw: DocInput, host: Host, serverLang: ServerLang): { readonly doc: Doc; readonly context: Context } {
   const args = raw.lang === undefined && serverLang === 'en' ? { ...raw, lang: 'en' as const } : raw;
   if (args.path === undefined) return docOfArgs(args);
   if (host.local === undefined) throw new InputError('このサーバーは path を読みません。markdown か source で渡してください');
@@ -231,6 +244,13 @@ const partsOutput = {
     local: z.boolean(),
   })),
   more: z.array(z.string()),
+  kicad: z.object({
+    total: z.number(),
+    hits: z.array(z.object({
+      ref: z.string(), description: z.string(), footprint: z.string(), datasheet: z.string(),
+      pins: z.number(), units: z.number(), bundled: z.boolean(), prefix: z.string(),
+    })),
+  }).optional().describe('Symbols of the official KiCad library that match (local server with an index only)'),
   notes,
 };
 
@@ -336,10 +356,13 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
         const cards = args.cards === undefined ? null : cardsOf(args.cards);
         const { text: said, report } = parts({ query: args.query }, cards?.table);
         // 部品カードの誤りとお知らせは、文面と構造化した結果の両方に載せる。
-        const noted = cards?.notes ?? [];
+        const found = args.query === undefined || args.query.trim() === '' ? null : host.kicad?.search(args.query) ?? null;
+        // 探せない理由 (訳語の無い日本語など) は、部品の表にも当たらなかったときだけ言う。
+        const noted = [...(cards?.notes ?? []), ...(typeof found === 'string' && report.total === 0 ? [`KiCad の記号: ${found}`] : [])];
+        const kicad = found === null || typeof found === 'string' || found.total === 0 ? null : found;
         return {
-          content: [{ type: 'text', text: [...noted, said].join('\n') }],
-          structuredContent: { ...report, notes: [...noted, ...report.notes] },
+          content: [{ type: 'text', text: [...noted, ...(kicad === null ? [] : kicadLines(kicad)), said].join('\n') }],
+          structuredContent: { ...report, ...(kicad === null ? {} : { kicad }), notes: [...noted, ...report.notes] },
         };
       }),
     },

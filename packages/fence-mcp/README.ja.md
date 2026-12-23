@@ -407,6 +407,10 @@ fence-mcp そのものは MIT ([LICENSE](LICENSE))。ただしデスクトップ
 (circuit / breadboard / perfboard)。`path` で渡したときは、CLI と同じ探し方で隣のカードを読むので書かない。
 `fence_parts` に `cards` を渡すと、そのカードの部品も一緒に引ける。
 
+手元版は、**KiCad の公式の記号** (約 23,000 個) も `fence_parts` で探せる。先に `part-card kicad-fetch` か `kicad-index` で
+[索引を作る](https://github.com/tommie-jp/tommie-fence/blob/main/packages/part-card/README.ja.md#kicad-の記号を探す)。
+索引があれば、手元に写していない記号も描く (取った記号を結果に書く)。公開版には無い。
+
 `kind` に書けるのは `circuit` `breadboard` `perfboard` `copper` `vna` `scope` `spectrum`
 `graph` `logic` と、フェンスに書く短い綴りの `bread` `perf`。
 
