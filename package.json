@@ -36,6 +36,7 @@
     "profile:render": "node --experimental-transform-types --expose-gc --disable-warning=ExperimentalWarning scripts/profile/render.mjs",
     "profile:memory": "node --experimental-transform-types --expose-gc --disable-warning=ExperimentalWarning scripts/profile/memory.mjs",
     "bench": "npm run bench --silent --workspace=fence-mcp --",
+    "inspector": "npm run inspector --silent --workspace=fence-mcp --",
     "cards": "node packages/part-card/scripts/bake.mjs",
     "rows": "node packages/part-card/scripts/rows.mjs",
     "cards:check": "node packages/part-card/scripts/bake.mjs --check && node packages/part-card/scripts/rows.mjs --check",
