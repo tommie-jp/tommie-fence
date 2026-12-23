@@ -3,6 +3,7 @@
 
 日時は、入っている結果のうち一番新しいテストのもの。同じ結果で作り直すと同じフォルダーを書き直す。
 """
+import argparse
 import datetime
 import json
 import re
@@ -10,22 +11,49 @@ import shutil
 
 from PIL import Image, ImageDraw, ImageFont
 
-from rank import countable, load
+from rank import countable, load, mean
 from run import AIS, HERE, PLANS
 
 NAMES = {"claude": "Claude Code (Sonnet)", "claude-opus": "Claude Code (Opus)",
-         "copilot": "GitHub Copilot CLI", "codex": "Codex CLI", "gemini": "Gemini CLI", "grok": "Grok CLI"}
+         "copilot": "GitHub Copilot CLI", "codex": "Codex CLI (OpenAI)", "gemini": "Gemini CLI", "grok": "Grok CLI"}
+# 名前の似た別の製品と取り違えやすい物にだけ付ける、画像用の短い注
+ASIDES = {"codex": "※ChatGPT とは別"}
 FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 NOTE_TO_READERS = ("点数は、同じ題を何度か流したときは最新の回。「—」はまだ流していない題。1 回ずつの結果なので、"
-                   "AI の優劣を決める物ではない。採点の決まりとコメントは、参加している Claude Code が書いた。")
+                   "AI の優劣を決める物ではない。採点の決まりとコメントは、参加している Claude Code が書いた。\n\n"
+                   "Codex CLI は OpenAI のコーディング用の AI で、ChatGPT のアカウントで使う。ChatGPT のチャットの画面とは別の物で、"
+                   "ChatGPT のチャットはまだ試していない。")
+ADVICE_NOTE = "全部の題を流した AI の、平均点の順。1 回ずつの結果なので、数点の差は入れ替わりうる。"
 REPORTS = HERE / "reports"
 WIDTH, HEIGHT, BAND, GAP = 900, 700, 140, 24
+HEAD, PODIUM = 330, 3  # 一番上のおすすめの欄の高さと、載せる順位の数
 NOTE, NOTE_LINE = 250, 46  # 図の下のコメント欄の高さと行の高さ
 
 
-def latest():
-    """(題, AI) → 点に数える回のうち最新のもの。"""
-    return {(r["number"], r["ai"]): r for r in countable(load())}
+def latest(stamp=None):
+    """(題, AI) → 点に数える回のうち最新のもの。stamp があれば、その日時までの回だけを見る。"""
+    rows = load()
+    return {(r["number"], r["ai"]): r for r in countable(until(rows, stamp) if stamp else rows)}
+
+
+def until(rows, stamp):
+    """stamp (例: 2026-12-24_0544) までにテストした回。"""
+    return [r for r in rows if tested_at(r).replace(" ", "_").replace(":", "") <= stamp]
+
+
+def ranking(found):
+    """(AI, 平均点) を高い順に。全部の題を流して動いた AI だけ (一部だけの平均は比べられない)。"""
+    numbers = {n for n, _ in found}
+    whole = [ai for ai in AIS if all((n, ai) in found and found[n, ai]["worked"] for n in numbers)]
+    return sorted(((ai, mean([found[n, ai]["total"] for n in numbers])) for ai in whole), key=lambda pair: -pair[1])
+
+
+def advice(found):
+    """おすすめの AI の行。順位は平均点だけで決める。"""
+    ranked = ranking(found)
+    lines = [f"{place} 位: {NAMES[ai]} — 平均 {points:.1f} 点 ({PLANS[ai]})" for place, (ai, points) in enumerate(ranked[:PODIUM], 1)]
+    free = next((ai for ai, _ in ranked if PLANS[ai] == "無料"), None)
+    return [*lines, *([f"無料で使うなら: {NAMES[free]}"] if free else [])]
 
 
 def wrap(text, font, width):
@@ -96,7 +124,9 @@ def markdown(found, comments):
         "- テストのスクリプト: [run.py](../../run.py) (実行)・[rank.py](../../rank.py) (集計)・[sheet.py](../../sheet.py) (このページと画像を作る)",
         f"- [全部を並べた画像](sheet-{stamp_of(found)}.png)",
         "- [これまでの結果の一覧](../README.md)",
-        "- このページは `sheet.py` が作る。手で直さない")), NOTE_TO_READERS, summary(found)]
+        "- このページは `sheet.py` が作る。手で直さない")),
+        "## おすすめの AI", "\n".join(f"- {line}" for line in advice(found)), ADVICE_NOTE,
+        "## 点数", NOTE_TO_READERS, summary(found)]
     for number in sorted({n for n, _ in found}):
         blocks.append(f"## 題 {number}")
         for ai in (a for a in AIS if (number, a) in found):
@@ -112,21 +142,27 @@ def markdown(found, comments):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--until", metavar="日時", help="この日時までの回だけで作る (例: 2026-12-24_0544)")
     comments = json.loads((HERE / "comments.json").read_text())
-    found = latest()
+    found = latest(parser.parse_args().until)
     numbers = sorted({n for n, _ in found})
     ais = [ai for ai in AIS if any(a == ai for _, a in found)]
-    sheet = Image.new("RGB", (WIDTH * len(ais), (HEIGHT + BAND + NOTE) * len(numbers)), "white")
+    sheet = Image.new("RGB", (WIDTH * len(ais), HEAD + (HEIGHT + BAND + NOTE) * len(numbers)), "white")
     draw, font = ImageDraw.Draw(sheet), ImageFont.truetype(FONT, 48)
     small = ImageFont.truetype(FONT, 34)
+    draw.text((GAP, 10), "おすすめの AI", fill="#1f3a7a", font=font)
+    for i, line in enumerate(advice(found)):
+        draw.text((GAP, 76 + i * 48), line, fill="#222222", font=small)
+    draw.text((GAP, HEAD - 54), ADVICE_NOTE, fill="#444444", font=small)
     for (number, ai), row in found.items():
-        x, y, stem = ais.index(ai) * WIDTH, numbers.index(number) * (HEIGHT + BAND + NOTE), row["stem"]
+        x, y, stem = ais.index(ai) * WIDTH, HEAD + numbers.index(number) * (HEIGHT + BAND + NOTE), row["stem"]
         mark = f"{row['total']}点  {row['seconds']}秒" if row["worked"] else "0点 (動かず)"
         draw.rectangle((x, y, x + WIDTH, y + BAND - 10), fill="#ffecec")
         title = f"題{number}  {NAMES[ai]}  {mark}"
         fitted = font.font_variant(size=min(48, int(48 * (WIDTH - 2 * GAP) / font.getlength(title))))
         draw.text((x + GAP, y + 6), title, fill="#c00000", font=fitted)
-        draw.text((x + GAP, y + 74), f"{PLANS[ai]}  {row['model'] or 'モデル不明'}  {tested_at(row)[:10]}", fill="#444444", font=small)
+        draw.text((x + GAP, y + 74), f"{PLANS[ai]}  {row['model'] or 'モデル不明'}  {tested_at(row)[:10]}  {ASIDES.get(ai, '')}", fill="#444444", font=small)
         if stem.with_suffix(".png").exists():
             image = Image.open(stem.with_suffix(".png")).convert("RGB")
             image.thumbnail((WIDTH - 2 * GAP, HEIGHT - GAP))
