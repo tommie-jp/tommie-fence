@@ -9,7 +9,7 @@ Every tool is read-only; none of them changes a file.
 
 | Tool | What it does |
 | --- | --- |
-| `fence_guide` | Returns the writing guide (cheat sheet, syntax reference) and the drawing conventions with a checklist (`drawing`), section by section |
+| `fence_guide` | Returns the writing guide (the one-page `quickstart` for schematics, the cheat sheet for the other kinds, and the syntax reference) and the drawing conventions with a checklist (`drawing`) |
 | `fence_examples` | Looks up examples that are known to pass the checks, or searches them for a word |
 | `fence_check` | Returns the netlist, readings, lines that could not be read, notices and ERC findings |
 | `fence_compare` | Compares the netlists of figures that draw the same circuit (schematic, breadboard, perfboard) |
@@ -19,7 +19,7 @@ Every tool is read-only; none of them changes a file.
 The text of `fence_check` is the same as each fence's CLI `check` (a test compares standard
 output, standard error and the exit status over all 107 examples and the error examples).
 
-`fence_check` adds three things after that text (the CLI has neither).
+`fence_check` adds seven things after that text (the CLI has neither).
 
 - **Pins on a breadboard figure that connect to nothing.** Pins whose strip of holes holds no other
   part and no wire are listed. Whether such a pin was forgotten or is simply unused cannot be told
@@ -31,6 +31,20 @@ output, standard error and the exit status over all 107 examples and the error e
   right, so a client that cannot see the picture would never notice. These too are listed as a fact:
   neither `ok` nor the count of notices changes. Label widths are estimates (a reader's font moves
   them by about 1 px)
+- **Pin addresses on a schematic.** For every IC, transistor and the like, the address (`column,row`) where
+  each pin lands (`U1 (5,5): 左 CLK(10) 3.25,5 / 右 QA(9) 6.75,2.5 …`; `figures[].pins` in the structured
+  result). The width of a box depends on the type and `pitch`, so the source alone does not tell. Without
+  this, an AI draws again and again to read the positions off the picture
+- **Places on a schematic that may not work as drawn.** An IC whose supply or ground pin is not connected, and
+  LEDs in parallel that share one resistor, each with how to fix it (`figures[].doubts`). A ground symbol placed
+  on the address of an IC pin touches it in the picture but does not connect to it. Some figures only show
+  labels, so neither `ok` nor the count of notices changes
+- **Tips that make a schematic easier to read.** Three of them — parts too far apart, a supply drawn as a
+  battery, a leftover grid — each with the exact change to make (`figures[].tips`). A suggested `pitch` is
+  tried first, so it never adds layout faults. The circuit is right either way, so neither `ok` nor the
+  count of notices changes
+- **A clear end, when a schematic has nothing left to fix.** It says that one call to `fence_render`
+  finishes the job. Without it, some AIs keep redrawing a finished figure
 - **Layout faults, with `layout: true`.** Overlapping parts, wires through a part, wires crossing,
   colliding captions (the same checks as fence-check; circuit / breadboard / perfboard only). Each
   fault comes with a plain sentence, and the end of the list says how to fix each kind. Without

@@ -9,8 +9,8 @@ export const EN: Words = {
   instructions: [
     'tommie-fence turns YAML written in Markdown code fences into electronics figures: schematics, breadboard layouts, perfboard layouts, copper-clad board drawings and instrument screens.',
     ' The syntax is its own, so before writing a fence read the guide with fence_guide and look at a similar example with fence_examples.',
-    ' For a figure people will read, also call fence_guide with kind and doc: drawing (drawing conventions and a checklist) before laying it out.',
-    ' After writing, verify with fence_check (netlist, unreadable lines, electrical rule check), then draw with fence_render and go through the drawing checklist.',
+    ' For an ordinary schematic, the one-page quickstart that fence_guide returns for kind: circuit is enough; for the other kinds and for complicated figures also read doc: drawing (drawing conventions and a checklist).',
+    ' After writing, verify with fence_check (netlist, unreadable lines, electrical rule check, readability tips, pin addresses); once it says nothing is left to fix, draw once with fence_render and you are done.',
     ' Every tool is read-only and changes nothing.',
     JAPANESE,
   ].join(''),
@@ -20,11 +20,11 @@ export const EN: Words = {
       'Returns how to write tommie-fence (YAML in Markdown code fences that draws schematics, breadboard layouts, board layouts and instrument screens).',
       ' Always read this before writing a fence: the syntax is its own and cannot be guessed.',
       ' doc: drawing holds the conventions that make a figure readable (layout, wire colors, part values) and a checklist (write it together with kind).',
-      ' Without kind it lists the figure kinds and the workflow; with kind it returns the cheat sheet; a long guide returns its table of contents, so pick a section with section.',
+      ' Without kind it lists the figure kinds and the workflow; with kind it returns the cheat sheet (for circuit, a one-page quickstart that is enough to start writing); a long guide returns its table of contents, so pick a section with section.',
       ' The guides are written in Japanese.',
     ].join(''),
     kind: 'Figure kind. Omit it to get the list of kinds and the workflow',
-    doc: 'Guide name (cheatsheet, syntax, drawing, ...; drawing is the drawing conventions and checklist). Write it together with kind. Omit it for the cheat sheet (syntax if there is none)',
+    doc: 'Guide name (cheatsheet, syntax, drawing, ...; drawing is the drawing conventions and checklist). Write it together with kind. Omit it for the cheat sheet (quickstart for circuit)',
     section: 'Heading of the section to read, as shown in the table of contents (a part of it also matches: a heading equal to it first, then one that starts with it, then one that contains it). Write it together with kind',
   },
   examples: {
@@ -52,7 +52,7 @@ export const EN: Words = {
   check: {
     title: 'Check fences',
     description: [
-      'Checks tommie-fence fences and returns the netlist (which pins are connected), readings, unreadable lines, notices and the electrical rule check (ERC). It does not draw.',
+      'Checks tommie-fence fences and returns the netlist (which pins are connected), readings, unreadable lines, notices and the electrical rule check (ERC); for schematics also pin addresses (column,row, for drawing straight wires) and readability tips. It does not draw.',
       ' Pass one Markdown document (markdown) or one fence (kind and source).',
       ' The messages are the same as the tommie-fence CLI check command, in Japanese. Line numbers are lines of the document you passed.',
       ' After writing a fence, always check it with this before showing it to a person.',

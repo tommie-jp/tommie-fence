@@ -24,8 +24,20 @@ describe('fence_guide', () => {
     expect(text.length).toBeLessThan(LIMITS.guideChars * 2);
   });
 
-  it.each(KINDS)('%s: 既定の手引きは早見表', (kind) => {
+  it.each(KINDS.filter((kind) => kind !== 'circuit'))('%s: 既定の手引きは早見表', (kind) => {
     expect(guide(library, { kind })).toContain(' / cheatsheet]');
+  });
+
+  it('circuit: 既定の手引きは、丸ごと読める「はじめの 1 枚」', () => {
+    const text = guide(library, { kind: 'circuit' });
+    expect(text.startsWith('[circuit / quickstart]')).toBe(true);
+    expect(text).not.toContain('目次');
+    expect(text).toContain('doc に ');
+    expect(text.length).toBeLessThan(4000);
+  });
+
+  it('見出しだけを言われたら、はじめの 1 枚より先に早見表を探す', () => {
+    expect(guide(library, { kind: 'circuit', section: '番地' })).toContain('[circuit / cheatsheet]');
   });
 
   it('早見表の無い種類は、文法リファレンスを返す', () => {
@@ -90,7 +102,7 @@ describe('fence_guide', () => {
   });
 
   it('長い手引きの頭の字数は、目次の 1 行目の字数と同じ (見出しが 1 本の早見表)', () => {
-    const toc = guide(library, { kind: 'circuit' }).split('\n');
+    const toc = guide(library, { kind: 'circuit', doc: 'cheatsheet' }).split('\n');
     const whole = /\((\d+) 字\)。長いので目次を返します/.exec(toc[0] ?? '')?.[1];
     expect(whole).toBeDefined();
     expect(toc[1]).toMatch(new RegExp(`^- .+ \\(${whole} 字\\)$`));

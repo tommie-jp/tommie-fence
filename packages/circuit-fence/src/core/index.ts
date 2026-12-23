@@ -172,4 +172,8 @@ export type { MigrateResult } from './migrate.ts';
 // (52 の docs/19 — 拡張は 1 つ、コアは 3 つのまま)。
 export { createCircuitEditor } from './edit/fenceEditor.ts';
 export { scenesOfCircuit } from './model/scene.ts';
+export { pinCellsOf } from './model/pinCells.ts';
+export { looksOfCircuit } from './model/looks.ts';
+export type { CircuitLooks } from './model/looks.ts';
+export type { PartPinCells, PinCell } from './model/pinCells.ts';
 export type { LookSource } from './edit/fenceEditor.ts';

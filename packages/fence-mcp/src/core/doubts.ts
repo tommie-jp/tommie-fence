@@ -1,0 +1,60 @@
+import { looksOfCircuit } from 'circuit-fence/src/core';
+import type { PinCell } from 'circuit-fence/src/core';
+import type { CardTable } from 'fence-kit';
+import type { PinRow } from './pins.ts';
+import type { NetRow } from './ran.ts';
+
+/**
+ * 回路図の、**組んでも動かないかもしれない所**。IC の電源・GND のピンの空きと、抵抗を共用する並列の LED。
+ *
+ * コアの ERC は、ピンの多い箱の余ったピンを言わない (使わないピンがあるのが普通なので)。しかし電源と GND だけは
+ * 要らないことがまず無く、図の上では GND の記号がピンに触れていても、番地が重なるだけではつながらない
+ * (ベンチマークの 555 の題で、AI がこれに気づかないまま完成とした)。
+ * 名札を見せるだけの図もあるので、`ok` もお知らせの数も変えない。
+ */
+
+const GROUND = /^(A|D|P)?GND\d*$|^VSS$/i;
+const SUPPLY = /^(A|D|P)?V(CC|DD)\d*$|^V\+$/i;
+
+/** ピンの外側へ 1 マス出た番地。 */
+function outside({ side, at }: PinCell): string {
+  const [col = 0, row = 0] = at.split(',').map(Number);
+  const moved = { left: [col - 1, row], right: [col + 1, row], top: [col, row - 1], bottom: [col, row + 1] }[side];
+  return moved.map((value) => Math.round((value ?? 0) * 100) / 100).join(',');
+}
+
+function powerDoubts({ part, pins }: PinRow, wired: ReadonlySet<string>): string[] {
+  const isWired = ({ name, number }: PinCell): boolean => wired.has(`${part}.${name}`) || wired.has(`${part}.${number ?? name}`);
+  // 1 本もつないでいない箱は、形を見せるだけの図。
+  if (!pins.some(isWired)) return [];
+  return ([[SUPPLY, 'VCC: vcc', ' 5V'], [GROUND, 'G: ground', '']] as const).flatMap(([names, symbol, value]) => {
+    // 同じ名前のピンが何本もある箱 (マイコンボードの GND) は、どれか 1 本がつながっていればよい。
+    const group = pins.filter(({ name }) => names.test(name));
+    const first = group[0];
+    if (first === undefined || group.some(isWired)) return [];
+    const cell = outside(first);
+    return [`${part}.${first.name} がどこにもつながっていません (記号を同じ番地に置いて触れているだけでは、つながりません)。`
+      + `${symbol} ${cell}${value} を置き、- ${part}.${first.name} -- ${cell} と線を引きます`];
+  });
+}
+
+/** 両端が同じネットの組に、同じ向きで乗っている LED。 */
+function sharedDoubts(leds: readonly string[], netlist: readonly NetRow[]): string[] {
+  const netOf = (ref: string): string | undefined => netlist.find(({ refs }) => refs.includes(ref))?.name;
+  const between = leds.map((id) => ({ id, nets: `${netOf(`${id}.1`) ?? id}|${netOf(`${id}.2`) ?? id}` }));
+  const groups = [...new Set(between.map(({ nets }) => nets))].map((nets) => between.filter((one) => one.nets === nets).map(({ id }) => id));
+  return groups.filter((ids) => ids.length > 1).map((ids) =>
+    `${ids.join(' と ')} が並列で、電流を決める抵抗を共用しています。順方向電圧のわずかな差で電流が片方に寄るので、LED 1 個ごとに抵抗を 1 本ずつ直列に入れます`);
+}
+
+/** 図 1 枚の、確かめる所。無ければ空。 */
+export function doubtsOf(source: string, netlist: readonly NetRow[], pins: readonly PinRow[], cards?: CardTable): string[] {
+  const wired = new Set(netlist.flatMap(({ refs }) => refs));
+  return [...pins.flatMap((row) => powerDoubts(row, wired)), ...sharedDoubts(looksOfCircuit(source, cards)?.leds ?? [], netlist)];
+}
+
+/** 文面に足す行。 */
+export const doubtLines = (doubts: readonly string[]): string[] => (doubts.length === 0 ? [] : [
+  '  このままでは動かないかもしれない所:',
+  ...doubts.map((doubt) => `    ・${doubt}`),
+]);

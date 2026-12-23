@@ -40,18 +40,18 @@ export function overview(library: Library): string {
     ...kinds,
     '',
     '進め方:',
-    '1. fence_guide に kind を渡して、早見表 (cheatsheet) を読む。細かい所は doc: syntax。長い文書は目次が返るので、section で節を選ぶ',
+    '1. fence_guide に kind を渡して、はじめの 1 枚 (circuit は quickstart。ふつうの回路図はこれだけで書ける) か早見表 (cheatsheet) を読む。細かい所は doc: syntax。長い文書は目次が返るので、section で節を選ぶ',
     '2. fence_examples で近い例を探して、書き方を写す。型番とピンの名前は fence_parts で引く',
-    '3. 人に見せる図は、配置を決める前に fence_guide に kind と doc: drawing を渡して、描き方の流儀と点検表を読む',
+    '3. 込み入った図は、配置を決める前に fence_guide に kind と doc: drawing を渡して、描き方の流儀と点検表を読む',
     '4. フェンスを書いたら fence_check で確かめ、読めなかった所・お知らせ・検査 (ERC) を直す',
     '5. 同じ回路を回路図・ブレッドボード図・基板図に描いたら、fence_compare でネットリストを突き合わせる (回路図が基準)',
     '6. fence_render で図にして、drawing の点検表で確かめる',
   ].join('\n');
 }
 
-/** 既定の文書。早見表があればそれ、無ければ文法リファレンス。 */
+/** 既定の文書。はじめの 1 枚・早見表・文法リファレンスの順に、あるもの。 */
 const defaultDoc = (docs: readonly LibraryDoc[]): LibraryDoc | undefined =>
-  docs.find(({ id }) => id === 'cheatsheet') ?? docs.find(({ id }) => id === 'syntax') ?? docs[0];
+  docs.find(({ id }) => id === 'quickstart') ?? docs.find(({ id }) => id === 'cheatsheet') ?? docs.find(({ id }) => id === 'syntax') ?? docs[0];
 
 function docOf(library: Library, kind: Kind, id: string | undefined): LibraryDoc {
   const { docs } = library[kind];
@@ -101,6 +101,12 @@ function sectionText(section: Section): string {
   ].join('\n');
 }
 
+/** はじめの 1 枚を丸ごと返し、ここに無い物の引き方だけを添える。**目次は返さない** — 返すと、節を順に全部開く AI がいる。 */
+const quickstart = (kind: Kind, doc: LibraryDoc, docs: readonly LibraryDoc[]): string => {
+  const names = docs.filter(({ id }) => id !== doc.id).map(({ id }) => id).join(' / ');
+  return `[${kind} / ${doc.id}]\n${doc.text.trimEnd()}\n\n(ここに無い書き方が要るときだけ、doc に ${names} を書いて引きます。描き方の流儀の要点は上の「置き方」に入れてあります。込み入った図のときだけ、図の描き方の流儀と点検表は doc: drawing)`;
+};
+
 export function guide(library: Library, args: GuideArgs): string {
   const kind = kindOf(args.kind);
   if (kind === null) {
@@ -111,7 +117,7 @@ export function guide(library: Library, args: GuideArgs): string {
   if (args.section !== undefined) {
     // 文書を言われなければ、早見表から先に全部の手引きを探す。
     const docs = args.doc === undefined
-      ? [docOf(library, kind, undefined), ...library[kind].docs]
+      ? [...library[kind].docs.filter(({ id }) => id === 'cheatsheet'), ...library[kind].docs]
       : [docOf(library, kind, args.doc)];
     for (const doc of docs) {
       const section = findSection(sectionsOf(doc.text), args.section);
@@ -125,6 +131,7 @@ export function guide(library: Library, args: GuideArgs): string {
   }
 
   const doc = docOf(library, kind, args.doc);
+  if (args.doc === undefined && doc.id === 'quickstart') return quickstart(kind, doc, library[kind].docs);
   const others = library[kind].docs.filter(({ id }) => id !== doc.id).map(({ id }) => id);
   const drawing = others.includes('drawing') ? '。図の描き方の流儀と点検表は doc: drawing' : '';
   const more = others.length === 0 ? '' : ` ほかの手引き (doc): ${others.join(' / ')}${drawing}`;

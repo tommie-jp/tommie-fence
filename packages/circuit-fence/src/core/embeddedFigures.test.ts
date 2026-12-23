@@ -26,9 +26,9 @@ const DIRECTORIES = ['docs', 'examples'];
 
 /**
  * フェンスを持つが図ではないもの。README は目次、早見表は「フェンスの形」を
- * 見せる 1 枚 (`title: 図01 …` は書き方の見本であって題ではない)。
+ * 見せる 1 枚 (`title: 図01 …` は書き方の見本であって題ではない)、はじめの 1 枚は AI が読む手引き。
  */
-const NOT_A_FIGURE = ['README.md', '02-cheatsheet.md'];
+const NOT_A_FIGURE = ['README.md', '00-quickstart.md', '02-cheatsheet.md'];
 
 const documents = DIRECTORIES.flatMap((directory) =>
   readdirSync(join(ROOT, directory))

@@ -1,5 +1,5 @@
 import {
-  NO_FENCE, figureReport, figureText, headLines, runDocument, summaryLine, versionsLine, versionsOf,
+  NO_FENCE, doneLines, figureReport, figureText, headLines, runDocument, summaryLine, versionsLine, versionsOf,
 } from './check.ts';
 import type { Context, Figure, FigureReport, Versions } from './check.ts';
 import { finishCircuit, paintCircuit } from './circuit.ts';
@@ -221,7 +221,7 @@ export async function renderDocument(doc: Doc, context: Context, request: Render
   const pictured = drawn.filter(({ content }) => content.some(({ type }) => type === 'image'));
   const unseen = pictured.length === 0 ? [] : [unseenImageNote(pictured.some(({ figure }) => figure.link !== undefined))];
   const count = layoutCountLines(picked, context.cards);
-  const tail = ['', summaryLine(picked), ...count, ...more, ...unseen, versionsLine(versions)];
+  const tail = ['', summaryLine(picked), ...count, ...doneLines(picked, count.length, 'この図で完成です (描き直しは要りません)。'), ...more, ...unseen, versionsLine(versions)];
   return {
     content: [
       { type: 'text', text: [...head, ...drawn.flatMap(({ lines }) => lines), ...tail].join('\n') },

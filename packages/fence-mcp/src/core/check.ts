@@ -1,6 +1,7 @@
 import type { CardTable, Lang } from 'fence-kit';
 import { CORE_VERSIONS, runFigure } from './cores.ts';
 import { jobsOf } from './document.ts';
+import { doubtLines, doubtsOf } from './doubts.ts';
 import { crowdedLabelsOf, labelLines } from './labels.ts';
 import { layoutCountLines, layoutOf } from './layout.ts';
 import type { LayoutReport } from './layout.ts';
@@ -8,7 +9,10 @@ import type { Doc, Job } from './document.ts';
 import { KIND_SPELLINGS, packageOf } from './kinds.ts';
 import type { Kind } from './kinds.ts';
 import { LIMITS } from './limits.ts';
+import { pinLines, pinRowsOf } from './pins.ts';
+import type { PinRow } from './pins.ts';
 import type { DataSource, NetRow, Ran } from './ran.ts';
+import { tipLines, tipsOf } from './tips.ts';
 import { VERSION } from './version.ts';
 
 /**
@@ -34,6 +38,12 @@ export type Figure = Job & {
   readonly ran: Ran;
   /** 回路図の、重なるかつながって読める字の組 (`labels.ts`)。ほかの図と、読めなかった所のある図は空。 */
   readonly labels: readonly string[];
+  /** 回路図の、部品ごとのピンの番地 (`pins.ts`)。ほかの図と、図にできなかったときは空。 */
+  readonly pins: readonly PinRow[];
+  /** 回路図の、組んでも動かないかもしれない所 (`doubts.ts`)。ほかの図と、読めなかった所のある図は空。 */
+  readonly doubts: readonly string[];
+  /** 回路図の、見た目の助言 (`tips.ts`)。ほかの図と、読めなかった所のある図は空。 */
+  readonly tips: readonly string[];
 };
 
 /** 文書の図を全部確かめる (circuit は TeX まで。図は描かない)。 */
@@ -50,7 +60,11 @@ export function runDocument(doc: Doc, context: Context = {}): { readonly figures
     });
     // 読めなかった所のある図では言わない (落ちた部品を勘定に入れないまま、字の並びを言うことになる)。
     const labels = job.kind === 'circuit' && ran.failed === 0 ? crowdedLabelsOf(job.source, context.cards) : [];
-    return { ...job, ran, labels };
+    // 読めなかった所があっても言う (置けた部品のピンの場所は、直す手がかりになる)。
+    const pins = ran.circuit === null ? [] : pinRowsOf(job.source, context.cards);
+    const doubts = job.kind === 'circuit' && ran.failed === 0 ? doubtsOf(job.source, ran.netlist, pins, context.cards) : [];
+    const tips = job.kind === 'circuit' && ran.failed === 0 ? tipsOf(job.source, context.cards) : [];
+    return { ...job, ran, labels, pins, doubts, tips };
   });
   return { figures, dropped };
 }
@@ -104,9 +118,9 @@ function capped(entries: readonly string[]): string[] {
  * 1 枚ぶんの字。**CLI を `2>&1` で見たときと同じ並び** (見出し・ネットリスト → 言うこと)。その後に、ここで足す行。
  * 長すぎる文面は `LIMITS.figureChars` 字で切る (CLI は切らない。ここは AI が 1 回で読める量にする)。
  */
-export const figureText = (figure: Pick<Figure, 'kind' | 'ran' | 'labels'>): string =>
+export const figureText = (figure: Pick<Figure, 'kind' | 'ran' | 'labels' | 'pins' | 'doubts' | 'tips'>): string =>
   clipText(
-    [...figure.ran.stdout, ...figure.ran.stderr, ...loneLines(lonePinsOf(figure)), ...labelLines(figure.labels)].join('\n'),
+    [...figure.ran.stdout, ...figure.ran.stderr, ...loneLines(lonePinsOf(figure)), ...labelLines(figure.labels), ...pinLines(figure.pins), ...doubtLines(figure.doubts), ...tipLines(figure.tips)].join('\n'),
     LIMITS.figureChars,
     (length) => `  …この図の結果は長いので、ここで切りました (${length} 字のうち、先頭の約 ${LIMITS.figureChars} 字)。`
       + `${figure.ran.failed > 0 ? `読めなかった所は全部で ${figure.ran.failed} 件あります。先頭から直して、もう一度確かめてください` : '残りは省いています'}`,
@@ -129,6 +143,12 @@ export type FigureReport = {
   readonly lone: readonly string[];
   /** 回路図の、重なるかつながって読める字の組 (部品の名前と値。`labels.ts`)。ほかの図は空。 */
   readonly labels: readonly string[];
+  /** 回路図の、部品ごとのピンの番地 (`pins.ts`)。ほかの図は空。 */
+  readonly pins: readonly PinRow[];
+  /** 回路図の、組んでも動かないかもしれない所 (`doubts.ts`)。ほかの図は空。 */
+  readonly doubts: readonly string[];
+  /** 回路図の、見た目の助言 (`tips.ts`)。ほかの図は空。 */
+  readonly tips: readonly string[];
 };
 
 export type Versions = Readonly<Record<string, string>>;
@@ -162,6 +182,9 @@ export const figureReport = (figure: Figure): FigureReport => {
     erc: capped(ran.erc.map(plain)),
     lone: lonePinsOf(figure),
     labels: capped(figure.labels),
+    pins: figure.pins,
+    doubts: figure.doubts,
+    tips: figure.tips,
   };
 };
 
@@ -197,6 +220,16 @@ export function summaryLine(figures: readonly Figure[]): string {
   return `図 ${figures.length} 枚を確かめました。${unread}。${extra}`.trimEnd();
 }
 
+/**
+ * 終わりの合図。**直す所が 1 つも無いときだけ言う** — 言わないと、AI は通った図の字の位置を動かしては描き直し続ける
+ * (ベンチマークのトランジスタの題で、できた図を直しているうちに時間切れになった)。
+ */
+export function doneLines(figures: readonly Figure[], layoutTotal: number, next: string): string[] {
+  const isClean = layoutTotal === 0 && figures.length > 0 && figures.every(({ kind, ran, labels, doubts, tips }) =>
+    kind === 'circuit' && ran.failed === 0 && ran.notices.length + ran.erc.length + labels.length + doubts.length + tips.length === 0);
+  return isClean ? [`直す所はありません。${next}`] : [];
+}
+
 export type CheckResult = { readonly text: string; readonly report: CheckReport };
 
 export type CheckOptions = {
@@ -217,7 +250,7 @@ export function checkDocument(doc: Doc, context: Context = {}, options: CheckOpt
     (length) => `…結果が長いので、ここで切りました (${length} 字のうち、先頭の約 ${LIMITS.resultChars} 字)。文書を分けて確かめてください`,
   );
   return {
-    text: [said, ...(figures.length === 0 ? [] : ['', summaryLine(figures), ...count]), versionsLine(versions)].join('\n'),
+    text: [said, ...(figures.length === 0 ? [] : ['', summaryLine(figures), ...count, ...doneLines(figures, layout?.report.total ?? count.length, 'fence_render で 1 回描けば完成です。')]), versionsLine(versions)].join('\n'),
     report: {
       ok: figures.length > 0 && figures.every(({ ran }) => ran.failed === 0),
       notes: figures.length === 0 ? [...head, NO_FENCE] : [...head, ...count],

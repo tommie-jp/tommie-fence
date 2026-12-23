@@ -85,7 +85,7 @@ describe('束ねたサーバー (stdio)', () => {
   });
 
   it('束に手引きと例が入っている', async () => {
-    expect(textOf(await call('fence_guide', { kind: 'circuit' }))).toContain('[circuit / cheatsheet]');
+    expect(textOf(await call('fence_guide', { kind: 'circuit' }))).toContain('[circuit / quickstart]');
     expect(textOf(await call('fence_examples', { kind: 'logic' }))).toContain('logic (');
   });
 

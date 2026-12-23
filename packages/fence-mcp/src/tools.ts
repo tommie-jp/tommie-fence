@@ -152,6 +152,13 @@ function readDocument(raw: DocInput, host: Host, serverLang: ServerLang): { read
   return { doc, context: lang === undefined ? context : { ...context, lang } };
 }
 
+/**
+ * 字か null。zod の `.nullable()` は JSON Schema の `type: ["string", "null"]` (型の配列) に畳まれる。正しい書き方だが、
+ * 型を 1 つしか受けない作りの相手 (Gemini の関数の定義など) は、道具ごと断るか制約を落とす。字の枝に説明を付けると
+ * 畳まれずに `anyOf` の 2 本で出る (MCP Inspector の `--strict` がすすめる形)。`server.test.ts` が見張る。
+ */
+const textOrNull = (description: string) => z.union([z.string().describe(description), z.null()]);
+
 const figureShape = {
   index: z.number(),
   kind: z.string(),
@@ -165,18 +172,24 @@ const figureShape = {
   erc: z.array(z.string()),
   lone: z.array(z.string()),
   labels: z.array(z.string()),
+  pins: z.array(z.object({
+    part: z.string(),
+    at: z.string(),
+    pins: z.array(z.object({
+      name: z.string(),
+      number: textOrNull('Pin number, when the name is not the number'),
+      side: z.string(),
+      at: z.string(),
+      exact: z.boolean(),
+    })),
+  })),
+  doubts: z.array(z.string()),
+  tips: z.array(z.string()),
 };
 
 const versions = z.record(z.string(), z.string());
 
 const notes = z.array(z.string());
-
-/**
- * 字か null。zod の `.nullable()` は JSON Schema の `type: ["string", "null"]` (型の配列) に畳まれる。正しい書き方だが、
- * 型を 1 つしか受けない作りの相手 (Gemini の関数の定義など) は、道具ごと断るか制約を落とす。字の枝に説明を付けると
- * 畳まれずに `anyOf` の 2 本で出る (MCP Inspector の `--strict` がすすめる形)。`server.test.ts` が見張る。
- */
-const textOrNull = (description: string) => z.union([z.string().describe(description), z.null()]);
 
 const layoutOutput = z.object({
   checked: z.number(),

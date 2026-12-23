@@ -3,6 +3,7 @@ import { LIMITS } from '../limits.ts';
 import { gateNumbersOf } from '../gateNumbers.ts';
 import { KICAD, kicadNotices, kicadPinLine } from '../kicadPart.ts';
 import { DEFAULT_PITCH, cornerOf, formatAddress, isNearlyZero, isSameAddress, oldSpellingHint, parseAddress } from './address.ts';
+import { icPinLine } from '../icPinLine.ts';
 import { gridPinLine } from '../pinGrid.ts';
 import { partTypeOf, lookupPin, mismatchedDiscrete, orientOf, pinAxis, pinHint, pinRefName, unnamedDip } from '../parts.ts';
 import type { Address } from './address.ts';
@@ -406,7 +407,7 @@ function slantedIntoPins(circuit: Circuit, byId: ReadonlyMap<string, PartSpec>, 
     // **番地の刻みに乗った箱** (DIP・ボード・機器・ピンヘッダ) はピンの行 (列) を数えて見る
     // (52 の docs/128)。中心線に乗らないピンでも、その行の番地へはまっすぐ届く。
     const line = type === null ? null : part.type === KICAD ? kicadPinLine(part.id, part.value, pin.pin, part.at, pitch, part.turn)
-      : gridPinLine(type, pin.pin, part.turn, part.at, pitch);
+      : gridPinLine(type, pin.pin, part.turn, part.at, pitch) ?? icPinLine(part, pin.pin, pitch);
     if (line?.axis === 'h' && isNearlyZero(cell.row - line.value)) continue;
     if (line?.axis === 'v' && isNearlyZero(cell.col - line.value)) continue;
 

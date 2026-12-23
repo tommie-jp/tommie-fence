@@ -49,6 +49,7 @@ Markdown を開いてプレビュー (`Ctrl+Shift+V`) を出す。
 書き方は [docs/01-syntax.md](docs/01-syntax.md)、
 1 画面ぶんの早見表は [docs/02-cheatsheet.md](docs/02-cheatsheet.md)
 (LLM に書かせるときはこの 1 枚を渡す)。
+初めて書くなら [docs/00-quickstart.md](docs/00-quickstart.md) から。
 
 組んでいる間は `style: grid: on` にすると、部品を置ける位置が点で出る。
 行の番号は左、列の番号は上に出て、番地 `x,y` (列,行) と同じ数で読める。

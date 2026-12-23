@@ -52,6 +52,7 @@ Open a Markdown file and show the preview (`Ctrl+Shift+V`).
 The syntax is in [docs/01-syntax.md](docs/01-syntax.md) (Japanese), and a
 one-screen cheatsheet in [docs/02-cheatsheet.md](docs/02-cheatsheet.md)
 (Japanese) — hand that single page to an LLM when you have it write the fence.
+To write your first one, start from [docs/00-quickstart.md](docs/00-quickstart.md) (Japanese).
 
 While you are laying things out, `style: grid: on` marks every address a part
 can sit on with a dot. Rows are numbered down the left and columns across the
