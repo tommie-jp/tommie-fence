@@ -14,13 +14,13 @@ import { ADAPTER_BOARD, sotGlyph } from './smdDraw.ts';
  * 沿って置かれる) ので、中心と大きさを渡して描く。
  *
  * **どちら側に寄せるかだけは基板が決める** (`side`)。breadboard は溝の側へ、
- * perfboard は行の増える向きへ。タブとキャプションがそちら、ピン名と平らな面が
- * その反対に来る。
+ * perfboard は行の増える向きへ。タブとキャプションがそちら、ピン名がその反対に来る。
+ * **TO-92 の平らな面は `side` ではなくピンの並びの向きで決める** (`turn`)。
  */
 
 /**
  * パッケージの置き場。`side` は**キャプションとタブを置く向き** (1 = 下)。
- * ピン名と、TO-92 の平らな面はその反対側に来る — 印と字が重ならないように。
+ * ピン名はその反対側に来る — 印と字が重ならないように。
  */
 export type PackageShape = {
   readonly cx: number;
@@ -30,6 +30,11 @@ export type PackageShape = {
   /** 胴の幅の半分。 */
   readonly halfWidth: number;
   readonly side: 1 | -1;
+  /**
+   * 胴を回す角度 (度、時計回り。0 / 90 / 180 / 270)。**1 番ピンから最後のピンへ向く向き** —
+   * 0 は左から右 (`packageTurn`)。省けば 0。
+   */
+  readonly turn?: number;
   /** ねじ穴を抜く色 (基板の地)。**下の穴の並びと紛れないように**基板の色で抜く。 */
   readonly plate: string;
   /** 胴の色 (テーマが決める黒)。 */
@@ -106,13 +111,37 @@ const CHIP_CLEAR = 2;
  * パッケージの胴。種類と姿で選ぶ。知らない組み合わせは TO-92 の丸。
  */
 export function drawPackage(part: BodyPart, shape: PackageShape, ink: BodyInk = REAL_INK): string {
+  // TO-92 は自分で回す (胴に刻む字を逆さにしないため)。
+  if (isTo92Look(part)) return to92Shell(part, shape, ink);
+  const drawn = uprightShell(part, shape, ink);
+  return turned(drawn, shape);
+}
+
+/** TO-92 の D 形で描く部品か。 */
+export function isTo92Look(part: BodyPart): boolean {
+  return part.type !== 'potentiometer' && part.type !== 'slide-switch'
+    && part.variant !== 'to220' && !isSmdAdapter(part.variant ?? null);
+}
+
+/** ピンの並びの向き (1 番ピン → 最後のピン) を、胴を回す角度にする。**y は下向き** (画面・行番号)。 */
+export function packageTurn(dx: number, dy: number): number {
+  const step = Math.round(Math.atan2(dy, dx) / (Math.PI / 2));
+  return (((step % 4) + 4) % 4) * 90;
+}
+
+/** 胴の中心まわりに回す。0 度はそのまま返す。 */
+function turned(drawn: string, shape: PackageShape): string {
+  const turn = shape.turn ?? 0;
+  return turn === 0 ? drawn : element('g', { transform: `rotate(${num(turn)} ${num(shape.cx)} ${num(shape.cy)})` }, drawn);
+}
+
+function uprightShell(part: BodyPart, shape: PackageShape, ink: BodyInk): string {
   if (part.type === 'potentiometer') {
     return part.variant === 'knob' ? knobShell(shape, ink) : potentiometerShell(shape, ink);
   }
   if (part.type === 'slide-switch') return slideSwitchShell(shape, ink);
   if (part.variant === 'to220') return to220Shell(part, shape, ink);
-  if (isSmdAdapter(part.variant ?? null)) return adapterShell(part, shape, ink);
-  return to92Shell(part, shape, ink);
+  return adapterShell(part, shape, ink);
 }
 
 /**
@@ -141,29 +170,30 @@ function engrave(part: BodyPart, shape: PackageShape, centre: { readonly x: numb
 }
 
 /**
- * TO-92。上から見ると**片側が平らな D 形**で、ピンはその平らな面の側に並ぶ。
- * 丸だけで描くと**どちらが平らな面か分からず**、実物を差すときに裏返せてしまう
- * (ピン名は図には書いてあるが、実物の胴には書いていない — 見分けは平らな面が本体)。
+ * TO-92。上から見ると**片側が平らな D 形**。丸だけで描くと**どちらが平らな面か分からず**、
+ * 実物を差すときに裏返せてしまう (ピン名は図には書いてあるが、実物の胴には書いていない)。
+ *
+ * **穴の順は「平らな面を手前にして左から」** (各フェンスの手引き)。上から見て 1 番ピンが
+ * 左なら平らな面は手前 (下) で、並びを回せば胴も同じだけ回る。
  */
 function to92Shell(part: BodyPart, shape: PackageShape, ink: BodyInk): string {
-  const { cx, cy, reach, side } = shape;
-  // 平らな面はピン名の側 (キャプションの反対)。
-  const flatY = cy - side * reach * FLAT_AT;
+  const { cx, cy, reach } = shape;
+  const flatY = cy + reach * FLAT_AT;
   const half = Math.sqrt(Math.max(reach * reach - (reach * FLAT_AT) ** 2, 0));
   // **輪郭そのものを D にする。** 丸を描いてから平らな面の内側を胴と同じ色で
   // 塗っていたことがあるが、同じ色では丸は削れず、弦が 1 本乗った丸のままだった
-  // (実機で「D 型になっていない」と指摘された)。弦の両端を大きいほうの弧で
-  // 結んで閉じる — 弧の向きは平らな面が上か下かで反転する。
-  const sweep = side > 0 ? 0 : 1;
+  // (実機で「D 型になっていない」と指摘された)。弦の両端を大きいほうの弧で結んで閉じる。
   const outline = `M ${num(cx - half)} ${num(flatY)}`
-    + ` A ${num(reach)} ${num(reach)} 0 1 ${sweep} ${num(cx + half)} ${num(flatY)} Z`;
+    + ` A ${num(reach)} ${num(reach)} 0 1 1 ${num(cx + half)} ${num(flatY)} Z`;
   const body = element('path', {
     d: outline, fill: ink.paint(shape.chipBody), stroke: ink.paint('#14171c'), 'stroke-width': 1.2,
   });
-  // 型番は丸い側へ寄せる。真ん中のピンの点 (弦の上、中心) に字が掛からない深さまで下げ、
-  // 幅は平らな面の弦 (2 * half) に合わせる。
-  const middle = { x: cx, y: cy + side * reach * TO92_ENGRAVE_AT };
-  return body + engrave(part, shape, middle, half * 2 * ENGRAVE_ROOM);
+  // 型番は丸い側へ寄せる。真ん中のピンの点 (中心) に字が掛からない深さまで離し、
+  // 幅は平らな面の弦 (2 * half) に合わせる。**字は回さず、置き場だけを回す**。
+  const turn = ((shape.turn ?? 0) * Math.PI) / 180;
+  const depth = reach * TO92_ENGRAVE_AT;
+  const middle = { x: cx + Math.sin(turn) * depth, y: cy - Math.cos(turn) * depth };
+  return turned(body, shape) + engrave(part, shape, middle, half * 2 * ENGRAVE_ROOM);
 }
 
 /** TO-92 に型番を刻む深さ (中心から丸い側へ。`reach` に対する比)。 */

@@ -1,7 +1,7 @@
 name: mcpb
 
 # デスクトップ拡張 (.mcpb) を、それが動く OS の上で確かめる。組み立てるのは 1 回 (Linux) で、
-# **できた同じファイル**を macOS (arm64・x64) と Windows (x64) で開いて動かす (packages/fence-mcp の
+# **できた同じファイル**を Windows (x64) で開いて動かす (packages/fence-mcp の
 # scripts/mcpb-smoke.mjs)。OS ごとの sharp が読めるか、PNG が焼けるかは、その OS でしか見えない。
 # Claude Desktop に入れる操作と画面は、ここでは見られない (手で見る)。
 on:
@@ -69,8 +69,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-15 は arm64、macos-15-intel は x64。
-        os: [macos-15, macos-15-intel, windows-latest]
+        # macOS は当分サポートの対象にしないので回さない (ci.yml と同じ)。
+        os: [windows-latest]
     defaults:
       run:
         shell: bash

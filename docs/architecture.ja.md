@@ -515,7 +515,7 @@ stop
   `<パッケージ>/src/core` がソース (モノレポの中で型チェックを build 待ちにしないため)。
   型定義は `dts.mjs` が 1 ファイルに束ねる
 - CI (`.github/workflows/`) は `ci.yml` (check)・`pages.yml` (playground)・
-  `release.yml`・`mcpb.yml` (デスクトップ拡張を macOS と Windows で動かす) の 4 本。`npm run check` には 3 つの見張り (例の PNG の追跡・
+  `release.yml`・`mcpb.yml` (デスクトップ拡張を Windows で動かす) の 4 本。`npm run check` には 3 つの見張り (例の PNG の追跡・
   1 ファイル 800 行・ESLint の非同期の取りこぼし) も乗る
 
 ## 12. 文法を決める方針

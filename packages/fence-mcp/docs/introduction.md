@@ -84,4 +84,4 @@ public version). The result text, the guides and the examples stay Japanese.
 - The in-conversation figure view is **view only**. There is no tool yet for editing a figure
   inside the view (ask the AI, or follow "Open in the playground")
 - The view is verified in Claude Desktop on Windows. For other clients it is only tested against the official implementation
-- The desktop extension is verified in Claude Desktop on Windows. On macOS, CI runs its contents, but it has not been installed in Claude Desktop
+- The desktop extension is verified in Claude Desktop on Windows. macOS is not supported for now (untested)

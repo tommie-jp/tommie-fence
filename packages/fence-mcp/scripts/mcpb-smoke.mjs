@@ -7,7 +7,7 @@
 // (TeX のフォントで描いていた頃は見比べていた。circuit-fence 0.65.0 で字を TeX の外に出してから、比べる意味がなくなった)。
 // 字の出来は、CI が上げる各 OS の PNG を目で見る。
 //
-// CI が macOS と Windows で回す (.github/workflows/mcpb.yml)。**依存を入れない機械で回す**ので、Node に入っている物だけで書く。
+// CI が Windows で回す (.github/workflows/mcpb.yml)。**依存を入れない機械で回す**ので、Node に入っている物だけで書く。
 // 起こし方 (コマンド・引数・環境変数) は manifest.json から読む。Claude Desktop と同じ道を通すため。
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
