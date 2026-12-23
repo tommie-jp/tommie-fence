@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { download, KICAD_COMMIT, KICAD_PIN, cacheDir, digestOf, fetchKicad, indexDirectory, indexPath, openIndex, readArchive, takeFromIndex } from './node.ts';
+import { download, searchBlocked, KICAD_COMMIT, KICAD_PIN, cacheDir, digestOf, fetchKicad, indexDirectory, indexPath, openIndex, readArchive, takeFromIndex } from './node.ts';
 import type { KicadIndex } from './node.ts';
 import { sqlite } from './sqlite.ts';
 
@@ -183,6 +183,10 @@ describe('openIndex', () => {
 test('控えの置き場は環境変数で変わる', () => {
   expect(cacheDir({ TOMMIE_FENCE_CACHE: cache })).toBe(cache);
   if (process.platform !== 'win32') expect(cacheDir({ XDG_CACHE_HOME: '/x' })).toBe('/x/tommie-fence');
+});
+
+test('この Node では探せる', () => {
+  expect(searchBlocked()).toBeNull();
 });
 
 describe('download', () => {
