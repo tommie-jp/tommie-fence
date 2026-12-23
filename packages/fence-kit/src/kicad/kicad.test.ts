@@ -20,7 +20,7 @@ const BASE = `(kicad_symbol_lib
     )
     (symbol "BASE_2_1"
       (arc (start 0 1) (mid 1 0) (end 0 -1) (stroke (width 0) (type default)) (fill (type none)))
-      (pin passive line (at 0 -5.08 90) (length 2.54) (name "K") (number "4"))
+      (pin passive line (at 0 -5.08 90) (length 2.54) (name "K" (effects (font (size 0.508 0.508)))) (number "4"))
     )
     (symbol "BASE_1_2"
       (pin input line (at -7.62 0 0) (length 2.54) (name "DEMORGAN") (number "1"))
@@ -64,9 +64,22 @@ describe('記号を読む', () => {
       ['1', '~{EN}', 1, 0, false], ['2', 'V_{O}', 1, 180, false], ['3', '', 1, 270, true], ['4', 'K', 2, 90, false],
     ]);
     expect(symbol.pins[1]?.shape).toBe('inverted');
+    expect(symbol.pins.map((pin) => pin.nameSize)).toEqual([1.27, 1.27, 1.27, 0.508]);
     expect(symbol.graphics.map((graphic) => [graphic.kind, graphic.unit])).toEqual([['rectangle', 0], ['arc', 2]]);
     expect(symbol.properties).toMatchObject({ Reference: 'U', Value: 'BASE', Footprint: 'Pkg:DIP-4' });
     expect(symbol.pinNameOffset).toBe(1.016);
+  });
+
+  test('記号の中の字は、0.1 度の単位の角度と寄せを読む', () => {
+    const text = `(kicad_symbol_lib (symbol "T" (symbol "T_1_1"
+      (text "UP" (at 1 2 900) (effects (font (size 1 1)) (justify left bottom))) (text "FLAT" (at 0 0 0))
+      (pin input line (at 0 0 0) (length 1) (name "A") (number "1")))))`;
+    const read = readKicadSymbol('T', () => text);
+    if (!read.ok) throw new Error(read.error);
+    expect(read.value.graphics).toEqual([
+      { kind: 'text', unit: 1, text: 'UP', at: [1, 2], angle: 90, size: 1, align: 'left', valign: 'bottom' },
+      { kind: 'text', unit: 1, text: 'FLAT', at: [0, 0], angle: 0, size: 1.27, align: 'center', valign: 'center' },
+    ]);
   });
 
   test('ユニット 0 は全ユニットに共通', () => {
