@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.67.0] - 2026-12-23
+
 ### Added
 
 - 部品カードの表 (`CardTable`) に、手元の KiCad の記号 `kicad` を足した。引く口は `cardKicad` `cardKicadRefs`

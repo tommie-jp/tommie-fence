@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.74.0] - 2026-12-23
+
 ### Added
 
 - **KiCad の記号 `kicad` が、手元へ写した記号も描ける** (`.tommie-fence/kicad/<ライブラリ>.kicad_symdir/<記号>.kicad_sym`)。
