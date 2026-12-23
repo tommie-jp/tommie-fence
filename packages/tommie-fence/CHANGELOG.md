@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- 回路図の KiCad の記号に向き (`r90` / `r180` / `r270` / `mirror`) を書ける。エディターの回転と反転も効く (circuit-fence)
+
 ### Changed
 
 - 「KiCad の記号を探して挿入」は、SQLite の無い古い VS Code では、ライブラリを取ってよいかを訊く前に断る
