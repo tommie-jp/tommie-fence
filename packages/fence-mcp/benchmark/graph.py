@@ -5,7 +5,9 @@
 import matplotlib
 
 matplotlib.use("Agg")
+import numpy  # noqa: E402
 from matplotlib import font_manager, pyplot  # noqa: E402  (画面の無い所でも描けるよう、先に Agg を選ぶ)
+from matplotlib.colors import to_rgb  # noqa: E402
 from matplotlib.ticker import MultipleLocator  # noqa: E402
 from matplotlib.transforms import Bbox  # noqa: E402
 
@@ -17,6 +19,8 @@ LOSSES = {"部品と値": (25, "#257de0"), "つなぎ方": (25, "#f47230"), "見
           "時間": (10, "#f2a600"), "費用": (10, "#ee7fac")}
 WORKMANSHIP = ("図", "部品と値", "つなぎ方", "見やすさ")
 INK, SOFT, GRID = "#191919", "#666666", "#e3e3e3"
+GOOD, GOOD_ARROW, GOOD_INK = "#0aac23", "#a9dfb1", "#006c10"  # 良い側の角の色・矢印・字
+ARROW = {"arrowstyle": "simple,head_width=2.2,head_length=1.6,tail_width=0.8", "color": GOOD_ARROW, "mutation_scale": 17}
 FREE_AT, YEN_TICKS = 0.4, (1, 3, 10, 30, 100, 300)  # 0 円は対数の軸に置けないので、左端に離して置く
 FILES = {
     "graph-cost-score.png": "費用と点数",
@@ -68,6 +72,21 @@ def write_names(figure, axes, stats, places):
         taken = [*taken, box]
 
 
+def show_better(axes, tail, head):
+    """良い方向を示す。左上の角を緑にぼかし、tail (悪い) から head (良い) へ太い矢印を引く。位置は枠の中の割合。"""
+    limits = axes.get_xlim(), axes.get_ylim()
+    across, up = numpy.meshgrid(numpy.linspace(0, 1, 200), numpy.linspace(0, 1, 200))
+    strength = numpy.clip(1 - numpy.hypot(across, 1 - up) / 0.9, 0, 1) * 0.28
+    shade = numpy.dstack([numpy.full_like(across, part) for part in to_rgb(GOOD)] + [strength])
+    axes.imshow(shade, extent=(0, 1, 0, 1), origin="lower", transform=axes.transAxes, aspect="auto", zorder=0)
+    axes.set_xlim(limits[0])
+    axes.set_ylim(limits[1])
+    axes.annotate("", head, tail, xycoords="axes fraction", textcoords="axes fraction", zorder=1,
+                  arrowprops=ARROW)
+    axes.text(head[0], head[1] + 0.02, "良い", transform=axes.transAxes, ha="center", va="bottom", fontsize=15, color=GOOD_INK)
+    axes.text(tail[0], tail[1] - 0.02, "悪い", transform=axes.transAxes, ha="center", va="top", fontsize=13, color=SOFT)
+
+
 def scatter(stats, places, title, x_name, y_name, limits):
     figure, axes = pyplot.subplots(figsize=(9, 5.6), dpi=130)
     for stat, (x, y) in zip(stats, places):
@@ -99,6 +118,7 @@ def by_cost(stats, key, title, y_name, limits):
     axes.set_xlim(FREE_AT * 0.4, YEN_TICKS[-1])
     axes.set_xticks([FREE_AT, *YEN_TICKS], ["0 円\n(無料)", *map(str, YEN_TICKS)])
     axes.minorticks_off()
+    show_better(axes, (0.64, 0.16), (0.42, 0.44))
     axes.axvline(0.8, color=SOFT, linewidth=1, linestyle=(0, (3, 3)))
     figure.tight_layout()
     write_names(figure, axes, known, places)
@@ -110,6 +130,7 @@ def by_time(stats):
     figure, axes = scatter(stats, places, "速さと図の出来 — 左上ほど、速くてきれい", "1 題の時間 (秒、5 題の平均)",
                            "図の出来 (80 点満点、縦軸は 60 点から)", (60, 84))
     axes.set_xlim(0, max(x for x, _ in places) * 1.25)
+    show_better(axes, (0.34, 0.26), (0.12, 0.56))
     figure.tight_layout()
     write_names(figure, axes, stats, places)
     return figure
@@ -135,6 +156,10 @@ def losses(stats):
     axes.tick_params(axis="y", labelsize=12, labelcolor=INK)
     axes.xaxis.set_major_locator(MultipleLocator(5))
     axes.grid(axis="x", color=GRID, linewidth=0.8)
+    for at, word, color, size in ((0.62, "良い", GOOD_INK, 15), (0.96, "悪い", SOFT, 13)):
+        axes.text(at, 0.585, word, transform=axes.transAxes, ha="center", va="center", fontsize=size, color=color)
+    axes.annotate("", (0.66, 0.585), (0.92, 0.585), xycoords="axes fraction", textcoords="axes fraction",
+                  arrowprops=ARROW)
     axes.legend(loc="upper right", frameon=False, fontsize=11, labelcolor=INK)
     figure.tight_layout()
     return figure
