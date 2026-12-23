@@ -1,4 +1,4 @@
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import * as vscode from 'vscode';
 import { createCardStore } from './store.ts';
 import { setCardLookup } from './cardHooks.ts';
@@ -49,7 +49,10 @@ export function registerCards(context: vscode.ExtensionContext, changed: () => v
     collection.clear();
     if (!vscode.workspace.isTrusted) return;
     const files = await vscode.workspace.findFiles(GLOB, '**/node_modules/**', MAX_FILES);
-    for (const dir of new Set(files.map((file) => dirname(file.fsPath)))) {
+    const kicad = await vscode.workspace.findFiles(KICAD_GLOB, '**/node_modules/**', MAX_FILES);
+    // 記号だけの置き場 (`parts/` が無い) も、部品カードの置き場の名前で読む。
+    const dirs = [...files.map((file) => dirname(file.fsPath)), ...kicad.map((file) => join(dirname(file.fsPath), '..', '..', 'parts'))];
+    for (const dir of new Set(dirs)) {
       try {
         const read = own.readDir(dir);
         for (const file of read.files) {
@@ -57,6 +60,10 @@ export function registerCards(context: vscode.ExtensionContext, changed: () => v
           const notices = read.notices.filter((notice) => notice.file === file.name)
             .map((notice) => diagnostic(1, notice.message, 'notice'));
           collection.set(vscode.Uri.file(file.path), [...items, ...notices]);
+        }
+        for (const path of new Set(read.kicadIssues.map((issue) => issue.path))) {
+          collection.set(vscode.Uri.file(path), read.kicadIssues.filter((issue) => issue.path === path)
+            .map((issue) => diagnostic(issue.line, issue.message, 'notice')));
         }
       } catch (error) {
         void vscode.window.showWarningMessage(`部品カードを読めません: ${dir} (${error instanceof Error ? error.message : String(error)})`);
