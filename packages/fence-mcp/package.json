@@ -43,6 +43,7 @@
     "esbuild": "^0.28.2",
     "fence-check": "*",
     "fence-kit": "*",
+    "kicad-symbols": "*",
     "graph-fence": "*",
     "jsdom": "^23.2.0",
     "logic-fence": "*",

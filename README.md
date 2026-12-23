@@ -93,6 +93,7 @@ workspaces.
 tommie-fence
 ├── packages/fence-kit          shared: newline normalisation, fence extraction, markup escaping
 ├── packages/part-card         reads part cards (*.part.yaml)
+├── packages/kicad-symbols     bundled KiCad symbols (verbatim copies; CC-BY-SA 4.0)
 ├── packages/circuit-fence     library + CLI
 ├── packages/breadboard-fence  library + CLI
 ├── packages/perfboard-fence   library + CLI
@@ -187,5 +188,11 @@ make help             # list the goals
 ## License
 
 MIT
+
+**`packages/kicad-symbols` is the one exception**: it holds verbatim copies of selected symbols from the
+[KiCad Symbol Libraries](https://gitlab.com/kicad/libraries/kicad-symbols), licensed under CC-BY-SA 4.0 with the KiCad
+library exception. The circuit fence's `kicad` part uses them, and they are bundled into the extension, the CLI, the MCP
+server and the playground. Source and attribution: [packages/kicad-symbols/NOTICE.md](packages/kicad-symbols/NOTICE.md).
+Under the KiCad exception, drawings rendered from these symbols are not required to carry that license.
 
 Raspberry Pi is a trademark of Raspberry Pi Ltd. The Debug Probe and Pico drawings depict function only and do not reproduce the logo.

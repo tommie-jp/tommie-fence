@@ -8,8 +8,8 @@ import {
   DEFAULT_NOTE_ALIGN, DEFAULT_NOTE_SIZE, NOTE_ALIGNS, NOTE_BOX_SOLID, NOTE_COLOR_NAMES,
   NOTE_KINDS, NOTE_LEADINGS, NOTE_SIZE_NAMES, isNoteAlign, isNoteLeading, isNoteSize, noteColor,
 } from '../notes.ts';
-import { icLayoutModels, lookupIcPinout } from '../icLayouts.ts';
-import { DEVICE, IC, NO_TURN, closestPartType, lookupPartType, partTypeNames, resolvePartTypeName, type PartTypeName, type Turn } from '../parts.ts';
+import { modelProblem } from './models.ts';
+import { DEVICE, NO_TURN, closestPartType, lookupPartType, partTypeNames, resolvePartTypeName, type PartTypeName, type Turn } from '../parts.ts';
 import { wordsOf } from './words.ts';
 import { NOTE_CHARSET, describeChars, isNoteDrawable, unusableChars } from '../tex/escape.ts';
 import type { Endpoint, FenceError, NoteSpec, NoteTextStyle, PartSpec, PortDirection, Result, WireSpec } from '../types.ts';
@@ -230,17 +230,17 @@ function readMultiTerminal(head: PartHead, rest: string[]): Result<PartSpec> {
     }
     if (value !== null) return fail(shape, line);
     if (token.includes(',')) return fail(commaInValue(token), line, token);
-    if ([...token].length > LIMITS.valueLength) {
-      return fail(`値が長すぎます (${LIMITS.valueLength} 文字まで)`, line);
+    const longest = type === 'kicad' ? LIMITS.kicadRefLength : LIMITS.valueLength;
+    if ([...token].length > longest) {
+      return fail(`値が長すぎます (${longest} 文字まで)`, line);
     }
     value = token;
   }
 
-  // 働きで並べた IC は型番で並びを引く。引けなければ描けないので断る。
-  if (type === IC && lookupIcPinout(value) === null) {
-    const models = icLayoutModels().join(' / ');
-    return fail(`${IC} には働きの並びのある型番を書きます (${models})。ほかの IC は dip8 などで書きます`, line, value ?? written);
-  }
+  // 働きで並べた IC は型番で並びを、KiCad の記号は参照で記号を引く。引けなければ描けないので断る (`models.ts`)。
+  const refused = modelProblem(type, id, value);
+  if (refused !== null) return fail(refused, line, value ?? written);
+
 
   return ok({
     kind: 'multi-terminal', id, type, at: at.value, value,

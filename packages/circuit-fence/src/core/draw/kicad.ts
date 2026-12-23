@@ -1,0 +1,210 @@
+import { kicadNameParts, kicadPlainName } from 'fence-kit';
+import type { KicadGraphic } from 'fence-kit';
+import { KICAD, kicadStepOf, kicadUnitOf } from '../kicadPart.ts';
+import type { KicadPlacedPin, KicadUnit } from '../kicadPart.ts';
+import { toPoint } from '../model/address.ts';
+import { NOTE_INK } from '../notes.ts';
+import { escapeHtml } from '../render/html.ts';
+import { labelText, valueText } from '../tex/figureText.ts';
+import type { MultiTerminalPart } from '../types.ts';
+import type { Canvas } from './canvas.ts';
+import { TEXT_SIZES } from './layout.ts';
+import { CAP_HEIGHT, PT_PER_CM } from './metrics.ts';
+import type { Vec } from './metrics.ts';
+import { putNode } from './place.ts';
+
+/**
+ * KiCad の記号を描く (52 の docs/197 の段 A3)。
+ *
+ * **形 (座標) は KiCad のまま、線の太さ・色・字は自前。** KiCad の升目 (2.54 mm) を番地の刻みの
+ * 1/4 (既定の間隔なら 0.5 cm) に合わせるので、ピンは 0.25 刻みの番地に乗る。塗り (KiCad の黄色) は塗らない。
+ */
+
+export const isKicadType = (type: string): boolean => type === KICAD;
+
+const MM_PER_GRID = 2.54;
+/** KiCad の既定の字の高さ (mm)。これを図の字の大きさ (`script`) の上限に合わせる。 */
+const KICAD_TEXT = 1.27;
+/** これより太い線 (mm) は、太い線として描く (コンデンサの極板)。 */
+const THICK = 0.4;
+const CHAR = 0.6;
+
+type Placer = (x: number, y: number) => Vec;
+
+function placerOf(part: MultiTerminalPart, pitch: number): { readonly place: Placer; readonly scale: number } {
+  const at = toPoint(part.at, pitch);
+  const scale = (kicadStepOf(pitch) / MM_PER_GRID) * PT_PER_CM;
+  return { place: (x, y) => ({ x: at.x * PT_PER_CM + x * scale, y: at.y * PT_PER_CM + y * scale }), scale };
+}
+
+const unitOf = (part: MultiTerminalPart): KicadUnit | null => kicadUnitOf(part.id, part.value);
+
+export const isDrawableKicad = (part: MultiTerminalPart): boolean => unitOf(part) !== null;
+
+/** ピンを指す線の端 (図の座標、pt)。 */
+export function kicadPinPoint(part: MultiTerminalPart, anchor: string, pitch: number): Vec | null {
+  const placed = unitOf(part)?.pins.find((one) => one.anchor === anchor);
+  return placed === undefined ? null : placerOf(part, pitch).place(placed.pin.x, placed.pin.y);
+}
+
+const num = (value: number): string => String(Math.round(value * 1000) / 1000);
+const svg = ({ x, y }: Vec): string => `${num(x)} ${num(-y)}`;
+const pair = ({ x, y }: Vec): readonly [number, number] => [x, y];
+
+/** 3 点を通る円弧を SVG のパスに (座標は SVG の向き)。一直線なら線。 */
+function arcPath(start: Vec, mid: Vec, end: Vec): string {
+  const [ax, ay, bx, by, cx, cy] = [start.x, -start.y, mid.x, -mid.y, end.x, -end.y];
+  const d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+  if (Math.abs(d) < 1e-9) return `M${svg(start)}L${svg(end)}`;
+  const ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / d;
+  const uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / d;
+  const radius = Math.hypot(ax - ux, ay - uy);
+  const clockwise = (bx - ax) * (cy - by) - (by - ay) * (cx - bx) > 0;
+  const angle = (x: number, y: number): number => Math.atan2(y - uy, x - ux);
+  const swept = (((angle(cx, cy) - angle(ax, ay)) * (clockwise ? 1 : -1)) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+  return `M${svg(start)}A${num(radius)} ${num(radius)} 0 ${swept > Math.PI ? 1 : 0} ${clockwise ? 1 : 0} ${svg(end)}`;
+}
+
+function drawGraphic(canvas: Canvas, graphic: KicadGraphic, place: Placer, scale: number, wire: number): void {
+  if (graphic.kind === 'text') {
+    const at = place(graphic.at[0], graphic.at[1]);
+    const size = Math.min(TEXT_SIZES.script, graphic.size * scale);
+    const half = ([...graphic.text].length * size * CHAR) / 2;
+    canvas.text(escapeHtml(graphic.text), at.x, at.y - (CAP_HEIGHT * size) / 2, { size, color: NOTE_INK, align: 'center' });
+    canvas.hold({ left: at.x - half, right: at.x + half, bottom: at.y - size / 2, top: at.y + size / 2 });
+    return;
+  }
+  const width = graphic.width > THICK ? wire * 2 : wire;
+  const fill = graphic.fill === 'outline' ? 'ink' : 'none';
+  if (graphic.kind === 'circle') {
+    const centre = place(graphic.centre[0], graphic.centre[1]);
+    canvas.circle(centre.x, centre.y, graphic.radius * scale, { fill, stroke: width });
+    return;
+  }
+  const look = { width, fill, join: 'round', cap: 'round' } as const;
+  if (graphic.kind === 'rectangle') {
+    const [[x0, y0], [x1, y1]] = [graphic.from, graphic.to];
+    const corners = [place(x0, y0), place(x1, y0), place(x1, y1), place(x0, y1)];
+    canvas.shape(`M${corners.map(svg).join('L')}Z`, look, corners.map(pair));
+    return;
+  }
+  if (graphic.kind === 'arc') {
+    const [start, mid, end] = [graphic.start, graphic.mid, graphic.end].map(([x, y]) => place(x, y)) as [Vec, Vec, Vec];
+    canvas.shape(arcPath(start, mid, end), look, [start, mid, end].map(pair));
+    return;
+  }
+  const points = graphic.points.map(([x, y]) => place(x, y));
+  if (points.length < 2) return;
+  const d = graphic.kind === 'bezier' && points.length === 4
+    ? `M${svg(points[0] as Vec)}C${points.slice(1).map(svg).join(' ')}`
+    : `M${points.map(svg).join('L')}`;
+  canvas.shape(d, look, points.map(pair));
+}
+
+/** ピンの名前の中身 (SVG)。カードの名前は素の字、KiCad の名前は上線と添字を組む。 */
+function nameMarkup(placed: KicadPlacedPin): string {
+  if (placed.fromCard) return escapeHtml(placed.label);
+  return kicadNameParts(placed.label).map((part) => {
+    const text = escapeHtml(part.text);
+    const shifted = part.shift === null ? text : `<tspan baseline-shift="${part.shift}" font-size="70%">${text}</tspan>`;
+    return part.over ? `<tspan text-decoration="overline">${shifted}</tspan>` : shifted;
+  }).join('');
+}
+
+function drawPin(canvas: Canvas, unit: KicadUnit, placed: KicadPlacedPin, place: Placer, scale: number, wire: number): void {
+  const { pin } = placed;
+  if (pin.hidden) return;
+  const [dx, dy] = [Math.round(Math.cos((pin.angle * Math.PI) / 180)), Math.round(Math.sin((pin.angle * Math.PI) / 180))];
+  const tip = place(pin.x, pin.y);
+  const body = place(pin.x + dx * pin.length, pin.y + dy * pin.length);
+  const inverted = pin.shape === 'inverted' || pin.shape === 'inverted_clock';
+  const bubble = inverted ? 0.635 * scale : 0;
+  canvas.line([pair(tip), [body.x - dx * bubble * 2, body.y - dy * bubble * 2]], wire);
+  if (inverted) canvas.circle(body.x - dx * bubble, body.y - dy * bubble, bubble, { fill: 'none', stroke: wire });
+  if (pin.shape === 'clock' || pin.shape === 'inverted_clock') {
+    const [half, depth] = [0.635 * scale, 1.016 * scale];
+    canvas.line([[body.x - dy * half, body.y + dx * half], [body.x + dx * depth, body.y + dy * depth], [body.x + dy * half, body.y - dx * half]], wire);
+  }
+
+  const horizontal = dx !== 0;
+  const middle = { x: (tip.x + body.x) / 2, y: (tip.y + body.y) / 2 };
+  const nameSize = Math.min(TEXT_SIZES.script, KICAD_TEXT * scale);
+  const numberSize = Math.min(TEXT_SIZES.tiny, KICAD_TEXT * scale * 0.72);
+  const plain = placed.fromCard ? placed.label : kicadPlainName(placed.label);
+  const length = [...plain].length * nameSize * CHAR;
+  const gap = wire / 2 + 1;
+
+  if (unit.symbol.showPinNames && plain !== '') {
+    // クロックの三角のぶん、名前を内へ寄せる。
+    const clocked = pin.shape === 'clock' || pin.shape === 'inverted_clock' ? 1.016 * scale : 0;
+    const inset = unit.symbol.pinNameOffset * scale + (unit.symbol.pinNameOffset === 0 ? 0 : clocked);
+    if (inset === 0) {
+      // 縁からの距離が 0 の記号は、名前を線の上に置く (KiCad の決め)。
+      canvas.text(nameMarkup(placed), middle.x, middle.y + gap, {
+        size: nameSize, color: NOTE_INK, align: 'center', ...(horizontal ? {} : { rotate: 270, about: middle }),
+      });
+      canvas.hold({ left: middle.x - length / 2, right: middle.x + length / 2, bottom: middle.y - length / 2, top: middle.y + length / 2 });
+    } else if (horizontal) {
+      const x = body.x + dx * inset;
+      canvas.text(nameMarkup(placed), x, body.y - (CAP_HEIGHT * nameSize) / 2, { size: nameSize, color: NOTE_INK, align: dx > 0 ? 'left' : 'right' });
+      canvas.hold({ left: Math.min(x, x + dx * length), right: Math.max(x, x + dx * length), bottom: body.y - nameSize / 2, top: body.y + nameSize / 2 });
+    } else {
+      const y = body.y + dy * inset;
+      canvas.text(nameMarkup(placed), body.x, y, { size: nameSize, color: NOTE_INK, align: dy > 0 ? 'left' : 'right', rotate: 270, centred: true });
+      canvas.hold({ left: body.x - nameSize / 2, right: body.x + nameSize / 2, bottom: Math.min(y, y + dy * length), top: Math.max(y, y + dy * length) });
+    }
+  }
+  if (unit.symbol.showPinNumbers) {
+    const below = unit.symbol.showPinNames && plain !== '' && unit.symbol.pinNameOffset === 0;
+    const half = ([...pin.number].length * numberSize * CHAR) / 2;
+    if (horizontal) {
+      const baseline = below ? middle.y - gap - CAP_HEIGHT * numberSize : middle.y + gap;
+      canvas.text(escapeHtml(pin.number), middle.x, baseline, { size: numberSize, color: NOTE_INK, align: 'center' });
+      canvas.hold({ left: middle.x - half, right: middle.x + half, bottom: baseline, top: baseline + numberSize });
+    } else {
+      const x = below ? middle.x + gap + CAP_HEIGHT * numberSize : middle.x - gap;
+      canvas.text(escapeHtml(pin.number), x, middle.y, { size: numberSize, color: NOTE_INK, align: 'center', rotate: 270 });
+      canvas.hold({ left: x - numberSize, right: x, bottom: middle.y - half, top: middle.y + half });
+    }
+  }
+}
+
+/** 胴の外枠 (図形と、ピンの胴の側の端)。名札と型番を角に置くために使う。 */
+function bodyBox(unit: KicadUnit, place: Placer): { readonly left: number; readonly right: number; readonly bottom: number; readonly top: number } {
+  const points: Vec[] = [];
+  for (const graphic of unit.graphics) {
+    if (graphic.kind === 'rectangle') points.push(place(graphic.from[0], graphic.from[1]), place(graphic.to[0], graphic.to[1]));
+    else if (graphic.kind === 'circle') {
+      points.push(place(graphic.centre[0] - graphic.radius, graphic.centre[1] - graphic.radius), place(graphic.centre[0] + graphic.radius, graphic.centre[1] + graphic.radius));
+    } else if (graphic.kind === 'arc') points.push(...[graphic.start, graphic.mid, graphic.end].map(([x, y]) => place(x, y)));
+    else if (graphic.kind !== 'text') points.push(...graphic.points.map(([x, y]) => place(x, y)));
+  }
+  for (const { pin } of unit.pins) {
+    const [dx, dy] = [Math.round(Math.cos((pin.angle * Math.PI) / 180)), Math.round(Math.sin((pin.angle * Math.PI) / 180))];
+    points.push(place(pin.x + dx * pin.length, pin.y + dy * pin.length));
+  }
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };
+}
+
+export function drawKicad(canvas: Canvas, part: MultiTerminalPart, pitch: number, wire: number): void {
+  const unit = unitOf(part);
+  if (unit === null) return;
+  const { place, scale } = placerOf(part, pitch);
+  for (const graphic of unit.graphics) drawGraphic(canvas, graphic, place, scale, wire);
+  for (const placed of unit.pins) drawPin(canvas, unit, placed, place, scale, wire);
+
+  // 名札は胴の左上の角の上、記号の名前は左下の角の下。その辺のピンに掛かるなら、角から左へ逃がす。
+  const box = bodyBox(unit, place);
+  const pinXs = (side: number): number[] => unit.pins.filter(({ pin }) => !pin.hidden && pin.angle === side).map(({ pin }) => place(pin.x, pin.y).x);
+  const put = (text: ReturnType<typeof labelText>, size: number, y: number, vertical: 'south' | 'north', blocked: readonly number[]): void => {
+    const reach = text.em * size + 8;
+    const clash = blocked.some((x) => x > box.left - 2 && x < box.left + reach);
+    putNode(canvas, text, size, { x: box.left, y }, `${vertical} ${clash ? 'east' : 'west'}`, wire);
+  };
+  put(labelText(part.id, part.id), TEXT_SIZES.normal, box.top, 'south', pinXs(270));
+  // 汎用の記号 (`Device/R`) の名前は型番ではないので刷らない。
+  const [library, name = unit.ref] = unit.ref.split('/');
+  if (library !== 'Device') put(valueText(name, null, null), TEXT_SIZES.script, box.bottom, 'north', pinXs(90));
+}

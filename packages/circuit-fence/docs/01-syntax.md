@@ -630,6 +630,7 @@ style:
 | 105 | `phototransistor` | フォトトランジスタ | `C` / `E` (B は無い) |
 | 106 | `ic3` | 3 ピンの IC | `1` (左) / `2` (下) / `3` (右)。マップ形式の `pins:` で名前を付けられる |
 | 111 | `ic` | IC (ピンを働きで並べた箱) | 型番の印字の名前 (`TRIG` `THRES` …) か番号 (`1` 〜 本数)。`dipNN` と同じ |
+| 125 | `kicad` | KiCad の記号 | 番号 (`1` 〜) か名前。名前は対応する部品カードの物 (無ければ KiCad の名前)。値に記号の参照が要る (`Timer/NE555P`) |
 | 112 | `nmos-dg` | デュアルゲート MOSFET (N) | `G1` `G2` `D` `S` (`gate1` `gate2` `drain` `source` でも。`G` だけは断る) |
 | 113 | `ceramic-filter` | セラミックフィルタ | `IN` (左) / `GND` (下) / `OUT` (右)。番号の `1` `2` `3` でも。略記 `cfilter` |
 | 115 | `dip-switch4` | DIP スイッチ | `A1` 〜 `A4` / `B1` 〜 `B4` (`1` 〜 `8` でも可) |
@@ -1004,6 +1005,40 @@ style:
 箱の行**に来て、箱は半刻みだけ下へずれて描かれる。たとえば `pico2 6,3` (片側 20 本) の
 18〜20 番は 5・5.25・5.5 の行、3 本の機器 `at: 1,5.25` のピンは 5・5.25・5.5 の行なので、
 `AD.GND -| MCU.GND18` はまっすぐな 1 本になる。寝かせた箱 (`r90`) では行の代わりに列が決まる。
+
+#### KiCad の記号 — `kicad`
+
+**KiCad の公式ライブラリの記号を、そのままの形で描く。** 値に記号の参照 (`ライブラリ/記号`) を書く。
+
+```text
+parts:
+  U1: kicad 5,4 Timer/NE555P
+  U2A: kicad 9,7 Amplifier_Operational/LM358
+wires:
+  - U1.OUT -- 6.5,4
+```
+
+図と使い方は [examples/25-kicad.md](../examples/25-kicad.md)。
+
+- **描けるのは内蔵の記号だけ** (同梱の部品カードに対応する記号と、汎用の R・C・L・ダイオード)。内蔵に無い参照は、近い名前を添えて断る
+- **形は KiCad のまま、線の太さ・色・字は自前。** KiCad の升目 (2.54 mm) を番地の刻みの 1/4 に合わせる
+  (既定の `pitch: 2` なら 0.5 cm = 番地の 0.25)。箱の中心を番地に置けば、ピンは 0.25 刻みの番地に乗る
+- **ピンは番号でいつでも指せる** (`U1.3`)。名前 (`U1.OUT`) は、対応する部品カードがあればその名前
+  (データシートで確かめてある)、無ければ KiCad の名前から上線などの飾りを落とした物。
+  同じ名前が 2 本以上あるピン・数字だけの名前のピンは番号で呼ぶ。どちらの名前で描いたかは `check` のお知らせに出る
+- **ユニットに分かれた記号は、ID の末尾の大文字でユニットを選ぶ** (ゲートの `U1A: nand` と同じ)。
+  `U2A` が 1 つ目、`U2B` が 2 つ目。電源ピンは最後のユニット (LM358 は `U2C`、74HC00 は `U3E`) にある。
+  字の無い ID (`U2`) は、ユニットの数を添えて断る
+- **向き (`r90` `mirror`) は書けない。** 別の姿 (De Morgan) は描かない
+- 抵抗・コンデンサ・トランジスタなどは、今までの記号 (`resistor` `npn` …) がそのまま使える。**同じ図に混ぜてよい**
+
+内蔵の記号:
+
+`Device/R` `Device/C` `Device/C_Polarized` `Device/L` `Device/D` `Device/D_Zener` `Device/D_Schottky` `Device/LED` `Diode/1N4148` `Transistor_BJT/2N3904` `Transistor_BJT/2N3906` `Transistor_BJT/PN2222A` `Transistor_BJT/2SC1815` `Transistor_BJT/2SA1015` `Transistor_FET/2N7000` `Transistor_FET/2N7002` `Transistor_FET/BS170` `Transistor_FET/BSS84` `Transistor_FET/IRF540N` `Transistor_FET/IRF9540N` `Regulator_Linear/L7805` `Regulator_Linear/L7905` `Timer/NE555P` `Amplifier_Operational/LM358` `Amplifier_Operational/LM324` `Amplifier_Operational/LM741` `Amplifier_Operational/NE5532` `Amplifier_Operational/NJM4556A` `Amplifier_Operational/TL071` `Amplifier_Operational/TL072` `Amplifier_Audio/LM386` `Comparator/LM393` `74xx/74HC00` `74xx/74HC02` `74xx/74HC04` `74xx/74HC14` `74xx/74HC74` `74xx/74HC85` `74xx/74HC86` `74xx/74HC123` `74xx/74HC138` `74xx/74HC164` `74xx/74HC165` `74xx/74HC193` `74xx/74HC240` `74xx/74HC244` `74xx/74HC245` `74xx/74HC273` `74xx/74HC595` `74xx/74HC4051` `74xx/74HC4060` `74xx/74LS00` `MCU_Microchip_ATmega/ATmega328P-P` `Analog_ADC/MCP3008` `Driver_Motor/L293D` `Transistor_Array/ULN2003A` `Isolator/ISO7721D` `Sensor/DHT11`
+
+記号のデータは [KiCad の公式の記号ライブラリ](https://gitlab.com/kicad/libraries/kicad-symbols) の写しで、
+ライセンスは CC-BY-SA 4.0 (KiCad の例外つき。このリポジトリの `packages/kicad-symbols/`)。**描いた図にはこのライセンスは及ばない**
+(KiCad の例外: ライブラリを使った設計と、そこから作ったファイル)。
 
 ### 基板の外の機器・モジュール — マップ形式 (`type: device`)
 

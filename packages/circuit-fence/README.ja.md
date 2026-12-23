@@ -230,3 +230,10 @@ Phase 3。部品は全 112 種類 (1 端子の記号 5 種・2 端子部品 48 �
 `svg` の書き出しまで。
 
 ![非反転アンプ](examples/out/04-non-inverting-amp.png)
+
+## 同梱している他者のデータ
+
+`kicad` の部品は、[KiCad の公式の記号ライブラリ](https://gitlab.com/kicad/libraries/kicad-symbols)の記号を描く。
+選んだ記号の逐語の写しを束に入れてあり、そのライセンスは CC-BY-SA 4.0 (KiCad の例外つき。
+[出どころと帰属](https://github.com/tommie-jp/tommie-fence/blob/main/packages/kicad-symbols/NOTICE.md))。
+この例外により、描いた図にはこのライセンスは及ばない。

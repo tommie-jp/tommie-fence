@@ -55,6 +55,11 @@
 - `packages/playground` — 9 つのフェンスをブラウザだけで試す静的なページ
   (GitHub Pages)。**拡張ではない** ので `.vsix` の対象から外れ、`check` には乗る。
   約束は [packages/playground/CLAUDE.md](packages/playground/CLAUDE.md)
+- `packages/kicad-symbols` — 内蔵の KiCad の記号 (52 の docs/197)。**KiCad の公式ライブラリの逐語の写しで、このパッケージだけ
+  CC-BY-SA 4.0** (LICENSE.md・NOTICE.md)。circuit の `kicad` (`U1: kicad 5,4 Timer/NE555P`) が描く。**写しは 1 文字も変えない** —
+  記号を足すときは `symbols.json` に参照を足して `npm run vendor` と `npm run gen` (試験が写しと束の一致を見る)。
+  S 式を読むのは fence-kit の純関数 (`src/kicad/`)。**MIT のパッケージのソースに KiCad 由来の字を写さない**
+  (試験の入力も手で書いた S 式にする)。Release の対象ではない (束に入って配られる)
 - `packages/fence-check` — circuit / breadboard / perfboard の図の崩れ (胴の重なり・線が胴を
   通る・線の十字と 4 方向の交点・名札の衝突) を数える CLI (52 の docs/148)。**自分では描かない** —
   各コアの `scenesOf*` が返す幾何 (fence-kit の `Scene`) を見るだけ。`compare` は、同じ回路を描いた図の

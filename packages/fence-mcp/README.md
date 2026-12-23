@@ -563,3 +563,11 @@ the tools have no `path` argument (the public version passes none).
 ```sh
 npm run check --workspace=fence-mcp   # typecheck and tests (including one that starts the bundled server and talks to it)
 ```
+
+## Third-party data
+
+The `kicad` part of the circuit fence (rendered by this server) draws symbols from the
+[KiCad Symbol Libraries](https://gitlab.com/kicad/libraries/kicad-symbols). Verbatim copies of the selected symbols are
+bundled; they are licensed under CC-BY-SA 4.0 with the KiCad library exception
+([notice](https://github.com/tommie-jp/tommie-fence/blob/main/packages/kicad-symbols/NOTICE.md)).
+Under that exception, drawings rendered from them are not required to carry the license.

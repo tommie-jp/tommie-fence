@@ -76,6 +76,7 @@ Markdown の行番号とその行の中身で返るエラー (vna・scope・spec
 tommie-fence
 ├── packages/fence-kit          共有: 改行の正規化、フェンス抽出、markup のエスケープ
 ├── packages/part-card         部品カード (*.part.yaml) を読む
+├── packages/kicad-symbols     内蔵の KiCad の記号 (公式ライブラリの写し。CC-BY-SA 4.0)
 ├── packages/circuit-fence     ライブラリ + CLI
 ├── packages/breadboard-fence  ライブラリ + CLI
 ├── packages/perfboard-fence   ライブラリ + CLI
@@ -165,5 +166,10 @@ make help             # 目標の一覧
 ## ライセンス
 
 MIT
+
+**`packages/kicad-symbols` だけは別**: [KiCad の公式の記号ライブラリ](https://gitlab.com/kicad/libraries/kicad-symbols)から
+一部の記号を 1 文字も変えずに写したもので、CC-BY-SA 4.0 (KiCad の例外つき)。circuit フェンスの `kicad` が使い、
+拡張・CLI・MCP・playground の束にも入る。出どころと帰属は [packages/kicad-symbols/NOTICE.md](packages/kicad-symbols/NOTICE.md)。
+この記号で描いた図には、KiCad の例外によりこのライセンスは及ばない。
 
 Raspberry Pi は Raspberry Pi Ltd の商標です。図の Debug Probe と Pico は機能の描写で、ロゴは描いていません。

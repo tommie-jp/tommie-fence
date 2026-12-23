@@ -1,0 +1,116 @@
+import { bundledKicadRefs } from 'kicad-symbols';
+import { describe, expect, test } from 'vitest';
+import { compileCircuit } from './index.ts';
+import { kicadChipOf, kicadPinLine, kicadUnitOf } from './kicadPart.ts';
+import { lookupPin } from './parts.ts';
+import { svgTextRows } from './testing/svgText.ts';
+
+/**
+ * KiCad の記号で描く部品 (`kicad`。52 の docs/197)。値が記号の参照 (`ライブラリ/記号`) で、
+ * 描けるのは内蔵の記号 (`kicad-symbols`) だけ。ユニットは ID の末尾の大文字で選ぶ。
+ */
+
+const circuit = (...rows: string[]): string => [...rows, ''].join('\n');
+const messages = (list: readonly { readonly message: string }[]): string[] => list.map((one) => one.message);
+
+describe('読み手', () => {
+  test('内蔵の記号を、番号でも部品カードの名前でも指せる', () => {
+    const result = compileCircuit(circuit(
+      'parts:', '  U1: kicad 5,4 Timer/NE555P', '  R1: resistor 6.5,4 8.5,4 330', '  R2: resistor 2,3.75 2,5 1k',
+      'wires:', '  - U1.OUT -- 6.5,4', '  - U1.7 -- 2,3.75',
+    ));
+
+    expect(result.errors).toEqual([]);
+    expect(result.netlist.find((net) => net.refs.includes('R1.1'))?.refs).toContain('U1.OUT');
+    expect(result.netlist.find((net) => net.refs.includes('R2.1'))?.refs).toContain('U1.DISCH');
+  });
+
+  test('まっすぐ届く線に「斜め」と言わず、どの記号と名前で描いたかを言う', () => {
+    const result = compileCircuit(circuit('parts:', '  U1: kicad 5,4 Timer/NE555P', 'wires:', '  - U1.OUT -- 6.5,4', '  - U1.GND -- 5,6'));
+    const said = messages(result.notices);
+
+    expect(said.filter((message) => message.includes('斜め'))).toEqual([]);
+    expect(said).toContain('U1 は KiCad の記号 Timer/NE555P で描きました (ピンの名前は部品カード NE555 から)');
+  });
+
+  test('行の合わない番地へ -- で引くと、斜めに入ると言う', () => {
+    const result = compileCircuit(circuit('parts:', '  U1: kicad 5,4 Timer/NE555P', 'wires:', '  - U1.OUT -- 7,5'));
+
+    expect(messages(result.notices).some((message) => message.startsWith('U1.OUT へ -- で引くと斜めに入ります'))).toBe(true);
+  });
+
+  test('対応するカードの無い記号は KiCad の名前で呼び、そう言う', () => {
+    const result = compileCircuit(circuit('parts:', '  D1: kicad 3,3 Device/LED', '  R1: resistor 4,3 6,3 330', 'wires:', '  - D1.A -- 4,3'));
+
+    expect(result.errors).toEqual([]);
+    expect(result.netlist.find((net) => net.refs.includes('R1.1'))?.refs).toContain('D1.A');
+    expect(messages(result.notices)).toContain('D1 は KiCad の記号 Device/LED で描きました (ピンの名前は KiCad のまま (データシートで未確認))');
+  });
+
+  test.each([
+    ['  U1: kicad 5,4', 'kicad には KiCad の記号を「ライブラリ/記号」で書きます (例: Timer/NE555P。内蔵は'],
+    ['  U1: kicad 5,4 Timer/NE556', 'kicad の記号 Timer/NE556 は内蔵にありません ('],
+    ['  U1: kicad 5,4 NE555P', 'kicad の記号 NE555P は内蔵にありません (近い物: Timer/NE555P)'],
+    ['  U1: kicad 5,4 74xx/74HC00', '74xx/74HC00 は 5 つのユニットに分かれた記号です。ID の末尾の大文字でユニットを選びます (U1A・U1B'],
+    ['  U1F: kicad 5,4 74xx/74HC00', '74xx/74HC00 のユニットは 5 つです (U1F の F は 6 つ目)'],
+    ['  U1: kicad 5,4 r90 Timer/NE555P', 'kicad は回せません'],
+  ])('%s は直し方を添えて断る', (row, said) => {
+    const result = compileCircuit(circuit('parts:', row));
+
+    expect(messages(result.errors).some((message) => message.includes(said)), messages(result.errors).join('\n')).toBe(true);
+  });
+
+  test('ユニットは ID の末尾の大文字で選ぶ (電源は最後のユニット)', () => {
+    expect(kicadUnitOf('U2A', 'Amplifier_Operational/LM358')?.pins.map((placed) => placed.id)).toEqual(['OUT1', 'IN1-', 'IN1+']);
+    expect(kicadUnitOf('U2C', 'Amplifier_Operational/LM358')?.pins.map((placed) => placed.id)).toEqual(['V-', 'V+']);
+  });
+
+  test('KiCad が名前を刷らないピンには刷らないが、呼び名はカードの名前', () => {
+    const output = kicadUnitOf('U2A', 'Amplifier_Operational/LM358')?.pins.find((placed) => placed.pin.number === '1');
+
+    expect(output).toMatchObject({ label: '', id: 'OUT1' });
+  });
+
+  test('ピンの乗る行と列を KiCad の座標から数える (2.54 mm が番地の 0.25)', () => {
+    expect(kicadPinLine('U1', 'Timer/NE555P', 'pin 3', { row: 4, col: 5 }, 2)).toEqual({ axis: 'h', value: 4 });
+    expect(kicadPinLine('U1', 'Timer/NE555P', 'pin 7', { row: 4, col: 5 }, 2)).toEqual({ axis: 'h', value: 3.75 });
+    expect(kicadPinLine('U1', 'Timer/NE555P', 'pin 8', { row: 4, col: 5 }, 2)).toEqual({ axis: 'v', value: 5.25 });
+  });
+});
+
+describe('図', () => {
+  test('形・ピンの名前・番号・名札・記号の名前を描く', () => {
+    const result = compileCircuit(circuit('parts:', '  U1: kicad 5,4 Timer/NE555P'));
+    const rows = svgTextRows(result.svg ?? '');
+
+    expect(result.errors).toEqual([]);
+    expect(rows).toEqual(expect.arrayContaining(['DISCH', 'THRES', 'TRIG', 'OUT', 'RESET', 'VCC', 'GND', 'CONT', '1', '8', 'NE555P']));
+    expect(result.svg).toMatch(/<path fill="none"[^>]* d="M[^"]*Z"/);
+  });
+
+  test('KiCad の名前は上線を SVG で組み、字はエスケープして出す', () => {
+    const result = compileCircuit(circuit('parts:', '  D1: kicad 3,3 Diode/1N4148', '  U1: kicad 7,3 Device/LED'));
+
+    expect(result.errors).toEqual([]);
+    expect(result.svg).not.toContain('~{');
+  });
+
+  test('汎用の記号 (Device/…) には記号の名前を刷らない', () => {
+    const result = compileCircuit(circuit('parts:', '  R1: kicad 3,3 Device/R'));
+
+    expect(svgTextRows(result.svg ?? '')).not.toContain('R');
+  });
+
+  test.each(bundledKicadRefs())('内蔵の %s は全ユニットが描ける', (ref) => {
+    const count = kicadUnitOf('U1A', ref)?.symbol.units ?? 0;
+    expect(count).toBeGreaterThan(0);
+    for (let unit = 0; unit < count; unit += 1) {
+      const id = `U1${String.fromCharCode(65 + unit)}`;
+      const result = compileCircuit(circuit('parts:', `  ${id}: kicad 5,5 ${ref}`));
+      expect(messages(result.errors), `${ref} ${id}`).toEqual([]);
+      expect(result.svg, `${ref} ${id}`).not.toBeNull();
+      const type = kicadChipOf(id, ref);
+      for (const placed of kicadUnitOf(id, ref)?.pins ?? []) expect(type === null ? null : lookupPin(type, placed.pin.number)).toBe(placed.anchor);
+    }
+  });
+});

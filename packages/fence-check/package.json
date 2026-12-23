@@ -31,6 +31,7 @@
     "copper-fence": "*",
     "esbuild": "^0.28.2",
     "fence-kit": "*",
+    "kicad-symbols": "*",
     "part-card": "*",
     "perfboard-fence": "*",
     "typescript": "^5.9.3",

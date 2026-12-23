@@ -513,3 +513,10 @@ scripts/bench.mjs 図を描く速さを測る (測る図の表は bench-lib.mjs)
 ```sh
 npm run check --workspace=fence-mcp   # 型チェックと試験 (束ねたサーバーを起こして話す試験を含む)
 ```
+
+## 同梱している他者のデータ
+
+`kicad` の部品は、[KiCad の公式の記号ライブラリ](https://gitlab.com/kicad/libraries/kicad-symbols)の記号を描く。
+選んだ記号の逐語の写しを束に入れてあり、そのライセンスは CC-BY-SA 4.0 (KiCad の例外つき。
+[出どころと帰属](https://github.com/tommie-jp/tommie-fence/blob/main/packages/kicad-symbols/NOTICE.md))。
+この例外により、描いた図にはこのライセンスは及ばない。

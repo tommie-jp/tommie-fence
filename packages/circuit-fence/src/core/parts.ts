@@ -1,10 +1,9 @@
 import { lookupBoardPart, lookupConnectorSymbol, lookupDiscrete, lookupNamedChip, lookupPinout, pinoutModels } from 'fence-kit';
-import type { DiscreteKind } from 'fence-kit';
 import { DGFET_SHAPE, dipSwitchShapeName, OPTO_SHAPE, RELAY_SHAPE, REGULATOR_SHAPE, SMA_SHAPE, TAPPED_TRANSFORMER_SHAPES, deviceBox, deviceShapeName, connectorShapeName } from './tex/shapes.ts';
-import type { BoardPart, NamedChip } from 'fence-kit';
+import type { BoardPart, DiscreteKind, NamedChip } from 'fence-kit';
 import type { DeviceBox } from './tex/shapes.ts';
-import { lookupIcPinout } from './icLayouts.ts';
-import type { IcPinout } from './icLayouts.ts';
+import { lookupIcPinout, type IcPinout } from './icLayouts.ts';
+import { KICAD, kicadChipOf } from './kicadPart.ts';
 import { icSides } from './tex/icShape.ts';
 import {
   OHM, FARAD, HENRY, VOLT, AMPERE, MOTOR, WATT, GALVANO, DETECT, HERTZ, SI_OHM, SI_FARAD, SI_HENRY, SI_VOLT, SI_AMPERE, SI_HERTZ,
@@ -1274,7 +1273,7 @@ export const PART_TYPES = {
   // セラミックフィルタ。箱は三端子レギュレータと同じ (1 = IN 左、2 = GND 下、3 = OUT 右)。
   'ceramic-filter': ic3Chip(['IN', 'GND', 'OUT']),
   // 働きで並べた IC。型番で並びを引く (`partTypeOf`)。
-  ic: IC_PLACEHOLDER,
+  ic: IC_PLACEHOLDER, kicad: { ...IC_PLACEHOLDER, symbol: 'kicad' },
   // デュアルゲート MOSFET (N)。ピン 4 本の記号 (`DUAL_GATE_FET`)。
   'nmos-dg': DUAL_GATE_FET,
 
@@ -1435,7 +1434,7 @@ export const PART_NAMES: Readonly<Record<PartTypeName, string>> = {
   regulator: '三端子レギュレータ',
   ic3: '3 ピンの IC',
   'ceramic-filter': 'セラミックフィルタ',
-  ic: 'IC (ピンを働きで並べた箱)',
+  ic: 'IC (ピンを働きで並べた箱)', kicad: 'KiCad の記号',
   buzzer: 'ブザー',
   earphone: 'イヤホン (クリスタルイヤホン)',
   sma: 'SMA コネクタ',
@@ -1574,7 +1573,7 @@ export const PART_PREFIXES: Readonly<Record<PartTypeName, string | null>> = {
   regulator: 'U',
   ic3: 'U',
   'ceramic-filter': 'CF',
-  ic: 'U',
+  ic: 'U', kicad: 'U',
   buzzer: 'B',
   earphone: 'EAR',
   sma: 'J',
@@ -1668,6 +1667,7 @@ export function partTypeOf(part: PartSpec): PartType | null {
     const pinout = lookupIcPinout(part.value);
     return pinout === null ? IC_PLACEHOLDER : icChip(pinout);
   }
+  if (part.type === KICAD && part.kind === 'multi-terminal') return kicadChipOf(part.id, part.value) ?? PART_TYPES.kicad;
   // 7 セグは箱に型番を刷るので、型番の長さで箱の幅が変わる (機器と同じ)。
   if (isSeg7(part.type) && part.kind === 'multi-terminal') return seg7Box(part.type, part.value);
   // DIP は型番がピンの名前の表にあれば名前を刷る (52 の docs/95)。無ければ番号だけ。
