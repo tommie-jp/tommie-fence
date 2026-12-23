@@ -4,7 +4,7 @@ import argparse
 import json
 import pathlib
 
-from run import HERE, PLANS, model_of, score
+from run import HERE, PLANS, cost_of, model_of, score
 
 LEVELS = {"入門": (1, 2, 3), "初級": (4, 5)}
 
@@ -16,10 +16,11 @@ def load(results=HERE / "results"):
         for row in json.loads(path.read_text()):
             stem = pathlib.Path(path.parent, f"{row['number']}-{row['ai']}")
             worked = row["verdict"] != "動かず"
-            result = score(row["number"], {"answer": stem.with_suffix(".md").read_text(), "code": 0, "stderr": "",
-                                           "seconds": row["seconds"]}) if worked else None
             log = stem.with_suffix(".log").read_text()
-            rows.append({"ai": row["ai"], "model": model_of(row["ai"], log), "number": row["number"], "seconds": row["seconds"], "stem": stem,
+            yen = cost_of(row["ai"], log)
+            result = score(row["number"], {"answer": stem.with_suffix(".md").read_text(), "code": 0, "stderr": "",
+                                           "seconds": row["seconds"], "yen": yen}) if worked else None
+            rows.append({"ai": row["ai"], "model": model_of(row["ai"], log), "number": row["number"], "seconds": row["seconds"], "yen": yen, "stem": stem,
                          "versions": row.get("versions") or {},
                          "worked": worked, "result": result, "total": result["points"]["total"] if worked else 0})
     return rows
@@ -35,6 +36,10 @@ def mean(values):
     return sum(values) / len(values) if values else None
 
 
+def yen_text(yen):
+    return "額は不明" if yen is None else f"{yen:.1f} 円"
+
+
 def table(rows):
     """(見出し, 行の並び)。一度も動いていない AI は、どの題も 0 点。"""
     numbers = sorted({r["number"] for r in rows})
@@ -48,8 +53,10 @@ def table(rows):
         means = [mean([marks[n] for n in ns]) if all(marks.get(n) is not None for n in ns) else None
                  for ns in levels.values()]
         seconds = None if dead else mean([r["seconds"] for r in mine])
-        lines.append((ai, [*marks.values(), *means, seconds], 0 if dead else len(mine)))
-    head = [f"題 {n}" for n in numbers] + [f"{name}の平均" for name in levels] + ["平均の秒数", "動いた回数"]
+        costs = [r["yen"] for r in mine if r["worked"]]
+        yen = None if dead or None in costs else mean(costs)
+        lines.append((ai, [*marks.values(), *means, seconds, yen], 0 if dead else len(mine)))
+    head = [f"題 {n}" for n in numbers] + [f"{name}の平均" for name in levels] + ["平均の秒数", "平均の費用 (円)", "動いた回数"]
     first = len(numbers)
     return head, sorted(lines, key=lambda line: (-(line[1][first] or 0), line[0]))
 
@@ -63,14 +70,15 @@ def main():
         for r in rows:
             if r["worked"]:
                 notes = [*r["result"]["problems"], *r["result"].get("warnings", [])]
-                print(r["number"], r["ai"], f"{r['seconds']} 秒", r["result"]["points"], *notes, sep=" / ")
+                print(r["number"], r["ai"], f"{r['seconds']} 秒", f"{yen_text(r['yen'])}", r["result"]["points"], *notes, sep=" / ")
             else:
                 print(r["number"], r["ai"], "動かず", sep=" / ")
     head, lines = table(rows)
     models = {ai: sorted({r["model"] for r in rows if r["ai"] == ai and r["model"]}) for ai, _, _ in lines}
     print("| AI | 料金 | モデル | " + " | ".join(head) + " |\n| --- | --- | --- |" + " --- |" * len(head))
     for ai, cells, count in lines:
-        print(f"| {ai} | {PLANS[ai]} | {'・'.join(models[ai]) or '—'} | " + " | ".join("—" if c is None else f"{c:.0f}" for c in cells) + f" | {count} |")
+        print(f"| {ai} | {PLANS[ai]} | {'・'.join(models[ai]) or '—'} | " + " | ".join("—" if c is None else f"{c:.0f}" for c in cells[:-1])
+              + " | " + ("—" if cells[-1] is None else f"{cells[-1]:.1f}") + f" | {count} |")
 
 
 if __name__ == "__main__":

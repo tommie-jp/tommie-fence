@@ -37,6 +37,7 @@ FLAWS = {"wire-part": "線が部品を横切る", "crossing": "線の十字", "d
 PLANS = {"claude": "有料", "claude-opus": "有料", "claude-fable": "有料", "claude-haiku": "有料",
          "copilot": "無料", "codex": "無料", "gemini": "未確認", "grok": "無料"}
 CODEX_MODEL = "gpt-6-luna"
+YEN_PER_USD = 161.76  # 2026-12-23 の欧州中央銀行の参照レート。点が日ごとに動かないように固定する
 PRODUCTS = {"claude": "Claude Code", "claude-opus": "Claude Code", "claude-fable": "Claude Code",
             "claude-haiku": "Claude Code", "copilot": "GitHub Copilot CLI",
             "codex": "Codex CLI", "gemini": "Gemini CLI", "grok": "Grok CLI"}
@@ -48,6 +49,17 @@ def model_of(ai, log):
         return CODEX_MODEL
     names = re.findall(r'"model": ?"([^"]+)"', log) or re.findall(r'"modelUsage": ?\{"([^"]+)"', log)
     return next((name for name, _ in collections.Counter(names).most_common() if name != "auto"), None)
+
+
+def cost_of(ai, log):
+    """その回にかかった費用 (円)。無料の AI は 0。有料で記録に額が無ければ None。
+
+    額は CLI が使ったトークンから出して記録に書く、API の料金 (ドル) を円に直した値。月額のプランで実際に払う額ではない。
+    """
+    if PLANS[ai] == "無料":
+        return 0
+    found = re.findall(r'"total_cost_usd": ?([0-9.eE+-]+)', log)
+    return float(found[-1]) * YEN_PER_USD if found else None
 
 
 def signature(ai, model):
@@ -194,7 +206,7 @@ def score(number, run):
                     (check_spec(number, fence), check_wiring(number, parts, netlist)))
     readable = bool(checked.get("ok")) and not errors
     warnings += drawing_flaws(fence, parts)
-    marks = points(readable, spec, wiring, len(warnings), run["seconds"],
+    marks = points(readable, spec, wiring, len(warnings), run["seconds"], run["yen"],
                    level=2 if number in ACTIVE else 1)
     passed = readable and not spec and not wiring
     verdict = "不合格" if not passed else "読めた (条件は人が見る)" if spec is None else "合格"
@@ -252,7 +264,8 @@ def main():
         for ai in ais:
             title, prompt = prompts[number]
             run = ask(ai, prompt)
-            row = {"number": number, "title": title, "ai": ai, "seconds": run["seconds"], **score(number, run)}
+            run = {**run, "yen": cost_of(ai, run["log"])}
+            row = {"number": number, "title": title, "ai": ai, "seconds": run["seconds"], "yen": run["yen"], **score(number, run)}
             row = {**row, "png": draw(row["fence"], ai, model_of(ai, run["log"])) if row["fence"] else None}
             rows = [*rows, row]
             stem = out / f"{number}-{ai}"

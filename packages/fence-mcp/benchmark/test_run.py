@@ -1,6 +1,6 @@
 import unittest
 
-from run import AIS, CODEX_MODEL, PLANS, PRODUCTS, model_of, signature
+from run import AIS, CODEX_MODEL, PLANS, PRODUCTS, YEN_PER_USD, cost_of, model_of, signature
 
 
 class ModelTest(unittest.TestCase):
@@ -14,6 +14,12 @@ class ModelTest(unittest.TestCase):
     def test_every_ai_has_plan(self):
         self.assertEqual(set(AIS), set(PLANS))
         self.assertEqual(set(AIS), set(PRODUCTS))
+
+
+class CostTest(unittest.TestCase):
+    def test_reads_last_cost_only_for_paid_ai(self):
+        log = '{"total_cost_usd":0.1}\n{"total_cost_usd":0.25}'
+        self.assertEqual([cost_of("claude", log), cost_of("grok", log), cost_of("claude", "")], [0.25 * YEN_PER_USD, 0, None])
 
 
 class SignatureTest(unittest.TestCase):

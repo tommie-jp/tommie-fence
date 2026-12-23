@@ -82,21 +82,32 @@ def check_spec(number, fence):
     return [message for passed, message in checks if not passed]
 
 
-FAST_SEC, SLOW_SEC, TIME_POINTS = 20, 300, 20
+FAST_SEC, SLOW_SEC, TIME_POINTS = 20, 300, 10
+CHEAP_YEN, DEAR_YEN, COST_POINTS = 1.5, 150, 10
+
+
+def falling(value, best, worst, full):
+    """best 以下は満点、worst 以上は 0 点。間は同じ倍率で増えるごとに同じだけ引く。"""
+    ratio = math.log(max(value, best) / best) / math.log(worst / best)
+    return round(full * max(0, 1 - ratio))
 
 
 def time_points(seconds, level=1):
-    """20 秒以内は満点、300 秒以上は 0 点 (level 2 の題は 2 倍の時間)。間は同じ倍率で延びるごとに同じだけ引く。"""
-    ratio = math.log(max(seconds / level, FAST_SEC) / FAST_SEC) / math.log(SLOW_SEC / FAST_SEC)
-    return round(TIME_POINTS * max(0, 1 - ratio))
+    """20 秒以内は満点、300 秒以上は 0 点 (level 2 の題は 2 倍の時間)。"""
+    return falling(seconds / level, FAST_SEC, SLOW_SEC, TIME_POINTS)
 
 
-def points(readable, spec, wiring, flaws, seconds, level=1):
-    """100 点満点。図になる 10・部品と値 25・つなぎ方 25・見やすさ 20・時間 20。決まりの無い題は None。"""
+def cost_points(yen, level=1):
+    """図 1 枚 1.5 円以下は満点、150 円以上は 0 点 (level 2 の題は 2 倍の額)。額が分からない (None) なら 0 点。"""
+    return 0 if yen is None else falling(yen / level, CHEAP_YEN, DEAR_YEN, COST_POINTS)
+
+
+def points(readable, spec, wiring, flaws, seconds, yen=0, level=1):
+    """100 点満点。図になる 10・部品と値 25・つなぎ方 25・見やすさ 20・時間 10・費用 10。決まりの無い題は None。"""
     if not readable:
-        return {"図": 0, "部品と値": 0, "つなぎ方": 0, "見やすさ": 0, "時間": 0, "total": 0}
+        return {"図": 0, "部品と値": 0, "つなぎ方": 0, "見やすさ": 0, "時間": 0, "費用": 0, "total": 0}
     if spec is None or wiring is None:
         return {"total": None}
     parts = {"図": 10, "部品と値": max(0, 25 - 10 * len(spec)), "つなぎ方": 0 if wiring else 25,
-             "見やすさ": max(0, 20 - 5 * flaws), "時間": time_points(seconds, level)}
+             "見やすさ": max(0, 20 - 5 * flaws), "時間": time_points(seconds, level), "費用": cost_points(yen, level)}
     return {**parts, "total": sum(parts.values())}

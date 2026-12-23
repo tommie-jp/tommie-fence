@@ -12,8 +12,8 @@ import shutil
 from PIL import Image, ImageDraw, ImageFont
 
 from caption import FONT
-from rank import countable, load, mean
-from run import AIS, HERE, PLANS
+from rank import countable, load, mean, yen_text
+from run import AIS, HERE, PLANS, YEN_PER_USD
 
 NAMES = {"claude": "Claude Code (Sonnet)", "claude-opus": "Claude Code (Opus)",
          "claude-fable": "Claude Code (Fable)", "claude-haiku": "Claude Code (Haiku)",
@@ -24,10 +24,12 @@ NOTE_TO_READERS = ("点数は、同じ題を何度か流したときは最新の
                    "AI の優劣を決める物ではない。採点の決まりとコメントは、参加している Claude Code が書いた。\n\n"
                    "Codex CLI は OpenAI のコーディング用の AI で、ChatGPT のアカウントで使う。ChatGPT のチャットの画面とは別の物で、"
                    "ChatGPT のチャットはまだ試していない。")
-ADVICE_NOTE = "全部の題を流した AI の、平均点の順。1 回ずつの結果なので、数点の差は入れ替わりうる。"
+COST_NOTE = (f"費用は、図 1 枚に使ったトークンの API 料金 (1 ドル {YEN_PER_USD} 円で換算)。"
+             "月額のプランで実際に払う額ではない。無料の AI は 0 円とする。")
+ADVICE_NOTE = "全部の題を流した AI の、平均点の順。点には時間と費用も入る。1 回ずつの結果なので、数点の差は入れ替わりうる。"
 REPORTS = HERE / "reports"
 WIDTH, HEIGHT, BAND, GAP = 900, 700, 140, 24
-HEAD, PODIUM = 430, 5  # 一番上のおすすめの欄の高さと、載せる順位の数
+HEAD, PODIUM = 340, 4  # 一番上のおすすめの欄の高さと、載せる順位の数
 NOTE, NOTE_LINE = 250, 46  # 図の下のコメント欄の高さと行の高さ
 
 
@@ -49,14 +51,23 @@ def ranking(found):
     return sorted(((ai, mean([found[n, ai]["total"] for n in numbers])) for ai in whole), key=lambda pair: -pair[1])
 
 
-def advice(found):
-    """おすすめの AI の行。順位は平均点だけで決める。"""
-    ranked = ranking(found)
+def spent(found, ai):
+    """図 1 枚を出すのにかかった費用の平均。"""
+    costs = [r["yen"] for (_, other), r in found.items() if other == ai]
+    return yen_text(None if None in costs else mean(costs))
+
+
+def advice(found, plan):
+    """料金の種類 (有料・無料) ごとの、おすすめの AI の行。順位は平均点だけで決める。"""
+    ranked = [(ai, points) for ai, points in ranking(found) if PLANS[ai] == plan]
     # 同じ点は同じ順位
-    lines = [f"{1 + sum(other > points for _, other in ranked)} 位: {NAMES[ai]} — 平均 {points:.1f} 点 ({PLANS[ai]})"
-             for ai, points in ranked[:PODIUM]]
-    free = next((ai for ai, _ in ranked if PLANS[ai] == "無料"), None)
-    return [*lines, *([f"無料で使うなら: {NAMES[free]}"] if free else [])]
+    lines = [f"{1 + sum(other > points for _, other in ranked)} 位: {NAMES[ai]} — 平均 {points:.1f} 点"
+             + (f" (図 1 枚 {spent(found, ai)})" if plan == "有料" else "") for ai, points in ranked[:PODIUM]]
+    return lines or ["まだ無い"]
+
+
+def price(row, ai):
+    return f"{PLANS[ai]} {yen_text(row['yen'])}" if PLANS[ai] == "有料" else PLANS[ai]
 
 
 def wrap(text, font, width):
@@ -128,14 +139,16 @@ def markdown(found, comments):
         f"- [全部を並べた画像](sheet-{stamp_of(found)}.png)",
         "- [これまでの結果の一覧](../README.md)",
         "- このページは `sheet.py` が作る。手で直さない")),
-        "## おすすめの AI", "\n".join(f"- {line}" for line in advice(found)), ADVICE_NOTE,
+        "## おすすめの AI",
+        *(block for plan in ("有料", "無料") for block in (f"### {plan}の AI", "\n".join(f"- {line}" for line in advice(found, plan)))),
+        ADVICE_NOTE, COST_NOTE,
         "## 点数", NOTE_TO_READERS, summary(found)]
     for number in sorted({n for n, _ in found}):
         blocks.append(f"## 題 {number}")
         for ai in (a for a in AIS if (number, a) in found):
             row = found[number, ai]
             mark = f"{row['total']} 点・{row['seconds']} 秒" if row["worked"] else "0 点 (動かず)"
-            blocks += [f"### 題 {number}: {NAMES[ai]} — {mark}", f"{PLANS[ai]}・`{row['model'] or 'モデル不明'}`・{tested_at(row)}",
+            blocks += [f"### 題 {number}: {NAMES[ai]} — {mark}", f"{price(row, ai)}・`{row['model'] or 'モデル不明'}`・{tested_at(row)}",
                        comment_of(row, comments)]
             if row["stem"].with_suffix(".png").exists():
                 blocks.append(f"![題 {number} の {NAMES[ai]} の図]({row['stem'].name}.png)")
@@ -154,10 +167,11 @@ def main():
     sheet = Image.new("RGB", (WIDTH * len(ais), HEAD + (HEIGHT + BAND + NOTE) * len(numbers)), "white")
     draw, font = ImageDraw.Draw(sheet), ImageFont.truetype(FONT, 48)
     small = ImageFont.truetype(FONT, 34)
-    draw.text((GAP, 10), "おすすめの AI", fill="#1f3a7a", font=font)
-    for i, line in enumerate(advice(found)):
-        draw.text((GAP, 76 + i * 48), line, fill="#222222", font=small)
-    draw.text((GAP, HEAD - 54), ADVICE_NOTE, fill="#444444", font=small)
+    for left, plan in ((GAP, "有料"), (GAP + 2 * WIDTH, "無料")):
+        draw.text((left, 10), f"おすすめの AI ({plan})", fill="#1f3a7a", font=font)
+        for i, line in enumerate(advice(found, plan)):
+            draw.text((left, 76 + i * 48), line, fill="#222222", font=small)
+    draw.text((GAP, HEAD - 54), ADVICE_NOTE + COST_NOTE, fill="#444444", font=small)
     for (number, ai), row in found.items():
         x, y, stem = ais.index(ai) * WIDTH, HEAD + numbers.index(number) * (HEIGHT + BAND + NOTE), row["stem"]
         mark = f"{row['total']}点  {row['seconds']}秒" if row["worked"] else "0点 (動かず)"
@@ -165,7 +179,7 @@ def main():
         title = f"題{number}  {NAMES[ai]}  {mark}"
         fitted = font.font_variant(size=min(48, int(48 * (WIDTH - 2 * GAP) / font.getlength(title))))
         draw.text((x + GAP, y + 6), title, fill="#c00000", font=fitted)
-        draw.text((x + GAP, y + 74), f"{PLANS[ai]}  {row['model'] or 'モデル不明'}  {tested_at(row)[:10]}  {ASIDES.get(ai, '')}", fill="#444444", font=small)
+        draw.text((x + GAP, y + 74), f"{price(row, ai)}  {row['model'] or 'モデル不明'}  {tested_at(row)[:10]}  {ASIDES.get(ai, '')}", fill="#444444", font=small)
         if stem.with_suffix(".png").exists():
             image = Image.open(stem.with_suffix(".png")).convert("RGB")
             image.thumbnail((WIDTH - 2 * GAP, HEIGHT - GAP))

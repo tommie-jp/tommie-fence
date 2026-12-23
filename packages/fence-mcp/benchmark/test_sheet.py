@@ -1,7 +1,7 @@
 import pathlib
 import unittest
 
-from sheet import ranking, same_version, stamp_of, tested_days
+from sheet import advice, ranking, same_version, stamp_of, tested_days
 
 
 def found(*names):
@@ -26,6 +26,13 @@ class RankingTest(unittest.TestCase):
         rows = {(n, ai): {"total": t, "worked": ai != "gemini"}
                 for ai, totals in marks.items() for n, t in enumerate(totals, 1) if t is not None}
         self.assertEqual(ranking(rows), [("copilot", 96.0), ("claude", 94.0), ("codex", 80.5)])
+
+    def test_splits_advice_by_plan_with_ties(self):
+        rows = {(1, ai): {"total": t, "worked": True, "yen": 5, "seconds": 10}
+                for ai, t in (("claude", 90), ("claude-opus", 90), ("codex", 95))}
+        self.assertEqual([line[:3] for line in advice(rows, "有料")], ["1 位", "1 位"])
+        self.assertIn("図 1 枚 5.0 円", advice(rows, "有料")[0])
+        self.assertEqual(advice(rows, "無料"), ["1 位: Codex CLI (OpenAI) — 平均 95.0 点"])
 
 
 if __name__ == "__main__":
