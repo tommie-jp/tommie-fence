@@ -1,7 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { KICAD_LIBRARY_LIMIT, KICAD_LIMITS, extractKicadSymbol, isSafeKicadName, kicadParentOf } from 'fence-kit';
-import { isInside } from './inside.ts';
 import { KICAD_LIBRARY_SUFFIX, KICAD_SYMBOL_SUFFIX } from './kicadDir.ts';
 
 /**
@@ -123,21 +122,24 @@ export type KicadWritten = { readonly path: string; readonly state: 'new' | 'sam
 /** 取った記号を `dir` (`.tommie-fence/kicad`) に書く。中身の違う写しが既にあれば、`force` のときだけ上書きする。 */
 export function writeKicadSymbol(dir: string, taken: Extract<KicadTaken, { ok: true }>, force: boolean): readonly KicadWritten[] {
   const folder = join(dir, `${taken.library}${KICAD_LIBRARY_SUFFIX}`);
+  // 置き場の途中 (`.tommie-fence`・`kicad`・ライブラリ) と書くファイルがリンクなら、外へ書き出さない。**作る前に見る。**
+  // 切れたリンクは「無い」に見えて、書くとリンク先に作ってしまうので、辿らずに (`lstat`) 見る。
+  const notice = join(dir, 'NOTICE.md');
+  const targets = taken.files.map((file) => join(folder, `${file.name}${KICAD_SYMBOL_SUFFIX}`));
+  for (const path of [dirname(dir), dir, folder, notice, ...targets]) {
+    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true) throw new Error(`${path} はリンクなので書きません`);
+  }
   mkdirSync(folder, { recursive: true });
-  // 置き場の途中がリンクなら、外へ書き出さない。
-  if (!isInside(realpathSync(folder), realpathSync(dirname(dir)))) throw new Error(`${folder} は置き場の外を指すリンクなので書きません`);
   const plan = taken.files.map((file) => {
     const path = join(folder, `${file.name}${KICAD_SYMBOL_SUFFIX}`);
-    if (!existsSync(path)) return { path, text: file.text, state: 'new' as const };
-    if (!isInside(realpathSync(path), realpathSync(folder))) throw new Error(`${path} は置き場の外を指すリンクなので書きません`);
+    if (!isFile(path)) return { path, text: file.text, state: 'new' as const };
     if (readFileSync(path, 'utf8') === file.text) return { path, text: file.text, state: 'same' as const };
     return { path, text: file.text, state: force ? 'changed' as const : 'kept' as const };
   });
   // 親と子で版が混ざらないよう、1 つでも食い違えば何も書かない。
   if (plan.every((one) => one.state !== 'kept')) {
-    for (const one of plan) if (one.state !== 'same') writeFileSync(one.path, one.text);
-    const notice = join(dir, 'NOTICE.md');
-    if (!existsSync(notice)) writeFileSync(notice, NOTICE);
+    for (const one of plan) if (one.state !== 'same') writeFileSync(one.path, one.text, { flag: one.state === 'new' ? 'wx' : 'w' });
+    if (!isFile(notice)) writeFileSync(notice, NOTICE, { flag: 'wx' });
   }
   return plan.map(({ path, state }) => ({ path, state }));
 }

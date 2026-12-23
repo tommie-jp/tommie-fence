@@ -23,7 +23,7 @@ source: TI SN74LS00 (SDLS025), pin diagram (N)   # required: where the order was
   `part-card preview <card>` writes the SVGs. **Compare them with the data sheet's pin diagram** — no tool can tell
   whether the order is right.
 - `part-card vendor-kicad <library/symbol>` copies a KiCad symbol (and its parent) into `.tommie-fence/kicad/`, so a circuit
-  figure can draw it with `U1: kicad 5,4 Sensor_Temperature/LM75B`;
+  figure can draw it with `U1: kicad 5,4 Sensor_Temperature/LM75B`.
 - The fence CLIs read the cards too (`--cards <dir>`, `--no-cards`, `--strict-cards`).
 - Local cards are read only by desktop VS Code and the CLIs. To make a part available everywhere (the web extension,
   the playground), move the card to `packages/fence-kit/parts/` and run `npm run cards` and `npm run rows`.

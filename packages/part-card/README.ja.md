@@ -169,4 +169,5 @@ web 版の VS Code・playground・フェンスを束ねて使うほかのアプ�
 - `scripts/bake.mjs` `scripts/rows.mjs` — `npm run cards` `npm run rows` の中身
 
 カードを確かめる CLI (`part-card check` / `preview` / `vendor-kicad`) は [fence-check](../fence-check/) のパッケージにあります
-(3 つのフェンスを束ねるため)。このリポジトリで `npm run build` したあと、`npx part-card …` で動きます。
+(3 つのフェンスを束ねるため)。このリポジトリで
+`npm run build -w fence-check` したあと、`node packages/fence-check/dist/part-card.cjs …` で動きます (このページの `part-card` はこれの略)。

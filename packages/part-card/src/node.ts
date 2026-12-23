@@ -3,7 +3,8 @@ import { dirname, join, resolve } from 'node:path';
 import { EMPTY_CARD_TABLE, buildCardTable } from 'fence-kit';
 import type { CardTable, CardTableNotice, PartCard } from 'fence-kit';
 import { isInside } from './inside.ts';
-import { KICAD_FOLDER, kicadDirOf, loadKicadDir } from './kicadDir.ts';
+import { KICAD_FOLDER, isDir, kicadDirOf, loadKicadDir } from './kicadDir.ts';
+import type { KicadDirIssue } from './kicadDir.ts';
 import { MAX_CARD_BYTES, cardTooLarge, readCardText } from './text.ts';
 import type { CardTextIssue } from './text.ts';
 
@@ -37,9 +38,10 @@ export type CardDirRead = {
   readonly notices: readonly CardTableNotice[];
   /** ファイルの置き場そのものの言うこと (上限を越えた、置き場の外を指すリンク、など)。 */
   readonly problems: readonly string[];
+  /** 手元の KiCad の記号の置き場の言うこと。 */
+  readonly kicadIssues: readonly KicadDirIssue[];
 };
 
-const isDir = (path: string): boolean => existsSync(path) && statSync(path).isDirectory();
 
 /**
  * `start` (ファイルかディレクトリ) から上へ辿って、`.tommie-fence/parts/` を探す。
@@ -72,7 +74,6 @@ export function findCardDir(start: string, stop: string | null = null): string |
 export function loadCardDir(dir: string): CardDirRead {
   const problems: string[] = [];
   const kicad = loadKicadDir(kicadDirOf(dir));
-  problems.push(...kicad.problems);
   // 部品カードが無く、KiCad の記号だけの置き場。`--cards` の打ち間違い (どちらも無い) は今までどおり読めないと言う。
   const hasCards = isDir(dir) || !isDir(kicadDirOf(dir));
   const root = hasCards ? realpathSync(dir) : dir;
@@ -100,7 +101,7 @@ export function loadCardDir(dir: string): CardDirRead {
   const placed = files.flatMap((file) => (file.card === null ? [] : [{ card: file.card, file: file.name }]));
   const { table: cards, notices } = placed.length === 0 ? { table: EMPTY_CARD_TABLE, notices: [] } : buildCardTable(placed);
   const table: CardTable = Object.keys(kicad.symbols).length === 0 ? cards : { ...cards, kicad: kicad.symbols };
-  return { dir, table, files, notices, problems };
+  return { dir, table, files, notices, problems, kicadIssues: kicad.issues };
 }
 
 /** `path` (描くファイル) のカードを読む。置き場が無ければ null。 */
@@ -113,6 +114,7 @@ export function loadCardsFor(path: string, stop: string | null = null): CardDirR
 export function cardIssueLines(read: CardDirRead): readonly string[] {
   return [
     ...read.problems.map((problem) => `${read.dir}: ${problem}`),
+    ...read.kicadIssues.map((issue) => `${issue.path}:${issue.line}: お知らせ: ${issue.message}`),
     ...read.files.flatMap((file) => file.issues.map((issue) => `${file.path}:${issue.line}: ${issue.severity === 'error' ? '誤り' : 'お知らせ'}: ${issue.message}`)),
     ...read.notices.map((notice) => `${join(read.dir, notice.file)}: お知らせ: ${notice.message}`),
   ];

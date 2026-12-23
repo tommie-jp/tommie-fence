@@ -72,13 +72,45 @@ describe('writeKicadSymbol', () => {
     const outside = mkdtempSync(join(tmpdir(), 'kicad-out-'));
     mkdirSync(kicad, { recursive: true });
     symlinkSync(outside, join(kicad, 'My.kicad_symdir'));
-    expect(() => writeKicadSymbol(kicad, taken('BASE', join(root, 'My.kicad_sym')), true)).toThrow('置き場の外');
+    expect(() => writeKicadSymbol(kicad, taken('BASE', join(root, 'My.kicad_sym')), true)).toThrow('リンクなので書きません');
     expect(existsSync(join(outside, 'BASE.kicad_sym'))).toBe(false);
     rmSync(outside, { recursive: true, force: true });
   });
 });
 
+test('切れたリンクの先に、ファイルを作らない', () => {
+  put(join(root, 'My.kicad_sym'), lib(BASE));
+  const victim = join(root, 'victim');
+  mkdirSync(join(kicad, 'My.kicad_symdir'), { recursive: true });
+  symlinkSync(victim, join(kicad, 'NOTICE.md'));
+  expect(() => writeKicadSymbol(kicad, taken('BASE', join(root, 'My.kicad_sym')), true)).toThrow('リンクなので書きません');
+  rmSync(join(kicad, 'NOTICE.md'));
+  symlinkSync(victim, join(kicad, 'My.kicad_symdir', 'BASE.kicad_sym'));
+  expect(() => writeKicadSymbol(kicad, taken('BASE', join(root, 'My.kicad_sym')), true)).toThrow('リンクなので書きません');
+  expect(existsSync(victim)).toBe(false);
+});
+
 describe('置き場を読む', () => {
+  test('切れたリンクや輪があっても、ほかの記号と部品カードは読む', () => {
+    put(join(kicad, 'My.kicad_symdir', 'BASE.kicad_sym'), lib(BASE));
+    symlinkSync(join(root, 'gone'), join(kicad, 'My.kicad_symdir', 'GONE.kicad_sym'));
+    symlinkSync(join(kicad, 'Loop.kicad_symdir'), join(kicad, 'Loop.kicad_symdir'));
+    const read = loadCardDir(join(root, '.tommie-fence', 'parts'));
+    expect(Object.keys(read.table.kicad ?? {})).toEqual(['My/BASE']);
+    expect(read.kicadIssues).toHaveLength(2);
+  });
+
+  test('置き場そのものが外を指すリンクなら、部品カードだけを読む', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'kicad-out-'));
+    put(join(outside, 'My.kicad_symdir', 'BASE.kicad_sym'), lib(BASE));
+    mkdirSync(join(root, '.tommie-fence', 'parts'), { recursive: true });
+    symlinkSync(outside, kicad);
+    const read = loadCardDir(join(root, '.tommie-fence', 'parts'));
+    expect(read.table.kicad).toBeUndefined();
+    expect(cardIssueLines(read).join('\n')).toContain('外を指すリンクなので読みません');
+    rmSync(outside, { recursive: true, force: true });
+  });
+
   test('部品カードが無くても記号だけの置き場を見つけ、親を辿って読める', () => {
     put(join(kicad, 'My.kicad_symdir', 'CHILD.kicad_sym'), lib(CHILD));
     put(join(kicad, 'My.kicad_symdir', 'BASE.kicad_sym'), lib(BASE));
@@ -98,8 +130,8 @@ describe('置き場を読む', () => {
     symlinkSync('/etc/hostname', join(kicad, 'My.kicad_symdir', 'X.kicad_sym'));
     const read = loadCardDir(join(root, '.tommie-fence', 'parts'));
     expect(read.table.kicad).toBeUndefined();
-    expect(cardIssueLines(read).join('\n')).toContain('part-card vendor-kicad --from');
-    expect(cardIssueLines(read).join('\n')).toContain('X.kicad_sym は置き場の外を指すリンクなので読みません');
+    expect(cardIssueLines(read).join('\n')).toContain('part-card vendor-kicad <記号> --from');
+    expect(cardIssueLines(read).join('\n')).toContain('X.kicad_sym:1: お知らせ: 置き場の外を指すリンクなので読みません');
   });
 
   test('ピンの名前の上書きを、記号の隣から読む', () => {
