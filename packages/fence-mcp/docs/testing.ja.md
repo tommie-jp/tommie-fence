@@ -4,6 +4,7 @@ fence-mcp を**本物のクライアントの AI** (Claude Duet、VS Code の Cl
 AI から見える姿を確かめる手順。AI に貼って使うプロンプトを付けてある。
 AI を通さずにサーバーの返事をそのまま見る道 (MCP Inspector と、それを順に通すスクリプト) は、
 下の「[AI を通さずに試す](#ai-を通さずに試す-mcp-inspector)」。
+AI に回路図を描かせて出来を点数で見るのは [ベンチマーク](../benchmark/README.ja.md)。
 
 リポジトリの試験 (`npm run check --workspace=fence-mcp`) は、束ねたサーバーを MCP の SDK で直に叩く。
 道具の中身はそれで確かめられるが、**クライアントを通った後の姿**は分からない。ここで見るのは次の 4 つ。

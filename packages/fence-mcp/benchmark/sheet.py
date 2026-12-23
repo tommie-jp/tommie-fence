@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""題ごと・AI ごとの最新の結果を、reports/日時/ に Markdown と 1 枚の画像でまとめる。AI は呼ばない。
+
+日時は、入っている結果のうち一番新しいテストのもの。同じ結果で作り直すと同じフォルダーを書き直す。
+"""
+import datetime
+import json
+import re
+import shutil
+
+from PIL import Image, ImageDraw, ImageFont
+
+from rank import countable, load
+from run import AIS, HERE, PLANS
+
+NAMES = {"claude": "Claude Code (Sonnet)", "claude-opus": "Claude Code (Opus)",
+         "copilot": "GitHub Copilot CLI", "codex": "Codex CLI", "gemini": "Gemini CLI", "grok": "Grok CLI"}
+FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
+NOTE_TO_READERS = ("点数は、同じ題を何度か流したときは最新の回。「—」はまだ流していない題。1 回ずつの結果なので、"
+                   "AI の優劣を決める物ではない。採点の決まりとコメントは、参加している Claude Code が書いた。")
+REPORTS = HERE / "reports"
+WIDTH, HEIGHT, BAND, GAP = 900, 700, 140, 24
+NOTE, NOTE_LINE = 250, 46  # 図の下のコメント欄の高さと行の高さ
+
+
+def latest():
+    """(題, AI) → 点に数える回のうち最新のもの。"""
+    return {(r["number"], r["ai"]): r for r in countable(load())}
+
+
+def wrap(text, font, width):
+    """幅に収まるように折り返す。行の頭に句読点を置かず、数字や英語の途中で切らない。"""
+    lines = [""]
+    for word in re.findall(r"[!-~Ωµ]+(?: [!-~Ωµ]+)*[、。)」]?|.[、。)」]?", text):
+        if lines[-1] and font.getlength(lines[-1] + word) > width:
+            lines = [*lines, word.lstrip()]
+        else:
+            lines = [*lines[:-1], lines[-1] + word]
+    return lines
+
+
+def comment_of(row, comments):
+    """その回の図に書いたコメント。無ければ採点で見つかった所を並べる。"""
+    if not row["worked"]:
+        return "CLI から返事が無く、図ができなかった (サーバーの混雑など)。"
+    found = [*row["result"]["problems"], *row["result"].get("warnings", [])]
+    written = comments.get(f"{row['stem'].parent.name}/{row['stem'].name}")
+    return written or ("、".join(found[:3]) or "減点になる所は見つからなかった") + "。"
+
+
+def tested_at(row):
+    """結果のフォルダー名 (20261224-045109) から、テストした日時。"""
+    return datetime.datetime.strptime(row["stem"].parent.name, "%Y%m%d-%H%M%S").strftime("%Y-%m-%d %H:%M")
+
+
+def stamp_of(found):
+    """一番新しいテストの日時。例: 2026-12-24_0544"""
+    newest = max(tested_at(row) for row in found.values())
+    return newest.replace(" ", "_").replace(":", "")
+
+
+def index():
+    """これまでの結果の一覧。新しい順。"""
+    names = sorted((p.name for p in REPORTS.iterdir() if p.is_dir()), reverse=True)
+    rows = [f"- {n[:10]} {n[11:13]}:{n[13:]} — [結果]({n}/sheet-{n}.md)・[画像]({n}/sheet-{n}.png)" for n in names]
+    return "# tommie-fence MCP ベンチマークの結果の一覧\n\n`sheet.py` が作る。新しい順。\n\n" + "\n".join(rows) + "\n"
+
+
+def tested_days(found):
+    days = sorted({tested_at(row)[:10] for row in found.values()})
+    return days[0] if len(days) == 1 else f"{days[0]}〜{days[-1]}"
+
+
+def versions_of(found):
+    """テストしたときの版。複数あれば全部。"""
+    texts = {"・".join(f"{k} {v}" for k, v in row["versions"].items()) for row in found.values() if row["versions"]}
+    return " / ".join(sorted(texts)) or "不明"
+
+
+def summary(found):
+    """AI × 題の点数の表。"""
+    numbers = sorted({n for n, _ in found})
+    rows = ["| AI | 料金 | モデル | " + " | ".join(f"題 {n}" for n in numbers) + " |", "| --- |" + " --- |" * (len(numbers) + 2)]
+    for ai in (a for a in AIS if any(a == other for _, other in found)):
+        mine = {n: found[n, ai] for n in numbers if (n, ai) in found}
+        models = "・".join(sorted({r["model"] or "不明" for r in mine.values()}))
+        cells = [f"{mine[n]['total']}" if n in mine else "—" for n in numbers]
+        rows.append(f"| {NAMES[ai]} | {PLANS[ai]} | {models} | " + " | ".join(cells) + " |")
+    return "\n".join(rows)
+
+
+def markdown(found, comments):
+    """画像と同じ中身の Markdown。図は画像で置き、フェンスの本文は畳んでおく。"""
+    blocks = ["# tommie-fence MCP ベンチマークの結果", f"テストした日: {tested_days(found)} (各題 1 回ずつ)", f"版: {versions_of(found)}", "\n".join((
+        f"- [問題と点数の付け方](../../README.ja.md)",
+        "- テストのスクリプト: [run.py](../../run.py) (実行)・[rank.py](../../rank.py) (集計)・[sheet.py](../../sheet.py) (このページと画像を作る)",
+        f"- [全部を並べた画像](sheet-{stamp_of(found)}.png)",
+        "- [これまでの結果の一覧](../README.md)",
+        "- このページは `sheet.py` が作る。手で直さない")), NOTE_TO_READERS, summary(found)]
+    for number in sorted({n for n, _ in found}):
+        blocks.append(f"## 題 {number}")
+        for ai in (a for a in AIS if (number, a) in found):
+            row = found[number, ai]
+            mark = f"{row['total']} 点・{row['seconds']} 秒" if row["worked"] else "0 点 (動かず)"
+            blocks += [f"### 題 {number}: {NAMES[ai]} — {mark}", f"{PLANS[ai]}・`{row['model'] or 'モデル不明'}`・{tested_at(row)}",
+                       comment_of(row, comments)]
+            if row["stem"].with_suffix(".png").exists():
+                blocks.append(f"![題 {number} の {NAMES[ai]} の図]({row['stem'].name}.png)")
+            if row["worked"] and row["result"]["fence"]:
+                blocks += ["<details><summary>フェンスの本文</summary>", row["result"]["fence"], "</details>"]
+    return "\n\n".join(blocks) + "\n"
+
+
+def main():
+    comments = json.loads((HERE / "comments.json").read_text())
+    found = latest()
+    numbers = sorted({n for n, _ in found})
+    ais = [ai for ai in AIS if any(a == ai for _, a in found)]
+    sheet = Image.new("RGB", (WIDTH * len(ais), (HEIGHT + BAND + NOTE) * len(numbers)), "white")
+    draw, font = ImageDraw.Draw(sheet), ImageFont.truetype(FONT, 48)
+    small = ImageFont.truetype(FONT, 34)
+    for (number, ai), row in found.items():
+        x, y, stem = ais.index(ai) * WIDTH, numbers.index(number) * (HEIGHT + BAND + NOTE), row["stem"]
+        mark = f"{row['total']}点  {row['seconds']}秒" if row["worked"] else "0点 (動かず)"
+        draw.rectangle((x, y, x + WIDTH, y + BAND - 10), fill="#ffecec")
+        title = f"題{number}  {NAMES[ai]}  {mark}"
+        fitted = font.font_variant(size=min(48, int(48 * (WIDTH - 2 * GAP) / font.getlength(title))))
+        draw.text((x + GAP, y + 6), title, fill="#c00000", font=fitted)
+        draw.text((x + GAP, y + 74), f"{PLANS[ai]}  {row['model'] or 'モデル不明'}  {tested_at(row)[:10]}", fill="#444444", font=small)
+        if stem.with_suffix(".png").exists():
+            image = Image.open(stem.with_suffix(".png")).convert("RGB")
+            image.thumbnail((WIDTH - 2 * GAP, HEIGHT - GAP))
+            sheet.paste(image, (x + GAP, y + BAND))
+        draw.rectangle((x, y + BAND + HEIGHT, x + WIDTH, y + BAND + HEIGHT + NOTE), fill="#f4f7ff")
+        for i, line in enumerate(wrap(comment_of(row, comments), small, WIDTH - 2 * GAP)):
+            draw.text((x + GAP, y + BAND + HEIGHT + 14 + i * NOTE_LINE), line, fill="#1f3a7a", font=small)
+        draw.rectangle((x, y, x + WIDTH, y + HEIGHT + BAND + NOTE), outline="#999999", width=2)
+    folder = REPORTS / stamp_of(found)
+    folder.mkdir(parents=True, exist_ok=True)
+    out = folder / f"sheet-{folder.name}.png"
+    sheet.save(out)
+    for row in found.values():
+        figure = row["stem"].with_suffix(".png")
+        if figure.exists():
+            shutil.copyfile(figure, folder / figure.name)
+    out.with_suffix(".md").write_text(markdown(found, comments))
+    (REPORTS / "README.md").write_text(index())
+    print(out, out.with_suffix(".md"), sep="\n")
+
+
+if __name__ == "__main__":
+    main()

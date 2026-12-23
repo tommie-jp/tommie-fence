@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""results/ にたまった返事を今の決まりで採点し直し、AI ごとの点数を表にする。AI は呼ばない。"""
+import argparse
+import json
+import pathlib
+
+from run import HERE, PLANS, model_of, score
+
+LEVELS = {"入門": (1, 2, 3), "初級": (4, 5)}
+
+
+def load(results=HERE / "results"):
+    """たまった結果の並び。動いた回は今の決まりで採点し直す。"""
+    rows = []
+    for path in sorted(results.glob("*/summary.json")):
+        for row in json.loads(path.read_text()):
+            stem = pathlib.Path(path.parent, f"{row['number']}-{row['ai']}")
+            worked = row["verdict"] != "動かず"
+            result = score(row["number"], {"answer": stem.with_suffix(".md").read_text(), "code": 0, "stderr": "",
+                                           "seconds": row["seconds"]}) if worked else None
+            log = stem.with_suffix(".log").read_text()
+            rows.append({"ai": row["ai"], "model": model_of(row["ai"], log), "number": row["number"], "seconds": row["seconds"], "stem": stem,
+                         "versions": row.get("versions") or {},
+                         "worked": worked, "result": result, "total": result["points"]["total"] if worked else 0})
+    return rows
+
+
+def countable(rows):
+    """点に数える回。動かなかった回は、その AI が一度も動いていないときだけ 0 点として残す。"""
+    alive = {r["ai"] for r in rows if r["worked"]}
+    return [r for r in rows if r["total"] is not None and (r["worked"] or r["ai"] not in alive)]
+
+
+def mean(values):
+    return sum(values) / len(values) if values else None
+
+
+def table(rows):
+    """(見出し, 行の並び)。一度も動いていない AI は、どの題も 0 点。"""
+    numbers = sorted({r["number"] for r in rows})
+    levels = {name: ns for name, ns in LEVELS.items() if set(ns) & set(numbers)}
+    lines = []
+    for ai in dict.fromkeys(r["ai"] for r in rows):
+        mine = [r for r in rows if r["ai"] == ai]
+        dead = not any(r["worked"] for r in mine)
+        marks = {n: 0 if dead else mean([r["total"] for r in mine if r["number"] == n]) for n in numbers}
+        # 全部の題を流した段だけ平均を出す (一部だけの平均は、ほかの AI と比べられない)
+        means = [mean([marks[n] for n in ns]) if all(marks.get(n) is not None for n in ns) else None
+                 for ns in levels.values()]
+        seconds = None if dead else mean([r["seconds"] for r in mine])
+        lines.append((ai, [*marks.values(), *means, seconds], 0 if dead else len(mine)))
+    head = [f"題 {n}" for n in numbers] + [f"{name}の平均" for name in levels] + ["平均の秒数", "動いた回数"]
+    first = len(numbers)
+    return head, sorted(lines, key=lambda line: (-(line[1][first] or 0), line[0]))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--detail", action="store_true", help="1 回ずつの内訳も出す")
+    args = parser.parse_args()
+    rows = countable(load())
+    if args.detail:
+        for r in rows:
+            if r["worked"]:
+                notes = [*r["result"]["problems"], *r["result"].get("warnings", [])]
+                print(r["number"], r["ai"], f"{r['seconds']} 秒", r["result"]["points"], *notes, sep=" / ")
+            else:
+                print(r["number"], r["ai"], "動かず", sep=" / ")
+    head, lines = table(rows)
+    models = {ai: sorted({r["model"] for r in rows if r["ai"] == ai and r["model"]}) for ai, _, _ in lines}
+    print("| AI | 料金 | モデル | " + " | ".join(head) + " |\n| --- | --- | --- |" + " --- |" * len(head))
+    for ai, cells, count in lines:
+        print(f"| {ai} | {PLANS[ai]} | {'・'.join(models[ai]) or '—'} | " + " | ".join("—" if c is None else f"{c:.0f}" for c in cells) + f" | {count} |")
+
+
+if __name__ == "__main__":
+    main()

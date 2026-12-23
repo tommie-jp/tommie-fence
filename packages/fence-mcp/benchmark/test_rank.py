@@ -1,0 +1,26 @@
+import unittest
+
+from rank import countable, table
+
+
+def row(ai, number, total, worked=True):
+    return {"ai": ai, "number": number, "seconds": 30, "worked": worked, "total": total}
+
+
+class RankTest(unittest.TestCase):
+    def test_gives_zero_to_ai_that_never_worked(self):
+        rows = countable([row("a", n, 90) for n in (1, 2, 3)] + [row("b", 1, 0, worked=False)])
+        _, lines = table(rows)
+        self.assertEqual(lines[1], ("b", [0, 0, 0, 0, None], 0))
+
+    def test_ignores_failed_start_of_ai_that_worked_later(self):
+        rows = countable([row("a", 1, 0, worked=False), row("a", 1, 80)])
+        self.assertEqual([r["total"] for r in rows], [80])
+
+    def test_hides_mean_of_unfinished_level(self):
+        _, lines = table(countable([row("a", 1, 90), row("a", 4, 70)]))
+        self.assertEqual(lines[0][1], [90, 70, None, None, 30])
+
+
+if __name__ == "__main__":
+    unittest.main()
