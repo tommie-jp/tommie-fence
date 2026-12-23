@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 from caption import FONT
 from graph import draw_graphs
 from rank import countable, load, mean, yen_text
-from run import AIS, HERE, PLANS, PRODUCTS, YEN_PER_USD
+from run import AIS, HERE, PLANS, PRODUCTS, TIMEOUT_SEC, YEN_PER_USD
 
 NAMES = {"claude": "Claude Code (Sonnet)", "claude-opus": "Claude Code (Opus)",
          "claude-fable": "Claude Code (Fable)", "claude-haiku": "Claude Code (Haiku)",
@@ -25,11 +25,11 @@ NOTE_TO_READERS = ("点数は、同じ題を何度か流したときは最新の
                    "AI の優劣を決める物ではない。採点の決まりとコメントは、参加している Claude Code が書いた。\n\n"
                    "Codex CLI は OpenAI のコーディング用の AI で、ChatGPT のアカウントで使う。ChatGPT のチャットの画面とは別の物で、"
                    "ChatGPT のチャットはまだ試していない。")
-GRAPH_NOTE = ("緑の矢印の向きほど良い。全部の題を流した AI だけを載せた。1 枚目の点数には費用の点も入るので、安い AI ほど上に出やすい。"
+GRAPH_NOTE = ("緑の矢印の向きほど良い。全部の題で図ができた AI だけを載せた。1 枚目の点数には費用の点も入るので、安い AI ほど上に出やすい。"
               "図の出来だけを見るなら 2 枚目。")
 COST_NOTE = (f"費用は、図 1 枚に使ったトークンの API 料金 (1 ドル {YEN_PER_USD} 円で換算)。"
              "月額のプランで実際に払う額ではない。無料の AI は 0 円とする。")
-ADVICE_NOTE = "全部の題を流した AI の、平均点の順。点には時間と費用も入る。1 回ずつの結果なので、数点の差は入れ替わりうる。"
+ADVICE_NOTE = "全部の題で図ができた AI の、平均点の順。点には時間と費用も入る。1 回ずつの結果なので、数点の差は入れ替わりうる。"
 REPORTS = HERE / "reports"
 WIDTH, HEIGHT, BAND, GAP = 900, 700, 140, 24
 HEAD, PODIUM = 340, 4  # 一番上のおすすめの欄の高さと、載せる順位の数
@@ -92,11 +92,32 @@ def wrap(text, font, width):
 
 def comment_of(row, comments):
     """その回の図に書いたコメント。無ければ採点で見つかった所を並べる。"""
+    written = comments.get(f"{row['stem'].parent.name}/{row['stem'].name}")
+    if written:
+        return written
+    if row["timed_out"]:
+        return f"{TIMEOUT_SEC // 60} 分で終わらず、打ち切った。"
     if not row["worked"]:
         return "CLI から返事が無く、図ができなかった (サーバーの混雑など)。"
     found = [*row["result"]["problems"], *row["result"].get("warnings", [])]
-    written = comments.get(f"{row['stem'].parent.name}/{row['stem'].name}")
-    return written or ("、".join(found[:3]) or "減点になる所は見つからなかった") + "。"
+    return ("、".join(found[:3]) or "減点になる所は見つからなかった") + "。"
+
+
+def failure(row):
+    return "時間切れ" if row["timed_out"] else "動かず"
+
+
+def outside(found):
+    """全部の題を流したが時間切れがあり、順位とグラフに入れない AI の説明。"""
+    numbers = {n for n, _ in found}
+    lines = []
+    for ai in AIS:
+        mine = {n: found[n, ai] for n in sorted(numbers) if (n, ai) in found}
+        late = [str(n) for n, r in mine.items() if r["timed_out"]]
+        if late and set(mine) == numbers:
+            lines.append(f"{NAMES[ai]} は題 {'・'.join(late)} が時間切れ ({TIMEOUT_SEC // 60} 分) で 0 点。"
+                         f"平均 {mean([r['total'] for r in mine.values()]):.1f} 点")
+    return lines
 
 
 def tested_at(row):
@@ -112,9 +133,9 @@ def stamp_of(found):
 
 def index():
     """これまでの結果の一覧。新しい順。"""
-    names = sorted((p.name for p in REPORTS.iterdir() if p.is_dir()), reverse=True)
+    names = sorted((p.name for p in REPORTS.glob("20*") if p.is_dir()), reverse=True)
     rows = [f"- {n[:10]} {n[11:13]}:{n[13:]} — [結果]({n}/sheet-{n}.md)・[画像]({n}/sheet-{n}.png)" for n in names]
-    return "# tommie-fence MCP ベンチマークの結果の一覧\n\n`sheet.py` が作る。新しい順。\n\n" + "\n".join(rows) + "\n"
+    return "# tommie-fence MCP ベンチマークの結果の一覧\n\n`sheet.py` が作る。新しい順。\n\n" + "\n".join(rows) + "\n\nMCP の版どうしの比較は [README](../README.ja.md) にある。\n"
 
 
 def tested_days(found):
@@ -134,7 +155,7 @@ def summary(found):
     rows = ["| AI | 料金 | モデル | " + " | ".join(f"題 {n}" for n in numbers) + " |", "| --- |" + " --- |" * (len(numbers) + 2)]
     for ai in (a for a in AIS if any(a == other for _, other in found)):
         mine = {n: found[n, ai] for n in numbers if (n, ai) in found}
-        models = "・".join(sorted({r["model"] or "不明" for r in mine.values()}))
+        models = "・".join(sorted({r["model"] for r in mine.values() if r["model"]})) or "不明"
         cells = [f"{mine[n]['total']}" if n in mine else "—" for n in numbers]
         rows.append(f"| {NAMES[ai]} | {PLANS[ai]} | {models} | " + " | ".join(cells) + " |")
     return "\n".join(rows)
@@ -150,14 +171,14 @@ def markdown(found, comments, graphs):
         "- このページは `sheet.py` が作る。手で直さない")),
         "## おすすめの AI",
         *(block for plan in ("有料", "無料") for block in (f"### {plan}の AI{tested_only(found, plan)}", "\n".join(f"- {line}" for line in advice(found, plan)))),
-        ADVICE_NOTE, COST_NOTE,
+        ADVICE_NOTE, *(f"{line}。順位とグラフの点には入れていない。" for line in outside(found)), COST_NOTE,
         "## グラフ", GRAPH_NOTE, *(f"![{title}]({name})" for name, title in graphs),
         "## 点数", NOTE_TO_READERS, summary(found)]
     for number in sorted({n for n, _ in found}):
         blocks.append(f"## 題 {number}")
         for ai in (a for a in AIS if (number, a) in found):
             row = found[number, ai]
-            mark = f"{row['total']} 点・{row['seconds']} 秒" if row["worked"] else "0 点 (動かず)"
+            mark = f"{row['total']} 点・{row['seconds']} 秒" if row["worked"] else f"0 点 ({failure(row)})"
             blocks += [f"### 題 {number}: {NAMES[ai]} — {mark}", f"{price(row, ai)}・`{row['model'] or 'モデル不明'}`・{tested_at(row)}",
                        comment_of(row, comments)]
             if row["stem"].with_suffix(".png").exists():
@@ -184,7 +205,7 @@ def main():
     draw.text((GAP, HEAD - 54), ADVICE_NOTE + COST_NOTE, fill="#444444", font=small)
     for (number, ai), row in found.items():
         x, y, stem = ais.index(ai) * WIDTH, HEAD + numbers.index(number) * (HEIGHT + BAND + NOTE), row["stem"]
-        mark = f"{row['total']}点  {row['seconds']}秒" if row["worked"] else "0点 (動かず)"
+        mark = f"{row['total']}点  {row['seconds']}秒" if row["worked"] else f"0点 ({failure(row)})"
         draw.rectangle((x, y, x + WIDTH, y + BAND - 10), fill="#ffecec")
         title = f"題{number}  {NAMES[ai]}  {mark}"
         fitted = font.font_variant(size=min(48, int(48 * (WIDTH - 2 * GAP) / font.getlength(title))))
@@ -207,7 +228,7 @@ def main():
         if figure.exists():
             shutil.copyfile(figure, folder / figure.name)
     out.with_suffix(".md").write_text(
-        markdown(found, comments, draw_graphs(folder, found, [ai for ai, _ in ranking(found)], NAMES, PLANS)))
+        markdown(found, comments, draw_graphs(folder, found, [ai for ai, _ in ranking(found)], NAMES, PLANS, outside(found))))
     (REPORTS / "README.md").write_text(index())
     print(out, out.with_suffix(".md"), sep="\n")
 

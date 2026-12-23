@@ -1,7 +1,7 @@
 import pathlib
 import unittest
 
-from sheet import advice, ranking, same_version, stamp_of, tested_days, tested_only
+from sheet import advice, comment_of, outside, ranking, same_version, stamp_of, tested_days, tested_only
 
 
 def found(*names):
@@ -26,6 +26,13 @@ class RankingTest(unittest.TestCase):
         rows = {(n, ai): {"total": t, "worked": ai != "gemini"}
                 for ai, totals in marks.items() for n, t in enumerate(totals, 1) if t is not None}
         self.assertEqual(ranking(rows), [("copilot", 96.0), ("claude", 94.0), ("codex", 80.5)])
+
+    def test_explains_ai_left_out_by_timeout(self):
+        rows = {(1, "grok"): {"total": 90, "worked": True, "timed_out": False},
+                (2, "grok"): {"total": 0, "worked": False, "timed_out": True, "stem": pathlib.Path("x", "2-grok")}}
+        self.assertEqual(ranking(rows), [])
+        self.assertEqual(outside(rows), ["Grok CLI は題 2 が時間切れ (10 分) で 0 点。平均 45.0 点"])
+        self.assertIn("打ち切った", comment_of(rows[2, "grok"], {}))
 
     def test_splits_advice_by_plan_with_ties(self):
         rows = {(1, ai): {"total": t, "worked": True, "yen": 5, "seconds": 10}

@@ -18,18 +18,22 @@ def load(results=HERE / "results"):
             worked = row["verdict"] != "動かず"
             log = stem.with_suffix(".log").read_text()
             yen = cost_of(row["ai"], log)
+            timed_out = not worked and any("秒で打ち切り" in problem for problem in row["problems"])
             result = score(row["number"], {"answer": stem.with_suffix(".md").read_text(), "code": 0, "stderr": "",
                                            "seconds": row["seconds"], "yen": yen}) if worked else None
             rows.append({"ai": row["ai"], "model": model_of(row["ai"], log), "number": row["number"], "seconds": row["seconds"], "yen": yen, "stem": stem,
                          "versions": row.get("versions") or {},
-                         "worked": worked, "result": result, "total": result["points"]["total"] if worked else 0})
+                         "worked": worked, "timed_out": timed_out, "result": result, "total": result["points"]["total"] if worked else 0})
     return rows
 
 
 def countable(rows):
-    """点に数える回。動かなかった回は、その AI が一度も動いていないときだけ 0 点として残す。"""
+    """点に数える回。時間切れは AI の結果なので、いつも 0 点で数える。
+
+    CLI が動かなかった回 (混雑・ログイン切れ) は、その AI が一度も動いていないときだけ 0 点として残す。
+    """
     alive = {r["ai"] for r in rows if r["worked"]}
-    return [r for r in rows if r["total"] is not None and (r["worked"] or r["ai"] not in alive)]
+    return [r for r in rows if r["total"] is not None and (r["worked"] or r["timed_out"] or r["ai"] not in alive)]
 
 
 def mean(values):
@@ -55,7 +59,7 @@ def table(rows):
         seconds = None if dead else mean([r["seconds"] for r in mine])
         costs = [r["yen"] for r in mine if r["worked"]]
         yen = None if dead or None in costs else mean(costs)
-        lines.append((ai, [*marks.values(), *means, seconds, yen], 0 if dead else len(mine)))
+        lines.append((ai, [*marks.values(), *means, seconds, yen], sum(r["worked"] for r in mine)))
     head = [f"題 {n}" for n in numbers] + [f"{name}の平均" for name in levels] + ["平均の秒数", "平均の費用 (円)", "動いた回数"]
     first = len(numbers)
     return head, sorted(lines, key=lambda line: (-(line[1][first] or 0), line[0]))
@@ -72,7 +76,7 @@ def main():
                 notes = [*r["result"]["problems"], *r["result"].get("warnings", [])]
                 print(r["number"], r["ai"], f"{r['seconds']} 秒", f"{yen_text(r['yen'])}", r["result"]["points"], *notes, sep=" / ")
             else:
-                print(r["number"], r["ai"], "動かず", sep=" / ")
+                print(r["number"], r["ai"], "時間切れ" if r["timed_out"] else "動かず", sep=" / ")
     head, lines = table(rows)
     models = {ai: sorted({r["model"] for r in rows if r["ai"] == ai and r["model"]}) for ai, _, _ in lines}
     print("| AI | 料金 | モデル | " + " | ".join(head) + " |\n| --- | --- | --- |" + " --- |" * len(head))

@@ -167,15 +167,21 @@ def losses(stats):
     return figure
 
 
-def draw_graphs(folder, found, ais, names, plans):
-    """グラフを folder に置き、(ファイル名, 題) の並びを返す。"""
+def use_font():
     font_manager.fontManager.addfont(FONT)
     pyplot.rcParams["font.family"] = font_manager.FontProperties(fname=FONT).get_name()
+
+
+def draw_graphs(folder, found, ais, names, plans, outside=()):
+    """グラフを folder に置き、(ファイル名, 題) の並びを返す。outside はグラフに載せない AI の説明で、図の下に書く。"""
+    use_font()
     stats = averages(found, ais, names, plans)
     figures = (by_cost(stats, "score", "費用と点数 — 左上ほど、安くて点が高い", "平均点 (100 点満点、縦軸は 80 点から)", (80, 98)),
                by_cost(stats, "work", "費用と図の出来 — 時間と費用の点を除く", "図の出来 (80 点満点、縦軸は 60 点から)", (60, 84)),
                by_time(stats), losses(stats))
     for name, figure in zip(FILES, figures):
-        figure.savefig(folder / name)
+        for i, line in enumerate(outside):
+            figure.text(0.02, -0.02 - 0.045 * i, f"※ グラフの外: {line}", ha="left", va="top", fontsize=11, color=SOFT)
+        figure.savefig(folder / name, bbox_inches="tight", pad_inches=0.12)
         pyplot.close(figure)
     return list(FILES.items())
