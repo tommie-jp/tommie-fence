@@ -20,6 +20,7 @@ LOSSES = {"部品と値": (25, "#257de0"), "つなぎ方": (25, "#f47230"), "見
 WORKMANSHIP = ("図", "部品と値", "つなぎ方", "見やすさ")
 INK, SOFT, GRID = "#191919", "#666666", "#e3e3e3"
 GOOD, GOOD_ARROW, GOOD_INK = "#0aac23", "#a9dfb1", "#006c10"  # 良い側の角の色・矢印・字
+UNDER_TICKS = -0.115  # 目盛りの字のすぐ下 (枠の高さに対する割合)
 ARROW = {"arrowstyle": "simple,head_width=2.2,head_length=1.6,tail_width=0.8", "color": GOOD_ARROW, "mutation_scale": 17}
 FREE_AT, YEN_TICKS = 0.4, (1, 3, 10, 30, 100, 300)  # 0 円は対数の軸に置けないので、左端に離して置く
 FILES = {
@@ -156,9 +157,10 @@ def losses(stats):
     axes.tick_params(axis="y", labelsize=12, labelcolor=INK)
     axes.xaxis.set_major_locator(MultipleLocator(5))
     axes.grid(axis="x", color=GRID, linewidth=0.8)
-    for at, word, color, size in ((0.62, "良い", GOOD_INK, 15), (0.96, "悪い", SOFT, 13)):
-        axes.text(at, 0.585, word, transform=axes.transAxes, ha="center", va="center", fontsize=size, color=color)
-    axes.annotate("", (0.66, 0.585), (0.92, 0.585), xycoords="axes fraction", textcoords="axes fraction",
+    axes.xaxis.labelpad = 34  # 目盛りと軸の名前の間に、良い方向の矢印を入れる
+    for at, word, color, size in ((0.03, "良い", GOOD_INK, 15), (0.97, "悪い", SOFT, 13)):
+        axes.text(at, UNDER_TICKS, word, transform=axes.transAxes, ha="center", va="center", fontsize=size, color=color)
+    axes.annotate("", (0.075, UNDER_TICKS), (0.93, UNDER_TICKS), xycoords="axes fraction", textcoords="axes fraction",
                   arrowprops=ARROW)
     axes.legend(loc="upper right", frameon=False, fontsize=11, labelcolor=INK)
     figure.tight_layout()
