@@ -5,6 +5,7 @@ import type { Context, Figure, FigureReport, Versions } from './check.ts';
 import { finishCircuit, paintCircuit } from './circuit.ts';
 import type { Doc } from './document.ts';
 import { InputError } from './input.ts';
+import { layoutCountLines } from './layout.ts';
 import { LIMITS } from './limits.ts';
 import { shareLink } from './share.ts';
 
@@ -219,7 +220,8 @@ export async function renderDocument(doc: Doc, context: Context, request: Render
   // 画像を 1 枚でも返したら、見えない相手のための手を言う (SVG の回と、1 枚も描けなかった回には言わない)。
   const pictured = drawn.filter(({ content }) => content.some(({ type }) => type === 'image'));
   const unseen = pictured.length === 0 ? [] : [unseenImageNote(pictured.some(({ figure }) => figure.link !== undefined))];
-  const tail = ['', summaryLine(picked), ...more, ...unseen, versionsLine(versions)];
+  const count = layoutCountLines(picked, context.cards);
+  const tail = ['', summaryLine(picked), ...count, ...more, ...unseen, versionsLine(versions)];
   return {
     content: [
       { type: 'text', text: [...head, ...drawn.flatMap(({ lines }) => lines), ...tail].join('\n') },
@@ -227,7 +229,7 @@ export async function renderDocument(doc: Doc, context: Context, request: Render
     ],
     report: {
       ok: drawn.every(({ figure }) => figure.ok && figure.rendered),
-      notes: [...head, ...drawn.flatMap(({ notes }) => notes), ...more],
+      notes: [...head, ...drawn.flatMap(({ notes }) => notes), ...count, ...more],
       figures: drawn.map(({ figure }) => figure),
       total: figures.length,
       versions,

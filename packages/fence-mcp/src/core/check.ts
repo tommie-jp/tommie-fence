@@ -2,7 +2,7 @@ import type { CardTable, Lang } from 'fence-kit';
 import { CORE_VERSIONS, runFigure } from './cores.ts';
 import { jobsOf } from './document.ts';
 import { crowdedLabelsOf, labelLines } from './labels.ts';
-import { layoutOf } from './layout.ts';
+import { layoutCountLines, layoutOf } from './layout.ts';
 import type { LayoutReport } from './layout.ts';
 import type { Doc, Job } from './document.ts';
 import { KIND_SPELLINGS, packageOf } from './kinds.ts';
@@ -136,7 +136,7 @@ export type Versions = Readonly<Record<string, string>>;
 export type CheckReport = {
   /** 図が 1 枚以上あり、どれにも読めなかった所が無い。 */
   readonly ok: boolean;
-  /** 文書を読むときに分かったこと (部品カードの誤り・渡されなかったファイル・読み切れなかった図・フェンスが無いこと)。 */
+  /** 文書を読むときに分かったこと (部品カードの誤り・渡されなかったファイル・読み切れなかった図・フェンスが無いこと) と、崩れの件数。 */
   readonly notes: readonly string[];
   readonly figures: readonly FigureReport[];
   /** 崩れの検査 (`layout` を頼んだときだけ)。 */
@@ -200,7 +200,7 @@ export function summaryLine(figures: readonly Figure[]): string {
 export type CheckResult = { readonly text: string; readonly report: CheckReport };
 
 export type CheckOptions = {
-  /** 図の崩れ (重なり・横切りなど) も数えるか。既定は数えない (`layout.ts`)。 */
+  /** 図の崩れ (重なり・横切りなど) を 1 件ずつ言うか。既定は件数だけ (`layout.ts`)。 */
   readonly layout?: boolean | undefined;
 };
 
@@ -209,6 +209,7 @@ export function checkDocument(doc: Doc, context: Context = {}, options: CheckOpt
   const versions = versionsOf(figures.map(({ kind }) => kind));
   const head = headLines(context, dropped);
   const layout = options.layout === true && figures.length > 0 ? layoutOf(doc.name, figures, context.cards) : null;
+  const count = options.layout === true ? [] : layoutCountLines(figures, context.cards);
   // まとめの 1 行と版は、文面を切っても必ず最後に付ける。
   const said = clipText(
     [...head, ...(figures.length === 0 ? [NO_FENCE] : [...figures.map(figureText), ...(layout === null ? [] : ['', ...layout.lines])])].join('\n'),
@@ -216,10 +217,10 @@ export function checkDocument(doc: Doc, context: Context = {}, options: CheckOpt
     (length) => `…結果が長いので、ここで切りました (${length} 字のうち、先頭の約 ${LIMITS.resultChars} 字)。文書を分けて確かめてください`,
   );
   return {
-    text: [said, ...(figures.length === 0 ? [] : ['', summaryLine(figures)]), versionsLine(versions)].join('\n'),
+    text: [said, ...(figures.length === 0 ? [] : ['', summaryLine(figures), ...count]), versionsLine(versions)].join('\n'),
     report: {
       ok: figures.length > 0 && figures.every(({ ran }) => ran.failed === 0),
-      notes: figures.length === 0 ? [...head, NO_FENCE] : head,
+      notes: figures.length === 0 ? [...head, NO_FENCE] : [...head, ...count],
       figures: figures.map(figureReport),
       ...(layout === null ? {} : { layout: layout.report }),
       versions,
