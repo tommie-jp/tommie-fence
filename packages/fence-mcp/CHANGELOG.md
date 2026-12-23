@@ -17,6 +17,13 @@
   見えていないときは playground のリンクを返事に載せるか `format: svg` で呼び直す、と言う
   (Gemini のカスタムアプリでは、画像の本体が会話に出なかった)
 
+## [0.12.0] - 2026-12-23
+
+### Added
+
+- **回路図で KiCad の記号が描ける** (`U1: kicad 5,4 Timer/NE555P`。circuit-fence の取り込み)。書き方は `fence_guide` の circuit の早見表、
+  例は `fence_examples` の `25-kicad`。記号のデータは KiCad の公式ライブラリの写し (CC-BY-SA 4.0、KiCad の例外つき) で、サーバーの束に入る
+
 ## [0.11.0] - 2026-12-22
 
 ### Added

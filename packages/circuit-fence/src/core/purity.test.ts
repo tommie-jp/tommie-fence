@@ -23,7 +23,8 @@ const CORE_DIR = fileURLToPath(new URL('.', import.meta.url));
  * ここが守りたいのは「配るものが重くなる / ガワに依存する」ことの禁止で、
  * ファイルがどのパッケージに置いてあるかではない。
  */
-const ALLOWED = new Set(['yaml', 'fence-kit']);
+// `kicad-symbols` は内蔵の KiCad の記号 (逐語の写し。CC-BY-SA 4.0 の別パッケージ)。
+const ALLOWED = new Set(['yaml', 'fence-kit', 'kicad-symbols']);
 
 // import と export の両方、静的も動的も、引用符はどちらも拾う。
 // **引用符の中の語は import ではない。** 型の並び (`'from' | 'to'`) を

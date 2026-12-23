@@ -66,6 +66,7 @@ package "コア (9 つのフェンス)" {
 package "共通" {
   [fence-kit] as kit
   [part-card\n(*.part.yaml を読む)] as card
+  [kicad-symbols\n(内蔵の KiCad の記号。\nCC-BY-SA 4.0)] as kicad
 }
 
 node "外部の依存" {
@@ -94,6 +95,8 @@ spectrum --> kit
 graph --> kit
 logic --> kit
 card --> kit
+circuit --> kicad : kicad の部品
+kicad --> kit : S 式を読む
 
 circuit --> yaml
 bread --> yaml

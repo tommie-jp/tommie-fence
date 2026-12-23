@@ -1,6 +1,7 @@
 import { fenceError, safeToken } from '../errors.ts';
 import { LIMITS } from '../limits.ts';
 import { gateNumbersOf } from '../gateNumbers.ts';
+import { KICAD, kicadNotice, kicadPinLine } from '../kicadPart.ts';
 import { DEFAULT_PITCH, cornerOf, formatAddress, isNearlyZero, isSameAddress, oldSpellingHint, parseAddress } from './address.ts';
 import { gridPinLine } from '../pinGrid.ts';
 import { partTypeOf, lookupPin, mismatchedDiscrete, orientOf, pinAxis, pinHint, pinRefName, unnamedDip } from '../parts.ts';
@@ -134,7 +135,7 @@ export function buildCircuit(doc: FenceDocument): BuildResult {
     errors,
     // ピンの名前を補えなかった DIP は `check: off` でも言う — 検査ではなく、
     // 何で描いたか (番号) の知らせ (文法の方針 2)。
-    notices: [...parts.flatMap(unnamedDipNotice), ...parts.flatMap(mismatchedDiscreteNotice), ...parts.flatMap(gateNumberNotice), ...(checking ? ambiguousTouches(circuit, byId, doc.style.pitch ?? DEFAULT_PITCH) : [])],
+    notices: [...parts.flatMap(unnamedDipNotice), ...parts.flatMap(mismatchedDiscreteNotice), ...parts.flatMap(gateNumberNotice), ...parts.flatMap(kicadSymbolNotice), ...(checking ? ambiguousTouches(circuit, byId, doc.style.pitch ?? DEFAULT_PITCH) : [])],
   };
 }
 
@@ -147,6 +148,12 @@ function mismatchedDiscreteNotice(part: PartSpec): FenceError[] {
     + ' (記号の種類を型番に合わせます)',
     part.line,
   )];
+}
+
+/** KiCad の記号で描いた部品のお知らせ (どの記号か・ピンの名前の出どころ。52 の docs/197)。 */
+function kicadSymbolNotice(part: PartSpec): FenceError[] {
+  const said = part.kind === 'multi-terminal' && part.type === KICAD ? kicadNotice(part.id, part.value) : null;
+  return said === null ? [] : [fenceError(said, part.line)];
 }
 
 /** ゲートにピンの番号を添えられなかったときのお知らせ (`gateNumbers.ts`)。 */
@@ -318,7 +325,7 @@ function overlaps(parts: readonly PartSpec[]): FenceError[] {
 }
 
 /** ピンを辺に何本も並べる箱の種類 (`ic` `dip16` `sip3` `seg7` `seg7x4` `relay` `photocoupler` `dip-switch4`)。 */
-const BOX_TYPE = /^(ic|dip\d+|sip\d+|seg7(?:x4)?|relay|photocoupler6?|dip-switch\d+)$/;
+const BOX_TYPE = /^(ic|kicad|dip\d+|sip\d+|seg7(?:x4)?|relay|photocoupler6?|dip-switch\d+)$/;
 
 /**
  * ピンへ引いた線の上に、別の端が乗って**見える**ところ。
@@ -398,7 +405,8 @@ function slantedIntoPins(circuit: Circuit, byId: ReadonlyMap<string, PartSpec>, 
     if (axis === 'v' && isNearlyZero(cell.col - part.at.col)) continue;
     // **番地の刻みに乗った箱** (DIP・ボード・機器・ピンヘッダ) はピンの行 (列) を数えて見る
     // (52 の docs/128)。中心線に乗らないピンでも、その行の番地へはまっすぐ届く。
-    const line = type === null ? null : gridPinLine(type, pin.pin, part.turn, part.at, pitch);
+    const line = type === null ? null : part.type === KICAD ? kicadPinLine(part.id, part.value, pin.pin, part.at, pitch)
+      : gridPinLine(type, pin.pin, part.turn, part.at, pitch);
     if (line?.axis === 'h' && isNearlyZero(cell.row - line.value)) continue;
     if (line?.axis === 'v' && isNearlyZero(cell.col - line.value)) continue;
 

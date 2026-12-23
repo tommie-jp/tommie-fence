@@ -304,7 +304,7 @@ function renderFile(stem: string, heading: string, lead: string, sections: reado
 // ---- 種類の分け方 -----------------------------------------------------------
 
 /** 型番の節で置く種類 (型番が要る・型番で並びが決まる)。 */
-const BY_MODEL: ReadonlySet<string> = new Set(['ic', 'device']);
+const BY_MODEL: ReadonlySet<string> = new Set(['ic', 'device', 'kicad']);
 const isDip = (type: string): boolean => /^dip\d+$/.test(type);
 const isSip = (type: string): boolean => /^sip\d+$/.test(type);
 const GATES: ReadonlySet<string> = new Set(['and', 'or', 'nand', 'nor', 'xor', 'xnor', 'not', 'buffer']);

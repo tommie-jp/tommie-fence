@@ -40,7 +40,7 @@ describe('部品ギャラリー', () => {
   });
 
   test('種類を全部置く (ic と device は型番の節で置く)', () => {
-    const missing = partTypeNames().filter((type) => !['ic', 'device'].includes(type) && !placesType(type));
+    const missing = partTypeNames().filter((type) => !['ic', 'device', 'kicad'].includes(type) && !placesType(type));
     expect(missing).toEqual([]);
   });
 

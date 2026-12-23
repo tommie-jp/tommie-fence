@@ -256,3 +256,11 @@ display, theme, size, version stamp), `notes:` (marks, frames, pointers,
 lines, text, and dumping the fence source), and `.svg` output.
 
 ![Non-inverting amplifier](examples/out/04-non-inverting-amp.png)
+
+## Third-party data
+
+The `kicad` part of the circuit fence draws symbols from the
+[KiCad Symbol Libraries](https://gitlab.com/kicad/libraries/kicad-symbols). Verbatim copies of the selected symbols are
+bundled; they are licensed under CC-BY-SA 4.0 with the KiCad library exception
+([notice](https://github.com/tommie-jp/tommie-fence/blob/main/packages/kicad-symbols/NOTICE.md)).
+Under that exception, drawings rendered from them are not required to carry the license.

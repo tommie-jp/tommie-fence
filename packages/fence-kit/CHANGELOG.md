@@ -5,6 +5,14 @@
 
 ## [Unreleased]
 
+## [0.65.0] - 2026-12-23
+
+### Added
+
+- **KiCad の記号 (`.kicad_sym`) を読む純関数** (`parseSexpr`・`readKicadSymbol`・`inKicadUnit`・`kicadNameParts`・`kicadPlainName`)。
+  S 式を木にし、ピン・図形・属性・ユニットを取り出す。`extends` の親を辿り、壊れた S 式は行番号つきで断る。
+  大きさ (2 MB) と括弧の深さ (64 段) に上限がある。ファイルは読まない (字は呼ぶ側が渡す)
+
 ## [0.64.1] - 2026-12-18
 
 ### Fixed

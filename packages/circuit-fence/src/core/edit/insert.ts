@@ -4,6 +4,7 @@ import { isReferenceable, LIMITS } from '../limits.ts';
 import { normalizeNewlines } from '../newlines.ts';
 import { IC, lookupPartType, partTypeOf, lookupPin, namesNet, PART_PREFIXES } from '../parts.ts';
 import { icLayoutModels } from '../icLayouts.ts';
+import { KICAD } from '../kicadPart.ts';
 import type { PartTypeName } from '../parts.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import { fieldProblem } from './field.ts';
@@ -51,6 +52,8 @@ export type NewPart = {
  * 2 端子を 1 番地で置くときの、もう一方までの距離 (升の数)。examples では
  * 1 升と 2 升が拮抗している (61 件 / 55 件) が、1 升だと記号の胴がピンに食われるので 2 にする。
  */
+/** パレットから KiCad の記号を置いたときの記号 (参照が無いと読めない)。 */
+const KICAD_DEFAULT = 'Timer/NE555P';
 const DEFAULT_SPAN = 2;
 
 /**
@@ -191,7 +194,7 @@ export function insertPart(source: string, spec: NewPart): RewriteResult {
   }
 
   // 働きで並べた IC は型番が無いと読めない。パレットから置いたら表の先頭の型番で置く。
-  const value = spec.value ?? (spec.type === IC ? icLayoutModels()[0] : undefined);
+  const value = spec.value ?? (spec.type === IC ? icLayoutModels()[0] : spec.type === KICAD ? KICAD_DEFAULT : undefined);
   const written = [
     `${spec.id}:`,
     spec.type,

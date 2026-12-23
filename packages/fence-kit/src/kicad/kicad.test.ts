@@ -1,0 +1,119 @@
+import { describe, expect, test } from 'vitest';
+import { parseSexpr } from './sexpr.ts';
+import { inKicadUnit, kicadNameParts, kicadPlainName, readKicadSymbol } from './symbol.ts';
+
+// **試験の入力は手で書いた S 式。** KiCad の公式ライブラリの字 (CC-BY-SA 4.0) をここへ写さない。
+const BASE = `(kicad_symbol_lib
+  (version 20251024)
+  (symbol "BASE"
+    (pin_names (offset 1.016))
+    (property "Reference" "U" (at 0 5 0))
+    (property "Value" "BASE" (at 0 -5 0))
+    (property "Footprint" "Pkg:DIP-4" (at 0 0 0) (hide yes))
+    (symbol "BASE_0_1"
+      (rectangle (start -5.08 2.54) (end 5.08 -2.54) (stroke (width 0.254) (type default)) (fill (type background)))
+    )
+    (symbol "BASE_1_1"
+      (pin input line (at -7.62 0 0) (length 2.54) (name "~{EN}" (effects (font (size 1.27 1.27)))) (number "1"))
+      (pin output inverted (at 7.62 0 180) (length 2.54) (name "V_{O}") (number "2"))
+      (pin power_in line (at 0 5.08 270) (length 2.54) (hide yes) (name "~") (number "3"))
+    )
+    (symbol "BASE_2_1"
+      (arc (start 0 1) (mid 1 0) (end 0 -1) (stroke (width 0) (type default)) (fill (type none)))
+      (pin passive line (at 0 -5.08 90) (length 2.54) (name "K") (number "4"))
+    )
+    (symbol "BASE_1_2"
+      (pin input line (at -7.62 0 0) (length 2.54) (name "DEMORGAN") (number "1"))
+    )
+  )
+)`;
+const CHILD = `(kicad_symbol_lib (symbol "CHILD" (extends "BASE")
+  (property "Value" "CHILD" (at 0 -5 0))
+  (property "Description" "a \\"quoted\\" child" (at 0 0 0))))`;
+const source = (name: string): string | null => ({ BASE, CHILD })[name] ?? null;
+
+describe('S 式を木にする', () => {
+  test('括弧・素の語・引用符の字を読み、行番号を持つ', () => {
+    const parsed = parseSexpr('(a "b c"\n  (d 1.5))');
+    expect(parsed).toEqual({ ok: true, value: { line: 1, items: ['a', 'b c', { line: 2, items: ['d', '1.5'] }] } });
+  });
+
+  test.each([
+    ['(a (b)', '括弧 ( が閉じていません', 1],
+    ['(a))', '閉じ括弧 ) が多すぎます', 1],
+    ['(a\n "b)', '引用符 " が閉じていません', 2],
+    ['a', 'S 式は 1 つの括弧で始まり、そこで終わります', 1],
+  ])('壊れた S 式 %j は行番号つきで断る', (text, error, line) => {
+    expect(parseSexpr(text)).toEqual({ ok: false, error, line });
+  });
+
+  test('深すぎる括弧は断る (他人のファイルで止まらない)', () => {
+    const parsed = parseSexpr('('.repeat(100) + ')'.repeat(100));
+    expect(parsed.ok).toBe(false);
+  });
+});
+
+describe('記号を読む', () => {
+  test('ピン・図形・属性・ユニットの数を読み、別の姿 (スタイル 2) は読まない', () => {
+    const read = readKicadSymbol('BASE', source);
+    if (!read.ok) throw new Error(read.error);
+    const symbol = read.value;
+    expect(symbol.units).toBe(2);
+    expect(symbol.hasAlternate).toBe(true);
+    expect(symbol.pins.map((pin) => [pin.number, pin.name, pin.unit, pin.angle, pin.hidden])).toEqual([
+      ['1', '~{EN}', 1, 0, false], ['2', 'V_{O}', 1, 180, false], ['3', '', 1, 270, true], ['4', 'K', 2, 90, false],
+    ]);
+    expect(symbol.pins[1]?.shape).toBe('inverted');
+    expect(symbol.graphics.map((graphic) => [graphic.kind, graphic.unit])).toEqual([['rectangle', 0], ['arc', 2]]);
+    expect(symbol.properties).toMatchObject({ Reference: 'U', Value: 'BASE', Footprint: 'Pkg:DIP-4' });
+    expect(symbol.pinNameOffset).toBe(1.016);
+  });
+
+  test('ユニット 0 は全ユニットに共通', () => {
+    const read = readKicadSymbol('BASE', source);
+    if (!read.ok) throw new Error(read.error);
+    expect(inKicadUnit(read.value.graphics, 1).map((graphic) => graphic.kind)).toEqual(['rectangle']);
+    expect(inKicadUnit(read.value.graphics, 2).map((graphic) => graphic.kind)).toEqual(['rectangle', 'arc']);
+    expect(inKicadUnit(read.value.pins, 2).map((pin) => pin.number)).toEqual(['4']);
+  });
+
+  test('extends は親のピンと図形を借り、属性は子が勝つ', () => {
+    const read = readKicadSymbol('CHILD', source);
+    if (!read.ok) throw new Error(read.error);
+    expect(read.value.parent).toBe('BASE');
+    expect(read.value.pins).toHaveLength(4);
+    expect(read.value.properties).toMatchObject({ Value: 'CHILD', Reference: 'U', Description: 'a "quoted" child' });
+    expect(read.value.pinNameOffset).toBe(1.016);
+  });
+
+  test.each([
+    ['NONE', '記号 NONE が見つかりません'],
+    ['../BASE', '記号の名前 "../BASE" は読めません (英数字と _ . + - # だけ)'],
+    ['ORPHAN', 'ORPHAN の親: 記号 GONE が見つかりません'],
+    ['BROKEN', '記号 BROKEN の S 式が読めません (1 行目: 括弧 ( が閉じていません)'],
+    ['EMPTY', '記号 EMPTY にピンがありません'],
+  ])('読めない記号 %s は理由を返す', (name, error) => {
+    const extra: Record<string, string> = {
+      ORPHAN: '(kicad_symbol_lib (symbol "ORPHAN" (extends "GONE")))',
+      BROKEN: '(kicad_symbol_lib (symbol "BROKEN"',
+      EMPTY: '(kicad_symbol_lib (symbol "EMPTY" (symbol "EMPTY_1_1")))',
+    };
+    expect(readKicadSymbol(name, (wanted) => extra[wanted] ?? source(wanted))).toEqual({ ok: false, error });
+  });
+});
+
+describe('名前の飾り', () => {
+  test('上線と添字を切れ目に分ける', () => {
+    expect(kicadNameParts('~{RESET}/PC6')).toEqual([
+      { text: 'RESET', over: true, shift: null }, { text: '/PC6', over: false, shift: null },
+    ]);
+    expect(kicadNameParts('V_{CC}')).toEqual([
+      { text: 'V', over: false, shift: null }, { text: 'CC', over: false, shift: 'sub' },
+    ]);
+  });
+
+  test('飾りを落とした名前', () => {
+    expect(kicadPlainName('~{RST}')).toBe('RST');
+    expect(kicadPlainName('A{slash}B')).toBe('A/B');
+  });
+});

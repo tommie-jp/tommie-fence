@@ -200,3 +200,7 @@ export { readRating, ratingWords, withRatings } from './parts/ratings.ts';
 export type { PartRatings, RatingRead, RatingTag } from './parts/ratings.ts';
 export { OUTSIDE_LIMITS, isOutsidePlace, outsideNotesSize, readOutsideNote, renderOutsideNotes } from './outsideNotes.ts';
 export type { OutsideBand, OutsideNote, OutsidePlace, OutsideRead, OutsideSize } from './outsideNotes.ts';
+export { KICAD_LIMITS, parseSexpr } from './kicad/sexpr.ts';
+export type { SexprResult, SList, SNode } from './kicad/sexpr.ts';
+export { inKicadUnit, isSafeKicadName, kicadNameParts, kicadPlainName, readKicadSymbol } from './kicad/symbol.ts';
+export type { KicadFill, KicadGraphic, KicadNamePart, KicadPin, KicadResult, KicadSource, KicadSymbol } from './kicad/symbol.ts';
