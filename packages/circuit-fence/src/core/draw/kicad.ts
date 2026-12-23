@@ -7,7 +7,7 @@ import { NOTE_INK } from '../notes.ts';
 import { escapeHtml } from '../render/html.ts';
 import { labelText, valueText } from '../tex/figureText.ts';
 import type { MultiTerminalPart } from '../types.ts';
-import type { Canvas } from './canvas.ts';
+import type { Canvas, CaptionRole } from './canvas.ts';
 import { TEXT_SIZES } from './layout.ts';
 import { CAP_HEIGHT, PT_PER_CM } from './metrics.ts';
 import type { Vec } from './metrics.ts';
@@ -222,14 +222,14 @@ export function drawKicad(canvas: Canvas, part: MultiTerminalPart, pitch: number
   // 名札は胴の左上の角の上、記号の名前は左下の角の下。その辺のピンに掛かるなら、角から左へ逃がす。
   const box = bodyBox(unit, place);
   const pinXs = (side: number): number[] => unit.pins.filter(({ pin }) => !pin.hidden && pin.angle === side).map(({ pin }) => place(pin.x, pin.y).x);
-  const put = (text: ReturnType<typeof labelText>, size: number, y: number, vertical: 'south' | 'north', blocked: readonly number[]): void => {
+  const put = (text: ReturnType<typeof labelText>, size: number, y: number, vertical: 'south' | 'north', blocked: readonly number[], role: CaptionRole): void => {
     const reach = text.em * size + 8;
     // 縦のピンの番号は線の左に立つので、線の位置だけでなく番号の幅も空ける。角に立つピン (電源だけのユニット) の右は空いている。
     const clash = blocked.some((x) => x > box.left + 2 && x - NUMBER_ROOM < box.left + reach);
-    putNode(canvas, text, size, { x: box.left, y }, `${vertical} ${clash ? 'east' : 'west'}`, wire);
+    putNode(canvas, text, size, { x: box.left, y }, `${vertical} ${clash ? 'east' : 'west'}`, wire, undefined, undefined, role);
   };
-  put(labelText(part.id, part.id), TEXT_SIZES.normal, box.top, 'south', pinXs(270));
+  put(labelText(part.id, part.id), TEXT_SIZES.normal, box.top, 'south', pinXs(270), 'name');
   // 汎用の記号 (`Device/R`) の名前は型番ではないので刷らない。
   const [library, name = unit.ref] = unit.ref.split('/');
-  if (library !== 'Device') put(valueText(name, null, null), TEXT_SIZES.script, box.bottom, 'north', pinXs(90));
+  if (library !== 'Device') put(valueText(name, null, null), TEXT_SIZES.script, box.bottom, 'north', pinXs(90), 'value');
 }

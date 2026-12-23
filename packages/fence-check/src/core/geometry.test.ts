@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { crossingOf, headingOf, isInside, lengthInside, penetration, segmentsOf } from './geometry.ts';
+import { crossingOf, gapInLine, headingOf, isInside, lengthInside, penetration, segmentsOf } from './geometry.ts';
 
 const box = (cx: number, cy: number, width: number, height: number, angle = 0) => ({ cx, cy, width, height, angle });
 const seg = (x1: number, y1: number, x2: number, y2: number) => ({ from: { x: x1, y: y1 }, to: { x: x2, y: y2 } });
@@ -52,6 +52,34 @@ describe('crossingOf', () => {
 
   test('ignores parallel segments', () => {
     expect(crossingOf(seg(0, 0, 10, 0), seg(0, 5, 10, 5))).toBeNull();
+  });
+});
+
+describe('gapInLine', () => {
+  const rect = (cx: number, cy: number, width: number, height: number, angle = 0) => ({ cx, cy, width, height, angle });
+
+  test('the gap along the line between two rects on one line', () => {
+    expect(gapInLine(rect(0, 0, 20, 10), rect(25, 0, 20, 10))).toBeCloseTo(5);
+    expect(gapInLine(rect(25, 0, 20, 10), rect(0, 0, 20, 10))).toBeCloseTo(5);
+  });
+
+  test('overlapping along the line is a gap of 0', () => {
+    expect(gapInLine(rect(0, 0, 20, 10), rect(15, 0, 20, 10))).toBe(0);
+  });
+
+  test('null when less than half the height is shared', () => {
+    expect(gapInLine(rect(0, 0, 20, 10), rect(25, 6, 20, 10))).toBeNull();
+    expect(gapInLine(rect(0, 0, 20, 10), rect(25, 4, 20, 10))).toBeCloseTo(5);
+  });
+
+  test('null when the rects are turned differently; turned alike they are measured along the turn', () => {
+    expect(gapInLine(rect(0, 0, 20, 10), rect(25, 0, 20, 10, Math.PI / 4))).toBeNull();
+    const quarter = Math.PI / 2;
+    expect(gapInLine(rect(0, 0, 20, 10, quarter), rect(0, 25, 20, 10, quarter))).toBeCloseTo(5);
+  });
+
+  test('null for an empty rect', () => {
+    expect(gapInLine(rect(0, 0, 0, 10), rect(25, 0, 20, 10))).toBeNull();
   });
 });
 

@@ -19,13 +19,25 @@ Every tool is read-only; none of them changes a file.
 The text of `fence_check` is the same as each fence's CLI `check` (a test compares standard
 output, standard error and the exit status over all 107 examples and the error examples).
 
-`fence_check` adds two things after that text (the CLI has neither).
+`fence_check` adds three things after that text (the CLI has neither).
 
 - **Pins on a breadboard figure that connect to nothing.** Pins whose strip of holes holds no other
   part and no wire are listed. Whether such a pin was forgotten or is simply unused cannot be told
   from the figure, so they are not counted as notices — they are listed as a fact
+- **Labels on a schematic that overlap or read as one word.** When a part's value sits right next to
+  the next part's name, the figure reads them as one word (`240 µH` and `VC1` become `240 µHVC1`).
+  Pairs of labels that overlap, and pairs on one line closer than a word space (under 4 px), are listed
+  (`L1 の値 と VC1 の名前 (間 0.5px)`; `figures[].labels` in the structured result). The netlist is
+  right, so a client that cannot see the picture would never notice. These too are listed as a fact:
+  neither `ok` nor the count of notices changes. Label widths are estimates (a reader's font moves
+  them by about 1 px)
 - **Layout faults, with `layout: true`.** Overlapping parts, wires through a part, wires crossing,
   colliding captions (the same checks as fence-check; circuit / breadboard / perfboard only)
+
+`fence_render` returns the same text. When it returns an image, it adds one line at the end of the
+text: **some clients do not show the image to the user**, so when it is not visible the AI should put
+the playground link in its reply or call again with `format: svg` (a custom app in Gemini did not
+show the image in the conversation; 2026-12-21).
 
 ## Drawing conventions (`drawing` in `fence_guide`)
 

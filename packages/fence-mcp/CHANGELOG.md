@@ -7,6 +7,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`fence_check` と `fence_render` が、回路図の重なるかつながって読める字を言う。** 部品の値のすぐ隣に次の部品の名前が来て
+  1 つの語に読める並び (`240 µH` と `VC1` が `240 µHVC1`) と、字どうしの重なりを、文面と `figures[].labels` に並べる。
+  `layout` を頼まなくても出る。`ok` とお知らせの数は変えない
+- **`fence_check` の `layout: true` が、回路図の名札と値も見る** (`caption` と、新しい `caption-gap`。fence-check と circuit-fence の変更)
+- **`fence_render` が画像を返したら、文面の終わりに 1 行を足す。** 画像が利用者に見えないクライアントもあるので、
+  見えていないときは playground のリンクを返事に載せるか `format: svg` で呼び直す、と言う
+  (Gemini のカスタムアプリでは、画像の本体が会話に出なかった)
+
 ## [0.13.0] - 2026-12-23
 
 ### Added

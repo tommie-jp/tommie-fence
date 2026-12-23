@@ -137,3 +137,24 @@ export function isInside(point: ScenePoint, segment: Segment): boolean {
 /** 向き (度、0〜359 の整数)。4 方向の数え上げで同じ向きをまとめるのに使う。 */
 export const headingOf = (from: ScenePoint, to: ScenePoint): number =>
   ((Math.round((Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI) % 360) + 360) % 360;
+
+/** 同じ向きと見なす、2 つの長方形の傾きの差 (ラジアン。約 2 度)。 */
+const SAME_ANGLE = 0.035;
+
+/**
+ * 同じ行に並んだ 2 つの長方形 (字の帯) の、行に沿った間 (px)。**同じ行**は、傾きが同じで、行に直角な向きの
+ * 重なりが低いほうの高さの半分以上あること。行が違う・傾きが違うなら null。重なっていれば 0。
+ */
+export function gapInLine(a: SceneRect, b: SceneRect): number | null {
+  if (a.width <= 0 || a.height <= 0 || b.width <= 0 || b.height <= 0) return null;
+  const turn = Math.abs(Math.atan2(Math.sin(a.angle - b.angle), Math.cos(a.angle - b.angle)));
+  if (Math.min(turn, Math.PI - turn) > SAME_ANGLE) return null;
+  const along = { x: Math.cos(a.angle), y: Math.sin(a.angle) };
+  const across = { x: -along.y, y: along.x };
+  const [ca, cb] = [corners(a), corners(b)];
+  const [ha, hb] = [shadow(ca, across), shadow(cb, across)];
+  const shared = Math.min(ha.max, hb.max) - Math.max(ha.min, hb.min);
+  if (shared < Math.min(a.height, b.height) / 2) return null;
+  const [wa, wb] = [shadow(ca, along), shadow(cb, along)];
+  return Math.max(0, Math.max(wa.min, wb.min) - Math.min(wa.max, wb.max));
+}

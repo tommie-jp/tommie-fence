@@ -199,14 +199,14 @@ parts:
   J1: usb-c 2,4
   R1: resistor 4,2 6,2 330
   D1: led 6,2 8,2
-  R2: resistor 5,5 5,7 5.1k
+  R2: resistor 6,5 6,7 5.1k
   R3: resistor 4,5 4,7 5.1k
   G1: ground 8,7
 wires:
   - J1.VBUS -| 4,2
   - 8,2 -- 8,7
-  - J1.GND -| 6,7
-  - J1.CC1 -| 5,5
+  - J1.GND -| 7,7
+  - J1.CC1 -| 6,5
   - J1.CC2 -| 4,5
   - 4,7 -- 8,7
 style:

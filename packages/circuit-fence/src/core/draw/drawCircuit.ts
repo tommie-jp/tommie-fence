@@ -28,7 +28,7 @@ import { STAMP_TEXT } from '../version.ts';
 import { createCanvas } from './canvas.ts';
 import { drawCurrent } from './current.ts';
 import { drawPortArrows, portArrowsOf } from './portArrow.ts';
-import type { Canvas } from './canvas.ts';
+import type { Canvas, Caption, CaptionRole } from './canvas.ts';
 import { placeLabel, placeStackedLabel } from './labelPlace.ts';
 import { canDrawVoltage, canDrawVoltageArc, drawVoltage, drawVoltageArc } from './voltage.ts';
 import { drawMultipole, isDrawableMultipole, pinPoint } from './multipole.ts';
@@ -311,9 +311,12 @@ const cm = (point: Vec): Vec => ({ x: point.x * PT_PER_CM, y: point.y * PT_PER_C
 
 const ink = (text: FigureText): string => text.markup;
 
-function putLabel(canvas: Canvas, text: FigureText, placed: PlacedLabel): void {
+/** 名札と値の字に付ける印 (役と字の幅)。fence-check が見る帯になる (canvas.ts の `captions`)。 */
+const tagOf = (role: CaptionRole, text: FigureText): { readonly role: CaptionRole; readonly width: number } => ({ role, width: text.em * TEXT_PT });
+
+function putLabel(canvas: Canvas, text: FigureText, placed: PlacedLabel, role: CaptionRole): void {
   canvas.text(ink(text), placed.at.x, placed.at.y, {
-    size: TEXT_PT, color: NOTE_INK, align: 'center',
+    size: TEXT_PT, color: NOTE_INK, align: 'center', tag: tagOf(role, text),
     ...(placed.turn === undefined ? {} : { rotate: placed.turn.angle, about: placed.turn.about }),
   });
   canvas.hold(placed.box);
@@ -332,7 +335,7 @@ function putBeside(canvas: Canvas, text: FigureText, centre: Vec, across: Vec, r
   const dx = anchor.includes('east') ? -(halfWidth + outer) : anchor.includes('west') ? halfWidth + outer : 0;
   const dy = anchor.includes('north') ? -(halfHeight + outer) : anchor.includes('south') ? halfHeight + outer : 0;
   const middle = { x: centre.x + across.x * reach + dx, y: centre.y + across.y * reach + dy };
-  canvas.text(ink(text), middle.x, middle.y - (CAP_HEIGHT * TEXT_PT) / 2, { size: TEXT_PT, color: NOTE_INK, align: 'center' });
+  canvas.text(ink(text), middle.x, middle.y - (CAP_HEIGHT * TEXT_PT) / 2, { size: TEXT_PT, color: NOTE_INK, align: 'center', tag: tagOf('value', text) });
   canvas.hold({ left: middle.x - halfWidth, right: middle.x + halfWidth, bottom: middle.y - halfHeight, top: middle.y + halfHeight });
 }
 
@@ -387,19 +390,19 @@ function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, w
     lines.forEach((line, index) => {
       const row = placed.rows[index] ?? placed.rows[0];
       canvas.text(ink(line), row.x, row.y, {
-        size: TEXT_PT, color: NOTE_INK, align: 'center',
+        size: TEXT_PT, color: NOTE_INK, align: 'center', tag: tagOf('name', line),
         ...(placed.turn === undefined ? {} : { rotate: placed.turn.angle, about: placed.turn.about }),
       });
     });
     canvas.hold(placed.box);
   } else if (type?.nameless !== true) {
     const text = labelText(part.label ?? part.id, part.id);
-    putLabel(canvas, text, placeLabel(centre, direction, symbol.south, 'below', text.em * TEXT_PT));
+    putLabel(canvas, text, placeLabel(centre, direction, symbol.south, 'below', text.em * TEXT_PT), 'name');
   }
   if (part.value !== null && type?.lightArrows !== true) {
     const unit = unitOf(part.type, part.value);
     const text = valueText(part.value, unit.tex, unit.scaled);
-    putLabel(canvas, text, placeLabel(centre, direction, symbol.north, 'above', text.em * TEXT_PT));
+    putLabel(canvas, text, placeLabel(centre, direction, symbol.north, 'above', text.em * TEXT_PT), 'value');
   }
   // 電流の矢は入り側の線の真ん中。素の線は記号が無いので線全体の真ん中。
   const [headX, headY] = at(centre, along, across, symbol.leadIn, 0);
@@ -427,7 +430,7 @@ function drawOneTerminal(canvas: Canvas, part: OneTerminalPart, pitch: number, w
     const text = plainText(part.id);
     const width = text.em * TEXT_PT;
     const gap = wire / 2 + INNER_SEP;
-    canvas.text(ink(text), x - gap - width / 2, y + gap, { size: TEXT_PT, color: NOTE_INK, align: 'center' });
+    canvas.text(ink(text), x - gap - width / 2, y + gap, { size: TEXT_PT, color: NOTE_INK, align: 'center', tag: tagOf('name', text) });
     canvas.hold({
       left: x - wire / 2 - 2 * INNER_SEP - width, right: x - wire / 2,
       bottom: y + wire / 2, top: y + wire / 2 + 2 * INNER_SEP + CAP_HEIGHT * TEXT_PT,
@@ -469,12 +472,12 @@ function drawOneTerminal(canvas: Canvas, part: OneTerminalPart, pitch: number, w
   const half = (text.em * TEXT_PT) / 2;
   if (up === 1) {
     const baseline = y + stem + cap;
-    canvas.text(ink(text), x, baseline, { size: TEXT_PT, color: NOTE_INK, align: 'center' });
+    canvas.text(ink(text), x, baseline, { size: TEXT_PT, color: NOTE_INK, align: 'center', tag: tagOf('name', text) });
     canvas.hold({ left: x - half, right: x + half, bottom: y, top: baseline + 1.5 * cap });
     return;
   }
   const baseline = y - stem - 2 * cap;
-  canvas.text(ink(text), x, baseline, { size: TEXT_PT, color: NOTE_INK, align: 'center' });
+  canvas.text(ink(text), x, baseline, { size: TEXT_PT, color: NOTE_INK, align: 'center', tag: tagOf('name', text) });
   canvas.hold({ left: x - half, right: x + half, bottom: baseline - 0.5 * cap, top: y });
 }
 
@@ -697,7 +700,15 @@ export function partAnchorPoint(part: PartSpec, anchor: string, pitch: number, s
   return part.kind === 'multi-terminal' ? pinPoint(part, anchor, pitch, standard) : null;
 }
 
-export function drawCircuit(circuit: Circuit, options: DrawOptions = {}): string | null {
+export const drawCircuit = (circuit: Circuit, options: DrawOptions = {}): string | null => paint(circuit, options)?.svg() ?? null;
+
+/**
+ * 描いた図の、部品の名札と値の帯 (fence-check が名札の衝突を見る。model/scene.ts)。自前で描けない図は null。
+ * **描くのと同じ道を通す** — 置き場を別に数え直すと、描画を直しても検査が古いまま残る。
+ */
+export const captionsOfCircuit = (circuit: Circuit, options: DrawOptions = {}): readonly Caption[] | null => paint(circuit, options)?.captions() ?? null;
+
+function paint(circuit: Circuit, options: DrawOptions): Canvas | null {
   const style = options.style ?? EMPTY_STYLE;
   if (!isDrawable(circuit, style)) return null;
 
@@ -711,10 +722,12 @@ export function drawCircuit(circuit: Circuit, options: DrawOptions = {}): string
   const standard = style.standard ?? DEFAULT_STANDARD;
   const byId = new Map(circuit.parts.map((part) => [part.id, part]));
   for (const part of circuit.parts) {
+    canvas.owner(part.id);
     if (part.kind === 'two-terminal') drawTwoTerminal(canvas, part, pitch, wire, standard);
     else if (part.kind === 'one-terminal') drawOneTerminal(canvas, part, pitch, wire);
     else drawMultipole(canvas, part, pitch, wire, standard);
   }
+  canvas.owner(null);
 
   // 線の端。番地か、部品のピン (アンカー)。
   const endOf = (end: Endpoint): Vec | null => {
@@ -752,5 +765,5 @@ export function drawCircuit(circuit: Circuit, options: DrawOptions = {}): string
   if (circuit.title !== null) drawTitle(canvas, circuit.title, wire);
   if (style.stamp !== false) drawStamp(canvas, wire);
 
-  return canvas.svg();
+  return canvas;
 }

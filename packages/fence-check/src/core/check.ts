@@ -1,6 +1,6 @@
-import type { Scene, SceneBody, SceneWire, ScenePoint } from 'fence-kit';
+import type { Scene, SceneBody, SceneCaption, SceneWire, ScenePoint } from 'fence-kit';
 import {
-  crossingOf, distanceToSegment, headingOf, isInside, isSamePoint, lengthInside, penetration, segmentsOf,
+  crossingOf, distanceToSegment, gapInLine, headingOf, isInside, isSamePoint, lengthInside, penetration, segmentsOf,
 } from './geometry.ts';
 import type { Segment } from './geometry.ts';
 
@@ -12,16 +12,17 @@ import type { Segment } from './geometry.ts';
  * - `crossing` — 線どうしが途中で十字に交わる
  * - `junction4` — 上下左右の 4 本が 1 点でつながる十字 (circuit だけ。つながりの黒丸に頼る形)
  * - `caption` — 名札が部品・線・ほかの名札に重なる
+ * - `caption-gap` — 名札どうしが同じ行に並び、間が語の間より狭い (重なってはいないが、1 語につながって読める)
  * - `wire-pin` — 線が、自分の端でない部品のピンかほかの線の端の穴の上を通る (bread。52 の docs/151。
  *   perf は裸の線で同じネットのピンをなぞるのが普通なので、`Scene` にネットが載るまで見ない)
  * - `device-side` — 板の外の機器の箱から出た線が、板の真ん中の溝をまたぐ (bread。docs/151)
  */
-export const KINDS = ['overlap', 'wire-part', 'crossing', 'junction4', 'caption', 'wire-pin', 'device-side', 'wire-overlap', 'power-branch', 'detour', 'diagonal'] as const;
+export const KINDS = ['overlap', 'wire-part', 'crossing', 'junction4', 'caption', 'caption-gap', 'wire-pin', 'device-side', 'wire-overlap', 'power-branch', 'detour', 'diagonal'] as const;
 export type Kind = (typeof KINDS)[number];
 
 export type Finding = {
   readonly kind: Kind;
-  /** 相手の名前 (部品 ID・`wire(c12-f9)`・`caption:ID`・`ID(body)`)。線は両端で名付ける (docs/150)。 */
+  /** 相手の名前 (部品 ID・`wire(c12-f9)`・`caption:ID`・回路図の値は `value:ID`・`ID(body)`)。線は両端で名付ける (docs/150)。 */
   readonly a: string;
   readonly b: string;
   /** 重なりの深さ・通った長さ (px)。交点は 1 件 = 1。`wire-pin` は通った穴の数。 */
@@ -368,24 +369,43 @@ function junctions(wires: readonly SceneWire[], make: Make): Finding[] {
   return found;
 }
 
-/** 4. 名札と部品・線・ほかの名札の衝突。 */
+/**
+ * つながって読めると見なす、名札どうしの間 (px)。**4 px 未満** — 10 pt の字の語の間 (`240 µH` の中の空き) が
+ * 3 px ほどなので、それと同じか狭い間は別の字に見えない (`240 µH` と `VC1` が `240 µHVC1` と読める)。
+ */
+export const JOIN_GAP = 4;
+
+/** 名札の名前。回路図の値 (`role: value`) は `value:ID`、ほかは `caption:ID`。 */
+export const captionName = (caption: SceneCaption): string => `${caption.role === 'value' ? 'value' : 'caption'}:${caption.owner}`;
+
+/**
+ * 4. 名札と部品・線・ほかの名札の衝突。名札どうしは、重なっていなくても**同じ行に並んで間が `JOIN_GAP` より狭い**
+ * 組を `caption-gap` に数える (量は間の px。触れていれば 0)。重なりの浅い組 (`min` 未満) もこちらに入る。
+ */
 function captions(scene: Scene, min: number, make: Make): Finding[] {
   const found: Finding[] = [];
   const lineOf = new Map(scene.parts.map((body) => [body.id, body.line]));
   scene.captions.forEach((caption, index) => {
-    const name = `caption:${caption.owner}`;
+    const name = captionName(caption);
     const line = lineOf.get(caption.owner) ?? null;
     const at = { x: caption.rect.cx, y: caption.rect.cy };
     for (const body of scene.parts) {
+      // 胴が見積もりの図 (circuit) では、自分の胴との重なりは見ない — 描き手は本物の記号の縁から字を離して置くので、
+      // 重なって見えるのは見積もった胴が本物より太いときだけ (ヒューズ・マイク・コイルの名札で当たった)。
+      if (scene.approximate && body.id === caption.owner) continue;
       const depth = penetration(caption.rect, body.rect);
       const other = body.id === caption.owner ? `${body.id}(body)` : body.id;
       if (depth >= min) found.push(make('caption', name, other, depth, laterLine(line, body.line), at));
     }
     for (const other of scene.captions.slice(index + 1)) {
       const depth = penetration(caption.rect, other.rect);
+      const later = laterLine(line, lineOf.get(other.owner) ?? null);
       if (depth >= min) {
-        found.push(make('caption', name, `caption:${other.owner}`, depth, laterLine(line, lineOf.get(other.owner) ?? null), at));
+        found.push(make('caption', name, captionName(other), depth, later, at));
+        continue;
       }
+      const gap = gapInLine(caption.rect, other.rect);
+      if (gap !== null && gap < JOIN_GAP) found.push(make('caption-gap', name, captionName(other), gap, later, at));
     }
     for (const wire of scene.wires) {
       const length = segmentsOf(wire.points).reduce((sum, segment) => sum + lengthInside(segment, caption.rect), 0);

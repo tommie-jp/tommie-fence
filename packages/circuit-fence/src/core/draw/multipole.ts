@@ -201,7 +201,7 @@ function drawValues(canvas: Canvas, part: MultiTerminalPart, type: PartType, anc
     if (value === null) return null;
     // ボードの型番は箱の外 (ピンの無い辺)。
     const placed = valuePlace(part, type, anchorPoint);
-    putNode(canvas, value, TEX_TEXT_PT.script, placed.at, placed.outward, wire);
+    putNode(canvas, value, TEX_TEXT_PT.script, placed.at, placed.outward, wire, undefined, undefined, 'value');
     return SIDE_OF[OPPOSITE[placed.outward] ?? 'south'] ?? null;
   }
   if (inside) {
@@ -214,7 +214,7 @@ function drawValues(canvas: Canvas, part: MultiTerminalPart, type: PartType, anc
   }
   if (value === null) return null;
   const placed = valuePlace(part, type, anchorPoint);
-  putNode(canvas, value, TEX_TEXT_PT.script, placed.at, placed.anchor, wire);
+  putNode(canvas, value, TEX_TEXT_PT.script, placed.at, placed.anchor, wire, undefined, undefined, 'value');
   return SIDE_OF[OPPOSITE[placed.outward] ?? 'south'] ?? null;
 }
 
@@ -271,7 +271,7 @@ export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: nu
   const name = namePlace(type, part.turn, valueSide);
   putNode(
     canvas, labelText(part.id, part.id), TEX_TEXT_PT.normal, anchorPoint(name.at), name.anchor, wire,
-    name.stack === null ? undefined : STACK_SHIFT[name.stack],
+    name.stack === null ? undefined : STACK_SHIFT[name.stack], undefined, 'name',
   );
   putPinNames(canvas, type, part.turn, anchorPoint, wire);
   putGateNumbers(canvas, part, type, anchorPoint, wire);

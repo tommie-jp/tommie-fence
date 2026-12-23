@@ -1,12 +1,12 @@
 import { sceneWireNames, withCards } from 'fence-kit';
 import type { CardTable } from 'fence-kit';
-import type { Scene, SceneBody, ScenePoint, SceneWire } from 'fence-kit';
-import { DEFAULT_STANDARD, partAnchorPoint } from '../draw/drawCircuit.ts';
+import type { Scene, SceneBody, SceneCaption, ScenePoint, SceneWire } from 'fence-kit';
+import { DEFAULT_STANDARD, captionsOfCircuit, partAnchorPoint } from '../draw/drawCircuit.ts';
 import { DEFAULT_WIRE_WIDTH } from '../draw/layout.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import { normalizeNewlines } from '../newlines.ts';
 import { cellOf, nameOfEndpoint } from '../types.ts';
-import type { Endpoint, PartSpec } from '../types.ts';
+import type { Endpoint, PartSpec, StyleSpec } from '../types.ts';
 import { DEFAULT_PITCH, cornerOf } from './address.ts';
 import type { Address } from './address.ts';
 import { buildCircuit } from './circuit.ts';
@@ -19,7 +19,11 @@ import type { Circuit } from './circuit.ts';
  * (`approximate: true`)。線の交差と 4 方向の交点は升目の上で正確に出る。
  *
  * ピンの位置と多端子部品の胴 (四辺の縁) は、描き手が線の端を決めるのと同じ数え方
- * (`draw/drawCircuit.ts` の `partAnchorPoint`) で出す。名札はここでは出さない (docs/148 の段 C)。
+ * (`draw/drawCircuit.ts` の `partAnchorPoint`) で出す。
+ *
+ * **名札 (部品の名前と値の字) は、描き手が字を置いた所をそのまま帯にする** (`captionsOfCircuit`。docs/148 の段 C)。
+ * 置き場は図と同じ。字の幅は字送りの表からの見積もりで、読み手の字体で少し変わる。
+ * 描き手が描けない図では出さない。
  */
 
 /** 1 cm を 96 dpi の px に。 */
@@ -45,6 +49,8 @@ const BODY_ANGLES = ['east', 'north', 'west', 'south'] as const;
 type Read = {
   readonly circuit: Circuit;
   readonly pitch: number;
+  readonly style: StyleSpec;
+  readonly source: string;
   /** 部品のアンカーの位置 (px、下が +y)。描き手の数え方。分からなければ null。 */
   readonly anchorAt: (part: PartSpec, anchor: string) => ScenePoint | null;
 };
@@ -60,7 +66,16 @@ function circuitOf(input: string): Read | null {
     const point = partAnchorPoint(part, anchor, pitch, standard, wire);
     return point === null ? null : { x: point.x * PX_PER_PT, y: -point.y * PX_PER_PT };
   };
-  return { circuit, pitch, anchorAt };
+  return { circuit, pitch, style: doc.style, source: doc.source, anchorAt };
+}
+
+/** 描き手の控えた名札と値の帯 (pt。SVG の向き) を、図の px に直す。描き手が描けない図は空。 */
+function captionsOf({ circuit, style, source }: Read): readonly SceneCaption[] {
+  return (captionsOfCircuit(circuit, { style, source }) ?? []).map(({ owner, role, cx, cy, width, height, angle }) => ({
+    owner,
+    role,
+    rect: { cx: cx * PX_PER_PT, cy: cy * PX_PER_PT, width: width * PX_PER_PT, height: height * PX_PER_PT, angle },
+  }));
 }
 
 export function scenesOfCircuit(input: string, cards?: CardTable): readonly Scene[] {
@@ -132,7 +147,7 @@ function scenesOf(input: string): readonly Scene[] {
     sheet: null,
     parts,
     wires: [...leads, ...wires],
-    captions: [],
+    captions: captionsOf(read),
     approximate: true,
     skipped,
   }];

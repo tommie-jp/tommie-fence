@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { LIMITS } from './core/limits.ts';
 import { collectLibrary } from './host/library.ts';
 import { readLocal } from './host/local.ts';
 import { toolsOf } from './tools.ts';
@@ -85,10 +86,92 @@ describe('道具の表', () => {
     expect(report.figures[0]).toMatchObject({ rendered: false, problems: ['PNG に焼けませんでした: 焼けない'] });
   });
 
+  /** Gemini から描かせたゲルマラジオ。pitch 1.2 だと、L1 の値 `240 µH` のすぐ右に VC1 の名前が来る。 */
+  const radio = (pitch: string): string => [
+    'title: ゲルマニウムラジオ (1N60 検波)',
+    'style:',
+    `  pitch: ${pitch}`,
+    'parts:',
+    '  ANT: antenna 2,2',
+    '  L1: inductor 2,2 2,5 240uH',
+    '  VC1: capacitor-var 4,2 4,5 20p-270p',
+    '  D1: diode 4,2 7,2 1N60',
+    '  R1: resistor 8,2 8,5 100k',
+    '  EP1: earphone 10,2 10,5',
+    '  GND1: ground 2,5',
+    'wires:',
+    '  - 2,2 -- 4,2',
+    '  - 2,5 -- 4,5 -- 8,5 -- 10,5',
+    '  - 7,2 -- 8,2 -- 10,2',
+  ].join('\n');
+  type Labelled = { ok: boolean; figures: { ok: boolean; notices: string[]; labels: string[] }[] };
+
+  it('fence_check と fence_render: 回路図の値と隣の名前がつながって読めるとき、layout を頼まなくても言う', async () => {
+    for (const name of ['fence_check', 'fence_render']) {
+      const result = await tool(tools, name).run({ kind: 'circuit', source: radio('1.2') });
+      const report = result.structuredContent as Labelled;
+      // 読めなかった所ではないので、ok は変えない。
+      expect(report.ok).toBe(true);
+      expect(report.figures[0]?.labels).toEqual([expect.stringMatching(/^L1 の値 と VC1 の名前 \(間 0(\.\d)?px\)$/)]);
+      expect(said(result)).toMatch(/字が重なるか、つながって読める所が 1 か所あります \(図では 1 つの語に見えます\): L1 の値 と VC1 の名前 \(間 0(\.\d)?px\)/);
+      expect(said(result)).toContain('部品の間を空けます (番地を離すか、style: の pitch を大きくします)');
+    }
+  });
+
+  it('fence_check: 間の空いた図には言わない。ほかの種類の図の labels は空', async () => {
+    const wide = await tool(tools, 'fence_check').run({ kind: 'circuit', source: radio('2') });
+    expect((wide.structuredContent as Labelled).figures[0]?.labels).toEqual([]);
+    expect(said(wide)).not.toContain('つながって読める');
+    const perf = await tool(tools, 'fence_check').run({ markdown: PERF });
+    expect((perf.structuredContent as Labelled).figures[0]?.labels).toEqual([]);
+  });
+
+  it('fence_check: 重なった字は「重なり」で言い、layout を頼むと崩れの検査にも caption と caption-gap が出る', async () => {
+    // 縦の部品を 0.4 番地だけ離して並べると、左の部品の値に右の部品の名前が乗る。
+    const close = ['parts:', '  R1: resistor 1,1 1,3 10k', '  R2: resistor 1.4,1 1.4,3 22k'].join('\n');
+    const result = await tool(tools, 'fence_check').run({ kind: 'circuit', source: close, layout: true });
+    const report = result.structuredContent as Labelled & { layout: { findings: { kind: string; a: string; b: string }[] } };
+    expect(report.ok).toBe(true);
+    expect(report.figures[0]?.labels).toEqual([
+      expect.stringMatching(/^R1 の値 と R2 の名前 \(重なり [\d.]+px\)$/), expect.stringMatching(/^R1 の値 と R2 の値 \(重なり [\d.]+px\)$/),
+    ]);
+    expect(report.layout.findings.filter(({ kind, b }) => kind === 'caption' && /^(caption|value):/.test(b)).map(({ a, b }) => `${a} × ${b}`))
+      .toEqual(['value:R1 × caption:R2', 'value:R1 × value:R2']);
+    const joined = await tool(tools, 'fence_check').run({ kind: 'circuit', source: radio('1.2'), layout: true });
+    expect((joined.structuredContent as typeof report).layout.findings.map(({ kind, a, b }) => `${kind} ${a} × ${b}`))
+      .toContain('caption-gap value:L1 × caption:VC1');
+  });
+
   it('fence_render: svg は文字で返し、画像は返さない', async () => {
     const result = await tool(tools, 'fence_render').run({ markdown: PERF, format: 'svg' });
     expect(result.content.map(({ type }) => type)).toEqual(['text', 'text']);
     expect(said(result)).toContain('<svg');
+    // 画像を返していない回には、画像が見えない相手のための手を言わない。
+    expect(said(result)).not.toContain('画像が利用者に見えない');
+  });
+
+  it('fence_render: 画像を返したら、画像が見えない相手のための手を文面に 1 行言う (Gemini で画像が利用者に届かなかった)', async () => {
+    const result = await tool(tools, 'fence_render').run({ markdown: PERF });
+    expect(result.content.map(({ type }) => type)).toEqual(['text', 'image']);
+    const text = said(result).split('\n');
+    const told = text.filter((line) => line.includes('画像が利用者に見えないクライアントもある'));
+    expect(told).toEqual(['画像が利用者に見えないクライアントもあるので、見えていないときは playground のリンクを返事に載せるか、format: svg で呼び直します。']);
+    // まとめの行と版の行の間。構造化した結果の notes には載せない (会話の中の画面にも出るため)。
+    expect(text.at(-1)).toMatch(/^版: /);
+    expect(text.at(-2)).toBe(told[0]);
+    expect((result.structuredContent as { notes: string[] }).notes).toEqual([]);
+  });
+
+  it('fence_render: リンクを作れない図 (長すぎる) では、svg で呼び直す手だけを言う', async () => {
+    const long = ['```perf', 'board:', '  size: 12x6', 'parts:', '  R1: resistor c3 c7 330', `# ${'x'.repeat(LIMITS.linkChars)}`, '```'].join('\n');
+    const result = await tool(tools, 'fence_render').run({ markdown: long });
+    expect((result.structuredContent as { figures: { link?: string }[] }).figures[0]?.link).toBeUndefined();
+    expect(said(result)).toContain('画像が利用者に見えないクライアントもあるので、見えていないときは format: svg で呼び直します。');
+  });
+
+  it('fence_render: 1 枚も描けなかった回には言わない', async () => {
+    const broken = toolsOf({ ...host, drawers: { ...host.drawers, png: () => Promise.reject(new Error('焼けない')) } });
+    expect(said(await tool(broken, 'fence_render').run({ markdown: PERF }))).not.toContain('画像が利用者に見えない');
   });
 
   it('fence_render: standalone の svg は、circuit に下地を敷いて線の色を決める', async () => {

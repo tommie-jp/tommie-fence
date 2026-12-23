@@ -6,7 +6,10 @@ reader trips over but a parser never sees:
 1. `overlap` — two part bodies overlap
 2. `wire-part` — a wire runs through a part body (wires that end on one of the part's pins are fine)
 3. `crossing` — two wires cross mid-way; `junction4` — four arms meet at one point (schematics only)
-4. `caption` — a part's caption overlaps a body (its own or another), a wire, or another caption
+4. `caption` — a part's caption overlaps a body (its own or another), a wire, or another caption;
+   `caption-gap` — two captions sit on one line less than 4 px apart, so they read as one word
+   (the amount is the gap in px, 0 when they touch). On a schematic the value `240 µH` followed
+   straight away by the next part's name reads as `240 µHVC1`
 5. `wire-pin` — a wire runs over a hole that holds something else: a pin of a part, or the end of another wire
    (breadboard only; the amount is the number of holes). A wire routed half a hole aside is fine.
    Perfboards are left out: a bare wire running along the pins of its own net is normal there,
@@ -42,10 +45,12 @@ One line per finding:
 
 - A wire is named by its two ends as written (`wire(d16-g16)`, `wire(3,1-Q1.collector)`, `wire(AD.1+-a3)`);
   a second wire with the same ends is `wire(d16-g16)#2`. Adding a wire does not rename the others.
-  `caption:ID` is a caption; `ID(body)` is the caption's own part.
+  `caption:ID` is a caption (on a schematic, the part's name); `value:ID` is a part's value on a
+  schematic; `ID(body)` is the caption's own part.
 - A trailing `?` marks an uncertain finding — on a schematic, or a `device-side` box serving both halves.
   On a schematic, positions come from the address grid and two-terminal symbol sizes are estimated.
-  Schematic captions are not checked yet.
+  Schematic captions (names and values) are checked where the schematic's drawer placed them; their
+  widths are estimated from an advance table, and a caption is not held against its own estimated body.
 - Wires to pins of multi-terminal parts (`Q1.C`) and the bodies of those parts take their positions from
   the schematic's own drawer (the same anchors it ends the wires at). A wire whose end the drawer does
   not know is counted as `skipped wires`, not checked.
