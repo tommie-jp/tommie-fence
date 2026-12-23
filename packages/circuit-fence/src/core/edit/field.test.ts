@@ -241,3 +241,15 @@ describe('欄を 1 行に並べた部品に書くとき、崩す形は断る', (
     if (result.ok) expect(applyRewrite('parts: {VCC: vcc zz, VCC: vcc c1}\n' + P, result.value)).toBe('parts: {VCC: vcc zz, VCC: vee c1}\n' + P);
   });
 });
+
+describe('電源レールの電圧', () => {
+  const RAIL = 'parts:\n  V1: vcc 2,2 5V\n  R1: resistor 2,2 4,2 1k\n';
+
+  test('種類を vee に替えても電圧は残る', () => {
+    expect(set(RAIL, 'V1', 'type', 'vee').source).toContain('  V1: vee 2,2 5V\n');
+  });
+
+  test('電源レールでない種類に替えたら電圧は落とす', () => {
+    expect(set(RAIL, 'V1', 'type', 'ground').source).toContain('  V1: ground 2,2\n');
+  });
+});

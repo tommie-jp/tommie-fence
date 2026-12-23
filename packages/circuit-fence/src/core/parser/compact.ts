@@ -10,6 +10,7 @@ import {
 } from '../notes.ts';
 import { modelProblem } from './models.ts';
 import { DEVICE, NO_TURN, closestPartType, lookupPartType, partTypeNames, resolvePartTypeName, type PartTypeName, type Turn } from '../parts.ts';
+import { readRailVolts, signedVoltsMessage } from './railVolts.ts';
 import { wordsOf } from './words.ts';
 import { NOTE_CHARSET, describeChars, isNoteDrawable, unusableChars } from '../tex/escape.ts';
 import type { Endpoint, FenceError, NoteSpec, NoteTextStyle, PartSpec, PortDirection, Result, WireSpec } from '../types.ts';
@@ -368,14 +369,19 @@ function checkLabelLength(text: string, subject: string, line: number): Result<P
 
 function readOneTerminal(head: PartHead, rest: string[]): Result<PartSpec> {
   const { id, type, written, line, points } = head;
-  const shape = `${safeToken(written)} は「種類 番地」で書きます`;
   const [atToken, ...afterAt] = rest;
+  // 電源レールだけ、番地のあとに電圧を 1 つ書ける (`VCC: vcc d3 5V`)。図に `+5V` と出す。
+  const rail = type === 'vcc' || type === 'vee' ? type : null;
+  // 電圧を書けることを言わないと、書き手は電圧を消して通してしまう (図から電圧が消える)。
+  const shape = rail === null
+    ? `${safeToken(written)} は「種類 番地」で書きます`
+    : `${safeToken(written)} は「種類 番地 [電圧]」で書きます (例: \`${rail} ${safeToken(atToken ?? '1,1')} 5V\`)`;
 
   if (atToken === undefined) return fail(shape, line);
 
-  // 電源レールだけ、番地のあとに電圧を 1 つ書ける (`VCC: vcc d3 5V`)。図に `+5V` と出す。
-  const rail = type === 'vcc' || type === 'vee';
-  const volts = rail ? readRailVolts(afterAt[0]) : null;
+  const signed = rail === null ? null : signedVoltsMessage(rail, written, atToken, afterAt[0]);
+  if (signed !== null) return fail(signed, line);
+  const volts = rail === null ? null : readRailVolts(afterAt[0]);
   if (volts !== null && !volts.ok) return fail(volts.message(written), line);
   const afterVolts = volts === null ? afterAt : afterAt.slice(1);
 
@@ -415,22 +421,6 @@ function readOneTerminal(head: PartHead, rest: string[]): Result<PartSpec> {
 /** 端子の向きの語。別名 (`input` `io` など) は通さない — 綴りが増えると読む側が迷う。 */
 const PORT_DIRECTIONS: readonly PortDirection[] = ['in', 'out', 'inout'];
 const isPortDirection = (token: string): token is PortDirection => (PORT_DIRECTIONS as readonly string[]).includes(token);
-
-/**
- * 電源レールの電圧の字。`5V` `3.3V` を読む。単位の無い数 (`5`) は、書き手が
- * 電圧のつもりか分からないので断る (文法の方針 1)。向きの語などは電圧ではないので null。
- */
-function readRailVolts(
-  token: string | undefined,
-): { ok: true; value: string } | { ok: false; message: (written: string) => string } | null {
-  if (token === undefined) return null;
-  const withUnit = /^(\d+(?:\.\d+)?)V$/.exec(token);
-  if (withUnit) return { ok: true, value: withUnit[1] as string };
-  if (/^\d+(?:\.\d+)?$/.test(token)) {
-    return { ok: false, message: (written) => `${safeToken(written)} の電圧には単位 V を付けます (${safeToken(token)}V)` };
-  }
-  return null;
-}
 
 /** 配線 1 行の書き方。端点はいくつ並べてもよい。 */
 const WIRE_FORM = '「端点 -- 端点 [-- 端点 …]」';

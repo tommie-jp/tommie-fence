@@ -15,7 +15,7 @@ import type { PartSpec } from '../types.ts';
  * とたんに読めなくなる行ができる:
  *
  * - 2 端子 — `ID: 種類 番地 番地 [値] [l=字] [i=字] [v=字]`
- * - 1 端子 — `ID: 種類 番地 [向き]`
+ * - 1 端子 — `ID: 種類 番地 [電圧] [向き]` (電圧は電源レールだけ)
  * - 多端子 — `ID: 種類 番地 [向き] [値]`
  *
  * **番地は読んだ行と列ではなく、書かれた綴りを使う** (`spelling`)。
@@ -35,6 +35,13 @@ const turnWords = (turn: Turn): readonly string[] => {
 /** `l=` / `i=` / `v=` の札。**矢を返す印 (`<`) は電流と電圧だけ**。 */
 const tag = (key: string, text: string | null, reversed = false): readonly string[] =>
   (text === null ? [] : [`${key}${reversed ? '<' : ''}=${text}`]);
+
+/**
+ * 電源レールの電圧。中身は符号付き (`+5V`) で持つが、**書くときは符号を付けない**
+ * (符号は `vcc` / `vee` が決める)。落とすと、部品を書き換えただけで図から電圧が消える。
+ */
+const supplyWord = (supply: string | undefined): readonly string[] =>
+  (supply === undefined ? [] : [supply.replace(/^[+-]/, '')]);
 
 export function spellPart(part: PartSpec): string {
   // **機器はブロックで書くので、鍵の行は ID だけ** (`M1:`)。中身の行は
@@ -56,7 +63,12 @@ export function spellPart(part: PartSpec): string {
   }
 
   if (part.kind === 'one-terminal') {
-    return [...head, ...(part.direction === undefined ? [] : [part.direction]), ...turnWords(part.turn)].join(' ');
+    return [
+      ...head,
+      ...supplyWord(part.supply),
+      ...(part.direction === undefined ? [] : [part.direction]),
+      ...turnWords(part.turn),
+    ].join(' ');
   }
 
   // 多端子の `orientation` (± の並び) は向きの語と同じ場所に書く。

@@ -10,7 +10,7 @@ KiCad の公式ライブラリの記号を、そのままの形で描ける (`ki
 title: 図01 KiCad の記号の 555 (無安定)
 parts:
   U1: kicad 5,4 Timer/NE555P
-  VCC: vcc 2,2
+  VCC: vcc 2,2 5V
   R1: resistor 2,2 2,3.75 10k
   R2: resistor 2,3.75 2,5 47k
   C1: capacitor 2,5 2,6.5 10u

@@ -90,6 +90,13 @@ describe('spellPart の端子の向き', () => {
   });
 });
 
+describe('spellPart の電源レールの電圧', () => {
+  test('符号を付けずに番地のあとへ書き戻す', () => {
+    const { doc } = parseFence('parts:\n  V1: vcc 1,1 3.3V\n  V2: vee 3,1 12V\n  V3: vcc 5,1\n');
+    expect(doc.parts.map((part) => spellPart(part))).toEqual(['V1: vcc 1,1 3.3V', 'V2: vee 3,1 12V', 'V3: vcc 5,1']);
+  });
+});
+
 describe('spellPartBlock の型番 (`model:`)', () => {
   const blockOf = (fence: string): readonly string[] => {
     const part = parseFence(fence).doc.parts[0];

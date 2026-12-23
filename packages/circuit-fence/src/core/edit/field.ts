@@ -1,5 +1,5 @@
 import { LIMITS } from '../limits.ts';
-import type { PartSpec } from '../types.ts';
+import type { OneTerminalPart, PartSpec } from '../types.ts';
 import { normalizeNewlines } from '../newlines.ts';
 import { nameOfHandle, partOfHandle } from './handles.ts';
 import { parseFence } from '../parser/parseFence.ts';
@@ -154,6 +154,16 @@ const flowProblem = (text: string): string | null =>
 type Changed = { readonly ok: true; readonly part: PartSpec } | ReturnType<typeof fail>;
 
 /**
+ * 種類を替えた 1 端子の部品の電圧。符号は `vcc` / `vee` が決めるので種類に合わせ、
+ * 電源レールでなくなったら落とす (書ける場所が無い)。
+ */
+function withSupplyOf(part: OneTerminalPart): OneTerminalPart {
+  const { supply, ...rest } = part;
+  if (supply === undefined || (part.type !== 'vcc' && part.type !== 'vee')) return rest;
+  return { ...rest, supply: `${part.type === 'vee' ? '-' : '+'}${supply.slice(1)}` };
+}
+
+/**
  * 欄を直した部品。**断りの規則はいままでと同じ** — 種類は消せない・番地の数が
  * 違う種類へは替えない、`l=` は 2 端子だけ、1 端子に値は無い、値に `=` は
  * 書けない、`v=` と値は同じ側に出るので片方だけ。
@@ -169,7 +179,8 @@ function withField(part: PartSpec, field: PartField, text: string): Changed {
       return fail(`${text} は番地の数が違うので、そのままでは差し替えられません`, line);
     }
     // 書かれた綴り (`written`) を差し替える。略記で書けば略記のまま出る。
-    return { ok: true, part: { ...part, type: resolvePartTypeName(text) ?? part.type, written: text } as PartSpec };
+    const next = { ...part, type: resolvePartTypeName(text) ?? part.type, written: text } as PartSpec;
+    return { ok: true, part: next.kind === 'one-terminal' ? withSupplyOf(next) : next };
   }
 
   if (field === 'label') {
