@@ -20,7 +20,7 @@ export type KicadPlacedPin = {
   readonly pin: KicadPin;
   /** 描き手とネットリストが使うアンカー名 (`pin 3`)。 */
   readonly anchor: string;
-  /** 図に刷る名前。カードの名前か、KiCad の書かれたままの名前 (`~{RST}`)。 */
+  /** 図に刷る名前。カードの名前か、KiCad の書かれたままの名前 (`~{RST}`)。刷らないピンは空。 */
   readonly label: string;
   /** `label` がカードの名前か (KiCad の飾りを読まない)。 */
   readonly fromCard: boolean;
@@ -42,6 +42,11 @@ export type KicadUnit = {
 const UNIT_LETTER = /^.*\d([A-Z])$/;
 /** 部品カードのピンの名前に使える字 (fence-kit の `pinNames.ts` と同じ)。 */
 const NAME_CHARS = /^[A-Za-z0-9_+\-/.'*]+$/;
+
+/** 名前の字がこれより小さい (mm) ピンは、名前が胴に入らないので KiCad が縮めた物 (LM386 の `GAIN` は 0.508、既定は 1.27)。 */
+const SMALLEST_NAME = 0.8;
+/** オペアンプの入力の名前。三角の中では、カードの `IN+` より KiCad の符号が読みやすく、電源の名前にも重ならない。 */
+const SIGN = /^[+-]$/;
 
 const letters = (count: number): string => Array.from({ length: Math.min(count, 4) }, (_, index) => String.fromCharCode(65 + index)).join('・');
 
@@ -89,7 +94,12 @@ export function kicadUnitOf(id: string, value: string | null): KicadUnit | null 
   const own = inKicadUnit(chosen.symbol.pins, chosen.unit);
   const cardName = (pin: KicadPin): string | undefined => cardNames?.[Number(pin.number) - 1];
   // **KiCad が名前を刷らないピン (オペアンプの出力など) には、図でも刷らない** — 記号に字の場所が無い。呼び名にはカードの名前を使う。
-  const labelOf = (pin: KicadPin): string => (pin.name === '' ? '' : cardName(pin) ?? pin.name);
+  // 字を縮めた名前も刷らない (図の大きさでは読めず、元の大きさでは隣に重なる)。番号は刷るので、どのピンかは分かる。
+  const labelOf = (pin: KicadPin): string => {
+    if (pin.name === '' || pin.nameSize < SMALLEST_NAME) return '';
+    if (SIGN.test(pin.name)) return pin.name === '-' ? '−' : pin.name;
+    return cardName(pin) ?? pin.name;
+  };
   const plainOf = (pin: KicadPin): string => cardName(pin) ?? kicadPlainName(pin.name);
   const usable = (name: string): boolean =>
     NAME_CHARS.test(name) && !/^\d+$/.test(name) && own.filter((other) => plainOf(other).toLowerCase() === name.toLowerCase()).length === 1;
