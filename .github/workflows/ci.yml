@@ -214,8 +214,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-15 は arm64。
-        os: [windows-latest, macos-15]
+        # macOS は Intel で回す。arm64 (macos-15) は空きが足りず、割り当てられないまま 15 分で打ち切られて
+        # CI が落ち続けた (2026-12-23)。arm64 では mcpb.yml が、束ねた sharp と PNG を見る。
+        os: [windows-latest, macos-15-intel]
     defaults:
       run:
         shell: bash
