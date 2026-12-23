@@ -34,6 +34,16 @@ describe('手元の KiCad の記号', () => {
     expect(said(result)).toContain('ピンの名前は 1 本を手元の pins.yaml から、残りは KiCad のまま');
   });
 
+  test('名前の出どころが同じ部品のお知らせは 1 件にまとめ、違う物は分ける', () => {
+    const result = compile({ 'My/X1': { text: TEXT } }, 'parts:', '  U1: kicad 5,4 My/X1', '  U2: kicad 5,9 My/X1', '  U3: kicad 12,4 Timer/NE555P');
+
+    const drawn = result.notices.map((one) => one.message).filter((message) => message.includes('で描きました'));
+    expect(drawn).toHaveLength(2);
+    expect(drawn[0]).toContain('2 個の部品は KiCad の記号 (手元の写し) で描きました');
+    expect(drawn[0]).toMatch(/U1 = My\/X1.* \/ U2 = My\/X1/);
+    expect(drawn[1]).toContain('U3 は KiCad の記号 Timer/NE555P で描きました');
+  });
+
   test('記号の字が変われば、同じ本文でも描き直す', () => {
     const first = compile({ 'My/X1': { text: TEXT } }, 'parts:', '  U1: kicad 5,4 My/X1');
     const second = compile({ 'My/X1': { text: TEXT.replace('~{RST}', 'NEW') } }, 'parts:', '  U1: kicad 5,4 My/X1');

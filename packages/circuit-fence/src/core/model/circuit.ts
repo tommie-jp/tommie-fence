@@ -1,7 +1,7 @@
 import { fenceError, safeToken } from '../errors.ts';
 import { LIMITS } from '../limits.ts';
 import { gateNumbersOf } from '../gateNumbers.ts';
-import { KICAD, kicadNotice, kicadPinLine } from '../kicadPart.ts';
+import { KICAD, kicadNotices, kicadPinLine } from '../kicadPart.ts';
 import { DEFAULT_PITCH, cornerOf, formatAddress, isNearlyZero, isSameAddress, oldSpellingHint, parseAddress } from './address.ts';
 import { gridPinLine } from '../pinGrid.ts';
 import { partTypeOf, lookupPin, mismatchedDiscrete, orientOf, pinAxis, pinHint, pinRefName, unnamedDip } from '../parts.ts';
@@ -135,7 +135,7 @@ export function buildCircuit(doc: FenceDocument): BuildResult {
     errors,
     // ピンの名前を補えなかった DIP は `check: off` でも言う — 検査ではなく、
     // 何で描いたか (番号) の知らせ (文法の方針 2)。
-    notices: [...parts.flatMap(unnamedDipNotice), ...parts.flatMap(mismatchedDiscreteNotice), ...parts.flatMap(gateNumberNotice), ...parts.flatMap(kicadSymbolNotice), ...(checking ? ambiguousTouches(circuit, byId, doc.style.pitch ?? DEFAULT_PITCH) : [])],
+    notices: [...parts.flatMap(unnamedDipNotice), ...parts.flatMap(mismatchedDiscreteNotice), ...parts.flatMap(gateNumberNotice), ...kicadSymbolNotices(parts), ...(checking ? ambiguousTouches(circuit, byId, doc.style.pitch ?? DEFAULT_PITCH) : [])],
   };
 }
 
@@ -151,9 +151,9 @@ function mismatchedDiscreteNotice(part: PartSpec): FenceError[] {
 }
 
 /** KiCad の記号で描いた部品のお知らせ (どの記号か・ピンの名前の出どころ。52 の docs/197)。 */
-function kicadSymbolNotice(part: PartSpec): FenceError[] {
-  const said = part.kind === 'multi-terminal' && part.type === KICAD ? kicadNotice(part.id, part.value) : null;
-  return said === null ? [] : [fenceError(said, part.line)];
+function kicadSymbolNotices(parts: readonly PartSpec[]): FenceError[] {
+  const drawn = parts.flatMap((part) => (part.kind === 'multi-terminal' && part.type === KICAD ? [part] : []));
+  return kicadNotices(drawn).map(({ id, message }) => fenceError(message, drawn.find((part) => part.id === id)?.line ?? null));
 }
 
 /** ゲートにピンの番号を添えられなかったときのお知らせ (`gateNumbers.ts`)。 */

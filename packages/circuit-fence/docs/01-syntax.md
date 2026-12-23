@@ -1021,9 +1021,10 @@ wires:
 図と使い方は [examples/25-kicad.md](../examples/25-kicad.md)。
 
 - **描けるのは内蔵の記号と、手元へ写した記号。** 内蔵は同梱の部品カードに対応する記号と、汎用の R・C・L・ダイオード。
-  ほかの記号は `part-card vendor-kicad Sensor_Temperature/LM75B` で `.tommie-fence/kicad/` に写すと描ける
-  ([部品カードの説明](../../part-card/README.ja.md#kicad-の記号を手元へ写す))。どちらにも無い参照は、近い名前を添えて断る。
-  手元の写しを読めるのは VS Code のデスクトップ版と CLI だけ
+  ほかの記号は、VS Code のコマンド「KiCad の記号を探して挿入」か `part-card vendor-kicad Sensor_Temperature/LM75B` で
+  `.tommie-fence/kicad/` に写すと描ける ([部品カードの説明](../../part-card/README.ja.md#kicad-の記号を手元へ写す))。
+  参照が分からなければ `part-card search 温度センサ` のように[言葉から探せる](../../part-card/README.ja.md#kicad-の記号を探す)。どちらにも無い参照は、近い名前を添えて断る。
+  手元の写しを読めるのは VS Code のデスクトップ版と CLI だけ。playground は、公式ライブラリの記号を写さずに描く
 - **形は KiCad のまま、線の太さ・色・字は自前。** KiCad の升目 (2.54 mm) を番地の刻みの 1/4 に合わせる
   (既定の `pitch: 2` なら 0.5 cm = 番地の 0.25)。箱の中心を番地に置けば、ピンは 0.25 刻みの番地に乗る
 - **ピンは番号でいつでも指せる** (`U1.3`)。名前 (`U1.OUT`) は、対応する部品カードがあればその名前
