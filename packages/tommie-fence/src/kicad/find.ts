@@ -2,7 +2,7 @@ import { dirname, join } from 'node:path';
 import * as vscode from 'vscode';
 import { findCardDir, installedKicadDirs, loadCardsFor } from 'part-card/node';
 import type { SearchHit } from 'part-index';
-import { openIndex } from 'part-index/node';
+import { openIndex, searchBlocked } from 'part-index/node';
 import type { KicadIndex } from 'part-index/node';
 import { replaceBody } from '../editor/vscodePort.ts';
 import { addSymbol } from 'circuit-fence/src/core/edit/addSymbol.ts';
@@ -142,6 +142,9 @@ export function registerFindKicad(context: vscode.ExtensionContext, copied: () =
       return;
     }
     const { document } = editor;
+    // 古い VS Code では探せない。取ってよいかを訊く前に言う。
+    const blocked = searchBlocked();
+    if (blocked !== null) throw new Error(blocked);
     const index = await indexReady(work);
     if (index === null) return;
     let hit: SearchHit | null = null;

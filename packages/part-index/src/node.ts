@@ -140,6 +140,16 @@ export function indexDirectory(root: string, cache = cacheDir()): Built {
   return buildIndex(indexPath(cache), { kind: 'directory', path }, libraries);
 }
 
+/** この環境で探せるか。探せなければ理由 (`node:sqlite` の無い古い Node)。 */
+export function searchBlocked(): string | null {
+  try {
+    sqlite();
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
 export type KicadIndex = {
   readonly symbols: number;
   readonly origin: Origin;
