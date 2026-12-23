@@ -1,8 +1,12 @@
 import { bundledKicadRefs } from 'kicad-symbols';
 import { describe, expect, test } from 'vitest';
 import { compileCircuit } from './index.ts';
+import { kicadPinPoint } from './draw/kicad.ts';
+import { turnPart } from './edit/turn.ts';
 import { kicadChipOf, kicadPinLine, kicadUnitOf } from './kicadPart.ts';
-import { lookupPin } from './parts.ts';
+import { NO_TURN, lookupPin, pinPlaces } from './parts.ts';
+import type { Turn } from './parts.ts';
+import type { MultiTerminalPart } from './types.ts';
 import { svgTextRows } from './testing/svgText.ts';
 
 /**
@@ -53,7 +57,6 @@ describe('読み手', () => {
     ['  U1: kicad 5,4 NE555P', 'kicad の記号 NE555P は内蔵にも手元の写しにもありません (近い物: Timer/NE555P)'],
     ['  U1: kicad 5,4 74xx/74HC00', '74xx/74HC00 は 5 つのユニットに分かれた記号です。ID の末尾の大文字でユニットを選びます (U1A・U1B'],
     ['  U1F: kicad 5,4 74xx/74HC00', '74xx/74HC00 のユニットは 5 つです (U1F の F は 6 つ目)'],
-    ['  U1: kicad 5,4 r90 Timer/NE555P', 'kicad は回せません'],
   ])('%s は直し方を添えて断る', (row, said) => {
     const result = compileCircuit(circuit('parts:', row));
 
@@ -167,6 +170,81 @@ describe('図', () => {
       expect(overlaps(result.svg ?? ''), `${ref} ${id} の字の重なり`).toEqual([]);
       const type = kicadChipOf(id, ref);
       for (const placed of kicadUnitOf(id, ref)?.pins ?? []) expect(type === null ? null : lookupPin(type, placed.pin.number)).toBe(placed.anchor);
+    }
+  });
+});
+
+const TURNS: readonly (readonly [string, Turn])[] = ([0, 90, 180, 270] as const).flatMap((rotate) => [false, true].map((mirror) =>
+  [[rotate === 0 ? '' : `r${rotate}`, mirror ? 'mirror' : ''].filter((word) => word !== '').join(' '), { rotate, mirror }] as const));
+
+describe('向き (r90・r180・r270・mirror)', () => {
+  test('回転は時計回り、反転は左右で、反転してから回す', () => {
+    const at = { row: 4, col: 5 };
+    const line = (turn: Turn, pin: string) => kicadPinLine('U1', 'Timer/NE555P', pin, at, 2, turn);
+
+    // OUT (3 番) は右の辺の真ん中、VCC (8 番) は上の辺の右寄り。
+    expect(line({ rotate: 90, mirror: false }, 'pin 3')).toEqual({ axis: 'v', value: 5 });
+    expect(line({ rotate: 90, mirror: false }, 'pin 8')).toEqual({ axis: 'h', value: 4.25 });
+    expect(line({ rotate: 180, mirror: false }, 'pin 8')).toEqual({ axis: 'v', value: 4.75 });
+    expect(line({ rotate: 0, mirror: true }, 'pin 8')).toEqual({ axis: 'v', value: 4.75 });
+    expect(line({ rotate: 90, mirror: true }, 'pin 8')).toEqual({ axis: 'h', value: 3.75 });
+  });
+
+  test('ピンの出る辺が、マップと図で同じ', () => {
+    for (const [, turn] of TURNS) {
+      const sides = new Map(pinPlaces(kicadChipOf('U1', 'Timer/NE555P')!, turn).map(({ anchor, side }) => [anchor, side]));
+      for (const { anchor, pin } of kicadUnitOf('U1', 'Timer/NE555P', turn)!.pins) {
+        expect(sides.get(anchor)).toBe(({ 0: 'left', 90: 'bottom', 180: 'right', 270: 'top' } as Record<number, string>)[pin.angle]);
+      }
+    }
+  });
+
+  test('結ぶ端が、向きのぶん回った所に来る', () => {
+    const part = (turn: Turn): MultiTerminalPart => ({ kind: 'multi-terminal', id: 'U1', type: 'kicad', at: { row: 0, col: 0 }, value: 'Timer/NE555P', orientation: null, turn, line: 1 }) as MultiTerminalPart;
+    const [plain, turned] = [NO_TURN, { rotate: 90, mirror: false } as const].map((turn) => kicadPinPoint(part(turn), 'pin 7', 2)!);
+
+    expect(turned!.x).toBeCloseTo(plain!.y);
+    expect(turned!.y).toBeCloseTo(-plain!.x);
+  });
+
+  test('抵抗を寝かせて、まっすぐつなげる', () => {
+    const result = compileCircuit(circuit('parts:', '  R1: kicad 4,3 r90 Device/R', 'wires:', '  - R1.1 -- 6,3', '  - R1.2 -- 2,3'));
+
+    expect(messages(result.errors)).toEqual([]);
+    expect(messages(result.notices).filter((message) => message.includes('斜め'))).toEqual([]);
+  });
+
+  test('回した記号の字は、横か下から上へ読む向きだけ', () => {
+    for (const [words] of TURNS) {
+      const svg = compileCircuit(circuit('parts:', `  U1: kicad 5,5 ${words} Analog_ADC/MCP3008`)).svg ?? '';
+      const angles = new Set([...svg.matchAll(/<text[^>]*rotate\((-?[\d.]+)/g)].map(([, angle]) => angle));
+      expect([...angles].filter((angle) => angle !== '270'), words).toEqual([]);
+      expect(svg).toContain('>MUX<');
+    }
+  });
+
+  test('縦に並んだオペアンプの符号は立てたまま (− が縦棒に見えない)', () => {
+    const svg = compileCircuit(circuit('parts:', '  U1A: kicad 5,5 r90 Amplifier_Operational/LM358')).svg ?? '';
+
+    expect(svg).toMatch(/<text[^>]*>−</);
+    expect(svg).not.toMatch(/<text[^>]*rotate\([^>]*>[+−]</);
+  });
+
+  test('エディターで回すと向きの語を書く', () => {
+    const turned = turnPart(circuit('parts:', '  U1: kicad 5,4 Timer/NE555P'), 'U1', 1);
+
+    expect(turned).toMatchObject({ ok: true, value: { edits: [{ line: 2, column: 15, length: 0, text: ' r90' }] } });
+  });
+
+  test.each(bundledKicadRefs())('内蔵の %s は、どの向きでも描けて字が重ならない', (ref) => {
+    const count = kicadUnitOf('U1A', ref)?.symbol.units ?? 0;
+    for (let unit = 0; unit < count; unit += 1) {
+      const id = `U1${String.fromCharCode(65 + unit)}`;
+      for (const [words] of TURNS.slice(1)) {
+        const result = compileCircuit(circuit('parts:', `  ${id}: kicad 5,5 ${words} ${ref}`));
+        expect(messages(result.errors), `${ref} ${id} ${words}`).toEqual([]);
+        expect(overlaps(result.svg ?? ''), `${ref} ${id} ${words} の字の重なり`).toEqual([]);
+      }
     }
   });
 });

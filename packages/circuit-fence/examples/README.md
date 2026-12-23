@@ -52,7 +52,7 @@ GitHub のようにフェンスが描画されない場所で、ソースと図�
 | [22-gallery-ic.md](22-gallery-ic.md) | 部品ギャラリー: 働きで並べた IC (`ic`) の型番 |
 | [23-gallery-modules.md](23-gallery-modules.md) | 部品ギャラリー: 型番のあるトランジスタ・レギュレータ、`ic3` と `device` の型番 |
 | [24-japanese.md](24-japanese.md) | 日本語の値・ラベル・機器の名前と `--emit-tex` |
-| [25-kicad.md](25-kicad.md) | KiCad の記号で描く (`kicad`)。555 の無安定回路と、トランジスタ・オペアンプ・ゲート |
+| [25-kicad.md](25-kicad.md) | KiCad の記号で描く (`kicad`)。555 の無安定回路、トランジスタ・オペアンプ・ゲート、向きを変えた反転増幅 |
 
 19〜23 の部品ギャラリーは、部品の種類と型番の表から書き出した物
 (`src/gallery/gallery.ts`)。**表に部品を足したら `npm run gallery` で書き出し直し、

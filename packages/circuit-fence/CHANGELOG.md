@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- **KiCad の記号に向きを書ける。** ほかの多端子と同じ `r90` / `r180` / `r270` / `mirror`
+  (`U1A: kicad 5,3 r180 mirror Amplifier_Operational/LM358`)。字は回しても逆さにせず、オペアンプの `+` `−` は立てたままにする。
+  エディターの回転と反転も効く
+
 ## [0.75.0] - 2026-12-23
 
 ### Added
