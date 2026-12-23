@@ -8,6 +8,7 @@ import { CARD_SUFFIX } from 'part-card/node';
 import { MAX_CARD_BYTES, cardTooLarge } from 'part-card';
 import { checkCardText } from './run.ts';
 import type { CheckedCard } from './run.ts';
+import { LIBRARY_USAGE, fetchMain, indexMain, searchMain } from './library.ts';
 import { VENDOR_USAGE, vendorMain } from './vendor.ts';
 
 /**
@@ -18,6 +19,7 @@ import { VENDOR_USAGE, vendorMain } from './vendor.ts';
  * - `part-card preview <カード…> [--out <dir>]`: 同じ図を SVG に書く。**並びが正しいかは機械では
  *   見られない** — 書いた図をデータシートの端子図と並べて、1 番ピンの位置と全部の名前を見比べる
  * - `part-card vendor-kicad <ライブラリ/記号…>`: KiCad の記号を手元へ写す (`vendor.ts`)
+ * - `part-card kicad-fetch` `kicad-index` `search`: KiCad の公式の記号を言葉から探す (`library.ts`)
  */
 
 const USAGE = `使い方:
@@ -31,13 +33,15 @@ const USAGE = `使い方:
   書いた図とデータシートの端子図を並べ、1 番ピンの位置と全部のピンの名前を見比べてください
   (並びが正しいかは機械では見られません)。
 
-${VENDOR_USAGE}`;
+${VENDOR_USAGE}
+
+${LIBRARY_USAGE}`;
 
 type Args = { readonly verb: 'check' | 'preview'; readonly targets: readonly string[]; readonly out: string | null };
 
 function parseArgs(argv: readonly string[]): Args | string {
   const [verb, ...rest] = argv;
-  if (verb !== 'check' && verb !== 'preview') return 'check・preview・vendor-kicad のどれかを指定します';
+  if (verb !== 'check' && verb !== 'preview') return 'check・preview・vendor-kicad・search・kicad-fetch・kicad-index のどれかを指定します';
   const targets: string[] = [];
   let out: string | null = null;
   for (let index = 0; index < rest.length; index += 1) {
@@ -93,7 +97,11 @@ async function writePreview(path: string, checked: CheckedCard, out: string | nu
 }
 
 async function main(argv: readonly string[]): Promise<number> {
-  if (argv[0] === 'vendor-kicad') return vendorMain(argv.slice(1));
+  const [verb, ...rest] = argv;
+  if (verb === 'vendor-kicad') return vendorMain(rest);
+  if (verb === 'kicad-fetch') return fetchMain(rest);
+  if (verb === 'kicad-index') return indexMain(rest);
+  if (verb === 'search') return searchMain(rest);
   const args = parseArgs(argv);
   if (typeof args === 'string') {
     console.error(`${args}\n\n${USAGE}`);

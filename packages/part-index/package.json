@@ -1,0 +1,33 @@
+{
+  "name": "part-index",
+  "description": "KiCad の公式の記号ライブラリ (約 23,000 個) を取って来て、全文検索の索引 (SQLite) を作り、言葉から記号を探す",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts",
+    "./web": "./src/web.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "check": "npm run typecheck && npm run test"
+  },
+  "devDependencies": {
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
+    "@types/node": "^24.10.1",
+    "@vitest/coverage-v8": "^4.1.11",
+    "fence-kit": "*",
+    "kicad-symbols": "*",
+    "part-card": "*",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.11"
+  }
+}
