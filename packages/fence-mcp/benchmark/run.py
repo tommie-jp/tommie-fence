@@ -20,6 +20,7 @@ import time
 
 from active import ACTIVE
 from drawing import drawing_flaws
+from caption import captioned
 from scoring import check_spec, extract_fence, load_prompts, parts_of, points
 from wiring import check_wiring
 
@@ -35,6 +36,8 @@ FLAWS = {"wire-part": "線が部品を横切る", "crossing": "線の十字", "d
 # テストに使ったアカウントの種類 (2026-12-24)。自分のアカウントに合わせて直す
 PLANS = {"claude": "有料", "claude-opus": "有料", "copilot": "無料", "codex": "無料", "gemini": "未確認", "grok": "無料"}
 CODEX_MODEL = "gpt-6-luna"
+PRODUCTS = {"claude": "Claude Code", "claude-opus": "Claude Code", "copilot": "GitHub Copilot CLI",
+            "codex": "Codex CLI", "gemini": "Gemini CLI", "grok": "Grok CLI"}
 
 
 def model_of(ai, log):
@@ -43,6 +46,18 @@ def model_of(ai, log):
         return CODEX_MODEL
     names = re.findall(r'"model": ?"([^"]+)"', log) or re.findall(r'"modelUsage": ?\{"([^"]+)"', log)
     return next((name for name, _ in collections.Counter(names).most_common() if name != "auto"), None)
+
+
+def signature(ai, model):
+    """図の下に入れる名前。例: Codex CLI / gpt-6-luna"""
+    return " / ".join(filter(None, (PRODUCTS[ai], model)))
+
+
+def draw(fence, ai, model):
+    """下に AI とモデルの名前を入れた図の PNG (base64)。描けなければ None。"""
+    content = call_tool("fence_render", {"markdown": fence})["content"]
+    png = next((c["data"] for c in content if c["type"] == "image"), None)
+    return png and base64.b64encode(captioned(base64.b64decode(png), signature(ai, model))).decode()
 
 
 def json_lines(text):
@@ -159,9 +174,9 @@ def call_tool(tool, arguments):
 def score(number, run):
     fence = extract_fence(run["answer"])
     if run["code"] != 0:
-        return {"verdict": "動かず", "problems": [run["stderr"][-400:] or "CLI が失敗"], "fence": fence, "png": None, "points": {"total": None}}
+        return {"verdict": "動かず", "problems": [run["stderr"][-400:] or "CLI が失敗"], "fence": fence, "points": {"total": None}}
     if fence is None:
-        return {"verdict": "不合格", "problems": ["返事にフェンスが無い"], "fence": None, "png": None,
+        return {"verdict": "不合格", "problems": ["返事にフェンスが無い"], "fence": None,
                 "points": points(False, [], [], 0, 0)}
     checked = call_tool("fence_check", {"markdown": fence, "layout": True}).get("structuredContent", {})
     figures = checked.get("figures", [])
@@ -177,11 +192,10 @@ def score(number, run):
     warnings += drawing_flaws(fence, parts)
     marks = points(readable, spec, wiring, len(warnings), run["seconds"],
                    level=2 if number in ACTIVE else 1)
-    images = [c["data"] for c in call_tool("fence_render", {"markdown": fence})["content"] if c["type"] == "image"]
     passed = readable and not spec and not wiring
     verdict = "不合格" if not passed else "読めた (条件は人が見る)" if spec is None else "合格"
     return {"verdict": verdict, "problems": errors + (spec or []) + (wiring or []), "warnings": warnings, "fence": fence,
-            "png": images[0] if images else None, "versions": checked.get("versions"), "points": marks}
+            "versions": checked.get("versions"), "points": marks}
 
 
 def page(rows):
@@ -197,10 +211,27 @@ def page(rows):
             "section{border:1px solid #bbb;padding:1em}img{max-width:100%}pre{overflow:auto}</style>" + "".join(cells))
 
 
+def redraw(results=HERE / "results"):
+    """たまった結果の図を描き直す。AI は呼ばない。"""
+    for path in sorted(results.glob("*/summary.json")):
+        rows = []
+        for row in json.loads(path.read_text()):
+            stem = path.parent / f"{row['number']}-{row['ai']}"
+            model = model_of(row["ai"], stem.with_suffix(".log").read_text())
+            png = draw(row["fence"], row["ai"], model) if row["fence"] else None
+            if png:
+                stem.with_suffix(".png").write_bytes(base64.b64decode(png))
+            # 点数を付け始める前の記録には points が無い
+            rows = [*rows, {"points": {"total": None}, **row, "png": png}]
+        (path.parent / "index.html").write_text(page(rows))
+        print(path.parent)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--ai", default="claude,copilot", help="|".join(AIS))
     parser.add_argument("--prompts", default="1,2,3")
+    parser.add_argument("--redraw", action="store_true", help="AI を呼ばず、たまった結果の図だけ描き直す")
     args = parser.parse_args()
     prompts = load_prompts(PROMPTS.read_text())
     ais, numbers = args.ai.split(","), [int(n) for n in args.prompts.split(",")]
@@ -208,6 +239,8 @@ def main():
         parser.error(f"AI は {', '.join(AIS)}、題は 1〜{max(prompts)} から選びます")
     if not SERVER.exists():
         parser.error(f"手元版の MCP がありません (先に npm run build --workspace=fence-mcp): {SERVER}")
+    if args.redraw:
+        return redraw()
     out = HERE / "results" / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     out.mkdir(parents=True)
     rows = []
@@ -216,6 +249,7 @@ def main():
             title, prompt = prompts[number]
             run = ask(ai, prompt)
             row = {"number": number, "title": title, "ai": ai, "seconds": run["seconds"], **score(number, run)}
+            row = {**row, "png": draw(row["fence"], ai, model_of(ai, run["log"])) if row["fence"] else None}
             rows = [*rows, row]
             stem = out / f"{number}-{ai}"
             stem.with_suffix(".log").write_text(run["log"] + "\n--- stderr ---\n" + run["stderr"])

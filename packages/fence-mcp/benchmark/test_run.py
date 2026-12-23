@@ -1,6 +1,6 @@
 import unittest
 
-from run import AIS, CODEX_MODEL, PLANS, model_of
+from run import AIS, CODEX_MODEL, PLANS, PRODUCTS, model_of, signature
 
 
 class ModelTest(unittest.TestCase):
@@ -13,6 +13,15 @@ class ModelTest(unittest.TestCase):
 
     def test_every_ai_has_plan(self):
         self.assertEqual(set(AIS), set(PLANS))
+        self.assertEqual(set(AIS), set(PRODUCTS))
+
+
+class SignatureTest(unittest.TestCase):
+    def test_joins_ai_and_model(self):
+        self.assertEqual(signature("codex", "g-1"), "Codex CLI / g-1")
+
+    def test_leaves_out_unknown_model(self):
+        self.assertEqual(signature("grok", None), "Grok CLI")
 
 
 if __name__ == "__main__":

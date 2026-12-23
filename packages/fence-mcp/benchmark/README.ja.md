@@ -13,7 +13,7 @@ AI に tommie-fence の MCP サーバーを使わせて回路図を描かせ、�
 
 ## 動かし方
 
-Python 3 と、テストする AI の CLI (ログイン済み) が要る。一覧の画像を作る `sheet.py` だけは Pillow と Noto Sans CJK も使う。
+Python 3 と、テストする AI の CLI (ログイン済み) が要る。図に名前を入れるので Pillow と Noto Sans CJK も使う。
 
 ```bash
 npm run build --workspace=fence-mcp      # 手元版のサーバーを作る (リポジトリの直下で)
@@ -27,6 +27,8 @@ python3 -m unittest                      # 採点の決まりの試験
 - `--ai` に書けるのは `claude` (Sonnet)・`claude-opus`・`copilot`・`codex`・`gemini`・`grok`。**各アカウントの利用枠を使う**
 - 空のフォルダーで動かし、利用者の設定・`CLAUDE.md`・skill をなるべく読ませない。CLI の設定ファイルは書き換えない
 - 返事と記録は `results/` に残る (追跡しない)。`rank.py` と `sheet.py` はここを読むので、AI を呼び直さずに採点し直せる
+- 図の PNG の下に、AI とモデルの名前を 1 行足す。図とフェンスは AI が書いたまま
+- `./run.py --redraw` で、AI を呼ばずにたまった結果の図を描き直せる
 - 図ごとのコメントは `comments.json` に人か AI が書く。無ければ減点の理由が出る
 - チャットの画面 (claude.ai・ChatGPT など) で試すときは、下の題のコードブロックを手で貼る
 - AI の答えは毎回変わり利用枠も使うので、CI では回さない

@@ -11,6 +11,7 @@ import shutil
 
 from PIL import Image, ImageDraw, ImageFont
 
+from caption import FONT
 from rank import countable, load, mean
 from run import AIS, HERE, PLANS
 
@@ -18,7 +19,6 @@ NAMES = {"claude": "Claude Code (Sonnet)", "claude-opus": "Claude Code (Opus)",
          "copilot": "GitHub Copilot CLI", "codex": "Codex CLI (OpenAI)", "gemini": "Gemini CLI", "grok": "Grok CLI"}
 # 名前の似た別の製品と取り違えやすい物にだけ付ける、画像用の短い注
 ASIDES = {"codex": "※ChatGPT とは別"}
-FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 NOTE_TO_READERS = ("点数は、同じ題を何度か流したときは最新の回。「—」はまだ流していない題。1 回ずつの結果なので、"
                    "AI の優劣を決める物ではない。採点の決まりとコメントは、参加している Claude Code が書いた。\n\n"
                    "Codex CLI は OpenAI のコーディング用の AI で、ChatGPT のアカウントで使う。ChatGPT のチャットの画面とは別の物で、"
