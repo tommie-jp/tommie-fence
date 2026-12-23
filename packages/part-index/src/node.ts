@@ -1,5 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { get as httpGet } from 'node:http';
+import type { IncomingMessage } from 'node:http';
+import { get as httpsGet } from 'node:https';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { kicadParentOf } from 'fence-kit';
@@ -50,12 +53,25 @@ const archivePath = (cache: string): string => join(cache, 'kicad', `kicad-symbo
 
 const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 
-async function download(url: string, said: (message: string) => void): Promise<Uint8Array> {
-  const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'user-agent': 'tommie-fence' } });
-  if (!response.ok || response.body === null) throw new Error(`${url} を取れません (HTTP ${response.status})`);
+/** 応答を待つ。転送先は追わない (決めた番地がそのまま返す)。 */
+const responseOf = (url: string): Promise<IncomingMessage> => new Promise((done, fail) => {
+  const get = url.startsWith('http:') ? httpGet : httpsGet;
+  get(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'user-agent': 'tommie-fence' } }, done).on('error', fail);
+});
+
+/**
+ * 取って来る。**`fetch` は使わない** — ブラウザのふりの見出し (`sec-fetch-mode: cors`) を外せず、
+ * GitLab が頁への直リンクと見なして 406 で断る (途中の控えに当たったときだけ取れて、気付きにくい)。
+ */
+export async function download(url: string, said: (message: string) => void): Promise<Uint8Array> {
+  const response = await responseOf(url);
+  if (response.statusCode !== 200) {
+    response.destroy();
+    throw new Error(`${url} を取れません (HTTP ${response.statusCode ?? '?'})`);
+  }
   const chunks: Uint8Array[] = [];
   let [size, next] = [0, 2_000_000];
-  for await (const chunk of response.body) {
+  for await (const chunk of response as AsyncIterable<Uint8Array>) {
     size += chunk.length;
     if (size > MAX_DOWNLOAD) throw new Error(`大きすぎるので止めました (${MAX_DOWNLOAD / 1_000_000} MB まで)`);
     if (size > next) {
