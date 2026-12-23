@@ -1,5 +1,5 @@
 import { makeNonce, panelHtml } from 'fence-kit';
-import type { FenceEditor, Incoming, Outgoing, Session } from 'fence-kit';
+import type { CardSource, FenceEditor, Incoming, Outgoing, Session } from 'fence-kit';
 import { createBreadboardEditor } from 'breadboard-fence/editor';
 import { createPerfboardEditor } from 'perfboard-fence/editor';
 import { createCircuitEditor } from 'circuit-fence/editor';
@@ -15,11 +15,11 @@ import type { Kind } from '../kinds.ts';
  */
 
 /** 殻を持つ種類だけ (vna・scope・spectrum・graph・logic は持たない。`hasMap`)。 */
-const EDITORS: Readonly<Partial<Record<Kind, () => FenceEditor>>> = {
-  breadboard: createBreadboardEditor,
-  perfboard: createPerfboardEditor,
-  circuit: createCircuitEditor,
-  copper: createCopperEditor,
+const EDITORS: Readonly<Partial<Record<Kind, (cards?: CardSource) => FenceEditor>>> = {
+  breadboard: () => createBreadboardEditor(),
+  perfboard: () => createPerfboardEditor(),
+  circuit: (cards) => createCircuitEditor(undefined, cards === undefined ? {} : { cards }),
+  copper: () => createCopperEditor(),
 };
 
 export type MapHandle = {
@@ -36,6 +36,8 @@ export type MapHandle = {
 
 export type MapOptions = {
   readonly frame: HTMLIFrameElement;
+  /** 頁が取って来た KiCad の記号の表 (描くたびに訊く)。 */
+  readonly cards?: CardSource;
   /** いまの文書の全文 (Markdown)。 */
   readonly text: () => string;
   /** 書き換わった全文を頁へ返す。 */
@@ -58,10 +60,10 @@ export type MapOptions = {
   readonly holdBind?: () => boolean;
 };
 
-export function openMap({ frame, text, setText, fenceLine, onBind, onStatus, holdBind }: MapOptions): MapHandle {
+export function openMap({ frame, cards, text, setText, fenceLine, onBind, onStatus, holdBind }: MapOptions): MapHandle {
   // **3 つの言語ぜんぶを渡す。** 文書に何が書いてあるかは開くまで分からず、
   // 1 つの `.md` に 2 つの言語が混ざっていることもある (52 の docs/43)。
-  const editors = KINDS.flatMap((kind) => EDITORS[kind]?.() ?? []);
+  const editors = KINDS.flatMap((kind) => EDITORS[kind]?.(cards) ?? []);
 
   // 中の頁ができるまでは送れないので、溜めておいて `load` で流す。
   let ready = false;

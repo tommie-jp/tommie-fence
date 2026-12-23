@@ -112,6 +112,8 @@
               シルク
               <select id="silk"></select>
             </label>
+            <!-- KiCad の公式の記号を言葉から探して図に足す (52 の docs/197 の段 C5)。 -->
+            <button type="button" id="kicad" aria-expanded="false" title="KiCad の公式の記号 (約 23,000 個) を探して回路図に足す">記号を探す</button>
             <button type="button" id="qr" aria-expanded="false">QR</button>
           </div>
           <!-- **よく押すものは隠さない** (52 の docs/46)。保存が 2 タップに
@@ -139,6 +141,21 @@
       <!-- **いま開いている文書を指すリンク**の QR。スマホで開き直す・人に渡す
            ための道 (52 の docs/44)。手元のファイルには置き場が無いので、
            そのときは頁の URL だけを入れて、そう言う。 -->
+      <dialog class="kicad-box" id="kicad-box" aria-labelledby="kicad-title">
+        <div class="md-head">
+          <h2 id="kicad-title"><label for="kicad-query">KiCad の記号を探す</label></h2>
+          <form method="dialog"><button type="submit">閉じる</button></form>
+        </div>
+        <input type="search" id="kicad-query" autocomplete="off" autocapitalize="off" spellcheck="false"
+          placeholder="型番・言葉・ピンの名前 (555、温度センサ I2C、SDA SCL)" />
+        <p class="kicad-said" id="kicad-said" role="status"></p>
+        <ul class="kicad-hits" id="kicad-hits"></ul>
+        <p class="kicad-from">
+          記号は <a href="https://gitlab.com/kicad/libraries/kicad-symbols">KiCad の公式ライブラリ</a>の写し
+          (<a href="kicad/LICENSE.md">CC-BY-SA 4.0、KiCad の例外つき</a>)。探す言葉はどこにも送らない。
+        </p>
+      </dialog>
+
       <dialog class="qr-box" id="qr-box">
         <p class="qr-url" id="qr-url"></p>
         <p class="qr-kind" id="qr-kind"></p>
