@@ -4,7 +4,7 @@ import unittest
 from active import check_kicad_blinker
 from run import SERVER, score
 from screens import quantity, with_section
-from test_active import BLINK, BLINK_NETS, nets
+from test_active import BLINK, BLINK_NETS, nets, swap
 
 GOOD = {
     41: """```scope
@@ -67,6 +67,8 @@ class RulesTest(unittest.TestCase):
         drawn = [(n, "kicad", "5,4 Timer/NE555P") if n == "U1" else (n, k, r) for n, k, r in BLINK]
         self.assertEqual(check_kicad_blinker(drawn, nets(*BLINK_NETS)), ([], []))
         self.assertEqual(len(check_kicad_blinker(BLINK, nets(*BLINK_NETS))[0]), 1)
+        # 電流を頼んでいないので 680 Ω は正しい。10 kΩ では点かない
+        self.assertEqual([len(check_kicad_blinker(swap(drawn, "R3", f"6,4 8,4 {value}"), nets(*BLINK_NETS))[0]) for value in ("680", "10k")], [0, 1])
 
 
 @unittest.skipUnless(SERVER.exists(), "束ねたサーバーが無い")
@@ -100,6 +102,11 @@ class AnswersTest(unittest.TestCase):
         self.assertEqual(self.marks(44, "- 2 0\n      - 2 5", "- 3 0\n      - 3 5")[0], 55)
         self.assertEqual(self.marks(45, "(x/1k/10)", "(x/1k*10)")[0], 60)
         self.assertEqual(self.marks(45, "mark 1k", "mark 2k")[0], 55)
+
+    def test_labels_that_hide_each_other(self):
+        near = "  - mark 1k\n  - text 1k 16.9dB: Q=7\n  - text 1kHz 14dB: Q=5"
+        self.assertEqual(self.marks(45, "  - mark 1k", near), (75, ["グラフの中の字どうしが重なる"]))
+        self.assertEqual(self.marks(45, "  - mark 1k", near.replace("text 1kHz", "text 5k"))[0], 80)
 
 
 if __name__ == "__main__":

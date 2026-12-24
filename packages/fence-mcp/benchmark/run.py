@@ -243,7 +243,7 @@ def read_figure(fence):
 def check_drawn(number, fence, figures):
     """(値の誤り, つなぎ方の誤り, 見やすさの減点)。"""
     if number in SCREENS:
-        return *check_screen(number, fence, figures[0], read_figure), screen_flaws(figures[0])
+        return *check_screen(number, fence, figures[0], read_figure), screen_flaws(fence, figures[0])
     if number == 22:
         fences = split_fences(fence)
         compared = call_tool("fence_compare", {"markdown": fence, "figures": [1, 2], "base": 1}).get("structuredContent", {})

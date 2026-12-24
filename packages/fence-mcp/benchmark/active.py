@@ -5,6 +5,7 @@ from scoring import SUPPLIES, has_five_volts, ohms
 from wiring import led_paths, nets_of, supply_and_ground
 
 LED_OHMS = (130, 330)      # 555 の出力は 5V 電源で約 3.5V まで下がるので、低めの値も正しい
+FREE_LED_OHMS = (130, 1_000)  # 題 46 は電流を頼んでいない。1 kΩ でも 1 mA 以上流れて点く
 SWITCH_OHMS = (270, 330)
 BASE_OHMS = (1_000, 13_000)
 BLINK_HZ = (0.7, 1.4)
@@ -107,7 +108,7 @@ def _pulled_up(pin, parts, nets, plus):
     return pin is not None and (pin in plus or any(pin in pair and pair & plus for pair in ends))
 
 
-def check_blinker(parts, netlist):
+def check_blinker(parts, netlist, led_ohms=LED_OHMS):
     spec, nets = _common(parts, "555", "555"), nets_of(netlist)
     plus, ground = _five_volt_nets(parts, nets)
     pins = {n: _pin(nets, n) for n in ("VCC", "GND", "RESET", "TRIG", "THRES", "DISCH", "OUT")}
@@ -123,15 +124,15 @@ def check_blinker(parts, netlist):
     elif not _within(hertz, BLINK_HZ):
         spec = [*spec, f"点滅が {hertz:.2f} Hz (約 1 Hz のはず)"]
     # LED は OUT から GND へ流しても、5V から OUT へ吸い込んでもよい
-    source = _led_branch(parts, nets, {pins["OUT"]}, ground, LED_OHMS, plus | ground)
-    sink = _led_branch(parts, nets, plus, {pins["OUT"]}, LED_OHMS, plus | ground)
+    source = _led_branch(parts, nets, {pins["OUT"]}, ground, led_ohms, plus | ground)
+    sink = _led_branch(parts, nets, plus, {pins["OUT"]}, led_ohms, plus | ground)
     values, broken = sink if source[1] and not sink[1] else source
     return spec + values, wrong + broken
 
 
 def check_kicad_blinker(parts, netlist):
-    """題 46。題 5 と同じ見方に、555 を KiCad の記号で描いたかを足す。"""
-    spec, wrong = check_blinker(parts, netlist)
+    """題 46。題 5 と同じ見方に、555 を KiCad の記号で描いたかを足す。LED の抵抗の範囲は広く取る。"""
+    spec, wrong = check_blinker(parts, netlist, FREE_LED_OHMS)
     drawn = any(kind == "kicad" and "NE555" in rest.upper() for _, kind, rest in parts)
     return spec if drawn else [*spec, "555 が KiCad の記号 (Timer/NE555P) でない"], wrong
 

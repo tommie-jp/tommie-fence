@@ -12,6 +12,10 @@ class StampTest(unittest.TestCase):
     def test_uses_newest_test_time(self):
         self.assertEqual(stamp_of(found("20261224-054428", "20261224-045109")), "2026-12-24_0544")
 
+    def test_keeps_sets_of_the_same_run_apart(self):
+        rows = {(41, "a"): {"stem": pathlib.Path("20261225-024352", "41-a")}}
+        self.assertEqual(stamp_of(rows), "2026-12-25_0243-new")
+
     def test_shows_range_of_days(self):
         self.assertEqual(tested_days(found("20261224-054428", "20261226-010203")), "2026-12-24〜2026-12-26")
 

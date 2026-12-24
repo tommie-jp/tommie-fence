@@ -2,6 +2,7 @@
 """題ごと・AI ごとの最新の結果を、reports/日時/ に Markdown と 1 枚の画像でまとめる。AI は呼ばない。
 
 日時は、入っている結果のうち一番新しいテストのもの。同じ結果で作り直すと同じフォルダーを書き直す。
+回路図でない組は、日時の後ろに組の名前が付く (付く前に作ったフォルダーは、日時だけの名前のまま残す)。
 """
 import argparse
 import datetime
@@ -39,10 +40,12 @@ NEW_NOTE = ("題 41 はオシロスコープ、42 はスペクトラムアナラ
 BOARD_NOTE = ("題 11・15 はブレッドボード、12・16 はユニバーサル基板、22 は回路図とブレッドボードをそろえる題。15・16 は 555 の点滅。"
               "回路図だけの題 (1〜5) の点とは、見る物が違うので比べられない。")
 PAGES = {**{name: numbers for name, numbers in SETS.items() if name != "simulate"}, "boards": (11, 12, 15, 16, 22)}  # ページにできる組。基板図の題は、ほかの 2 つの組にまたがる
+LABELS = {"figures": " (ほかの図)", "hard": " (難しい題)", "new": " (新しい図)", "boards": " (基板図)"}  # 一覧に書く組の名前
 REPORTS = HERE / "reports"
 WIDTH, HEIGHT, BAND, GAP = 900, 700, 140, 24
 TITLE = 90  # 一番上の、MCP サーバーの版の行の高さ
 HEAD, PODIUM = TITLE + 340, 4  # 版の行とおすすめの欄を合わせた高さと、載せる順位の数
+HEAD_COLUMNS = 4  # 上の欄 (有料と無料の順位) が切れない幅
 NOTE, NOTE_LINE = 250, 46  # 図の下のコメント欄の高さと行の高さ
 
 
@@ -137,15 +140,17 @@ def tested_at(row):
 
 
 def stamp_of(found):
-    """一番新しいテストの日時。例: 2026-12-24_0544"""
+    """一番新しいテストの日時。例: 2026-12-24_0544。回路図でない組には、同時に流した組と混ざらないように組の名前を付ける。"""
     newest = max(tested_at(row) for row in found.values())
-    return newest.replace(" ", "_").replace(":", "")
+    numbers = {n for n, _ in found}
+    name = next((name for name, among in PAGES.items() if numbers <= set(among)), "circuit")
+    return newest.replace(" ", "_").replace(":", "") + ("" if name == "circuit" else f"-{name}")
 
 
 def index():
     """これまでの結果の一覧。新しい順。"""
     names = sorted((p.name for p in REPORTS.glob("20*") if p.is_dir()), reverse=True)
-    rows = [f"- {n[:10]} {n[11:13]}:{n[13:]} — [結果]({n}/sheet-{n}.md)・[画像]({n}/sheet-{n}.png)" for n in names]
+    rows = [f"- {n[:10]} {n[11:13]}:{n[13:15]}{LABELS.get(n[16:], '')} — [結果]({n}/sheet-{n}.md)・[画像]({n}/sheet-{n}.png)" for n in names]
     return "# tommie-fence MCP ベンチマークの結果の一覧\n\n`sheet.py` が作る。新しい順。\n\n" + "\n".join(rows) + "\n\nMCP の版どうしの比較は [README](../README.ja.md) にある。\n"
 
 
@@ -243,7 +248,7 @@ def main():
     found = latest(args.version, args.ai and args.ai.split(","), PAGES[args.set])
     numbers = sorted({n for n, _ in found})
     ais = [ai for ai in AIS if any(a == ai for _, a in found)]
-    sheet = Image.new("RGB", (WIDTH * len(ais), HEAD + (HEIGHT + BAND + NOTE) * len(numbers)), "white")
+    sheet = Image.new("RGB", (WIDTH * max(len(ais), HEAD_COLUMNS), HEAD + (HEIGHT + BAND + NOTE) * len(numbers)), "white")
     draw, font = ImageDraw.Draw(sheet), ImageFont.truetype(FONT, 48)
     small = ImageFont.truetype(FONT, 34)
     draw.text((GAP, 10), f"{server_of(found)}  テストした日: {tested_days(found)}", fill="#c00000", font=font)

@@ -185,6 +185,36 @@ def check_screen(number, fence, figure, read):
     return spec, wiring + (_spectrum_marks(figure) if number == 42 else [])
 
 
-def screen_flaws(figure):
-    """見やすさの減点。この図には崩れの検査が無いので、道具のお知らせを数える。"""
-    return [f"お知らせ: {' '.join(notice.split())}" for notice in figure.get("notices", [])]
+CHAR_WIDTH, CHAR_HEIGHT = 0.016, 0.05  # グラフの中の字 1 つの大きさ (枠の幅と高さに対する割合)
+
+
+def _place(text, axis):
+    """軸の値の、枠の中の位置 (0〜1)。範囲を書いていない軸か、読めない値なら None。"""
+    log, low, high = axis
+    value = quantity(text)
+    if value is None or (log and value <= 0):
+        return None
+    scale = math.log10 if log else float
+    return (scale(value) - scale(low)) / (scale(high) - scale(low))
+
+
+def _axis(fence, name):
+    found = re.search(rf"^{name}:.*?(\blog\b)?\s*([-−]?[\d.]+[a-zµ]?)\.\.([-−]?[\d.]+[a-zMGµ]?)\s*$", fence, re.M)
+    return (bool(found[1]), quantity(found[2]), quantity(found[3])) if found else None
+
+
+def _texts_overlap(fence):
+    """グラフの中に置いた字 (`text x y: …`) どうしが重なるか。"""
+    axes = _axis(fence, "x"), _axis(fence, "y")
+    if None in axes:
+        return False
+    rows = [(*(_place(at, axis) for at, axis in zip((x, y), axes)), len(words.strip(" \"'")))
+            for x, y, words in re.findall(r"^\s*-\s+text\s+(\S+)\s+([^\s:]+)[^:\n]*:\s*(.+)$", fence, re.M)]
+    rows = [row for row in rows if None not in row]
+    return any(abs(a[0] - b[0]) < CHAR_WIDTH * (a[2] + b[2]) / 2 and abs(a[1] - b[1]) < CHAR_HEIGHT for i, a in enumerate(rows) for b in rows[i + 1:])
+
+
+def screen_flaws(fence, figure):
+    """見やすさの減点。この図には崩れの検査が無いので、道具のお知らせと、グラフの中の字の重なりを数える。"""
+    return [*(f"お知らせ: {' '.join(notice.split())}" for notice in figure.get("notices", [])),
+            *(["グラフの中の字どうしが重なる"] if _texts_overlap(fence) else [])]
