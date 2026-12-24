@@ -141,6 +141,7 @@ const AXIS_SLACK = 0.5;
  * 8. 斜めの線 (docs/150 の #8)。ユニバーサル基板は 1 ピッチより長い斜めの区間 (隣の穴へ曲げた
  * リードは斜めでよい)、回路図は斜めの区間すべて。線ごとに 1 件、量は斜めの区間の長さの和。
  * ブレッドボードは穴どうしを直線で結ぶのが前提なので見ない (部品の上を通れば `wire-part` が拾う)。
+ * 回路図の相手の名前は `wire` のまま (ネットの名前にすると、前に取った基準表 (`--baseline`) と合わなくなる)。
  */
 function diagonals(wires: readonly SceneWire[], fence: Scene['fence'], make: Make): Finding[] {
   return wires.flatMap((wire) => {
@@ -149,7 +150,7 @@ function diagonals(wires: readonly SceneWire[], fence: Scene['fence'], make: Mak
       Math.abs(segment.to.x - segment.from.x) > AXIS_SLACK && Math.abs(segment.to.y - segment.from.y) > AXIS_SLACK);
     const counted = fence === 'perfboard' ? slanted.filter((segment) => lengthOf([segment]) > PITCH) : slanted;
     if (counted.length === 0) return [];
-    return [make('diagonal', wire.id, wire.net ?? 'wire', lengthOf(counted), wire.line, counted[0]!.from)];
+    return [make('diagonal', wire.id, fence === 'circuit' ? 'wire' : wire.net ?? 'wire', lengthOf(counted), wire.line, counted[0]!.from)];
   });
 }
 
@@ -194,7 +195,7 @@ function parallelOverlap(one: Segment, other: Segment): number {
  * 線の組ごとに、重なった長さの合計で 1 件。**端を共有する線の組は数えない** — 同じ穴・同じ節点へ
  * 集まる線は同じネットで、重なって見えてよい (束ねた GND の線など)。
  */
-// ネットが分かる図 (ブレッドボード) では、同じネットの線の組も数えない (`SceneWire.net`)。
+// ネットが分かる図 (ブレッドボードと回路図) では、同じネットの線の組も数えない (`SceneWire.net`)。
 function wireOverlaps(wires: readonly SceneWire[], make: Make): Finding[] {
   const found: Finding[] = [];
   const cut = wires.map((wire) => segmentsOf(wire.points));

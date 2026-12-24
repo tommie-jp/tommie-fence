@@ -11,6 +11,7 @@ import { DEFAULT_PITCH, cornerOf } from './address.ts';
 import type { Address } from './address.ts';
 import { buildCircuit } from './circuit.ts';
 import type { Circuit } from './circuit.ts';
+import { wireNetsOf } from './nets.ts';
 
 /**
  * 図の幾何 (fence-check が見る形。52 の docs/148)。
@@ -127,6 +128,7 @@ function scenesOf(input: string): readonly Scene[] {
   const pinsOf = new Map<string, ScenePoint[]>();
   // 名前は描けなかった線も含めて付ける (端の分からない線があっても名前がずれないように)。
   const names = sceneWireNames(circuit.wires.map((wire) => [nameOfEndpoint(wire.from), nameOfEndpoint(wire.to)] as const));
+  const nets = wireNetsOf(circuit);
   circuit.wires.forEach((wire, index) => {
     const from = pointOf(wire.from);
     const to = pointOf(wire.to);
@@ -137,7 +139,7 @@ function scenesOf(input: string): readonly Scene[] {
     for (const [end, point] of [[wire.from, from], [wire.to, to]] as const) {
       if (end.kind === 'pin') pinsOf.set(end.part, [...(pinsOf.get(end.part) ?? []), point]);
     }
-    wires.push({ id: names[index] ?? `wire#${index + 1}`, points: bentPoints(wire.from, wire.to, from, to, wire.operator), line: wire.line });
+    wires.push({ id: names[index] ?? `wire#${index + 1}`, points: bentPoints(wire.from, wire.to, from, to, wire.operator), line: wire.line, net: nets[index] ?? null });
   });
 
   parts.push(...multiTerminalBodies(circuit, anchorAt, pinsOf, at));

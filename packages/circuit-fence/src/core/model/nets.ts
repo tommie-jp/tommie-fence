@@ -160,7 +160,25 @@ export function wiringOf(circuit: Circuit): Wiring {
  * ネットになる (どこにも部品の無い線のかたまりは、突き合わせるものが無い)。
  */
 export function computeNets(circuit: Circuit): Net[] {
-  const { rootOf: find, members } = wiringOf(circuit);
+  return [...netsByRoot(circuit, wiringOf(circuit)).values()];
+}
+
+/**
+ * 配線ごとの、乗っているネットの名前 (`circuit.wires` の並び)。ネットリストと同じ名前を返す。
+ * **部品のピンに届かない線のまとまりは、ネットリストに名前が無い**ので `(番地)` と呼ぶ
+ * (ネットの名前と取り違えず、まとまりどうしも区別できるように)。
+ */
+export function wireNetsOf(circuit: Circuit): readonly string[] {
+  const wiring = wiringOf(circuit);
+  const nets = netsByRoot(circuit, wiring);
+  return circuit.wires.map((wire) => {
+    const root = wiring.rootOf(nodeOf(wire.from));
+    return nets.get(root)?.name ?? `(${root})`;
+  });
+}
+
+/** まとまりの代表の節点 → ネット。 */
+function netsByRoot(circuit: Circuit, { rootOf: find, members }: Wiring): ReadonlyMap<CellId, Net> {
 
   const byRoot = new Map<CellId, Member[]>();
   for (const member of members) {
@@ -170,6 +188,7 @@ export function computeNets(circuit: Circuit): Net[] {
     else byRoot.set(root, [member]);
   }
 
+  const roots = [...byRoot.keys()];
   const groups = [...byRoot.values()];
   // 名前の付いたネットを先に押さえておく。ポートを N1 と名付けた図でも
   // 別のネットに同じ N1 を振らないため。
@@ -183,12 +202,12 @@ export function computeNets(circuit: Circuit): Net[] {
     return candidate;
   };
 
-  return groups.map((group, index) => ({
+  return new Map(groups.map((group, index) => [roots[index]!, {
     name: claim(named[index] ?? nextAnonymous(), taken),
     // **同じ名前の記号は 1 つの端子として並べる。** `VCC` を 3 か所に描いた図で
     // `VCC, VCC, VCC` と並ぶと、突き合わせるときに何が 3 つあるのか読めない。
     refs: [...new Set(group.map((member) => member.ref))],
-  }));
+  }]));
 }
 
 /**

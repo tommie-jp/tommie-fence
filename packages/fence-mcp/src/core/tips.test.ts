@@ -86,6 +86,25 @@ describe('動かないかもしれない所', () => {
     const each = ['parts:', '  V1: vcc 1,1 5V', '  R1: resistor 1,1 1,3 330', '  R2: resistor 3,1 3,3 330', '  D1: led 1,3 1,5 red', '  D2: led 3,3 3,5 red', '  G1: ground 1,5', 'wires:', '  - 1,1 -- 3,1', '  - 1,5 -- 3,5'];
     expect(said(each.join('\n'))).toEqual([]);
   });
+
+  // ベンチマークのトランジスタの題で、AI がこの形を完成とした。LED からの線が Q1 の上を通って、エミッタの線に重なる。
+  const lamp = (toCollector: string): string => ['parts:', '  V1: vcc 4,1 5V', '  R1: resistor 4,1 4,3 300', '  D1: led 4,3 4,5 red', '  Q1: npn 7,4 2SC1815',
+    '  G1: ground 7,6', 'wires:', `  - ${toCollector}`, '  - Q1.E -- 7,6'].join('\n');
+
+  it('ネットの違う 2 本が同じ道に重なる所を、どのネットかまで言い、完成とは言わない', () => {
+    const source = lamp('4,5 -| 7,3.45 -- Q1.C');
+    const doubts = said(source);
+    expect(doubts).toHaveLength(1);
+    expect(doubts[0]).toMatch(/^wire\(4,5-7,3\.45\).* と wire\(Q1\.emitter-7,6\).*が同じ道に重なっています/);
+    expect(doubts[0]).toContain('GND');
+    const { text } = checkDocument({ whole: false, name: 'x.md', markdown: ['```circuit', source, '```'].join('\n') });
+    expect(text).toContain('まだ完成ではありません');
+  });
+
+  it('離して引いた線と、同じネットの線の重なりには言わない', () => {
+    expect(said(lamp('4,5 -| 5.5,3 -| 7,3.2 -- Q1.C'))).toEqual([]);
+    expect(said('parts:\n  R1: resistor 1,1 1,3 1k\n  R2: resistor 7,1 7,3 1k\nwires:\n  - 1,3 -- 5,3\n  - 3,3 -- 7,3')).toEqual([]);
+  });
 });
 
 describe('はじめの 1 枚', () => {

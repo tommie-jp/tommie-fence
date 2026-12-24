@@ -31,6 +31,22 @@ describe('the scene that fence-check reads (52 docs/148)', () => {
     expect(scene?.wires.some((wire) => wire.id === 'wire(3,1-Q1.collector)')).toBe(true);
   });
 
+  test('wires carry the name of their net; wires that reach no part still differ', () => {
+    const [scene] = scenesOfCircuit(fence(
+      'parts:',
+      '  G1: ground 1,3',
+      '  R1: resistor 1,1 1,3 1k',
+      'wires:',
+      '  - 1,3 -- 3,3',
+      '  - 3,3 -- 5,3',
+      '  - 1,5 -- 3,5',
+      '  - 1,7 -- 3,7',
+    ));
+    const nets = scene?.wires.filter((wire) => wire.lead !== true).map((wire) => wire.net);
+    expect(nets?.slice(0, 2)).toEqual(['GND', 'GND']);
+    expect(new Set(nets).size).toBe(3);
+  });
+
   test('a short has a lead but no body', () => {
     const [scene] = scenesOfCircuit(fence('parts:', '  S1: short 1,1 3,1'));
     expect(scene?.parts).toEqual([]);

@@ -1,11 +1,13 @@
-import { looksOfCircuit } from 'circuit-fence/src/core';
+import { looksOfCircuit, scenesOfCircuit } from 'circuit-fence/src/core';
 import type { PinCell } from 'circuit-fence/src/core';
+import { checkScene } from 'fence-check';
 import type { CardTable } from 'fence-kit';
 import type { PinRow } from './pins.ts';
 import type { NetRow, Ran } from './ran.ts';
 
 /**
- * 回路図の、**組んでも動かないかもしれない所**。短絡した部品と、IC の電源・GND のピンの空きと、抵抗を共用する並列の LED。
+ * 回路図の、**組んでも動かないかもしれない所**。短絡した部品と、ネットの違う線の重なりと、IC の電源・GND のピンの空きと、
+ * 抵抗を共用する並列の LED。
  *
  * コアの ERC は、ピンの多い箱の余ったピンを言わない (使わないピンがあるのが普通なので)。しかし電源と GND だけは
  * 要らないことがまず無く、図の上では GND の記号がピンに触れていても、番地が重なるだけではつながらない
@@ -56,10 +58,33 @@ const shortDoubts = (erc: readonly string[], netlist: readonly NetRow[]): string
     + 'つながるはずの無い線どうしが、途中で触れているか重なっています。その線を別の行か列へ回します'];
 });
 
+/**
+ * ネットの違う 2 本が、同じ道に重なって走る所。**図では 1 本に見える**ので、図のとおりに組むと短絡する
+ * (ネットリストは正しいので、ほかの検査は通ってしまう)。部品の足と重なる線は、両端のどちらのネットでもないときだけ言う。
+ */
+function overlapDoubts(source: string, netlist: readonly NetRow[], cards?: CardTable): string[] {
+  const refsOf = (net: string): string => {
+    const refs = netlist.find(({ name }) => name === net)?.refs ?? [];
+    return refs.length === 0 ? '部品につながっていない線' : `ネット ${net}: ${refs.join(', ')}`;
+  };
+  return scenesOfCircuit(source, cards).flatMap((scene) => {
+    const netsOf = (id: string): readonly string[] => {
+      const net = scene.wires.find((wire) => wire.id === id && wire.lead !== true)?.net;
+      return net == null ? netlist.filter(({ refs }) => refs.includes(`${id}.1`) || refs.includes(`${id}.2`)).map(({ name }) => name) : [net];
+    };
+    const say = (id: string, nets: readonly string[]): string => (nets.length === 1 ? `${id} (${refsOf(nets[0]!)})` : id);
+    return checkScene(scene).filter(({ kind }) => kind === 'wire-overlap').flatMap(({ a, b }) => {
+      const [one, other] = [netsOf(a), netsOf(b)];
+      if (one.some((net) => other.includes(net))) return [];
+      return [`${say(a, one)} と ${say(b, other)} が同じ道に重なっています。つながっていない 2 本が、図では 1 本に見えます。片方の線を別の行か列へ回します`];
+    });
+  });
+}
+
 /** 図 1 枚の、確かめる所。無ければ空。 */
 export function doubtsOf(source: string, { netlist, erc }: Pick<Ran, 'netlist' | 'erc'>, pins: readonly PinRow[], cards?: CardTable): string[] {
   const wired = new Set(netlist.flatMap(({ refs }) => refs));
-  return [...shortDoubts(erc, netlist), ...pins.flatMap((row) => powerDoubts(row, wired)), ...sharedDoubts(looksOfCircuit(source, cards)?.leds ?? [], netlist)];
+  return [...shortDoubts(erc, netlist), ...overlapDoubts(source, netlist, cards), ...pins.flatMap((row) => powerDoubts(row, wired)), ...sharedDoubts(looksOfCircuit(source, cards)?.leds ?? [], netlist)];
 }
 
 /** 文面に足す行。 */

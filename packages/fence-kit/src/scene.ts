@@ -43,7 +43,7 @@ export type SceneWire = {
   readonly line: number | null;
   readonly lead?: boolean;
   /**
-   * その線のネットの名前 (分かる図だけ。ブレッドボードは穴の導通から)。**同じネットの線どうしは
+   * その線のネットの名前 (分かる図だけ。ブレッドボードは穴の導通から、回路図は配線から)。**同じネットの線どうしは
    * 重なって見えてよい** (同じ列へ集まる線など) ので、`wire-overlap` はネットが同じ組を数えない。
    */
   readonly net?: string | null;
