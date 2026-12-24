@@ -6,7 +6,9 @@ import pathlib
 
 from run import HERE, PLANS, cost_of, model_of, score
 
-LEVELS = {"入門": (1, 2, 3), "初級": (4, 5)}
+LEVELS = {"入門": (1, 2, 3), "初級": (4, 5), "ほかの図": (11, 12, 13, 14)}
+# 表とページを分ける組。回路図とほかの図は、題の数も減点の決まりも違うので、点を混ぜない
+SETS = {"circuit": range(1, 11), "figures": range(11, 21)}
 
 
 def load(results=HERE / "results"):
@@ -68,8 +70,9 @@ def table(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--detail", action="store_true", help="1 回ずつの内訳も出す")
+    parser.add_argument("--set", choices=SETS, default="circuit", help="回路図の題 (既定) か、ほかの図の題か")
     args = parser.parse_args()
-    rows = countable(load())
+    rows = countable([r for r in load() if r["number"] in SETS[args.set]])
     if args.detail:
         for r in rows:
             if r["worked"]:

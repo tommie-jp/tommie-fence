@@ -20,6 +20,7 @@ import time
 
 from active import ACTIVE
 from drawing import drawing_flaws
+from figures import FENCES, check_figure, figure_flaws
 from caption import captioned
 from scoring import check_spec, extract_fence, load_prompts, parts_of, points
 from wiring import check_wiring
@@ -30,7 +31,9 @@ PROMPTS = HERE / "README.ja.md"
 NAME = "tommie-fence"
 MCP = {"mcpServers": {NAME: {"command": "node", "args": [str(SERVER)]}}}
 TIMEOUT_SEC = 600
-FLAWS = {"wire-part": "線が部品を横切る", "crossing": "線の十字", "diagonal": "斜めの線"}
+FLAWS = {"wire-part": "線が部品を横切る", "crossing": "線の十字", "diagonal": "斜めの線", "wire-overlap": "線の重なり",
+         "overlap": "部品の重なり", "caption": "名札の衝突", "detour": "遠回りの線", "power-branch": "電源の線の曲がり",
+         "wire-pin": "線がほかの穴の上を通る", "device-side": "機器の線が溝をまたぐ"}
 
 
 # テストに使ったアカウントの種類 (2026-12-24)。自分のアカウントに合わせて直す
@@ -187,8 +190,18 @@ def call_tool(tool, arguments):
     raise RuntimeError("fence-mcp から返事がありません")
 
 
+def check_drawn(number, fence, figure):
+    """(値の誤り, つなぎ方の誤り, 見やすさの減点)。"""
+    if number in FENCES:
+        return *check_figure(number, fence, figure), figure_flaws(number, fence, figure)
+    parts, netlist = parts_of(fence), figure.get("netlist", [])
+    spec, wiring = (ACTIVE[number](parts, netlist) if number in ACTIVE else
+                    (check_spec(number, fence), check_wiring(number, parts, netlist)))
+    return spec, wiring, drawing_flaws(fence, parts)
+
+
 def score(number, run):
-    fence = extract_fence(run["answer"])
+    fence = extract_fence(run["answer"], FENCES.get(number, "circuit"))
     if run["code"] != 0:
         return {"verdict": "動かず", "problems": [run["stderr"][-400:] or "CLI が失敗"], "fence": fence, "points": {"total": None}}
     if fence is None:
@@ -200,12 +213,9 @@ def score(number, run):
     warnings = [str(w) for f in figures for w in f.get("erc", []) if "[想定どおり" not in str(w)]
     warnings += [f"図の崩れ {FLAWS.get(w['kind'], w['kind'])}: {w['a']} と {w['b']}"
                  for w in checked.get("layout", {}).get("findings", [])]
-    parts = parts_of(fence)
-    netlist = [net for f in figures for net in f.get("netlist", [])]
-    spec, wiring = (ACTIVE[number](parts, netlist) if number in ACTIVE else
-                    (check_spec(number, fence), check_wiring(number, parts, netlist)))
     readable = bool(checked.get("ok")) and not errors
-    warnings += drawing_flaws(fence, parts)
+    spec, wiring, flaws = check_drawn(number, fence, figures[0]) if figures else ([], [], [])
+    warnings += flaws
     marks = points(readable, spec, wiring, len(warnings), run["seconds"], run["yen"],
                    level=2 if number in ACTIVE else 1)
     passed = readable and not spec and not wiring
@@ -249,10 +259,10 @@ def main():
     parser.add_argument("--prompts", default="1,2,3")
     parser.add_argument("--redraw", action="store_true", help="AI を呼ばず、たまった結果の図だけ描き直す")
     args = parser.parse_args()
-    prompts = load_prompts(PROMPTS.read_text())
+    prompts = load_prompts(PROMPTS.read_text(), FENCES)
     ais, numbers = args.ai.split(","), [int(n) for n in args.prompts.split(",")]
     if set(ais) - set(AIS) or set(numbers) - set(prompts):
-        parser.error(f"AI は {', '.join(AIS)}、題は 1〜{max(prompts)} から選びます")
+        parser.error(f"AI は {', '.join(AIS)}、題は {', '.join(map(str, prompts))} から選びます")
     if not SERVER.exists():
         parser.error(f"手元版の MCP がありません (先に npm run build --workspace=fence-mcp): {SERVER}")
     if args.redraw:

@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from caption import FONT
 from graph import draw_graphs
-from rank import countable, load, mean, yen_text
+from rank import SETS, countable, load, mean, yen_text
 from run import AIS, HERE, PLANS, PRODUCTS, TIMEOUT_SEC, YEN_PER_USD
 
 NAMES = {"claude": "Claude Code (Sonnet)", "claude-opus": "Claude Code (Opus)",
@@ -30,15 +30,18 @@ GRAPH_NOTE = ("緑の矢印の向きほど良い。全部の題で図ができ�
 COST_NOTE = (f"費用は、図 1 枚に使ったトークンの API 料金 (1 ドル {YEN_PER_USD} 円で換算)。"
              "月額のプランで実際に払う額ではない。無料の AI は 0 円とする。")
 ADVICE_NOTE = "全部の題で図ができた AI の、平均点の順。点には時間と費用も入る。1 回ずつの結果なので、数点の差は入れ替わりうる。"
+OTHER_NOTE = ("題 11 はブレッドボード、12 はユニバーサル基板、13 は銅張り基板、14 は VNA の画面。"
+              "回路図の題 (1〜5) の点とは、見る物が違うので比べられない。")
 REPORTS = HERE / "reports"
 WIDTH, HEIGHT, BAND, GAP = 900, 700, 140, 24
 HEAD, PODIUM = 340, 4  # 一番上のおすすめの欄の高さと、載せる順位の数
 NOTE, NOTE_LINE = 250, 46  # 図の下のコメント欄の高さと行の高さ
 
 
-def latest(version=None, only=None):
+def latest(version=None, only=None, numbers=SETS["circuit"]):
     """(題, AI) → 点に数える回のうち最新のもの。version があれば、その fence-mcp で流した回だけを、only があればその AI だけを見る。"""
     rows = [r for r in load() if only is None or r["ai"] in only]
+    rows = [r for r in rows if r["number"] in numbers]
     return {(r["number"], r["ai"]): r for r in countable(same_version(rows, version) if version else rows)}
 
 
@@ -173,7 +176,7 @@ def markdown(found, comments, graphs):
         *(block for plan in ("有料", "無料") for block in (f"### {plan}の AI{tested_only(found, plan)}", "\n".join(f"- {line}" for line in advice(found, plan)))),
         ADVICE_NOTE, *(f"{line}。順位とグラフの点には入れていない。" for line in outside(found)), COST_NOTE,
         "## グラフ", GRAPH_NOTE, *(f"![{title}]({name})" for name, title in graphs),
-        "## 点数", NOTE_TO_READERS, summary(found)]
+        "## 点数", NOTE_TO_READERS, *([OTHER_NOTE] if min(n for n, _ in found) in SETS["figures"] else []), summary(found)]
     for number in sorted({n for n, _ in found}):
         blocks.append(f"## 題 {number}")
         for ai in (a for a in AIS if (number, a) in found):
@@ -192,9 +195,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", metavar="版", help="この版の fence-mcp で流した回だけで作る (例: 0.13.0)")
     parser.add_argument("--ai", help="この AI だけを載せる (カンマ区切り。例: claude,copilot,codex)")
+    parser.add_argument("--set", choices=SETS, default="circuit", help="回路図の題 (既定) か、ほかの図の題か")
     args = parser.parse_args()
     comments = json.loads((HERE / "comments.json").read_text())
-    found = latest(args.version, args.ai and args.ai.split(","))
+    found = latest(args.version, args.ai and args.ai.split(","), SETS[args.set])
     numbers = sorted({n for n, _ in found})
     ais = [ai for ai in AIS if any(a == ai for _, a in found)]
     sheet = Image.new("RGB", (WIDTH * len(ais), HEAD + (HEIGHT + BAND + NOTE) * len(numbers)), "white")

@@ -2,27 +2,28 @@
 import math
 import re
 
-KINDS = "circuit|breadboard|perfboard|bread|perf"
+# 採点するフェンスの綴り → 返事に現れてよい綴り
+SPELLINGS = {"bread": "bread|breadboard", "perf": "perf|perfboard"}
 AUTO_STEPS = """4. fence_render で図にして、目で確かめる
-5. 最後の返事には、完成したフェンスを ```circuit のコードブロックで 1 つだけ出力する。SVG は出力しない"""
+5. 最後の返事には、完成したフェンスを ```%s のコードブロックで 1 つだけ出力する。SVG は出力しない"""
 
 
-def load_prompts(markdown):
-    """番号 → (題, プロンプト)。SVG の全文を出す手順は、枠を使うので差し替える。"""
+def load_prompts(markdown, fences=None):
+    """番号 → (題, プロンプト)。SVG の全文を出す手順は、枠を使うので差し替える。fences は回路図でない題の、番号 → フェンスの綴り。"""
     found = re.findall(r"^## (\d+)\. (.+?)\n+```text\n(.*?)\n```", markdown, re.M | re.S)
-    return {int(n): (title, _for_auto(body)) for n, title, body in found}
+    return {int(n): (title, _for_auto(body, (fences or {}).get(int(n), "circuit"))) for n, title, body in found}
 
 
-def _for_auto(body):
+def _for_auto(body, kind):
     head, mark, _ = body.partition("4. fence_render")
     if not mark:
         raise ValueError("手順 4 (fence_render) が見つかりません")
-    return head + AUTO_STEPS
+    return head + AUTO_STEPS % kind
 
 
-def extract_fence(answer):
-    """返事の最後のフェンスを、``` の行ごと返す。無ければ None。"""
-    found = re.findall(rf"^```(?:{KINDS})\b.*?^```", answer, re.M | re.S)
+def extract_fence(answer, kind="circuit"):
+    """返事の最後の、その種類のフェンスを、``` の行ごと返す。無ければ None。"""
+    found = re.findall(rf"^```(?:{SPELLINGS.get(kind, kind)})\b.*?^```", answer, re.M | re.S)
     return found[-1] if found else None
 
 

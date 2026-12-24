@@ -1,6 +1,6 @@
 import unittest
 
-from rank import countable, table
+from rank import LEVELS, SETS, countable, table
 
 
 def row(ai, number, total, worked=True, timed_out=False):
@@ -25,6 +25,10 @@ class RankTest(unittest.TestCase):
     def test_hides_mean_of_unfinished_level(self):
         _, lines = table(countable([row("a", 1, 90), row("a", 4, 70)]))
         self.assertEqual(lines[0][1], [90, 70, None, None, 30, 5])
+
+    def test_sets_do_not_share_numbers(self):
+        self.assertFalse(set(SETS["circuit"]) & set(SETS["figures"]))
+        self.assertTrue(set(LEVELS["ほかの図"]) <= set(SETS["figures"]))
 
 
 if __name__ == "__main__":

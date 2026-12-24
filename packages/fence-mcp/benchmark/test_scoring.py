@@ -1,6 +1,7 @@
 import pathlib
 import unittest
 
+from figures import FENCES
 from scoring import check_spec, extract_fence, load_prompts, ohms
 
 PROMPTS = pathlib.Path(__file__).parent / "README.ja.md"
@@ -8,15 +9,22 @@ GOOD = "```circuit\nparts:\n  VCC: vcc 1,1 5V\n  R1: resistor 1,1 4,1 300\n  D1:
 
 
 class ScoringTest(unittest.TestCase):
-    def test_reads_eight_prompts_without_svg_dump(self):
-        prompts = load_prompts(PROMPTS.read_text())
-        self.assertEqual(list(prompts), list(range(1, 9)))
+    def test_reads_prompts_without_svg_dump(self):
+        prompts = load_prompts(PROMPTS.read_text(), FENCES)
+        self.assertEqual(list(prompts), [*range(1, 9), *FENCES])
+        self.assertIn("```perf の", prompts[12][1])
+        self.assertIn("```circuit の", prompts[1][1])
         for _, body in prompts.values():
             self.assertNotIn("SVG の全文", body)
 
     def test_takes_last_fence(self):
         answer = f"```circuit\nold: 1\n```\n直しました\n{GOOD}\n以上"
         self.assertEqual(extract_fence(answer), GOOD)
+
+    def test_takes_fence_of_asked_kind(self):
+        board = "```breadboard\nparts:\n```"
+        self.assertEqual(extract_fence(f"{board}\n{GOOD}", "bread"), board)
+        self.assertIsNone(extract_fence(GOOD, "bread"))
 
     def test_returns_none_without_fence(self):
         self.assertIsNone(extract_fence("描けませんでした"))

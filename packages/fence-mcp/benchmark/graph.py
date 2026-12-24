@@ -2,6 +2,8 @@
 
 点どうしを比べるので、全部の題を流して動いた AI だけを載せる。
 """
+import math
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -135,10 +137,16 @@ def by_cost(stats, key, title, y_name, limits):
     return figure
 
 
+def floor_of(stats, key, usual):
+    """縦軸の下の端。いつもの値 (比べやすいように固定) より低い点があれば、そこまで下げる。"""
+    return min(usual, math.floor((min((stat[key] for stat in stats), default=usual) - 2) / 5) * 5)
+
+
 def by_time(stats):
     places = [(stat["seconds"], stat["work"]) for stat in stats]
-    figure, axes = scatter(stats, places, "速さと図の出来 — 左上ほど、速くてきれい", "1 題の時間 (秒、5 題の平均)",
-                           "図の出来 (80 点満点、縦軸は 60 点から)", (60, 84))
+    low = floor_of(stats, "work", 60)
+    figure, axes = scatter(stats, places, "速さと図の出来 — 左上ほど、速くてきれい", "1 題の時間 (秒、全部の題の平均)",
+                           f"図の出来 (80 点満点、縦軸は {low} 点から)", (low, 84))
     axes.set_xlim(0, max(x for x, _ in places) * 1.25)
     show_better(axes, (0.34, 0.26), (0.12, 0.56))
     figure.tight_layout()
@@ -162,7 +170,7 @@ def losses(stats):
     for row, (end, stat) in enumerate(zip(left, ordered)):
         axes.text(end + 0.2, row, f"{stat['score']:.1f} 点", va="center", fontsize=11, color=INK)
     axes.set_xlim(0, max(left) * 1.15)
-    dress(axes, "どこで点を落としたか — 短いほど良い", "落とした点 (100 点からの差、5 題の平均)", "")
+    dress(axes, "どこで点を落としたか — 短いほど良い", "落とした点 (100 点からの差、全部の題の平均)", "")
     axes.tick_params(axis="y", labelsize=12, labelcolor=INK)
     axes.xaxis.set_major_locator(MultipleLocator(5))
     axes.grid(axis="x", color=GRID, linewidth=0.8)
@@ -185,8 +193,9 @@ def draw_graphs(folder, found, ais, names, plans, outside=()):
     """グラフを folder に置き、(ファイル名, 題) の並びを返す。outside はグラフに載せない AI の説明で、図の下に書く。"""
     use_font()
     stats = averages(found, ais, names, plans)
-    figures = (by_cost(stats, "score", "費用と点数 — 左上ほど、安くて点が高い", "平均点 (100 点満点、縦軸は 80 点から)", (80, 102)),
-               by_cost(stats, "work", "費用と図の出来 — 時間と費用の点を除く", "図の出来 (80 点満点、縦軸は 60 点から)", (60, 84)),
+    low, base = floor_of(stats, "score", 80), floor_of(stats, "work", 60)
+    figures = (by_cost(stats, "score", "費用と点数 — 左上ほど、安くて点が高い", f"平均点 (100 点満点、縦軸は {low} 点から)", (low, 102)),
+               by_cost(stats, "work", "費用と図の出来 — 時間と費用の点を除く", f"図の出来 (80 点満点、縦軸は {base} 点から)", (base, 84)),
                by_time(stats), losses(stats))
     for name, figure in zip(FILES, figures):
         for i, line in enumerate(outside):
