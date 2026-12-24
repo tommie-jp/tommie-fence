@@ -7,6 +7,7 @@ import { SIM_LIMITS } from './core/limits.ts';
 import type { SimLimits } from './core/limits.ts';
 import { measureAc, responseOf, summaryOf } from './core/measure/ac.ts';
 import { FINE_POINTS, coarseSpans, mergeVectors } from './core/measure/refine.ts';
+import { measureRhythm, rhythmOf } from './core/measure/rhythm.ts';
 import { measureTran } from './core/measure/tran.ts';
 import { combosOf, countOf } from './core/sweep.ts';
 import type { Sweep } from './core/sweep.ts';
@@ -131,11 +132,17 @@ function tranOutcome(vectors: readonly Vector[], spice: SpiceResult & { readonly
     return vector === null ? [] : [{ name: net, x: axis.real, y: vector.real }];
   });
   if (lines.length === 0) return { measured: [], figure: null, notes: [] };
-  const end = endOf(lines, spice.frequency);
+  // 電源に周波数が無ければ、出口の波形から発振の周波数を探す。
+  const rhythm = spice.frequencies.length > 0 || spice.output === null ? null : rhythmOf({ time: axis.real, value: lines.at(-1)?.y as Float64Array });
+  const frequency = spice.frequency ?? rhythm?.hertz ?? null;
+  const end = endOf(lines, frequency);
   const length = (axis.real.at(-1) ?? 0) - (axis.real[0] ?? 0);
   const sine = spice.input !== null && spice.deck.split('\n').some((line) => line.includes(' SIN(') && line.split(' ')[1] === spice.input?.node);
   return {
-    measured: lines.flatMap(({ name, x, y }) => measureTran({ time: x as Float64Array, value: y as Float64Array }, { name, key: name, frequency: spice.frequency, sine })),
+    measured: [
+      ...(rhythm === null ? [] : measureRhythm(rhythm, lines.at(-1)?.name ?? '')),
+      ...lines.flatMap(({ name, x, y }) => measureTran({ time: x as Float64Array, value: y as Float64Array }, { name, key: name, frequency, sine })),
+    ],
     figure: linesFigure(end ?? lines, { name: '時間', unit: 's' }, '時間波形', version),
     notes: [
       ...(spice.output === null ? ['出口が決まっていないので、節点をいくつか並べました (端子に out と名付けると、入口と出口だけになります)'] : []),
