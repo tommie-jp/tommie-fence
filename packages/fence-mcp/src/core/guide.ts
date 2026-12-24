@@ -1,3 +1,4 @@
+import type { EngineId } from 'fence-sim';
 import { InputError, kindOf } from './input.ts';
 import { FENCE_NAME, KINDS, KIND_READING } from './kinds.ts';
 import type { Kind } from './kinds.ts';
@@ -26,8 +27,10 @@ const tocLine = ({ level, title, text }: Section): string => `${'  '.repeat(leve
 
 const tocOf = (sections: readonly Section[]): string[] => sections.filter(({ level }) => level <= TOC_DEPTH).map(tocLine);
 
+const ENGINE_READING: Readonly<Record<EngineId['name'], string>> = { process: '機械に入れた ngspice', wasm: '束に入れた WebAssembly 版' };
+
 /** 種類を言わずに呼ばれたときの案内。**何から始めるか**を言う。 */
-export function overview(library: Library): string {
+export function overview(library: Library, engine: EngineId | null = null): string {
   const kinds = KINDS.map((kind) => {
     const docs = library[kind].docs.map(({ id }) => id).join(' / ');
     return `- ${kind} — ${KIND_READING[kind]} (フェンスは \`\`\`${FENCE_NAME[kind]})。手引き: ${docs}。例 ${library[kind].examples.length} 本`;
@@ -35,6 +38,7 @@ export function overview(library: Library): string {
   return [
     'tommie-fence は、Markdown のフェンスに YAML を書くと電子工作の図になる道具です。',
     `サーバー (fence-mcp) の版: ${VERSION} (git ${GIT_HASH})`,
+    ...(engine === null ? [] : [`計算 (fence_simulate) に使う ngspice の版: ${engine.version} (${ENGINE_READING[engine.name]})`]),
     '',
     '種類 (kind):',
     ...kinds,
@@ -108,11 +112,11 @@ const quickstart = (kind: Kind, doc: LibraryDoc, docs: readonly LibraryDoc[]): s
   return `[${kind} / ${doc.id}]\n${doc.text.trimEnd()}\n\n(ここに無い書き方が要るときだけ、doc に ${names} を書いて引きます。描き方の流儀の要点は上の「置き方」に入れてあります。込み入った図のときだけ、図の描き方の流儀と点検表は doc: drawing)`;
 };
 
-export function guide(library: Library, args: GuideArgs): string {
+export function guide(library: Library, args: GuideArgs, engine: EngineId | null = null): string {
   const kind = kindOf(args.kind);
   if (kind === null) {
     if (args.doc !== undefined || args.section !== undefined) throw new InputError(needsKind(library, args.doc));
-    return overview(library);
+    return overview(library, engine);
   }
 
   if (args.section !== undefined) {

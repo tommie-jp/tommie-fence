@@ -7,6 +7,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterAll, describe, expect, it } from 'vitest';
 import { collectLibrary } from './host/library.ts';
+import { VERSION } from './core/version.ts';
 import { createListener } from './httpServer.ts';
 import type { AccessEntry, HttpOptions } from './httpServer.ts';
 import { MODERN_PROTOCOL_VERSIONS } from './mcpHttp.ts';
@@ -28,12 +29,12 @@ const opened: Server[] = [];
 type Opened = { readonly url: string; readonly log: AccessEntry[]; readonly clock: { now: number } };
 
 /** 受け口を空いているポートで開く。時計は試験が進める (回数の上限は 1 分の窓で数える)。 */
-async function open(over: Partial<Pick<HttpOptions, 'limits'>> & Partial<HttpOptions['config']> = {}): Promise<Opened> {
+async function open(over: Partial<Pick<HttpOptions, 'limits' | 'host'>> & Partial<HttpOptions['config']> = {}): Promise<Opened> {
   const log: AccessEntry[] = [];
   const clock = { now: Date.parse('2026-12-16T00:00:00Z') };
-  const { limits, ...config } = over;
+  const { limits, host: mine = host, ...config } = over;
   const server = createHttpServer(createListener({
-    host,
+    host: mine,
     config: { allowedHosts: [], trustProxy: false, ratePerMinute: 1000, ...config },
     log: (entry) => log.push(entry),
     now: () => clock.now,
@@ -71,6 +72,15 @@ const PERF = ['```perf', 'board:', '  size: 12x6', 'parts:', '  R1: resistor c3 
 const SECRET = 'HIMITSU1234';
 
 describe('公開版の受け口 (Streamable HTTP)', () => {
+  it('/ は fence-mcp と ngspice の版を言う。ngspice の版が分からなくても答える', async () => {
+    const withEngine = (engine: () => Promise<{ name: 'process'; version: string } | null>) =>
+      ({ ...host, simulator: Object.assign(() => Promise.resolve('busy' as const), { engine }) });
+    const about = async (mine: HttpOptions['host']): Promise<string> => (await fetch((await open({ host: mine })).url)).text();
+    expect(await about(withEngine(() => Promise.resolve({ name: 'process', version: '44.2' })))).toContain(`fence-mcp ${VERSION}、ngspice 44.2)`);
+    expect(await about(withEngine(() => Promise.reject(new Error('無い'))))).toContain(`fence-mcp ${VERSION})`);
+    expect(await about(host)).not.toContain('ngspice');
+  });
+
   it('MCP のクライアントからつながる。計算の口を渡さなければ道具は 6 つで、path は現れない', async () => {
     const { url } = await open();
     const client = new Client({ name: 'fence-mcp-test', version: '0' });

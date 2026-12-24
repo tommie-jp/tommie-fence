@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { engineOf, simulate } from 'fence-sim/node';
-import type { Engine, EngineChoice } from 'fence-sim/node';
+import type { Engine, EngineChoice, EngineId } from 'fence-sim/node';
 import type { Simulator } from '../core/simulate.ts';
 
 /**
@@ -39,11 +39,17 @@ export function createSimulator({ choice, worker, maxPending = MAX_PENDING }: Si
       pending -= 1;
     }
   };
+  const id = async (): Promise<EngineId | null> => {
+    engine ??= engineOf(choice, { worker });
+    const { name, version } = await engine;
+    const known = await version();
+    return known === null ? null : { name, version: known };
+  };
   const close = async (): Promise<void> => {
     await last;
     await (await engine)?.dispose();
   };
-  return Object.assign(run, { close });
+  return Object.assign(run, { close, engine: id });
 }
 
 /** 入口の隣に置いた束で回す口。`off` (null) なら渡さない。 */

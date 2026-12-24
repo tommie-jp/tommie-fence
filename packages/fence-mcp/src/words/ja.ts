@@ -19,7 +19,7 @@ export const JA: Words = {
       'tommie-fence (Markdown のフェンスに YAML を書いて、回路図・ブレッドボード図・基板図・測定器の画面を描く道具) の書き方を返す。',
       'フェンスを書く前に必ず読む — 文法は独自で、推測では書けない。',
       'doc: drawing は、人が読みやすい図にする描き方の流儀 (配置・線の色・部品の値など) と点検表 (kind と一緒に書く)。',
-      'kind を省くと種類の一覧と進め方、kind を書くと早見表 (circuit・breadboard・perfboard は、それだけで書き始められる「はじめの 1 枚」)、長い手引きは目次を返すので section で節を選ぶ。',
+      'kind を省くと、版 (fence-mcp と、計算に使う ngspice)・種類の一覧・進め方、kind を書くと早見表 (circuit・breadboard・perfboard は、それだけで書き始められる「はじめの 1 枚」)、長い手引きは目次を返すので section で節を選ぶ。',
     ].join(''),
     kind: '図の種類。省くと、種類の一覧と進め方を返す',
     doc: '手引きの名前 (cheatsheet / syntax / drawing など。drawing は描き方の流儀と点検表)。kind と一緒に書く。省くと早見表 (circuit・breadboard・perfboard は quickstart)',
@@ -99,6 +99,7 @@ export const JA: Words = {
     title: '回路図を回す (ngspice)',
     description: [
       '回路図 (circuit) を ngspice で回して、動作点 (直流の電圧と電流)・利得の山と −3 dB の周波数・時間波形の大きさとひずみ率・結果の graph フェンス・ネットリストを返す。暗算の代わりに使う。',
+      '計算はこの道具で回す。自分の実行環境に ngspice や Python があっても、そちらで代わりに計算しない (図と計算が別の本文になる)。使った ngspice の版は、返事と結果の図の題に出る。',
       '回路図 1 枚 (source) か、Markdown 1 本 (markdown。回路図が何枚もあれば figure で選ぶ) を渡す。',
       '何を回すかは analysis か、フェンスの spice: の欄に書く。どちらも無ければネットリストだけを返す。書き方は fence_guide の kind: circuit、section: spice。',
       '見る場所は out という名前の端子 (port)。入口は、波の電源 (sine など) が 1 つならそれ。',

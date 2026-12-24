@@ -23,6 +23,12 @@ const BROKEN = '* t\nV1 a 0 DC 1\nV2 a 0 DC 2\n.op\n.end\n';
 function contract(name: string, engine: Engine): void {
   describe(`エンジンの契約: ${name}`, () => {
     afterAll(() => engine.dispose());
+
+    test('回す前に言う版が、回した結果の版と同じ', async () => {
+      const ran = await engine.run(DIVIDER, { timeoutMs: 20_000, maxValues: 1_000_000 });
+      expect(ran).toMatchObject({ ok: true, version: await engine.version() });
+    });
+
     const run = async (deck: string) => {
       const result = await engine.run(deck, { timeoutMs: 20_000, maxValues: 1_000_000 });
       if (!result.ok) throw new Error(result.message);

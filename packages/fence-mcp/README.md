@@ -109,7 +109,8 @@ named `out`. The syntax is in [circuit-fence](../circuit-fence/docs/01-syntax.md
 - `sweep` tries several part values and returns a table. Put the chosen value in `values` and call again to get the
   schematic with the value replaced
 - The `ngspice` installed on the machine does the work (tested with 44), or else the bundled WebAssembly build (45.2).
-  `FENCE_MCP_SIM` selects one (see "Language and view settings"). The result says which one ran
+  `FENCE_MCP_SIM` selects one (see "Language and view settings"). The result says which one ran,
+  and the title of the result graph names the ngspice version. To ask for the version without running anything, call `fence_guide` with no arguments
 - R, C, L, sources, diodes, transistors, FETs, op amps and transformers can be run. ICs and microcontrollers are refused.
   A model number without a model falls back to a standard one, and the result says so. **Results are computed from models,
   not measured**

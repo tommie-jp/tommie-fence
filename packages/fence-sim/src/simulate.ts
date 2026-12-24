@@ -126,7 +126,7 @@ function operatingOf(vectors: readonly Vector[], spice: SpiceResult & { readonly
   return [...volts, ...amps];
 }
 
-function acOutcome(vectors: readonly Vector[], spice: SpiceResult): Pick<Outcome & { ok: true }, 'measured' | 'figure' | 'notes'> {
+function acOutcome(vectors: readonly Vector[], spice: SpiceResult, version: string): Pick<Outcome & { ok: true }, 'measured' | 'figure' | 'notes'> {
   const [axis] = vectors;
   const output = spice.output === null ? null : voltageOf(vectors, spice.output.node);
   if (axis === undefined || output === null) {
@@ -136,13 +136,13 @@ function acOutcome(vectors: readonly Vector[], spice: SpiceResult): Pick<Outcome
   const response = responseOf(axis.real, output, input);
   return {
     measured: measureAc(response, input !== null),
-    figure: response.hertz.length < 2 ? null : responseFigure(response, summaryOf(response), input !== null),
+    figure: response.hertz.length < 2 ? null : responseFigure(response, summaryOf(response), input !== null, version),
     notes: [],
   };
 }
 
 /** 時間波形か、電圧を振った特性。見るのは入口と出口。出口が決まらなければ、名前のある節点から。 */
-function sweptOutcome(vectors: readonly Vector[], spice: SpiceResult & { readonly deck: string }, kind: 'tran' | 'dc'): Pick<Outcome & { ok: true }, 'measured' | 'figure' | 'notes'> {
+function sweptOutcome(vectors: readonly Vector[], spice: SpiceResult & { readonly deck: string }, kind: 'tran' | 'dc', version: string): Pick<Outcome & { ok: true }, 'measured' | 'figure' | 'notes'> {
   const [axis] = vectors;
   if (axis === undefined) return { measured: [], figure: null, notes: [] };
   const chosen = spice.output === null
@@ -159,7 +159,7 @@ function sweptOutcome(vectors: readonly Vector[], spice: SpiceResult & { readonl
     const sine = spice.input !== null && spice.deck.split('\n').some((line) => line.includes(' SIN(') && line.split(' ')[1] === spice.input?.node);
     return {
       measured: lines.flatMap(({ name, x, y }) => measureTran({ time: x as Float64Array, value: y as Float64Array }, { name, key: name, frequency: spice.frequency, sine })),
-      figure: linesFigure(end ?? lines, { name: '時間', unit: 's' }, '時間波形'),
+      figure: linesFigure(end ?? lines, { name: '時間', unit: 's' }, '時間波形', version),
       notes: [
         ...(spice.output === null ? ['出口が決まっていないので、節点をいくつか並べました (端子に out と名付けると、入口と出口だけになります)'] : []),
         ...(spice.frequency !== null && length * spice.frequency < 1 - 1e-6 ? ['1 周期より短いので、平均と実効値は回した分だけの値です'] : []),
@@ -179,7 +179,7 @@ function sweptOutcome(vectors: readonly Vector[], spice: SpiceResult & { readonl
         measured(`${name}.min`, `${name} の最小`, values.reduce((a, b) => Math.min(a, b), Infinity), 'V'),
       ];
     }),
-    figure: linesFigure(lines, { name: source.replace(/[^A-Za-z0-9_]/g, '_'), unit }, '直流の特性'),
+    figure: linesFigure(lines, { name: source.replace(/[^A-Za-z0-9_]/g, '_'), unit }, '直流の特性', version),
     notes: [],
   };
 }
@@ -246,8 +246,8 @@ async function runOnce({ main, rest }: Written, engine: Engine, deadline: number
   const operating = operatingOf(still.vectors, main);
   const kind = main.analysis?.kind;
   const fine = kind === 'ac' ? await refined(ran.vectors, main, run) : { vectors: ran.vectors, notes: [] };
-  const seen = kind === 'ac' ? acOutcome(fine.vectors, main)
-    : kind === 'tran' || kind === 'dc' ? sweptOutcome(ran.vectors, main, kind)
+  const seen = kind === 'ac' ? acOutcome(fine.vectors, main, ran.version)
+    : kind === 'tran' || kind === 'dc' ? sweptOutcome(ran.vectors, main, kind, ran.version)
       : { measured: [], figure: null, notes: [] };
   if ([...operating, ...seen.measured].some(({ value }) => value !== null && !Number.isFinite(value))) return { ok: false, problem: '計算の結果が数になりませんでした' };
   return { ok: true, version: ran.version, operating, ...seen, notes: [...seen.notes, ...fine.notes] };

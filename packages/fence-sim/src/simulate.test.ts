@@ -29,7 +29,7 @@ function expectReadable({ figure }: SimResult): void {
 /** 頼まれた字を覚えて、決めた返事をする偽物。 */
 const fake = (reply: Awaited<ReturnType<Engine['run']>>): Engine & { readonly decks: string[] } => {
   const decks: string[] = [];
-  return { name: 'process', decks, dispose: () => Promise.resolve(), run: (deck) => Promise.resolve(decks.push(deck)).then(() => reply) };
+  return { name: 'process', version: () => Promise.resolve('44'), decks, dispose: () => Promise.resolve(), run: (deck) => Promise.resolve(decks.push(deck)).then(() => reply) };
 };
 
 describe('例の 4 図を回すと、手計算と合う', () => {
@@ -45,6 +45,8 @@ describe('例の 4 図を回すと、手計算と合う', () => {
     const result = await simulate({ source: LOWPASS }, engine);
     const corner = 1 / (2 * Math.PI * 1e3 * 1e-7);
     expect(Math.abs((value(result, 'highHz') as number) / corner - 1)).toBeLessThan(0.01);
+    // ほかの所の ngspice で回した図と見分けられるように、題に道具の名前と版を書く。
+    expect(result.figure).toContain(`title: 周波数特性 (tommie-fence の ngspice ${result.engine?.version} で計算)`);
     expectReadable(result);
   });
 
@@ -52,6 +54,7 @@ describe('例の 4 図を回すと、手計算と合う', () => {
     const result = await simulate({ source: RISE }, engine);
     expect(value(result, 'V1.max')).toBeCloseTo(2, 3);
     expect(value(result, 'out.max')).toBeCloseTo(2 * (1 - Math.exp(-5)) , 1);
+    expect(result.figure).toContain(`title: 時間波形 (tommie-fence の ngspice ${result.engine?.version} で計算)`);
     expect(result.figure).toContain('  V1 V:');
     expectReadable(result);
   });

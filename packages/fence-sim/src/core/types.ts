@@ -20,9 +20,15 @@ export const UNSETTLED_MESSAGE = '動作点 (直流の電圧) が解けません
 
 export const TOO_LARGE = '結果が大きすぎます (刻みを粗くするか、範囲を狭めます)';
 
+export type EngineName = 'wasm' | 'process';
+/** どの ngspice で回すか。 */
+export type EngineId = { readonly name: EngineName; readonly version: string };
+
 /** ngspice の動かし方。**受け取った字を回すだけ**で、フェンスも上限も知らない。 */
 export type Engine = {
-  readonly name: 'wasm' | 'process';
+  readonly name: EngineName;
+  /** ngspice の版。回さずに答える。無ければ null。 */
+  readonly version: () => Promise<string | null>;
   /** `maxValues` は受け取る数の個数。越えた結果は読まずに失敗にする (回す前の見積もりが外れたときの備え)。 */
   readonly run: (deck: string, options: RunOptions) => Promise<EngineResult>;
   /** 抱えている物 (スレッド) を放す。次の `run` で立て直す。 */

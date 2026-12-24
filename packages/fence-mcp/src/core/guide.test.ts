@@ -12,7 +12,10 @@ const library = collectLibrary(fileURLToPath(new URL('../../../..', import.meta.
 
 describe('fence_guide', () => {
   it('種類を言わなければ、9 種類と進め方を返す', () => {
-    const text = guide(library, {});
+    const text = guide(library, {}, { name: 'process', version: '44.2' });
+    expect(text).toContain('計算 (fence_simulate) に使う ngspice の版: 44.2 (機械に入れた ngspice)');
+    expect(guide(library, {}, { name: 'wasm', version: '45.2' })).toContain('45.2 (束に入れた WebAssembly 版)');
+    expect(guide(library, {})).not.toContain('ngspice の版');
     for (const kind of KINDS) expect(text).toContain(`- ${kind} — `);
     expect(text).toContain('fence_check');
   });

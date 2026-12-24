@@ -42,8 +42,11 @@ function namesOf(lines: readonly Line[]): readonly string[] {
   return names;
 }
 
+/** 図の題。**道具の名前と ngspice の版を書く** — AI がほかの所の ngspice で回した図と、見ただけで分かれるように。 */
+const titleOf = (what: string, version: string): string => `title: ${what} (tommie-fence の ngspice ${version} で計算)`;
+
 /** 周波数特性の graph フェンス (囲みの ``` の無い中身)。利得と位相を縦に積み、−3 dB に印を付ける。 */
-export function responseFigure(response: Response, { low, high }: AcSummary, gain: boolean): string {
+export function responseFigure(response: Response, { low, high }: AcSummary, gain: boolean, version: string): string {
   const { hertz, decibels, degrees } = response;
   const [from = 1, to = 1] = [hertz[0], hertz.at(-1)];
   const marks = [low, high].filter((value): value is number => value !== null);
@@ -53,7 +56,7 @@ export function responseFigure(response: Response, { low, high }: AcSummary, gai
     return after > 0 ? [after - 1, after] : [];
   });
   return [
-    'title: 周波数特性 (シミュレーション)',
+    titleOf('周波数特性', version),
     `x: 周波数 Hz log ${digits(from)}..${digits(to)}`,
     'y:',
     `  - ${gain ? '利得' : '電圧'} dB`,
@@ -81,7 +84,7 @@ function roundOut(from: number, to: number): readonly [number, number] {
 const SMALL = 20;
 
 /** 時間波形と、電圧を振ったときの特性。同じくらいの大きさの電圧は、1 つの枠で同じ尺度にして比べる。 */
-export function linesFigure(lines: readonly Line[], x: { readonly name: string; readonly unit: string }, title: string): string {
+export function linesFigure(lines: readonly Line[], x: { readonly name: string; readonly unit: string }, title: string, version: string): string {
   const across = axisScale(largest(lines, 'x'));
   const ends = roundOut((lines[0]?.x[0] ?? 0) / across.scale, (lines[0]?.x[(lines[0]?.x.length ?? 1) - 1] ?? 0) / across.scale);
   const names = namesOf(lines);
@@ -94,7 +97,7 @@ export function linesFigure(lines: readonly Line[], x: { readonly name: string; 
   const units = [...new Set(lines.map((line) => scaleOf(line).prefix))].slice(0, FRAMES);
   const shown = lines.filter((line) => units.includes(scaleOf(line).prefix));
   return [
-    `title: ${title} (シミュレーション)`,
+    titleOf(title, version),
     `x: ${x.name} ${across.prefix}${x.unit} ${ends.map(place).join('..')}`,
     ...(units.length === 1 ? [`y: 電圧 ${units[0]}V`] : ['y:', ...units.map((prefix) => `  - 電圧 ${prefix}V`)]),
     'lines:',

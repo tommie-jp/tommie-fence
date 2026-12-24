@@ -82,17 +82,21 @@ export async function sweepStale(root = tmpdir(), now = Date.now()): Promise<voi
 }
 
 export function processEngine({ command = 'ngspice' }: ProcessOptions = {}): Engine {
-  let version: Promise<string | null> | null = null;
+  let found: Promise<string | null> | null = null;
+  /** 見つかった版は覚えておく。見つからなければ、次にまた探す。 */
+  const version = async (): Promise<string | null> => {
+    found ??= processVersion(command);
+    const known = await found;
+    if (known === null) found = null;
+    return known;
+  };
   return {
     name: 'process',
+    version,
     dispose: () => Promise.resolve(),
     run: async (deck, { timeoutMs, maxValues }): Promise<EngineResult> => {
-      version ??= processVersion(command);
-      const known = await version;
-      if (known === null) {
-        version = null;
-        return { ok: false, reason: 'failed', message: 'ngspice が見つかりません' };
-      }
+      const known = await version();
+      if (known === null) return { ok: false, reason: 'failed', message: 'ngspice が見つかりません' };
       await sweepStale();
       const maxBytes = maxValues * 8 + FILE_SLACK;
       const folder = await mkdtemp(join(tmpdir(), PREFIX));

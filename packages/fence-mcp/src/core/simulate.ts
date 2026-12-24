@@ -1,16 +1,19 @@
 import { SIM_LIMITS, reportOf } from 'fence-sim';
-import type { Measured, SimRequest, SimResult } from 'fence-sim';
+import type { EngineId, Measured, SimRequest, SimResult } from 'fence-sim';
 import { jobsOf } from './document.ts';
 import type { Doc, Job } from './document.ts';
 import { InputError } from './input.ts';
-import { capped, clipText, versionsOf } from './check.ts';
+import { capped, clipText, versionsLine, versionsOf } from './check.ts';
 import { LIMITS } from './limits.ts';
 
 /**
  * `fence_simulate` の中身。文書から回路図を 1 枚選び、回した結果を文面と構造化した結果にする。
  * 計算そのもの (ngspice の起こし方) はホストが渡す (`host/simulator.ts`)。
  */
-export type Simulator = (request: SimRequest) => Promise<SimResult | 'busy'>;
+export type Simulator = ((request: SimRequest) => Promise<SimResult | 'busy'>) & {
+  /** どの ngspice で回すか。回さずに答える。見つからなければ null。 */
+  readonly engine?: () => Promise<EngineId | null>;
+};
 
 export type SimulateArgs = {
   readonly figure?: number | undefined;
@@ -42,6 +45,9 @@ function chosenJob(doc: Doc, figure: number | undefined): Job {
 /** 測れなかった行の `value` は、null にせず欄ごと省く (型の配列になる書き方を避ける。`tools.ts` の `textOrNull`)。 */
 const rowOf = ({ key, label, value, unit, text }: Measured) => ({ key, label, ...(value === null ? {} : { value }), unit, text });
 
+/** 使った版。計算したときは、ngspice の版も添える。 */
+const usedVersions = ({ engine }: SimResult) => ({ ...versionsOf(['circuit']), ...(engine === null ? {} : { ngspice: engine.version }) });
+
 export function simulationReport(job: Job, result: SimResult) {
   const { ok, problems, notes, engine, analysis, deck, operating, measured, rows, best, figure, source } = result;
   return {
@@ -60,7 +66,7 @@ export function simulationReport(job: Job, result: SimResult) {
     ...(deck === null ? {} : { netlist: deck }),
     ...(figure === null ? {} : { graph: figure }),
     ...(source === null ? {} : { source }),
-    versions: versionsOf(['circuit']),
+    versions: usedVersions(result),
   };
 }
 
@@ -90,5 +96,5 @@ export async function simulateDocument(doc: Doc, args: SimulateArgs, run: Simula
   const next = result.figure !== null ? ['', '結果の図は、上の graph フェンスを fence_render に渡すと描けます。']
     : result.rows.length > 0 && result.ok ? ['', '選んだ値を values に書いてもう一度呼ぶと、その値の回路図と結果の図が返ります。'] : [];
   const said = clipText(reportOf(job.label, result, true), LIMITS.resultChars, (length) => `…結果が長いので、ここで切りました (${length} 字のうち、先頭の約 ${LIMITS.resultChars} 字)`);
-  return { text: [said, ...next].join('\n'), report: simulationReport(job, result) };
+  return { text: [said, ...next, '', versionsLine(usedVersions(result))].join('\n'), report: simulationReport(job, result) };
 }

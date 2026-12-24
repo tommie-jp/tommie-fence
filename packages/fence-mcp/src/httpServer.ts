@@ -8,7 +8,7 @@ import type { ToolRunner } from './host/toolThread.ts';
 import { whereOf } from './host/where.ts';
 import { answerMcp, speaksVersionOf } from './mcpHttp.ts';
 import { createServer } from './server.ts';
-import { toolsOf } from './tools.ts';
+import { engineIn, toolsOf } from './tools.ts';
 import type { Host } from './tools.ts';
 import { isServerLang } from './words/index.ts';
 import type { ServerLang } from './words/index.ts';
@@ -172,7 +172,10 @@ export function createListener({ host, config, log = () => undefined, now = Date
   const limiter = createRateLimiter({ perMinute: config.ratePerMinute, now });
   const runFor = run === undefined ? undefined : createFairRunner(run, limits.simulatePerClient ?? HTTP_LIMITS.simulatePerClient);
   const toolNames = new Set(toolsOf(host).map(({ name }) => name));
-  const about = `tommie-fence の MCP サーバー (fence-mcp ${VERSION})。MCP の入口は /mcp です (Streamable HTTP)。\n`;
+  const about = async (): Promise<string> => {
+    const engine = await engineIn(host.simulator);
+    return `tommie-fence の MCP サーバー (fence-mcp ${VERSION}${engine === null ? '' : `、ngspice ${engine.version}`})。MCP の入口は /mcp です (Streamable HTTP)。\n`;
+  };
   const maxReceiving = limits.receiving ?? HTTP_LIMITS.receiving;
   const maxPerClient = limits.receivingPerClient ?? HTTP_LIMITS.receivingPerClient;
   let inFlight = 0;
@@ -283,7 +286,7 @@ export function createListener({ host, config, log = () => undefined, now = Date
       return;
     }
     if (path === '/') {
-      plain(res, 200, about);
+      plain(res, 200, await about());
       return;
     }
     if (path !== '/mcp') {

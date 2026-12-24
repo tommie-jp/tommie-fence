@@ -45,6 +45,8 @@ describe('fence_simulate', () => {
     expect(report.measured[0]).toHaveProperty('value', 1);
     expect(report.measured[1]).not.toHaveProperty('value');
     expect(report.graph).toBe('title: x');
+    expect(report).toHaveProperty('versions.ngspice', '45');
+    expect(said(result)).toMatch(/版: fence-mcp \S+ \/ circuit-fence \S+ \/ ngspice 45$/m);
     expect(said(result)).toContain('fence_render');
   });
 

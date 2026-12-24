@@ -15,6 +15,9 @@ export type WasmOptions = {
   readonly runsPerThread?: number;
 };
 
+/** 束に入れた ngspice の版。言うだけのために 200 MB のスレッドを立てない (合っているかは契約の試験が見る)。 */
+const WASM_VERSION = '45.2';
+
 type Reply = { readonly id: number; readonly ok: boolean; readonly large?: boolean; readonly version: string; readonly vectors: readonly Vector[]; readonly log: string };
 type Live = { readonly thread: Worker; runs: number; idle: NodeJS.Timeout | null };
 
@@ -81,6 +84,7 @@ export function wasmEngine({ worker, idleMs = 30_000, runsPerThread = 200 }: Was
 
   return {
     name: 'wasm',
+    version: () => Promise.resolve(WASM_VERSION),
     dispose: drop,
     // 1 本のスレッドに 1 つずつ渡す。
     run: (deck, options) => {

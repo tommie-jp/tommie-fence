@@ -1,3 +1,4 @@
+import type { EngineId } from 'fence-sim';
 import { z } from 'zod';
 import { cardsOf } from './core/cards.ts';
 import { checkDocument } from './core/check.ts';
@@ -67,6 +68,9 @@ export type Tool = {
   readonly outputSchema?: z.ZodRawShape;
   readonly run: (args: unknown) => Promise<ToolResult>;
 };
+
+/** どの ngspice で回すか。分からなければ言わないだけにする (版のために手引きを失敗にしない)。 */
+export const engineIn = async (simulator: Host['simulator']): Promise<EngineId | null> => (await simulator?.engine?.().catch(() => null)) ?? null;
 
 const text = (value: string): ToolResult => ({ content: [{ type: 'text', text: value }] });
 
@@ -372,7 +376,7 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
       title: words.guide.title,
       description: words.guide.description,
       inputSchema: guideShape,
-      run: guard(guideShape, (args) => text(guide(host.library, args))),
+      run: guard(guideShape, async (args) => text(guide(host.library, args, args.kind === undefined ? await engineIn(host.simulator) : null))),
     },
     {
       name: 'fence_examples',

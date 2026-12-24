@@ -22,7 +22,7 @@ export const EN: Words = {
       'Returns how to write tommie-fence (YAML in Markdown code fences that draws schematics, breadboard layouts, board layouts and instrument screens).',
       ' Always read this before writing a fence: the syntax is its own and cannot be guessed.',
       ' doc: drawing holds the conventions that make a figure readable (layout, wire colors, part values) and a checklist (write it together with kind).',
-      ' Without kind it lists the figure kinds and the workflow; with kind it returns the cheat sheet (for circuit, breadboard and perfboard, a one-page quickstart that is enough to start writing); a long guide returns its table of contents, so pick a section with section.',
+      ' Without kind it returns the versions (fence-mcp and the ngspice it simulates with), the figure kinds and the workflow; with kind it returns the cheat sheet (for circuit, breadboard and perfboard, a one-page quickstart that is enough to start writing); a long guide returns its table of contents, so pick a section with section.',
       ' The guides are written in Japanese.',
     ].join(''),
     kind: 'Figure kind. Omit it to get the list of kinds and the workflow',
@@ -103,6 +103,7 @@ export const EN: Words = {
     title: 'Simulate a schematic (ngspice)',
     description: [
       'Runs a schematic (circuit fence) through ngspice and returns the operating point (DC voltages and currents), the gain peak and −3 dB frequencies, waveform levels and distortion, a graph fence of the result and the netlist. Use it instead of working the circuit out in your head.',
+      ' Run the simulation with this tool even if your own environment has ngspice or Python; otherwise the figure and the numbers come from different text. The ngspice version used is in the reply and in the title of the result graph.',
       ' Pass one schematic (source) or a whole Markdown document (markdown; pick one with figure when it holds several schematics).',
       ' Say what to run with analysis or in the spice: section of the fence; with neither, only the netlist is returned. The syntax is in fence_guide, kind: circuit, section: spice.',
       ' The output is the terminal (port) named out. The input is the wave source (sine and so on) when there is exactly one.',
