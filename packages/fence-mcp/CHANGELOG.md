@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.23.2] - 2026-12-25
+
 ### Fixed
 
 - **KiCad の記号の、同じ場所に重なったピンを 1 つのネットにする** (束ねる circuit-fence を上げた)。`fence_check` のネットリストと
