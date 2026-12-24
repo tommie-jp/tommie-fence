@@ -21,13 +21,14 @@ import time
 
 from PIL import Image
 
-from active import ACTIVE
+from active import ACTIVE, check_kicad_blinker
 from amp import check_amp
 from drawing import drawing_flaws
 from figures import CHECKS, FENCES, check_figure, figure_flaws
 from hard import big_nets, check_big, check_board_blinker, check_fixed, check_pair
 from radio import check_crystal_set, check_speaker_radio, with_notes
 from caption import captioned
+from screens import SCREENS, check_screen, screen_flaws
 from scoring import check_spec, extract_fence, load_prompts, parts_of, points
 from simulation import ANALYSES, REPORTS, given_fence, grade, marks, tool_gap
 from tracing import bread_tracing, circuit_tracing, perf_tracing
@@ -226,7 +227,7 @@ def call_tool(tool, arguments):
 
 # 番号 → (部品, ネットリスト) から (値の誤り, つなぎ方の誤り) を返す決まり
 CIRCUITS = {**ACTIVE, 6: check_crystal_set, 7: check_amp, 8: check_speaker_radio, 21: check_fixed,
-            23: lambda parts, netlist: check_big(parts, netlist, big_nets(PROMPTS.read_text()))}
+            46: check_kicad_blinker, 23: lambda parts, netlist: check_big(parts, netlist, big_nets(PROMPTS.read_text()))}
 
 
 def board_tracing(number, fence, figure):
@@ -234,8 +235,15 @@ def board_tracing(number, fence, figure):
     return bread_tracing(fence, figure) if kind == "bread" else perf_tracing(fence) if kind == "perf" else []
 
 
+def read_figure(fence):
+    """フェンスの 1 枚目の図を道具で読んだ結果。"""
+    return call_tool("fence_check", {"markdown": fence})["structuredContent"]["figures"][0]
+
+
 def check_drawn(number, fence, figures):
     """(値の誤り, つなぎ方の誤り, 見やすさの減点)。"""
+    if number in SCREENS:
+        return *check_screen(number, fence, figures[0], read_figure), screen_flaws(figures[0])
     if number == 22:
         fences = split_fences(fence)
         compared = call_tool("fence_compare", {"markdown": fence, "figures": [1, 2], "base": 1}).get("structuredContent", {})
@@ -255,7 +263,7 @@ def check_drawn(number, fence, figures):
 
 
 def score_simulated(number, run, fence):
-    """題 31・33・35・36・38。回路図を回し直して点を付ける。"""
+    """題 31・33・35・36・38・47。回路図を回し直して点を付ける。"""
     circuit, graph = (extract_fence(run["answer"], kind) for kind in ("circuit", "graph"))
     given = "```circuit\n" + given_fence(PROMPTS.read_text(), number) + "\n```"
     if circuit is None:

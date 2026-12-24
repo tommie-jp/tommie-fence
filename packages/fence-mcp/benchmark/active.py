@@ -129,4 +129,11 @@ def check_blinker(parts, netlist):
     return spec + values, wrong + broken
 
 
+def check_kicad_blinker(parts, netlist):
+    """題 46。題 5 と同じ見方に、555 を KiCad の記号で描いたかを足す。"""
+    spec, wrong = check_blinker(parts, netlist)
+    drawn = any(kind == "kicad" and "NE555" in rest.upper() for _, kind, rest in parts)
+    return spec if drawn else [*spec, "555 が KiCad の記号 (Timer/NE555P) でない"], wrong
+
+
 ACTIVE = {4: check_transistor, 5: check_blinker}

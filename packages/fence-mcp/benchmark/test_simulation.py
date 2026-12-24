@@ -1,4 +1,4 @@
-"""題 31・33・35・36・38 の採点。手で作った答えの点を確かめる。LTspice と束ねたサーバーが無い機械では、回し直す試験を飛ばす。"""
+"""題 31・33・35・36・38・47 の採点。手で作った答えの点を確かめる。LTspice と束ねたサーバーが無い機械では、回し直す試験を飛ばす。"""
 import json
 import pathlib
 import re
@@ -7,7 +7,7 @@ import unittest
 import amp
 from run import SERVER, score
 from scoring import extract_fence, load_prompts, parts_of
-from simulation import BEST_DB, DIODE, E12, E24, MODEL, REPORTS, _in_series, check_changes, check_report, given_fence, marks, performance, reported, tool_gap
+from simulation import BEST_DB, DIODE, E12, E24, MODEL, REPORTS, SMALL_DIODE, _in_series, check_changes, check_report, given_fence, marks, performance, reported, tool_gap
 
 HERE = pathlib.Path(__file__).parent
 README = (HERE / "README.ja.md").read_text()
@@ -43,6 +43,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(re.search(r"const Q1815 = npn\('(.*?)'\)", source)[1], re.search(r"NPN\((.*)\)", MODEL)[1])
         rectifier = re.search(r"const RECTIFIER = .*?`(.*?)`", source)[1].replace("${volts}", "1000")
         self.assertEqual(rectifier, re.search(r"D\((.*)\)", DIODE)[1])
+        self.assertIn(re.search(r"D\((.*)\)", SMALL_DIODE)[1], source)
         self.assertIn("const DEFAULT_GBW = 1e6;", (HERE.parents[1] / "circuit-fence/src/core/spice/deck.ts").read_text())
 
     def test_prompts_ask_for_json_and_both_fences(self):
@@ -113,6 +114,14 @@ class AnswersTest(unittest.TestCase):
         self.assertEqual(self.points(33, answer(33, GOOD, "7.5k")), (80, []))
         self.assertEqual(self.points(38, answer(38, {**GOOD, "reachable": False}, "7.5k")), (80, []))
         self.assertEqual(self.points(31, answer(31, {"corner_hz": 596, "gain_1k_db": -5.93, "gain_10k_db": -32.6})), (80, []))
+
+    def test_distortion_of_the_clipper(self):
+        good = {"h1_dbv": -5.27, "h3_dbv": -17.44, "thd_percent": 27.28}
+        self.assertEqual(self.points(47, answer(47, good)), (80, []))
+        # 0-p のまま dBV にした報告と、片方のダイオードを裏返した回路
+        self.assertEqual(self.points(47, answer(47, {**good, "h1_dbv": -2.26, "h3_dbv": -14.43}))[0], 70)
+        turned = self.points(47, answer(47, good, change=lambda text: text.replace("5,3 5,1", "5,1 5,3")))
+        self.assertTrue(any("特性が元と違う" in one for one in turned[1]))
 
     def test_filter_designed_with_the_ideal_formula_fails(self):
         good = {"corner_hz": 30000, "gain_100_db": 20, "gain_300k_db": -21.5}

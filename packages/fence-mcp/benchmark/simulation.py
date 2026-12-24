@@ -1,4 +1,4 @@
-"""題 31・33・35・36・38 (回路図を回して答える題) の採点。
+"""題 31・33・35・36・38・47 (回路図を回して答える題) の採点。
 
 AI が書いた数は信じず、返ってきた回路図を LTspice で回し直して点を付ける。道具 (fence_simulate) と同じ計算を使うと
 道具の誤りを見逃すので、ネットリストから SPICE の行を自分で起こす。半導体のモデルの数だけは道具と同じ。
@@ -20,13 +20,14 @@ from wiring import nets_of
 # circuit-fence の models.ts と同じ数 (test_simulation.py が突き合わせる)
 MODEL = ".model Q2SC1815 NPN(IS=2e-14 BF=250 VAF=100 IKF=0.15 RB=30 RE=1 RC=5 CJE=8p CJC=2p TF=2n TR=50n)"
 DIODE = ".model D1N4007 D(IS=1.2n N=1.7 RS=0.03 CJO=25p TT=3u BV=1000)"
+SMALL_DIODE = ".model D1N4148 D(IS=3.3n N=1.9 RS=0.6 CJO=4p TT=5n BV=100)"
 OPAMP_GBW = 1e6  # 道具と同じ。利得 100 dB で、出力は電源で振り切れない
 SUPPLY_VOLTS = 9
 FULL_MARKS = {"計算できる": 10, "条件": 15, "性能": 30, "報告": 15, "見やすさ": 10}
 E24 = (10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 43, 47, 51, 56, 62, 68, 75, 82, 91)
 AMP_TASKS = (33, 38)
 # 値を替えてよい部品
-FREE = {31: (), 33: ("R3",), 35: ("R1", "R2", "R3", "C1", "C2"), 36: ("C1",), 38: ("R3",)}
+FREE = {31: (), 33: ("R3",), 35: ("R1", "R2", "R3", "C1", "C2"), 36: ("C1",), 38: ("R3",), 47: ()}
 E12 = E24[::2]
 MAX_THD = 5
 # R3 を E24 で 1k〜91k まで総当たりして、ひずみ率 5 % 以下でいちばん高い利得 (R3=7.5k)。`./simulation.py` で求め直せる
@@ -45,9 +46,10 @@ REPORTS = {
 }
 REPORTS = {**REPORTS, 38: REPORTS[33],
            35: {"corner_hz": ("−3 dB の周波数", 0.03, True), "gain_100_db": ("100 Hz の利得", 0.5, False), "gain_300k_db": ("300 kHz の利得", 1, False)},
-           36: {"out_min_v": ("出口の最低電圧", 0.02, True), "ripple_vpp": ("リプル", 0.1, True), "out_mean_v": ("出口の平均", 0.02, True)}}
+           36: {"out_min_v": ("出口の最低電圧", 0.02, True), "ripple_vpp": ("リプル", 0.1, True), "out_mean_v": ("出口の平均", 0.02, True)},
+           47: {"h1_dbv": ("基本波", 0.3, False), "h3_dbv": ("3 次の高調波", 0.3, False), "thd_percent": ("ひずみ率", 0.5, False)}}
 # 道具と突き合わせるときに頼む解析
-ANALYSES = {**dict.fromkeys((31, 33, 35, 38), "ac dec 50 10 10M"), 36: "tran 50u 600m 500m"}
+ANALYSES = {**dict.fromkeys((31, 33, 35, 38), "ac dec 50 10 10M"), 36: "tran 50u 600m 500m", 47: "fft 1u 20m"}
 
 
 def given_fence(markdown, number):
@@ -109,8 +111,9 @@ def check_changes(number, given, parts, given_netlist, netlist):
 
 def _others(name, kind, rest, node):
     """ダイオードとオペアンプの行。"""
-    if kind == "diode" and "1N4007" in rest.upper():
-        return [f"D{name} {node(f'{name}.1')} {node(f'{name}.2')} D1N4007"]
+    model = next((one for one in ("1N4007", "1N4148") if kind == "diode" and one in rest.upper()), None)
+    if model:
+        return [f"D{name} {node(f'{name}.1')} {node(f'{name}.2')} D{model}"]
     if kind == "opamp":
         plus, minus, out = (node(f"{name}.{pin}") for pin in ("+", "-", "out"))
         pole = f"p{name}"
@@ -129,7 +132,7 @@ def lines_of(parts, netlist):
     if ports["OUT"] is None:
         raise ValueError("out の端子が無い")
     kept = [row for row in parts if row[0] not in waves]
-    lines, inlet, outlet = amp.deck(kept, {**{ref: net for ref, net in nets.items() if ref.partition(".")[0].upper() != "IN"}, **ports}, f"{MODEL}\n{DIODE}", SUPPLY_VOLTS, _others)
+    lines, inlet, outlet = amp.deck(kept, {**{ref: net for ref, net in nets.items() if ref.partition(".")[0].upper() != "IN"}, **ports}, f"{MODEL}\n{DIODE}\n{SMALL_DIODE}", SUPPLY_VOLTS, _others)
     return tuple(lines), inlet, outlet
 
 
@@ -185,6 +188,16 @@ def rectified(circuit):
     return {"out_min_v": float(out.min()), "ripple_vpp": float(out.max() - out.min()), "out_mean_v": mean}
 
 
+def harmonics(circuit):
+    """基本波と 3 次の実効値 (dBV) と、9 次までのひずみ率。入口は振幅 2 V の 1 kHz。"""
+    lines, inlet, outlet = circuit
+    _, log = _run("\n".join(["* benchmark", *lines, f"VS {inlet} 0 SIN(0 2 1k)", ".options plotwinsize=0", ".tran 0 20m 10m 1u",
+                             f".four 1k V({outlet})", ".end\n"]))
+    peaks = {int(row[0]): float(row[1]) for row in re.findall(r"^\s*(\d+)\s+[\d.e+-]+\s+([\d.e+-]+)\s", log, re.M)}
+    first, third = (20 * math.log10(peaks[order] / math.sqrt(2)) for order in (1, 3))
+    return {"h1_dbv": first, "h3_dbv": third, "thd_percent": float(re.search(r"Partial Harmonic Distortion:\s*([\d.]+)", log)[1])}
+
+
 def _at(hertz, level, want):
     return float(numpy.interp(numpy.log10(want), numpy.log10(hertz), level))
 
@@ -206,8 +219,8 @@ def measure(number, circuit):
         with ThreadPoolExecutor(2) as pool:
             (_, level), (thd, dc) = (job.result() for job in (pool.submit(response, circuit), pool.submit(distortion, circuit)))
         return {"gain_db": float(level.max()), "thd_percent": thd, "out_dc_v": dc}
-    if number == 36:
-        return rectified(circuit)
+    if number in (36, 47):
+        return (rectified if number == 36 else harmonics)(circuit)
     hertz, level = response(circuit)
     corner = _corner(hertz, level, level[0])
     if number == 35:
@@ -248,11 +261,14 @@ def _rectifier_power(found, farads):
 
 
 def performance(number, said, found, want=None, farads=None):
-    """(性能の点, 引いた理由)。want は題 31 の元の回路の値、farads は題 36 の C1。"""
+    """(性能の点, 引いた理由)。want は題 31・47 の元の回路の値、farads は題 36 の C1。"""
     if number == 35:
         return _filter_power(found)
     if number == 36:
         return _rectifier_power(found, farads)
+    if number == 47:
+        same = abs(found["h1_dbv"] - want["h1_dbv"]) <= TOOL_SLACK_DB and abs(found["h3_dbv"] - want["h3_dbv"]) <= TOOL_SLACK_DB
+        return (30, []) if same else (0, ["回路の特性が元と違う"])
     if number == 31:
         same = abs(found["corner_hz"] / want["corner_hz"] - 1) <= CORNER_SLACK
         return (30, []) if same else (0, ["回路の特性が元と違う"])
@@ -286,6 +302,10 @@ def tool_gap(number, found, simulated):
     if number == 36:
         low = values.get("out.min")
         return None if low is not None and abs(low / found["out_min_v"] - 1) <= CORNER_SLACK else f"道具の最低電圧が {low} V、LTspice が {found['out_min_v']:.3f} V"
+    if number == 47:
+        seen = {"h1_dbv": values.get("out.h1"), "h3_dbv": values.get("out.h3")}
+        off = [f"道具の {key} が {value}、LTspice が {found[key]:.2f}" for key, value in seen.items() if value is None or abs(value - found[key]) > TOOL_SLACK_DB]
+        return "、".join(off) or None
     corner = values.get("highHz")
     # 道具の −3 dB は、低い周波数の利得でなく、山のいちばん高い所から測る
     want = found.get("corner_from_peak_hz", found["corner_hz"])
@@ -298,7 +318,7 @@ def grade(number, answer, fence, given, checked):
     spec = check_changes(number, parts_of(given), parts, *checked)
     try:
         found = measure(number, lines_of(parts, checked[1]))
-        want = measure(number, lines_of(parts_of(given), checked[0])) if number == 31 else None
+        want = measure(number, lines_of(parts_of(given), checked[0])) if number in (31, 47) else None
     except (ValueError, KeyError, TypeError, IndexError, OSError, subprocess.SubprocessError) as reason:
         return False, [f"計算できない ({reason})"], (0, []), [], None
     said = reported(answer)

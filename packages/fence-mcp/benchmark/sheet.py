@@ -34,6 +34,8 @@ OTHER_NOTE = ("題 11 はブレッドボード、12 はユニバーサル基板�
               "回路図の題 (1〜5) の点とは、見る物が違うので比べられない。")
 HARD_NOTE = ("題 6・8 はラジオ、7 は RF アンプ (LTspice で計算)、15・16 は 555 の基板、21 は誤りのある図の直し、"
              "22 は回路図とブレッドボードをそろえる、23 は 46 部品の 6 石スーパー。引く点の重みは題ごとに違う (README の「点数の付け方」)。")
+NEW_NOTE = ("題 41 はオシロスコープ、42 はスペクトラムアナライザ、43 はロジックアナライザの画面、44 は戻りのある曲線、45 は曲線群、"
+            "46 は KiCad の記号の 555。")
 BOARD_NOTE = ("題 11・15 はブレッドボード、12・16 はユニバーサル基板、22 は回路図とブレッドボードをそろえる題。15・16 は 555 の点滅。"
               "回路図だけの題 (1〜5) の点とは、見る物が違うので比べられない。")
 PAGES = {**{name: numbers for name, numbers in SETS.items() if name != "simulate"}, "boards": (11, 12, 15, 16, 22)}  # ページにできる組。基板図の題は、ほかの 2 つの組にまたがる
@@ -216,7 +218,7 @@ def markdown(found, comments, graphs, given):
         *(block for plan in ("有料", "無料") for block in (f"### {plan}の AI{tested_only(found, plan)}", "\n".join(f"- {line}" for line in advice(found, plan)))),
         ADVICE_NOTE, *(f"{line}。順位とグラフの点には入れていない。" for line in outside(found)), COST_NOTE,
         "## グラフ", GRAPH_NOTE, *(f"![{title}]({name})" for name, title in graphs),
-        "## 点数", NOTE_TO_READERS, *([BOARD_NOTE] if {n for n, _ in found} == set(PAGES["boards"]) else [OTHER_NOTE] if first in SETS["figures"] else [HARD_NOTE] if first in SETS["hard"] else []), summary(found, given), *gap_lines(found, given)]
+        "## 点数", NOTE_TO_READERS, *([BOARD_NOTE] if {n for n, _ in found} == set(PAGES["boards"]) else [OTHER_NOTE] if first in SETS["figures"] else [HARD_NOTE] if first in SETS["hard"] else [NEW_NOTE] if first in SETS["new"] else []), summary(found, given), *gap_lines(found, given)]
     for number in sorted({n for n, _ in found}):
         blocks.append(f"## 題 {number}")
         for ai in (a for a in AIS if (number, a) in found):
@@ -235,7 +237,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", metavar="版", help="この版の fence-mcp で流した回だけで作る (例: 0.13.0)")
     parser.add_argument("--ai", help="この AI だけを載せる (カンマ区切り。例: claude,copilot,codex)")
-    parser.add_argument("--set", choices=PAGES, default="circuit", help="題の組。回路図 (既定)・ほかの図・難しい題・基板図 (ほかの 2 つの組から)")
+    parser.add_argument("--set", choices=PAGES, default="circuit", help="題の組。回路図 (既定)・ほかの図・難しい題・基板図 (ほかの 2 つの組から)・新しい図")
     args = parser.parse_args()
     comments, given = json.loads((HERE / "comments.json").read_text()), votes.read()
     found = latest(args.version, args.ai and args.ai.split(","), PAGES[args.set])

@@ -6,11 +6,13 @@ import math
 import re
 
 from scoring import ohms
+from screens import SCREENS
 from wiring import led_paths, nets_of
 
 # 番号 → フェンスの綴り。+ でつないだ題は、2 枚を 1 つずつ描かせる
 FENCES = {11: "bread", 12: "perf", 13: "copper", 14: "vna", 15: "bread", 16: "perf", 22: "circuit+bread",
-          31: "circuit+graph", 33: "circuit+graph", 35: "circuit+graph", 36: "circuit+graph", 38: "circuit+graph"}
+          31: "circuit+graph", 33: "circuit+graph", 35: "circuit+graph", 36: "circuit+graph", 38: "circuit+graph",
+          **SCREENS, 47: "circuit+graph"}
 
 LED_OHMS = (270, 330)
 Z0_LIMITS = (48, 52)

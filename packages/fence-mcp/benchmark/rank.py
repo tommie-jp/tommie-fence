@@ -9,9 +9,10 @@ from run import HERE, PLANS, cost_of, model_of, score, yen_text
 
 WORKERS = 8  # 同時に採点する数
 LEVELS = {"入門": (1, 2, 3), "初級": (4, 5), "ほかの図": (11, 12, 13, 14), "難しい題": (6, 7, 8, 15, 16, 21, 22, 23),
-          "回路図を回す題": (31, 33, 35, 36, 38)}
+          "回路図を回す題": (31, 33, 35, 36, 38, 47), "新しい図": range(41, 47)}
 # 表とページを分ける組。題の数も減点の決まりも違うので、点を混ぜない
-SETS = {"circuit": range(1, 6), "figures": range(11, 15), "hard": LEVELS["難しい題"], "simulate": LEVELS["回路図を回す題"]}
+SETS = {"circuit": range(1, 6), "figures": range(11, 15), "hard": LEVELS["難しい題"], "simulate": LEVELS["回路図を回す題"],
+        "new": LEVELS["新しい図"]}
 
 
 def load(results=HERE / "results", keep=lambda row: True):
@@ -71,7 +72,7 @@ def table(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--detail", action="store_true", help="1 回ずつの内訳も出す")
-    parser.add_argument("--set", choices=SETS, default="circuit", help="題の組。回路図 (既定)・ほかの図・難しい題・回路図を回す題")
+    parser.add_argument("--set", choices=SETS, default="circuit", help="題の組。回路図 (既定)・ほかの図・難しい題・回路図を回す題・新しい図")
     parser.add_argument("--nosim", action="store_true", help="fence_simulate を渡さずに流した結果を見る")
     args = parser.parse_args()
     rows = countable([r for r in load(HERE / "results" / "nosim" if args.nosim else HERE / "results") if r["number"] in SETS[args.set]])
