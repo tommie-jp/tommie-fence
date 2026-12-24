@@ -6,6 +6,9 @@
  * - ほかのダイオードとトランジスタは、一般的な規格値 (順方向電圧・hFE・fT・端子間容量) に合わせて決めた。
  *   実物の 1 本とは合わない (hFE は個体差が 2 倍以上ある)。LTspice やメーカーのモデル集からは写さない
  *
+ * 温度で変わるのは半導体だけ (`EG` と `XTI`)。書かなければシリコンの値 (1.11 eV) で、そのままだと LED の順方向電圧が温度と一緒に**上がる**。
+ * LED は 1 ℃ で約 −2 mV、ショットキーとゲルマニウムは材料の値になるように `EG` を足した (27 ℃ の答えは変わらない)。
+ *
  * 型番が表に無い部品は、種類ごとの標準のモデル (`STANDARD`) で回し、そう言う。
  */
 export type ModelKind = 'D' | 'NPN' | 'PNP' | 'NMOS' | 'PMOS' | 'NJF' | 'PJF';
@@ -17,10 +20,10 @@ const pnp = (params: string): SpiceModel => ({ kind: 'PNP', params });
 
 const SILICON = d('IS=3.3n N=1.9 RS=0.6 CJO=4p TT=5n BV=100');
 const RECTIFIER = (volts: number): SpiceModel => d(`IS=1.2n N=1.7 RS=0.03 CJO=25p TT=3u BV=${volts}`);
-const SCHOTTKY = (volts: number): SpiceModel => d(`IS=3.2u N=1.1 RS=0.06 CJO=250p BV=${volts}`);
-const LED_RED = d('IS=1.7e-18 N=2.14 RS=0 CJO=30p');
-const LED_GREEN = d('IS=4e-19 N=2.14 RS=0 CJO=30p');
-const LED_BLUE = d('IS=5e-27 N=2.14 RS=2 CJO=30p');
+const SCHOTTKY = (volts: number): SpiceModel => d(`IS=3.2u N=1.1 RS=0.06 CJO=250p BV=${volts} EG=0.69 XTI=2`);
+const LED_RED = d('IS=1.7e-18 N=2.14 RS=0 CJO=30p EG=2.53');
+const LED_GREEN = d('IS=4e-19 N=2.14 RS=0 CJO=30p EG=2.61');
+const LED_BLUE = d('IS=5e-27 N=2.14 RS=2 CJO=30p EG=3.62');
 const Q1815 = npn('IS=2e-14 BF=250 VAF=100 IKF=0.15 RB=30 RE=1 RC=5 CJE=8p CJC=2p TF=2n TR=50n');
 const Q1015 = pnp('IS=2e-14 BF=200 VAF=50 IKF=0.15 RB=30 RE=1 RC=5 CJE=8p CJC=4p TF=2n TR=50n');
 
@@ -31,7 +34,7 @@ export const MODELS: Readonly<Record<string, SpiceModel>> = {
   '1N4007': RECTIFIER(1000),
   '1N5817': SCHOTTKY(20),
   '1N5819': SCHOTTKY(40),
-  '1N60': d('IS=0.2u N=1 RS=25 CJO=1p'),
+  '1N60': d('IS=0.2u N=1 RS=25 CJO=1p EG=0.67'),
   '2SC1815': Q1815,
   '2SA1015': Q1015,
   '2N3904': npn('IS=1e-14 BF=200 VAF=75 IKF=0.1 RB=10 RC=1 CJE=9p CJC=5p TF=0.45n TR=200n'),
@@ -43,7 +46,7 @@ export const MODELS: Readonly<Record<string, SpiceModel>> = {
 /** LED は値に書いた色で選ぶ。 */
 export const LED_COLORS: Readonly<Record<string, SpiceModel>> = {
   red: LED_RED, orange: LED_RED, yellow: LED_RED, green: LED_GREEN, blue: LED_BLUE, white: LED_BLUE,
-  ir: d('IS=7e-16 N=1.5 RS=2 CJO=30p'),
+  ir: d('IS=7e-16 N=1.5 RS=2 CJO=30p EG=1.72'),
 };
 
 /** 型番の分からない部品の、種類ごとの標準のモデル。 */

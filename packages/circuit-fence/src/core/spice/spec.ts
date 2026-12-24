@@ -5,25 +5,38 @@ import { safeToken } from '../errors.ts';
  * 数はフェンスの読み方で読む (`1M` は 1 メガ。SPICE の `1M` は 1 ミリ)。
  */
 export type SpiceAnalysis =
-  | { readonly kind: 'op' }
-  | { readonly kind: 'ac'; readonly scale: 'dec' | 'oct' | 'lin'; readonly points: number; readonly from: number; readonly to: number }
-  | { readonly kind: 'tran'; readonly step: number; readonly stop: number; readonly start: number }
-  | { readonly kind: 'dc'; readonly source: string; readonly from: number; readonly to: number; readonly step: number };
+  | { readonly kind: 'op' | 'pz' | 'tf' | 'sens' }
+  | ({ readonly kind: 'ac' | 'noise' | 'disto' | 'sp' } & FrequencySweep)
+  | { readonly kind: 'tran' | 'fft'; readonly step: number; readonly stop: number; readonly start: number }
+  /** `outer` は 2 つめの電源。1 つめを端から端まで振るたびに、1 段ずつ進む。 */
+  | ({ readonly kind: 'dc'; readonly outer?: DcSweep } & DcSweep);
+
+export type FrequencySweep = { readonly scale: 'dec' | 'oct' | 'lin'; readonly points: number; readonly from: number; readonly to: number };
+/** 電源の ID か、温度 (`temp`)。 */
+export type DcSweep = { readonly source: string; readonly from: number; readonly to: number; readonly step: number };
+
+/** `dc` で電源の代わりに書くと、温度 (℃) を振る語。 */
+export const TEMPERATURE = 'temp';
 
 export type SpiceSetting = {
   readonly line: number | null;
   readonly numbers: Readonly<Partial<Record<NumberKey, number>>>;
   readonly model?: string;
   readonly state?: 'on' | 'off';
+  /** 時間波形を始めるときの、容量の電圧かコイルの電流。 */
+  readonly ic?: InitialValue;
 };
+export type InitialValue = { readonly value: number; readonly unit: 'V' | 'A' };
 
 export type SpiceSpec = {
   readonly line: number | null;
   readonly analysis: SpiceAnalysis | null;
   /** 利得の分母にする電源の ID (`in:`)。 */
   readonly input: string | null;
-  /** 見る節点のネットの名前 (`out:`)。 */
+  /** 見る節点のネットの名前 (`out:`)。`dc` では電流計の ID も書ける。 */
   readonly output: string | null;
+  /** 回す温度 (℃)。書かなければ ngspice の既定 (27 ℃)。 */
+  readonly temp: number | null;
   readonly parts: ReadonlyMap<string, SpiceSetting>;
 };
 
@@ -53,6 +66,7 @@ const OHM: Unit = { symbol: '', prefixes: 'kMGm', bare: true, example: '8 / 4.7k
 const FARAD: Unit = { symbol: 'F', prefixes: 'munpf', bare: false, example: '100n / 47p' };
 const HENRY: Unit = { symbol: 'H', prefixes: 'munp', bare: false, example: '100u / 10m / 1H' };
 const DEGREE: Unit = { symbol: 'deg', prefixes: '', bare: true, negative: true, example: '90 / -90deg' };
+const CELSIUS: Unit = { symbol: 'C', prefixes: '', bare: true, negative: true, example: '-40 / 27 / 85C' };
 const PERCENT: Unit = { symbol: '%', prefixes: '', bare: false, example: '50%' };
 const RATIO: Unit = { symbol: '', prefixes: '', bare: true, example: '0.99' };
 
@@ -60,10 +74,10 @@ const RATIO: Unit = { symbol: '', prefixes: '', bare: true, example: '0.99' };
 export const NUMBER_KEYS = {
   r: OHM, c: FARAD, l: HENRY, v: VOLT, i: AMPERE,
   ac: VOLT, freq: HERTZ, offset: VOLT, phase: DEGREE, duty: PERCENT,
-  pos: PERCENT, lp: HENRY, ls: HENRY, k: RATIO, gbw: HERTZ,
+  z0: OHM, pos: PERCENT, lp: HENRY, ls: HENRY, k: RATIO, gbw: HERTZ,
 } as const satisfies Record<string, Unit>;
 export type NumberKey = keyof typeof NUMBER_KEYS;
-export const SETTING_KEYS: readonly string[] = [...Object.keys(NUMBER_KEYS), 'model', 'state'];
+export const SETTING_KEYS: readonly string[] = [...Object.keys(NUMBER_KEYS), 'ic', 'model', 'state'];
 
 function readNumber(text: string, unit: Unit): Read<number> {
   const symbol = unit.symbol === '' ? '' : `(${unit.symbol})?`;
@@ -80,7 +94,33 @@ function readNumber(text: string, unit: Unit): Read<number> {
 
 export const readSetting = (key: NumberKey, text: string): Read<number> => readNumber(text, NUMBER_KEYS[key]);
 
-const FORMS = 'op / ac dec 点数 始 終 / tran 刻み 長さ [記録の始め] / dc 電源のID 始 終 刻み';
+/** 始めの値。V か A かで意味が変わるので、**単位を省かせない** (`ic=5` は断る)。 */
+export function readInitial(text: string): Read<InitialValue> {
+  const unit = text.endsWith('A') ? 'A' : 'V';
+  const read = readNumber(text, unit === 'A' ? AMPERE : { ...VOLT, bare: false, example: '5V / 0V / 10mA' });
+  if (!read.ok) return read;
+  if (!text.endsWith(unit)) return bad(`${safeToken(text)} に単位がありません (容量は ic=5V、コイルは ic=10mA のように書きます)`);
+  return good({ value: read.value, unit });
+}
+
+/** 絶対零度より上の、回せる温度。 */
+const COLDEST = -270;
+const HOTTEST = 1000;
+const inRange = (celsius: number): boolean => celsius >= COLDEST && celsius <= HOTTEST;
+const TEMPERATURE_RANGE = `温度は ${COLDEST}〜${HOTTEST} ℃ で書きます`;
+
+export function readTemperature(text: string): Read<number> {
+  const read = readNumber(text.trim(), CELSIUS);
+  return !read.ok || inRange(read.value) ? read : bad(TEMPERATURE_RANGE);
+}
+
+const FORMS = 'op / ac dec 点数 始 終 / tran 刻み 長さ [記録の始め] / dc 電源のIDかtemp 始 終 刻み [2 つめの電源 始 終 刻み]'
+  + ' / fft 刻み 長さ [記録の始め] / noise・disto・sp dec 点数 始 終 / pz / tf / sens';
+
+const FREQUENCY_KINDS = ['ac', 'noise', 'disto', 'sp'] as const;
+const TIME_KINDS = ['tran', 'fft'] as const;
+const BARE_KINDS = ['op', 'pz', 'tf', 'sens'] as const;
+const among = <Kind extends string>(kinds: readonly Kind[], word: string): Kind | undefined => kinds.find((kind) => kind === word);
 
 function numbersOf(words: readonly string[], unit: Unit): Read<readonly number[]> {
   const values: number[] = [];
@@ -92,41 +132,54 @@ function numbersOf(words: readonly string[], unit: Unit): Read<readonly number[]
   return good(values);
 }
 
+/** `dc` の電源 1 つ分 (`V1 0 5 100m`)。`temp` なら温度。 */
+function readDcSweep([source = '', ...range]: readonly string[]): Read<DcSweep> {
+  // 電流源を振るときは A で書く (`dc I1 0A 10m 1m`)。V と A の両方を受け、どちらかは回路図の電源で決まる。
+  const first = numbersOf(range, source === TEMPERATURE ? CELSIUS : VOLT);
+  const read = first.ok || source === TEMPERATURE ? first : numbersOf(range, { ...AMPERE, bare: true });
+  if (!read.ok) return read;
+  const [from = 0, to = 0, step = 0] = read.value;
+  if (step <= 0 || to <= from) return bad('dc は 始 < 終、刻み > 0 で書きます');
+  if (source === TEMPERATURE && !(inRange(from) && inRange(to))) return bad(TEMPERATURE_RANGE);
+  return good({ source, from, to, step });
+}
+
 /** 解析の語 (`ac dec 50 10 1M`) を読む。頭の `.` (SPICE の行) は断る。 */
 export function readAnalysis(text: string): Read<SpiceAnalysis> {
   const words = text.trim().split(/\s+/);
   const [kind = '', ...rest] = words;
   if (kind.startsWith('.')) return bad(`SPICE の行ではなく語で書きます (${FORMS})。数もフェンスの読み方です (1M は 1 メガ)`);
-  if (kind === 'op' && rest.length === 0) return good({ kind: 'op' });
+  const bareKind = among(BARE_KINDS, kind);
+  if (bareKind !== undefined && rest.length === 0) return good({ kind: bareKind });
 
-  if (kind === 'ac' && rest.length === 4) {
+  const frequencyKind = among(FREQUENCY_KINDS, kind);
+  if (frequencyKind !== undefined && rest.length === 4) {
     const [scale = '', count = '', ...range] = rest;
-    if (scale !== 'dec' && scale !== 'oct' && scale !== 'lin') return bad(`ac の刻みは dec / oct / lin です (${safeToken(scale)})`);
-    if (!/^\d+$/.test(count) || Number(count) < 1) return bad(`ac の点数は 1 以上の整数です (${safeToken(count)})`);
+    if (scale !== 'dec' && scale !== 'oct' && scale !== 'lin') return bad(`${kind} の刻みは dec / oct / lin です (${safeToken(scale)})`);
+    if (!/^\d+$/.test(count) || Number(count) < 1) return bad(`${kind} の点数は 1 以上の整数です (${safeToken(count)})`);
     const read = numbersOf(range, HERTZ);
     if (!read.ok) return read;
     const [from = 0, to = 0] = read.value;
-    if (from <= 0 || to <= from) return bad('ac の周波数は 0 より大きく、始 < 終 で書きます');
-    return good({ kind: 'ac', scale, points: Number(count), from, to });
+    if (from <= 0 || to <= from) return bad(`${kind} の周波数は 0 より大きく、始 < 終 で書きます`);
+    return good({ kind: frequencyKind, scale, points: Number(count), from, to });
   }
 
-  if (kind === 'tran' && (rest.length === 2 || rest.length === 3)) {
+  const timeKind = among(TIME_KINDS, kind);
+  if (timeKind !== undefined && (rest.length === 2 || rest.length === 3)) {
     const read = numbersOf(rest.map((word) => (word === '0' ? '0s' : word)), SECOND);
     if (!read.ok) return read;
     const [step = 0, stop = 0, start = 0] = read.value;
-    if (step <= 0 || stop <= step || start >= stop) return bad('tran は 0 < 刻み < 長さ、記録の始め < 長さ で書きます');
-    return good({ kind: 'tran', step, stop, start });
+    if (step <= 0 || stop <= step || start >= stop) return bad(`${kind} は 0 < 刻み < 長さ、記録の始め < 長さ で書きます`);
+    return good({ kind: timeKind, step, stop, start });
   }
 
-  if (kind === 'dc' && rest.length === 4) {
-    const [source = '', ...range] = rest;
-    // 電流源を振るときは A で書く (`dc I1 0A 10m 1m`)。V と A の両方を受け、どちらかは回路図の電源で決まる。
-    const volts = numbersOf(range, VOLT);
-    const read = volts.ok ? volts : numbersOf(range, { ...AMPERE, bare: true });
-    if (!read.ok) return read;
-    const [from = 0, to = 0, step = 0] = read.value;
-    if (step <= 0 || to <= from) return bad('dc は 始 < 終、刻み > 0 で書きます');
-    return good({ kind: 'dc', source, from, to, step });
+  if (kind === 'dc' && (rest.length === 4 || rest.length === 8)) {
+    const inner = readDcSweep(rest.slice(0, 4));
+    if (!inner.ok || rest.length === 4) return inner.ok ? good({ kind: 'dc', ...inner.value }) : inner;
+    const outer = readDcSweep(rest.slice(4));
+    if (!outer.ok) return outer;
+    if (outer.value.source === inner.value.source) return bad(`dc の 2 つの電源が同じです (${safeToken(inner.value.source)})`);
+    return good({ kind: 'dc', ...inner.value, outer: outer.value });
   }
   return bad(`解析を読めません: ${safeToken(text)} (${FORMS})`);
 }
@@ -134,26 +187,18 @@ export function readAnalysis(text: string): Read<SpiceAnalysis> {
 /** 波 1 周期のあたりに ngspice が刻む点の数 (方形波の縁の前後で細かくなる。測ると 32 ほど)。 */
 const POINTS_PER_CYCLE = 40;
 
+const stepsOf = ({ from, to, step }: DcSweep): number => Math.floor((to - from) / step + 1e-9) + 1;
+
 /** 回す前に見積もる点の数。上限は回す側が決める。`cycles` は、過渡解析の記録に入る波の周期の数 (記録の始めより前の点は残らない)。 */
 export function pointsOf(analysis: SpiceAnalysis, cycles = 0): number {
   switch (analysis.kind) {
-    case 'op': return 1;
-    case 'ac': {
+    case 'op': case 'pz': case 'tf': case 'sens': return 1;
+    case 'ac': case 'noise': case 'disto': case 'sp': {
       if (analysis.scale === 'lin') return analysis.points;
       const spans = Math.log(analysis.to / analysis.from) / Math.log(analysis.scale === 'dec' ? 10 : 2);
       return Math.ceil(spans * analysis.points) + 1;
     }
-    case 'tran': return Math.ceil((analysis.stop - analysis.start) / analysis.step - 1e-9) + 1 + Math.ceil(cycles * POINTS_PER_CYCLE);
-    case 'dc': return Math.floor((analysis.to - analysis.from) / analysis.step + 1e-9) + 1;
-  }
-}
-
-/** 解析を SPICE の行にする。 */
-export function analysisLine(analysis: SpiceAnalysis, sourceElement: string): string {
-  switch (analysis.kind) {
-    case 'op': return '.op';
-    case 'ac': return `.ac ${analysis.scale} ${analysis.points} ${analysis.from} ${analysis.to}`;
-    case 'tran': return `.tran ${analysis.step} ${analysis.stop} ${analysis.start} ${analysis.step}`;
-    case 'dc': return `.dc ${sourceElement} ${analysis.from} ${analysis.to} ${analysis.step}`;
+    case 'tran': case 'fft': return Math.ceil((analysis.stop - analysis.start) / analysis.step - 1e-9) + 1 + Math.ceil(cycles * POINTS_PER_CYCLE);
+    case 'dc': return stepsOf(analysis) * (analysis.outer === undefined ? 1 : stepsOf(analysis.outer));
   }
 }

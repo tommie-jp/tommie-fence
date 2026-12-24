@@ -319,3 +319,126 @@ describe('値の差し替え', () => {
     expect(errors).toHaveLength(3);
   });
 });
+
+describe('足した解析', () => {
+  test.each([
+    ['fft 1u 20m', { kind: 'fft', step: 1e-6, stop: 0.02, start: 0 }],
+    ['noise dec 10 10 100k', { kind: 'noise', scale: 'dec', points: 10, from: 10, to: 1e5 }],
+    ['disto oct 2 1k 8k', { kind: 'disto', scale: 'oct', points: 2, from: 1e3, to: 8e3 }],
+    ['sp lin 5 1M 5M', { kind: 'sp', scale: 'lin', points: 5, from: 1e6, to: 5e6 }],
+    ['pz', { kind: 'pz' }], ['tf', { kind: 'tf' }], ['sens', { kind: 'sens' }],
+    ['dc temp -40 85C 5', { kind: 'dc', source: 'temp', from: -40, to: 85, step: 5 }],
+    ['dc V1 0 5 100m I1 0A 50u 10u', { kind: 'dc', source: 'V1', from: 0, to: 5, step: 0.1, outer: { source: 'I1', from: 0, to: 5e-5, step: 1e-5 } }],
+  ])('%s を読む', (text, value) => {
+    expect(readAnalysis(text)).toEqual({ ok: true, value });
+  });
+
+  test.each([
+    ['fft 20m 1u', '刻み < 長さ'], ['noise 10 1M', '解析を読めません'], ['pz V1', '解析を読めません'], ['.noise v(out) V1 dec 10 1 1k', 'SPICE の行ではなく'],
+    ['dc V1 0 5 1 V1 0 5 1', '同じです'], ['dc V1 0 5 1 V2 0 5', '解析を読めません'], ['dc temp -400 0 10', '-270〜1000'], ['dc temp 0 5V 1', '5V を読めません'],
+  ])('%s を断る', (text, reason) => {
+    const read = readAnalysis(text);
+    expect(read.ok ? '' : read.message).toContain(reason);
+  });
+
+  test('点の数は、2 つの電源なら掛け算になる', () => {
+    const read = readAnalysis('dc V1 0 5 100m V2 0 2 500m');
+    expect(read.ok ? pointsOf(read.value) : -1).toBe(51 * 5);
+  });
+
+  test('入口と出口を、それぞれの SPICE の行にする', () => {
+    const lineOf = (analysis: string): string => deckOf(RC, analysis).split('\n').find((line) => line.startsWith('.') && !line.startsWith('.model')) ?? '';
+    expect(lineOf('noise dec 10 10 1k')).toBe('.noise v(out) V1 dec 10 10 1000 1');
+    expect(lineOf('pz')).toBe('.pz N1 0 out 0 vol pz');
+    expect(lineOf('tf')).toBe('.tf v(out) V1');
+    expect(lineOf('sens')).toBe('.sens v(out)');
+    expect(deckOf(RC, 'disto dec 5 100 1k')).toContain('V1 N1 0 DC 0 AC 1 DISTOF1 1\n');
+    expect(said(RC, 'disto dec 5 100 1k')).toContain('振幅 1 V');
+    expect(deckOf(RC.replace('spice:\n', 'spice:\n  V1: freq=1k\n'), 'fft 1u 5m')).toContain('.tran 0.000001 0.005 0 0.000001\n');
+  });
+
+  test('電流源を入口にすると、向きを合わせて電流の口で書く', () => {
+    const source = 'parts:\n  I1: isource 1,3 1,1 1m\n  R1: resistor 1,1 1,3 1k\n  G1: ground 1,3\n  out: port 1,1\nspice:\n  in: I1\n';
+    expect(deckOf(source, 'pz')).toContain('.pz out 0 out 0 cur pz');
+    expect(refusedOf(source, 'sp dec 5 1k 1M')).toContain('電圧の電源');
+  });
+
+  test('sp は両端に口を足し、出口の口は直流を切る。z0= で抵抗を替える', () => {
+    const { deck, ports } = spiceOf(RC.replace('spice:\n', 'spice:\n  V1: z0=75\n'), 'sp dec 5 1k 1M');
+    expect(deck).toContain('V1 port1 0 DC 0 AC 2\nR_port_V1 port1 N1 75\n');
+    expect(deck).toContain('C_port_out out port2 1\nR_port_out port3 port2 75\nV_port_out port3 0 DC 0 AC 0\n');
+    expect(ports).toEqual({ first: 'V1', second: 'V_port_out', ohms: 75 });
+  });
+
+  test('入口か出口が決まらなければ、回す前に断る', () => {
+    const plain = across('  R1: resistor 1,1 5,1 1k\n  R2: resistor 5,1 5,5 1k');
+    for (const analysis of ['noise dec 5 1 1k', 'pz', 'tf', 'disto dec 5 1 1k', 'sp dec 5 1 1k']) expect(refusedOf(plain, analysis)).toContain('入口の電源が決まりません');
+    expect(refusedOf(plain, 'sens')).toContain('見る場所が決まりません');
+    expect(refusedOf(RC.replace('out: port 4,1', 'out: port 3,3'), 'sens')).toContain('GND は見られません');
+  });
+
+  test('雑音を数えるときは、こちらで足した抵抗を黙らせる', () => {
+    const source = RC.replace('R1: resistor 1,1 3,1 1k', 'R1: capacitor 1,1 3,1 1n');
+    expect(deckOf(source, 'noise dec 5 1 1k')).toContain('R_leak_out out 0 1000000000 noisy=0');
+    expect(deckOf(source, 'ac dec 5 1 1k')).not.toContain('noisy');
+  });
+
+  test('ほかの電源の ac= は、入口を 1 つに決める解析には入れない', () => {
+    const source = RC.replace('  G1:', '  B2: battery 6,1 6,3 5\n  R9: resistor 6,1 4,1 1k\n  G1:').replace('  - 1,3 -- 3,3\n', '  - 1,3 -- 3,3 -- 6,3\n').replace('spice:\n', 'spice:\n  in: V1\n  B2: ac=1\n');
+    expect(deckOf(source, 'ac dec 5 1 1k')).toMatch(/V_B2 \S+ 0 DC 5 AC 1/);
+    expect(deckOf(source, 'pz')).toMatch(/V_B2 \S+ 0 DC 5\n/);
+  });
+});
+
+describe('温度と、始めの値', () => {
+  const withSpice = (line: string): string => RC.replace('spice:\n', `spice:\n  ${line}\n`);
+
+  test('temp: は素の数でも読み、.temp にする。温度を振るときは使わず、そう言う', () => {
+    expect(deckOf(withSpice('temp: 85'))).toContain('.temp 85\n.ac');
+    expect(deckOf(withSpice('temp: -40C'))).toContain('.temp -40\n');
+    const swept = withSpice('temp: 85');
+    expect(deckOf(swept, 'dc temp 0 100 10')).toContain('.dc temp 0 100 10\n');
+    expect(deckOf(swept, 'dc temp 0 100 10')).not.toContain('.temp');
+    expect(said(swept, 'dc temp 0 100 10')).toContain('temp: は使いません');
+    expect(spiceOf(withSpice('temp: 85k')).errors.join()).toContain('85k を読めません');
+    expect(spiceOf(withSpice('temp: 2000')).errors.join()).toContain('-270〜1000');
+  });
+
+  test('temp という名前の部品があるときは、温度と取り違えずに断る', () => {
+    expect(spiceOf(RC.replaceAll('V1', 'temp'), 'dc temp 0 5 1').errors.join()).toContain('温度の意味');
+  });
+
+  test('ic= は単位で確かめ、時間波形のときだけ書いて uic で始める', () => {
+    const timed = RC.replace('spice:\n', 'spice:\n  V1: freq=1k\n  C1: ic=5V\n');
+    expect(deckOf(timed, 'tran 1u 1m')).toContain('C1 out 0 1e-7 IC=5\n');
+    expect(deckOf(timed, 'tran 1u 1m')).toContain('.tran 0.000001 0.001 0 0.000001 uic\n');
+    expect(said(timed, 'tran 1u 1m')).toContain('動作点を求めずに始めます');
+    expect(deckOf(timed)).not.toContain('IC=');
+    expect(said(timed)).toContain('時間波形 (tran・fft) を回すときだけ');
+    expect(spiceOf(timed.replace('5V', '5')).errors.join()).toContain('5V / 0V / 10mA');
+    expect(spiceOf(timed.replace('5V', '5m')).errors.join()).toContain('単位がありません');
+    expect(refusedOf(timed.replace('5V', '5mA'), 'tran 1u 1m')).toContain('容量の ic= は電圧');
+    expect(spiceOf(timed.replace('C1: ic', 'R1: ic')).errors.join()).toContain('ic= は効きません');
+  });
+
+  test('電源と輪になったコイルに抵抗を入れても、ic= は残る', () => {
+    expect(deckOf(across('  L1: inductor 1,1 1,5 1m', '  L1: ic=10mA'), 'tran 1u 1m')).toMatch(/L1 N1 coil1 0\.001 IC=0\.01\nR_coil_L1 coil1 0 0\.001/);
+  });
+});
+
+describe('電流計を見る', () => {
+  const meter = across('  A1: ammeter 1,1 5,1\n  R1: resistor 5,1 5,5 1k', '  out: A1');
+
+  test('dc では out: に電流計を書ける。ほかの解析では断る', () => {
+    const { deck, meter: seen, output } = spiceOf(meter, 'dc B1 0 5 1');
+    expect(deck).toContain('.dc V_B1 0 5 1');
+    expect(seen).toEqual({ part: 'A1', element: 'V_A1', type: 'ammeter' });
+    expect(output).toBeNull();
+    expect(refusedOf(meter, 'tran 1u 1m')).toContain('dc だけです');
+  });
+});
+
+test('半導体のモデルの、温度で変わる数を足しても、27 ℃ の数は変わらない (EG と XTI だけ)', () => {
+  expect(modelOf('1N5819')?.model.params).toBe('IS=3.2u N=1.1 RS=0.06 CJO=250p BV=40 EG=0.69 XTI=2');
+  expect(modelOf('1N60')?.model.params).toContain('EG=0.67');
+});

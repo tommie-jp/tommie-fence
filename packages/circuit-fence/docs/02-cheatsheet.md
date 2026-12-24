@@ -438,16 +438,30 @@ SPICE のネットリストに書き出すための欄 (任意。図には出な
 
 ```text
 spice:
-  analysis: ac dec 50 10 1M   # op / ac dec 点数 始 終 / tran 刻み 長さ / dc 電源のID 始 終 刻み
+  analysis: ac dec 50 10 1M   # 下の表から 1 つ
   in: V1                      # 利得の分母の電源 (波の電源が 1 つなら省ける)
   out: out                    # 見る節点 = port か points: の名前 (out という端子があれば省ける)
+  temp: 85                    # 回す温度 (℃)。省けば 27
   V1: freq=1k offset=2.5      # 部品の ID: 鍵=値 …
 ```
 
+| `analysis:` | 分かること |
+| --- | --- |
+| `op` / `ac dec 50 10 1M` / `tran 1u 5m` | 動作点 / 利得と位相 / 時間波形 |
+| `dc V1 0 5 100m` / `dc V1 0 5 100m I1 0A 50u 10u` | 電源を振った特性 / 2 つめの電源ごとの線の族 |
+| `dc temp -40 85 5` | 温度を振った特性 (2 つめにも `temp` を書ける) |
+| `fft 1u 20m` | 高調波とひずみ率 (dBV。`freq=` が要る) |
+| `noise dec 10 10 100k` | 出口の雑音・入口に直した雑音・部品ごとの割合 |
+| `pz` / `tf` / `sens` | 極と零点 / 直流の利得と入出力抵抗 / どの部品が出口の直流に効くか |
+| `disto dec 5 100 100k` | 小さい振幅での 2 次・3 次のひずみ |
+| `sp dec 20 1M 1G` | S パラメータ (口は 50 Ω。`V1: z0=75` で替える) |
+
 - **SPICE の行は書かない** (`.ac` も `1Meg` も断る)。`1M` は 1 メガ。時間は `1u` `5ms`
 - 鍵: 波の電源 `freq=` `offset=` `phase=` `ac=` (`square` は `duty=25%`)、`switch` `button` `state=on/off` (必須)、
-  `potentiometer` `pos=50%`、半導体 `model=2SC1815`、`opamp` `gbw=3M`、`transformer` `lp=2u ls=8u k=0.99` (必須)、`speaker` など `r=8`
-- 波の電源の図の値は振幅 (0-p)。`tran` では `freq=` が必須
+  `potentiometer` `pos=50%`、半導体 `model=2SC1815`、`opamp` `gbw=3M`、`transformer` `lp=2u ls=8u k=0.99` (必須)、`speaker` など `r=8`、
+  容量 `ic=5V`・コイル `ic=10mA` (時間波形の始めの値。書くと動作点を求めずに始める)
+- `out:` に電流計の ID を書くと、`dc` でその電流を見る (特性曲線)
+- 波の電源の図の値は振幅 (0-p)。`tran` と `fft` では `freq=` が必須
 - `ground` が要る。IC・ロジック・機器は書き出せない (1 つでもあれば断る)
 
 ## 想定どおりのお知らせ (`expect:`)
