@@ -1,5 +1,4 @@
 // kicad:compare の働き手。ライブラリ 1 冊を KiCad のコンテナで SVG に書き出し、記号ごとに突き合わせて、書き出しを消す。
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -7,22 +6,13 @@ import { parentPort, workerData } from 'node:worker_threads';
 import { readKicadSymbol } from '../../packages/fence-kit/src/index.ts';
 import { against, drawnOf } from './against.mjs';
 import { LETTERS, pictureOf, TURNS } from './checks.mjs';
+import { kicadCli } from './container.mjs';
 import { reachOf, sheetOf, shelve, split } from './sheet.mjs';
 
-const { root, image, withPictures } = workerData;
-/** 書き出しの字 (1 枚に 1 行) の上限。いちばん大きい冊で 1 MB に届かない。 */
-const MAX_OUTPUT = 64 * 1024 * 1024;
+const { root, withPictures } = workerData;
 
-/** コンテナの中で kicad-cli を動かし、言ったことを返す。`/out` は `out`、`/symbols` は公式ライブラリ。 */
-function kicad(out, args) {
-  const run = spawnSync('docker', [
-    'run', '--rm', '--network', 'none', '--user', `${process.getuid()}:${process.getgid()}`, '-e', 'HOME=/tmp',
-    '-v', `${root}:/symbols:ro`, '-v', `${out}:/out`, image, 'kicad-cli', ...args,
-  ], { encoding: 'utf8', maxBuffer: MAX_OUTPUT });
-  if (run.error !== undefined) throw run.error;
-  if (run.status !== 0) throw new Error(`kicad-cli ${args[0]} が動きません (${run.status}): ${run.stderr.trim().slice(-400)}`);
-  return run.stdout;
-}
+/** `/out` は `out`、`/symbols` は公式ライブラリ。 */
+const kicad = (out, args) => kicadCli({ out, root }, args);
 
 /** 書き出した SVG の場所 (`記号 ユニット` → 手元のファイル)。別の姿 (De Morgan) は読まないので除く。 */
 function plotLibrary(library, out) {

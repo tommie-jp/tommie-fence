@@ -33,6 +33,7 @@ export function parseArgs(args, cpus = 8, takes = SWEEP_TAKES) {
   const options = {
     only: args.filter((one) => !one.startsWith('-')),
     turns: !flags.has('no-turns'),
+    kicad: !flags.has('no-kicad'),
     update: flags.has('update'),
     html: flags.get('html') ?? null,
     list: flags.get('list') ?? null,
@@ -40,7 +41,7 @@ export function parseArgs(args, cpus = 8, takes = SWEEP_TAKES) {
     seed: whole('seed', flags.get('seed') ?? '1', 0),
     jobs: whole('jobs', flags.get('jobs') ?? String(Math.min(8, Math.max(1, cpus - 1))), 1),
   };
-  if (options.update && (options.only.length > 0 || !options.turns)) throw new Error('--update は全数・全部の向きで回すときだけ使えます (一部の結果で表を消さないため)');
+  if (options.update && (options.only.length > 0 || !options.turns || !options.kicad)) throw new Error('--update は全数・全部の向き (と KiCad) で回すときだけ使えます (一部の結果で表を消さないため)');
   if (options.sample > 0 && options.html === null) throw new Error('--sample は --html と一緒に使います');
   return options;
 }

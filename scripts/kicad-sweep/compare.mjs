@@ -10,7 +10,7 @@
 // - 比べるのは線の通る点と、番号・名前の字とその置き場 (against.mjs)
 // - 回さない向きは記号の書き出しと、残る 7 つの向きは回路図に並べて描かせた図 (sheet.mjs) と比べる
 // - 読み手か描き手を変えたときと、書庫の版を上げたときに回す。毎回の CI には入れない (コンテナが 800 MB ある)
-// - 正解の版も固定する。上げるときは IMAGE を替え、--update の差分を見る
+// - 正解の版も固定する。上げるときは container.mjs の IMAGE を替え、--update の差分を見る
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
@@ -18,11 +18,11 @@ import { join } from 'node:path';
 import { kicadParentOf } from '../../packages/fence-kit/src/index.ts';
 import { loadArchive } from '../../packages/part-index/src/node.ts';
 import { AGAINST } from './against.mjs';
+import { pullKicad } from './container.mjs';
 import { runPool } from './pool.mjs';
 import { pageOf, parseArgs } from './report.mjs';
 import { runMain, settle } from './settle.mjs';
 
-const IMAGE = 'kicad/kicad:10.0.9@sha256:a76312572fee46b01e877c387935de542c5715d5c538ae7a6b3557663e92cc10';
 /** 回路図 1 枚に並べる記号のピンの数の合計。1 枚の SVG が 20 MB ほどになる所。 */
 const SHEET_PINS = 1000;
 
@@ -73,7 +73,7 @@ function merged(results) {
 await runMain(async () => {
   const { only, turns, html, list, update, jobs } = parseArgs(process.argv.slice(2), availableParallelism(), ['no-turns', 'update', 'html', 'list', 'jobs']);
   const started = performance.now();
-  run('docker', ['pull', '--quiet', IMAGE]);
+  pullKicad();
   const { path, libraries } = await loadArchive({ said: console.error });
   const unknown = only.filter((name) => !libraries.some(({ library }) => library === name));
   if (unknown.length > 0) throw new Error(`公式ライブラリに無い冊です: ${unknown.join(', ')}`);
@@ -89,7 +89,7 @@ await runMain(async () => {
   let results;
   try {
     run('tar', ['-xzf', path, '-C', root, '--strip-components=1']);
-    results = merged(await runPool(new URL('./compare-worker.mjs', import.meta.url), batches, { workerData: { root, image: IMAGE, withPictures: html !== null }, jobs }));
+    results = merged(await runPool(new URL('./compare-worker.mjs', import.meta.url), batches, { workerData: { root, withPictures: html !== null }, jobs }));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

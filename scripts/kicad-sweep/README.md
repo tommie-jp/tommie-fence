@@ -9,7 +9,7 @@ Node 22 以上で、リポジトリの根元から回す。初回だけ `npm ci`
 
 ```bash
 npm run kicad:all                    # 全部を順に回し、最後に合否をまとめる
-npm run kicad:all -- --no-compare    # Docker の要る kicad:compare を飛ばす
+npm run kicad:all -- --no-compare    # Docker の要る突き合わせ (KiCad に描かせる・渡す) を飛ばす
 ```
 
 1 つずつ回すとき (時間は 8 並列で回したときの目安):
@@ -20,9 +20,10 @@ npm run kicad:all -- --no-compare    # Docker の要る kicad:compare を飛ば�
 | `npm run kicad:pads` | ピンの番号に合うパッドがあるか | KiCad のフットプリント | 数秒 | 初回に 12 MB を取る |
 | `npm run kicad:nets` | 全部のピンに線を引いたネットリストと、図の線の端 | 記号に書かれたピンの場所 | 1〜2 分 | 初回に 12 MB を取る |
 | `npm run kicad:sweep` | 8 つの向きで描けるか、字が重ならないか | 決まり (`checks.mjs` の `CHECKS`) | 1 分 | 同上 |
+| `npm run kicad:circuits` | よく使う 142 個を回路の中で使い、つながり・計算した数・KiCad のネットリストが合うか | 資料のピン配置、手計算、今までの記号の図、KiCad 自身 | 数秒 | Docker (`-- --no-kicad` なら要らない) |
 | `npm run kicad:compare` | 図の線と字が KiCad の図と同じか | KiCad 自身が描いた図 | 4 分 | Docker と、初回に約 800 MB |
 
-`kicad:compare` のほかは CI でも毎回回る。取った物は `~/.cache/tommie-fence/kicad/` に置き、次からは取り直さない。
+`kicad:compare` のほかは CI でも毎回回る (`kicad:circuits` は `--no-kicad` で)。取った物は `~/.cache/tommie-fence/kicad/` に置き、次からは取り直さない。
 
 ## 名指しと一覧
 
@@ -49,10 +50,28 @@ npm run kicad:sweep -- Timer --html=out.html  # 落ちた図を並べた頁 (com
 | `known.json` | `kicad:sweep`。わざと断る記号 (ピンの無い物など) も入る |
 | `known-kicad.json` | `kicad:compare` |
 | `known-nets.json` | `kicad:nets` (今は 0 件) |
+| `../kicad-circuits/known-circuits.json` | `kicad:circuits` (今は 0 件) |
 | `known-pads.json` | `kicad:pads`。**KiCad のデータの側の食い違い** (放熱用のパッドにピンが無い、指すフットプリントが無い、など) |
 | `noted.mjs` | 元から字が重なる記号の控え (わけつき) |
 
 記号のデータは KiCad のまま使う方針なので、KiCad の側の食い違いは直さずに控える。
+
+## 回路の中で使う試験 (`kicad:circuits`)
+
+ほかの試験は記号を 1 個ずつ見る。これは**部品を回路に入れて、使えるか**を見る。道具は `scripts/kicad-circuits/` にある:
+
+| ファイル | 中身 |
+| --- | --- |
+| `parts.mjs` | 部品の表。よく使う上位 100 個と、それに無い内蔵の記号 42 個。**ピンの役割は資料で確かめて書く** (KiCad の記号から写さない) |
+| `kinds.mjs` | 回路の型 (分圧・整流・スイッチ・11 倍の増幅など) と、手計算の値 |
+| `layout.mjs` | 型の回路を、線を交差させずに置く |
+| `judge.mjs` | 描いて、つながりと図の崩れを見る |
+| `compute.mjs` | ngspice で回し、手計算と、同じ回路を今までの記号で描いた図に比べる。モデルの無い部品は、断るのが合格 |
+| `kicad.mjs` | 図の線の座標をそのまま KiCad の図面に書き、KiCad のネットリストと検査 (ERC) を見る |
+
+- **部品を足す**: `parts.mjs` に、型 (`kind`)・資料で確かめたピンの役割 (`pins`) と資料の名前 (`source`) を 1 行足す。
+  同梱の部品カードがある物は `pins` を省ける。資料で確かめられなければ `source` を `UNCONFIRMED` にする (「未確認」と数えて出る)
+- 図を見るなら `npm run kicad:circuits -- Timer --html=out.html`
 
 ## KiCad の版を上げるとき
 
@@ -60,5 +79,5 @@ npm run kicad:sweep -- Timer --html=out.html  # 落ちた図を並べた頁 (com
 
 1. 記号: `packages/part-index/src/node.ts` の `KICAD_PIN` (内蔵の記号 `packages/kicad-symbols` と同じコミット)
 2. フットプリント: `footprints.mjs` の `COMMIT`。回すとエラーに新しい指紋が出るので `DIGEST` に写す
-3. コンテナ: `compare.mjs` の `IMAGE`
+3. コンテナ: `container.mjs` の `IMAGE`
 4. `npm run kicad:all` を回し、差を見てから `--update` で表を書き直す

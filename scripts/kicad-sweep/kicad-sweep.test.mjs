@@ -140,11 +140,12 @@ describe('引数', () => {
   test('一部だけを回して表を書き換えることはできない', () => {
     assert.throws(() => parseArgs(['--update', 'Timer']), /--update/);
     assert.throws(() => parseArgs(['--update', '--no-turns']), /--update/);
+    assert.throws(() => parseArgs(['--update', '--no-kicad'], 8, ['update', 'no-kicad']), /--update/);
   });
 
   test('名指しと指定を読む', () => {
     const options = parseArgs(['Timer', 'Device/R', '--no-turns', '--html=out.html', '--sample=300', '--jobs=4']);
 
-    assert.deepEqual(options, { only: ['Timer', 'Device/R'], turns: false, update: false, html: 'out.html', list: null, sample: 300, seed: 1, jobs: 4 });
+    assert.deepEqual(options, { only: ['Timer', 'Device/R'], turns: false, kicad: true, update: false, html: 'out.html', list: null, sample: 300, seed: 1, jobs: 4 });
   });
 });
