@@ -30,7 +30,7 @@ export const BUNDLED_CARD_DOCS: Readonly<Record<string, CardDocs>> = {
   "chip:74HC163": {"source":"SN74HC163 SCLS298D、TOP VIEW (N)","note":"`CLR` `LOAD` は上に線。クリアは同期"},
   "chip:74HC164": {"source":"TI SN74HC14 などの Pin Functions (N)。74HC74・86・02 は 2026-10-04 に突き合わせ済み","note":"`CLR` は上に線"},
   "chip:74HC165": {"source":"TI の SN74HC161 などの Pin Functions と端子図 (N)。74HC85 の 13・14 番は端子図で A2・B2 (調査の読み取りは逆だったので直した)","note":"`SH/LD` は LD の上に線。`/QH` は `QH` の上に線。`CLKINH` は印字の `CLK INH`"},
-  "chip:74HC174": {"source":"TI の SN74HC161 などの Pin Functions と端子図 (N)。74HC85 の 13・14 番は端子図で A2・B2 (調査の読み取りは逆だったので直した)","note":"`CLR` は上に線"},
+  "chip:74HC174": {"source":"TI の SN74HC161 などの Pin Functions と端子図 (N)。74HC85 の 13・14 番は端子図で A2・B2 (調査の読み取りは逆だったので直した)。14・15 番は 6D・6Q (TI の CD74HC174 と onsemi の MC74HC174A の端子図で確かめて、逆だったのを直した)","note":"`CLR` は上に線"},
   "chip:74HC175": {"source":"TI の SN74HC161 などの Pin Functions と端子図 (N)。74HC85 の 13・14 番は端子図で A2・B2 (調査の読み取りは逆だったので直した)","note":"`CLR` は上に線。`/Q` は Q の上に線"},
   "chip:74HC193": {"source":"TI の SN74HC161 などの Pin Functions と端子図 (N)。74HC85 の 13・14 番は端子図で A2・B2 (調査の読み取りは逆だったので直した)","note":"`LOAD` `CO` `BO` は上に線。`CLR` は H でクリア"},
   "chip:74HC194": {"source":"TI の CD74HC30 / CD74HC4066 / CD74HC194 / CD74HC390 / CD74HC85 / CD74HC123 / CD74HC573 (SN74HC は無い)。4066 は D・PW の端子図 (14 ピンで PDIP と同じ番号)","note":"`MR` は上に線"},
