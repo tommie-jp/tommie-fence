@@ -10,6 +10,9 @@ import { analysisLine, isTimed, needsInput, needsOutput, sweepsTemperature, swep
 import { TEMPERATURE, scaled } from './spec.ts';
 import type { NumberKey, SpiceAnalysis, SpiceSetting, SpiceSpec } from './spec.ts';
 import { MAX_CORNERS, waveText } from './wave.ts';
+import type { Subcircuit } from './ics.ts';
+import { icKeys, placeIc, placeOpampSymbol, stateProblem, supplyProblem } from './placeIc.ts';
+import type { PinNode, SettingOf } from './placeIc.ts';
 
 /**
  * 回路図を SPICE のネットリストに書き出す (52 の docs/203)。**計算はしない** — 字を組むだけの純関数。
@@ -57,19 +60,19 @@ const AC_SOURCES = ['sine', 'square', 'triangle'];
 const DC_SOURCES = ['vsource', 'battery', 'solar'];
 
 /** 種類ごとに書ける鍵。ここに無い鍵は断る (効かない鍵を黙って読み飛ばさない)。 */
-function allowedKeys(type: string): readonly string[] {
+function allowedKeys(part: PartSpec): readonly string[] {
+  const { type } = part;
   if (AC_SOURCES.includes(type)) return ['v', 'ac', 'z0', 'freq', 'offset', 'phase', ...(type === 'square' ? ['duty'] : [])];
   if (DC_SOURCES.includes(type)) return ['v', 'ac', 'z0'];
   if (type === 'isource') return ['i', 'ac'];
   if (type === 'potentiometer') return ['r', 'pos'];
   if (type === 'transformer') return ['lp', 'ls', 'k'];
-  if (type === 'opamp') return ['gbw'];
   if (KIND_OF[type] !== undefined) return ['model'];
   if (/^(switch|button)/.test(type) || type === 'reed') return ['state'];
   if (isCapacitor(type)) return ['c', 'ic'];
   if (type === 'inductor') return ['l', 'ic'];
   if (type === 'ammeter' || type === 'voltmeter' || type === 'short') return [];
-  return lookupPartType(type)?.kind === 'two-terminal' ? ['r'] : [];
+  return lookupPartType(type)?.kind === 'two-terminal' ? ['r'] : icKeys(part);
 }
 
 const isCapacitor = (type: string): boolean => lookupPartType(type)?.unitSi === lookupPartType('capacitor')?.unitSi;
@@ -88,12 +91,13 @@ export function checkSpice(circuit: Circuit, spec: SpiceSpec): readonly FenceErr
       errors.push(fenceError(`spice の ${safeToken(id)}: その ID の部品がありません`, setting.line, null, id));
       continue;
     }
-    const allowed = allowedKeys(part.type);
+    const allowed = allowedKeys(part);
     for (const key of usedKeys(setting)) {
       if (allowed.includes(key)) continue;
       const hint = allowed.length === 0 ? '書ける鍵はありません' : `書けるのは ${allowed.map((name) => `${name}=`).join(' / ')}`;
       errors.push(fenceError(`spice の ${safeToken(id)}: ${part.type} に ${key}= は効きません (${hint})`, setting.line, part.line, key));
     }
+    for (const problem of [supplyProblem(id, setting), stateProblem(part.type, setting)]) if (problem !== null) errors.push(fenceError(`spice の ${safeToken(id)}: ${problem}`, setting.line, part.line, id));
   }
   const sourceOf = (id: string, what: string): void => {
     const part = byId.get(id);
@@ -136,6 +140,8 @@ class Deck {
   /** `ic=` があるので、動作点を求めずに始めるか。 */
   starts = false;
   ports: { readonly first: string; readonly second: string; readonly ohms: number } | null = null;
+  /** 内蔵のモデル (`ics.ts`) で書いた部品。 */
+  readonly ics = new Set<string>();
   readonly #names = new Set<string>();
   readonly #nodes = new Set<string>();
   readonly #models = new Map<string, string>();
@@ -185,6 +191,20 @@ class Deck {
       this.tail.push(`.model ${spelled} ${model.kind} (${model.params})`);
     }
     return spelled;
+  }
+
+  /** 内蔵の IC。同じ物は 1 度だけ書く。 */
+  icModel(part: string, { name, pins, body }: Subcircuit): string {
+    this.ics.add(part);
+    if (!this.#models.has(name)) {
+      this.#models.set(name, name);
+      this.tail.push(`.subckt ${name} ${pins.join(' ')}`, ...body, '.ends');
+    }
+    return name;
+  }
+
+  option(text: string): void {
+    if (!this.tail.includes(`.options ${text}`)) this.tail.push(`.options ${text}`);
   }
 
   opamp(gbw: number): string {
@@ -469,14 +489,13 @@ const PIN_ORDER: Readonly<Record<string, readonly string[]>> = {
   opamp: ['+', '-', 'out'], transformer: ['A1', 'A2', 'B1', 'B2'],
 };
 
-function addMultiTerminal(deck: Deck, part: MultiTerminalPart, nodeOfPin: (anchor: string) => string | null, setting: SpiceSetting): void {
+function addMultiTerminal(deck: Deck, part: MultiTerminalPart, parts: readonly PartSpec[], pinNode: PinNode, settingOf: SettingOf): void {
+  const setting = settingOf(part);
+  if (setting.state === 'off') return deck.assume(`${part.id}${part.value === null ? '' : ` (${safeToken(part.value)})`} は外して計算しました (足は開いたまま。${part.id} が出す電圧と電流は入っていません)`, part.line);
   const kind = KIND_OF[part.type];
   const order = PIN_ORDER[kind ?? part.type];
-  if (order === undefined) {
-    deck.refuse(part, 'この種類は書き出せません (SPICE のモデルがありません)');
-    return;
-  }
-  const pins = order.map(nodeOfPin);
+  if (order === undefined) return placeIc(deck, part, parts, pinNode, settingOf);
+  const pins = order.map((anchor) => pinNode(part.id, anchor));
   const loose = order.filter((_, index) => pins[index] === null);
   if (loose.length > 0) {
     deck.refuse(part, `つながっていないピンがあります: ${loose.join(' / ')}`);
@@ -486,7 +505,8 @@ function addMultiTerminal(deck: Deck, part: MultiTerminalPart, nodeOfPin: (ancho
   if (part.type === 'opamp') {
     const gbw = setting.numbers.gbw ?? DEFAULT_GBW;
     if (gbw <= 0) return deck.refuse(part, 'gbw は 0 より大きい値にします');
-    deck.assume(`${part.id}${part.value === null ? '' : ` (${safeToken(part.value)})`} は理想に近いオペアンプで代用します (利得 100 dB・GBW ${gbw / 1e6} MHz・出力は電源で振り切れない)`, part.line);
+    if (placeOpampSymbol(deck, part, [a, b, c], setting)) return;
+    deck.assume(`${part.id}${part.value === null ? '' : ` (${safeToken(part.value)})`} は理想に近いオペアンプで代用します (利得 100 dB・GBW ${gbw / 1e6} MHz・出力は電源で振り切れない。振り切れさせるなら spice: に ${part.id}: vp=5 vn=0 と電源の電圧を書きます)`, part.line);
     deck.add('X', part.id, `${a} ${b} ${c} ${deck.opamp(gbw)}`);
     deck.conducts.push([c, '0']);
     deck.stiff.push([c, '0']);
@@ -648,6 +668,9 @@ function addLeaks(deck: Deck, nodes: readonly string[]): void {
   }
 }
 
+/** 素子の行の、節点が並ぶ所。IC (`X`) は足の数だけ、終わりの名前の手前まで。 */
+const nodesOf = (line: string): readonly string[] => line.split(' ').slice(1, line.startsWith('X') ? -1 : 6);
+
 const EMPTY_SPEC: SpiceSpec = { line: null, analysis: null, input: null, output: null, temp: null, parts: new Map() };
 
 export function toSpice(circuit: Circuit, written: SpiceSpec | null): SpiceResult {
@@ -698,11 +721,17 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null): SpiceResul
       const wiper = lookup.ofPin(part.id, 'wiper');
       addTwoTerminal(deck, part, { from: node(cell(part.from)), to: node(cell(part.to)) }, wiper === null ? null : node(wiper), settingOf(part), { analysis, input: inputId });
     } else if (part.kind === 'multi-terminal') {
-      addMultiTerminal(deck, part, (anchor) => {
-        const net = lookup.ofPin(part.id, anchor);
+      addMultiTerminal(deck, part, circuit.parts, (id, anchor) => {
+        const net = lookup.ofPin(id, anchor);
         return net === null ? null : node(net);
-      }, settingOf(part));
+      }, settingOf);
     }
+  }
+  if (deck.ics.size > 0) {
+    const ids = [...deck.ics].join('・');
+    // 小さい振幅の式では、IC の振り切れと切り替わりが 0 と出る。0 % を答えにしない。
+    if (analysis?.kind === 'disto') deck.refused.push(fenceError(`disto は ${ids} のひずみを数えられません (tran か fft で見ます)`, spec.line));
+    if (analysis?.kind === 'noise') deck.assume(`${ids} の中の雑音は数えていません (モデルに入っていません)`);
   }
   addRails(deck, circuit, (part) => node(cell(part.at)));
   if (analysis?.kind === 'sp' && outNet !== null && node(outNet) !== '0') addSecondPort(deck, node(outNet));
@@ -710,8 +739,12 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null): SpiceResul
   if (deck.elements.length === 0 && deck.refused.length === 0) deck.refused.push(fenceError('回す部品がありません', null));
 
   // 素子がつながっている節点だけを見る (名札だけのネットは SPICE に現れない)。
-  const used = [...new Set(names.values())].filter((name) => name === '0' || deck.lines.some((line) => line.split(' ').slice(1, 6).includes(name)));
+  const used = [...new Set(names.values())].filter((name) => name === '0' || deck.lines.some((line) => nodesOf(line).includes(name)));
   addLeaks(deck, used);
+
+  if (outNet !== null && analysis !== null && analysis.kind !== 'op' && circuit.parts.some((part) => settingOf(part).state === 'off') && !used.includes(node(outNet))) {
+    deck.refused.push(fenceError(`見る場所 ${safeToken(outNet)} には、計算する部品がつながっていません (外した部品だけにつながっています)`, spec.line));
+  }
 
   const elementOf = (id: string): string | undefined => deck.elements.find(({ part }) => part === id)?.element;
   for (const id of sweptSources(analysis)) {
