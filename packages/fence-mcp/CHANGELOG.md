@@ -7,6 +7,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **KiCad の記号の、同じ場所に重なったピンを 1 つのネットにする** (束ねる circuit-fence を上げた)。`fence_check` のネットリストと
+  `fence_simulate` で、重ねてある GND や電源に別々の番号で線を引くと、別のネットに割れていた
+
 ## [0.23.0] - 2026-12-25
 
 ### Added
