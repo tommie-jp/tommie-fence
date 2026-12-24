@@ -61,6 +61,7 @@ export type Words = {
     readonly analysis: string;
     readonly values: string;
     readonly sweep: string;
+    readonly models: string;
   };
   /** 手引きをリソースとして載せるときの説明。 */
   readonly guideResource: (reading: string, kind: string) => string;

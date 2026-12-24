@@ -130,7 +130,13 @@ named `out`. The syntax is in [circuit-fence](../circuit-fence/docs/01-syntax.md
   not the manufacturers' models. Other ICs and microcontrollers are refused; write `U1: state=off` in `spice:` to leave one out and run the rest.
   A model number without a model falls back to a standard one, and the result says so. **Results are computed from models,
   not measured**
-- **No SPICE text is accepted**: only the fence, the analysis words and part values. When `ngspice` is started, the netlist
+- Waveforms include the current through every ammeter in the figure (up to 4), in a frame of its own
+- **Part models can be passed in `models`** (`{ "BAS16": ".model BAS16 D(IS=2.52n N=1.752 RS=0.568)" }`), under the same name as the value in the
+  figure or `model=`. Only plain numeric `.model` statements are accepted (`D` `NPN` `PNP` `NMOS` `PMOS` `NJF` `PJF` `VDMOS`, up to 16), not `.subckt`.
+  Here, and only here, numbers are read the SPICE way (`1M` is one milli). **Check that the publisher's terms allow the use**
+  (passing a model to the public server sends it to the author's machine)
+- **No SPICE text reaches ngspice as written.** The fence, the analysis words, part values and the `.model` statements above are all that is accepted.
+  A `.model` is read into its type, keys and numbers and rebuilt from the known ones only, so types that read files or start programs are refused. When `ngspice` is started, the netlist
   is written to a throwaway temporary folder that is removed afterwards
 
 ## Local use (stdio)
@@ -544,7 +550,7 @@ The amount one call can hold is capped ([src/core/limits.ts](src/core/limits.ts)
   ERC, readings), 30,000 characters per figure and 120,000 characters overall. When it is cut, it
   says so and gives the original count (an input repeating one mistake over tens of thousands of
   lines produces a result many times its own size). The summary line keeps the real counts
-- `fence_simulate` runs for up to 10 seconds per call, 100,000 points and 300 parts per run, and sweeps up to 4 parts and
+- `fence_simulate` runs for up to 10 seconds per call, 500,000 points, 4 million steps and 300 parts per run, and sweeps up to 4 parts and
   64 combinations ([limits.ts of fence-sim](../fence-sim/src/core/limits.ts))
 - The layout check (`layout`) returns up to 200 findings. Once it reaches that, it does not look at the
   remaining figures and says how many are left (findings grow with the square of the number of wires)

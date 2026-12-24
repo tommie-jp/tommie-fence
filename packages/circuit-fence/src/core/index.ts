@@ -12,6 +12,7 @@ import type { Theme } from './render/theme.ts';
 import { drawCircuit } from './draw/drawCircuit.ts';
 import { gridNotices } from './draw/layout.ts';
 import { checkSpice, toSpice } from './spice/deck.ts';
+import { readGivenModels } from './spice/givenModel.ts';
 import type { SpiceResult } from './spice/deck.ts';
 import { readAnalysis } from './spice/spec.ts';
 import type { FenceError } from './types.ts';
@@ -77,6 +78,8 @@ export type CompileOptions = {
   readonly spice?: boolean;
   /** 解析の語 (`ac dec 50 10 1M`)。`spice:` の `analysis:` の代わりに使う。 */
   readonly analysis?: string;
+  /** 部品のモデル。型番 → 数だけの `.model` の 1 文 (`spice: true` のときだけ使う)。 */
+  readonly models?: Readonly<Record<string, string>>;
   /**
    * 手元の部品カードの表 (52 の docs/158)。**組んでいる間だけ**型番の表の次に引く。
    */
@@ -136,7 +139,9 @@ function compile(fence: string, options: CompileOptions): CompileResult {
     ? doc.spice
     : { line: null, input: null, output: null, temp: null, parts: new Map(), ...doc.spice, analysis: wanted.value };
   const spiceErrors = spec === null ? [] : checkSpice(circuit, spec);
-  const spice = options.spice === true ? toSpice(circuit, spec) : null;
+  const given = readGivenModels(options.spice === true ? options.models ?? {} : {});
+  const givenErrors = given.problems.map((problem) => fenceError(problem, null));
+  const spice = options.spice === true ? toSpice(circuit, spec, given.models) : null;
   const svg = drawCircuit(circuit, { style: doc.style, source: doc.source });
   // 描けない物が 1 つでもある図は描かない (一部だけ描くと記号の形が混ざる)。どの呼ぶ側でも同じ文で言う。
   const drawErrors = svg === null ? [fenceError(UNDRAWABLE, null)] : [];
@@ -144,7 +149,7 @@ function compile(fence: string, options: CompileOptions): CompileResult {
   // `expect:` で承知したお知らせに理由を付ける (52 の docs/145)。ERC は check でしか走らないので、
   // 走らせていないときは当たらない承知を古びたと言わない。
   const said = applyExpectations(source, {
-    errors: withSource([...errors, ...modelErrors, ...themeErrors, ...drawErrors, ...spiceErrors, ...analysisErrors]),
+    errors: withSource([...errors, ...modelErrors, ...themeErrors, ...drawErrors, ...spiceErrors, ...analysisErrors, ...givenErrors]),
     // 図は組めたが指定が効かなかったところ。行は style の項目に付けられない
     // ので (どの項目かは文面で分かる) 行なしで出す。
     notices: withSource([
@@ -167,6 +172,7 @@ function compile(fence: string, options: CompileOptions): CompileResult {
   };
 }
 
+export { GIVEN_LIMITS } from './spice/givenModel.ts';
 export { replaceValues } from './spice/replaceValues.ts';
 export type { SpiceElement, SpiceNode, SpiceResult } from './spice/deck.ts';
 export { pointsOf } from './spice/spec.ts';

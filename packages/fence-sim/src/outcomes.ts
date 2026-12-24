@@ -10,6 +10,7 @@ import { measureSensitivity } from './core/measure/sensitivity.ts';
 import { measureSpectrum, peaksOf, spectrumOf } from './core/measure/spectrum.ts';
 import type { EngineResult, Measured, PlotName, Vector } from './core/types.ts';
 import { distinct, find, findBare, inputOf, voltageOf } from './core/vectors.ts';
+import { fftNodes } from './core/watch.ts';
 
 /**
  * 解析ごとの、結果の読み方。`op` `ac` `tran` は `simulate.ts` にあり、ここには残りを置く。
@@ -148,18 +149,13 @@ function sensitivity({ spice, vectors, operating }: Context): Read {
   ]);
 }
 
-/** 出口が決まらないときに、スペクトルを見る節点の数。 */
-const SHOWN_NODES = 3;
-
 function spectrum({ spice, vectors, version }: Context): Read {
   const [axis] = vectors;
   const { analysis } = spice;
   if (axis === undefined || analysis?.kind !== 'fft') return failed(MISSING);
-  const nodes = spice.output === null ? distinct(spice.nodes).filter(({ net }) => !/^N\d+$/.test(net)).slice(0, SHOWN_NODES) : [spice.output];
-  const chosen = nodes.length > 0 ? nodes : distinct(spice.nodes).slice(0, SHOWN_NODES);
   // 記録の始めを書いてあれば全部を、無ければ始めの落ち着かない所を避けて後ろの半分を使う。
   const from = analysis.start > 0 ? analysis.start : analysis.stop / 2;
-  const found = chosen.flatMap(({ net, node }) => {
+  const found = fftNodes(spice).flatMap(({ net, node }) => {
     const vector = voltageOf(vectors, node);
     const read = vector === null ? null : spectrumOf({ time: axis.real, value: vector.real }, from, analysis.step, spice.frequencies);
     return read === null ? [] : [{ net, read }];

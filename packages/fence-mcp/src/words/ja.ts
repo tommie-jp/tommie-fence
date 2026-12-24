@@ -1,4 +1,4 @@
-import { SIM_LIMITS } from 'fence-sim';
+import { GIVEN_LIMITS, SIM_LIMITS } from 'fence-sim';
 import { LIMITS } from '../core/limits.ts';
 import type { Words } from './types.ts';
 
@@ -104,13 +104,14 @@ export const JA: Words = {
       '何を回すかは analysis か、フェンスの spice: の欄に書く。どちらも無ければネットリストだけを返す。書き方は fence_guide の kind: circuit、section: spice。',
       '見る場所は out という名前の端子 (port)。入口は、波の電源 (sine など) が 1 つならそれ。',
       '部品の値を選ぶときは、sweep で振って表を見比べ (利得だけでなく出口の直流の電圧も)、選んだ値を values に書いてもう一度呼ぶ。値を差し替えた回路図が返るので、結果の図と一緒に fence_render で描く。',
-      '回せるのは R・C・L・電源・ダイオード・トランジスタ・FET・オペアンプ・トランスと、よく使う IC (LM358・LM324・TL071・TL072・NE555・TLC555・78xx・78Lxx・LM317。代表値の簡単なモデル)。モデルの無い型番は標準のモデルで代用し、ほかの IC やマイコンは断る。周りの回路だけを見るなら、spice: に「U1: state=off」と書いた部品を外して計算する (補った物と代用した物はお知らせで言う)。',
+      '回せるのは R・C・L・電源・ダイオード・トランジスタ・FET・オペアンプ・トランスと、よく使う IC (LM358・LM324・TL071・TL072・NE555・TLC555・78xx・78Lxx・LM317。代表値の簡単なモデル)。モデルの無い型番は標準のモデルで代用する (メーカーなどの .model があれば models で渡せる)。ほかの IC やマイコンは断る。周りの回路だけを見るなら、spice: に「U1: state=off」と書いた部品を外して計算する (補った物と代用した物はお知らせで言う)。',
       '結果はモデルの上の計算で、実物の測定ではない。',
     ].join(''),
     figure: '何枚目の図を回すか (1 始まり。fence_check の index と同じ番号)。回路図が 1 枚だけなら省ける',
     analysis: '何を回すか。「op」(動作点)、「ac dec 50 10 1M」(1 桁 50 点で 10 Hz〜1 MHz)、「tran 1u 5m」(刻み 1 µs で 5 ms。電源に周波数が要る)、「dc V1 0 5 0.1」(V1 を 0〜5 V。続けて 2 つめの電源も書ける。temp と書けば温度)、「fft 1u 20m」(スペクトル)、「noise dec 10 10 100k」(雑音)、「disto dec 5 100 100k」(ひずみ)、「sp dec 20 1M 1G」(S パラメータ)、「pz」(極と零点)、「tf」(直流の利得と入出力抵抗)、「sens」(部品の感度)。1M は 1 メガ。省くと spice: の analysis:',
     values: '部品の値の差し替え。ID → 値 (R3 → "2.2k"、C1 → "10u")。差し替えた回路図も返す',
     sweep: `値を振る。ID → 値の並び (R3 → ["1k","2.2k","4.7k"])。部品は ${SIM_LIMITS.sweepParts} つ、組は ${SIM_LIMITS.combos} 組まで。店で買える値 (E24・E12) で並べる`,
+    models: `部品のモデル。型番 → .model の 1 文 (BAS16 → ".model BAS16 D(IS=2.52n N=1.752 RS=0.568)")。図の値か spice: の model= と同じ名前にする。受けるのは数だけの D・NPN・PNP・NMOS・PMOS・NJF・PJF・VDMOS (.subckt は受けない)。ここだけ数は SPICE の読み方 (1M は 1 ミリ、1MEG が 1 メガ)。${GIVEN_LIMITS.models} 個まで。モデルの数を作らない。使ってよいかは、配っている所の条件で確かめる`,
   },
   guideResource: (reading, kind) => `${reading} (${kind}) の手引き`,
   view: {

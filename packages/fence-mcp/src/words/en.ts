@@ -1,4 +1,4 @@
-import { SIM_LIMITS } from 'fence-sim';
+import { GIVEN_LIMITS, SIM_LIMITS } from 'fence-sim';
 import { LIMITS } from '../core/limits.ts';
 import type { Words } from './types.ts';
 
@@ -108,13 +108,14 @@ export const EN: Words = {
       ' Say what to run with analysis or in the spice: section of the fence; with neither, only the netlist is returned. The syntax is in fence_guide, kind: circuit, section: spice.',
       ' The output is the terminal (port) named out. The input is the wave source (sine and so on) when there is exactly one.',
       ' To choose part values, sweep them, compare the rows (the DC output voltage as well as the gain), then call again with the chosen values. That returns the schematic with the values replaced; draw it and the result graph with fence_render.',
-      ' It can run resistors, capacitors, inductors, sources, diodes, transistors, FETs, op-amps, transformers and common ICs (LM358, LM324, TL071, TL072, NE555, TLC555, 78xx, 78Lxx, LM317; simple models with typical values). A part number without a model runs on a standard model. Other ICs and microcontroller boards are refused; to look at the circuit around one, write "U1: state=off" in spice: and it is left out. Whatever was added, substituted or left out is said in the notes.',
+      ' It can run resistors, capacitors, inductors, sources, diodes, transistors, FETs, op-amps, transformers and common ICs (LM358, LM324, TL071, TL072, NE555, TLC555, 78xx, 78Lxx, LM317; simple models with typical values). A part number without a model runs on a standard model (pass the maker\'s .model in models if you have it). Other ICs and microcontroller boards are refused; to look at the circuit around one, write "U1: state=off" in spice: and it is left out. Whatever was added, substituted or left out is said in the notes.',
       ' The result is a calculation on models, not a measurement of a real circuit.',
     ].join(''),
     figure: 'Which figure to simulate (1-based, the same number as index in fence_check). Can be omitted when there is only one schematic',
     analysis: 'What to run: "op" (operating point), "ac dec 50 10 1M" (50 points per decade, 10 Hz to 1 MHz), "tran 1u 5m" (5 ms in 1 µs steps; the source needs a frequency), "dc V1 0 5 0.1" (V1 from 0 to 5 V; a second source may follow, and temp in place of a source sweeps temperature), "fft 1u 20m" (spectrum), "noise dec 10 10 100k" (noise), "disto dec 5 100 100k" (distortion), "sp dec 20 1M 1G" (S-parameters), "pz" (poles and zeros), "tf" (DC gain, input and output resistance), "sens" (part sensitivities). 1M means one mega. Omit it to use analysis: in the spice: section',
     values: 'Part values to replace: ID to value (R3 to "2.2k", C1 to "10u"). The schematic with the values replaced is returned too',
     sweep: `Values to sweep: ID to a list (R3 to ["1k","2.2k","4.7k"]). Up to ${SIM_LIMITS.sweepParts} parts and ${SIM_LIMITS.combos} combinations. Use values you can buy (E24, E12)`,
+    models: `Part models: part number to one .model statement (BAS16 to ".model BAS16 D(IS=2.52n N=1.752 RS=0.568)"). Use the same name as the value in the figure or model= in spice:. Only plain numeric D, NPN, PNP, NMOS, PMOS, NJF, PJF and VDMOS models are accepted, not .subckt. Here, and only here, numbers are read the SPICE way (1M is one milli, 1MEG one mega). Up to ${GIVEN_LIMITS.models}. Never make up model numbers, and check that the publisher\'s terms allow the use`,
   },
   guideResource: (reading, kind) => `Guide for ${kind} (${reading}), in Japanese`,
   view: {

@@ -30,8 +30,11 @@ its version. The contract test in `src/engines/engines.test.ts` runs the same ci
 `src/agree.test.ts` compares their answers. The other tests use `wasm`; `FENCE_SIM_TEST_NGSPICE=44 npm test` runs them on the
 installed `ngspice` instead, and fails when it is not that version. CI does this with 44, the version of the public server.
 
-No SPICE text is accepted from outside: the deck is built from numbers, identifiers and the built-in models only. The number
-of points, the size of the result, the number of value combinations and the total time are limited in `src/core/limits.ts`.
+No SPICE text from outside reaches the engine as written: the deck is built from numbers, identifiers and the built-in models. A `.model`
+passed in `models` is read into its type, keys and numbers and rebuilt (`circuit-fence/src/core/spice/givenModel.ts`). `src/models.test.ts` runs
+every accepted key through the engine, because the WebAssembly build never answers when it meets an unknown one. `tran` and `fft` record only the
+nodes they look at (`src/core/watch.ts`); the returned netlist does not carry that `.save` line. The number
+of points and steps, the size of the result, the number of value combinations and the total time are limited in `src/core/limits.ts`.
 
 ## Third-party code
 

@@ -9,6 +9,8 @@ export type Line = {
   readonly y: ArrayLike<number>;
   /** 線の族 (`V2=1V` `temp=-40`)。書いてあれば `name` の代わりに出す。 */
   readonly label?: string;
+  /** 縦の量。図の縦の量と違うとき (電圧の図に載せる電流) だけ書く。別の枠に積む。 */
+  readonly axis?: Axis;
 };
 
 /** 1 本に載せる点の数。図の幅 (数百 px) に足り、AI に返す字が膨らみすぎない数。 */
@@ -98,6 +100,7 @@ const SMALL = 20;
 
 export type Axis = { readonly name: string; readonly unit: string };
 const VOLTAGE: Axis = { name: '電圧', unit: 'V' };
+export const CURRENT: Axis = { name: '電流', unit: 'A' };
 
 /** 時間波形と、電源を振ったときの特性。同じくらいの大きさの線は、1 つの枠で同じ尺度にして比べる。 */
 export function linesFigure(lines: readonly Line[], x: Axis, title: string, version: string, y: Axis = VOLTAGE): string {
@@ -105,23 +108,29 @@ export function linesFigure(lines: readonly Line[], x: Axis, title: string, vers
   const ends = roundOut((lines[0]?.x[0] ?? 0) / across.scale, (lines[0]?.x[(lines[0]?.x.length ?? 1) - 1] ?? 0) / across.scale);
   const names = namesOf(lines);
   const place = placeOf(lines[0]?.x ?? []);
-  const top = largest(lines, 'y');
+  const axisOf = (line: Line): Axis => line.axis ?? y;
   const scaleOf = (line: Line): ReturnType<typeof axisScale> => {
+    const top = largest(lines.filter((other) => axisOf(other).unit === axisOf(line).unit), 'y');
     // 線の族は、小さい線も同じ尺度で比べる。
     if (line.label !== undefined) return axisScale(top);
     const size = largest([line], 'y');
     return axisScale(size > 0 && size * SMALL < top ? size : top);
   };
-  const units = [...new Set(lines.map((line) => scaleOf(line).prefix))].slice(0, FRAMES);
-  const shown = lines.filter((line) => units.includes(scaleOf(line).prefix));
+  const frameOf = (line: Line): string => `${axisOf(line).name} ${scaleOf(line).prefix}${axisOf(line).unit}`;
+  const framesOf = (some: readonly Line[]): readonly string[] => [...new Set(some.map(frameOf))];
+  // 別の量の線があれば、その枠を 1 つは残す。
+  const others = framesOf(lines.filter(({ axis }) => axis !== undefined));
+  const main = framesOf(lines.filter(({ axis }) => axis === undefined)).slice(0, FRAMES - Math.min(others.length, 1));
+  const frames = [...main, ...others].slice(0, FRAMES);
+  const shown = lines.filter((line) => frames.includes(frameOf(line)));
   return [
     `title: ${title} (シミュレーション)`,
     `x: ${x.name} ${across.prefix}${x.unit} ${ends.map(place).join('..')}`,
-    ...(units.length === 1 ? [`y: ${y.name} ${units[0]}${y.unit}`] : ['y:', ...units.map((prefix) => `  - ${y.name} ${prefix}${y.unit}`)]),
+    ...(frames.length === 1 ? [`y: ${frames[0]}`] : ['y:', ...frames.map((frame) => `  - ${frame}`)]),
     'lines:',
     ...shown.flatMap((line) => {
       const { scale, prefix } = scaleOf(line);
-      return [`  ${names[lines.indexOf(line)] ?? ''} ${prefix}${y.unit}:`, ...rows(line, across.scale, scale)];
+      return [`  ${names[lines.indexOf(line)] ?? ''} ${prefix}${axisOf(line).unit}:`, ...rows(line, across.scale, scale)];
     }),
     ...notesOf(version),
   ].join('\n');

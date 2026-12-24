@@ -55,9 +55,9 @@ function distortion(samples: Float64Array, periods: number): { readonly amplitud
 
 const shareNear = (samples: Float64Array, inside: (value: number) => boolean): number => samples.filter(inside).length / samples.length;
 
-export type TranOptions = { readonly name: string; readonly key: string; readonly frequency: number | null; readonly sine: boolean };
+export type TranOptions = { readonly name: string; readonly key: string; readonly frequency: number | null; readonly sine: boolean; readonly unit?: 'V' | 'A' };
 
-export function measureTran(wave: Wave, { name, key, frequency, sine }: TranOptions): readonly Measured[] {
+export function measureTran(wave: Wave, { name, key, frequency, sine, unit = 'V' }: TranOptions): readonly Measured[] {
   const window = steadyWindow(wave, frequency);
   const [first, last] = [wave.time[0] ?? 0, wave.time.at(-1) ?? 0];
   // 窓が決まらないとき (周波数が無い) は、回した全部を等間隔に取り直して見る。
@@ -77,12 +77,12 @@ export function measureTran(wave: Wave, { name, key, frequency, sine }: TranOpti
   const mean = samples.reduce((sum, value) => sum + value, 0) / count;
   const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / count);
   const rows = [
-    measured(`${key}.max`, `${name} の最大`, high, 'V'),
-    measured(`${key}.min`, `${name} の最小`, low, 'V'),
-    measured(`${key}.pp`, `${name} の p-p`, high - low, 'V'),
-    measured(`${key}.mean`, `${name} の平均`, mean, 'V'),
-    measured(`${key}.rms`, `${name} の実効値`, rms, 'V'),
-    measured(`${key}.end`, `${name} の終わりの値`, wave.value.at(-1) ?? 0, 'V'),
+    measured(`${key}.max`, `${name} の最大`, high, unit),
+    measured(`${key}.min`, `${name} の最小`, low, unit),
+    measured(`${key}.pp`, `${name} の p-p`, high - low, unit),
+    measured(`${key}.mean`, `${name} の平均`, mean, unit),
+    measured(`${key}.rms`, `${name} の実効値`, rms, unit),
+    measured(`${key}.end`, `${name} の終わりの値`, wave.value.at(-1) ?? 0, unit),
   ];
   if (!sine || window === null || high - low < 1e-9) return rows;
   const inside = wave.time.reduce((sum, time) => sum + (time >= window.start ? 1 : 0), 0) / window.periods;

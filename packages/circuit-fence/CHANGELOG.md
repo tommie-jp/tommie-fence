@@ -7,6 +7,8 @@
 
 ### Added
 
+- **`compileCircuit` に部品のモデル (`models`) を渡せる。** 型番 → 数だけの `.model` の 1 文。字のままは書き出さず、種類・鍵・数に読み直して組み直す。
+  受けない種類・知らない鍵・数でない値は、理由を言って断る。`VDMOS` は `nmos` `pmos` の記号に使える
 - **KiCad の記号の、線だけになっていた物を描く**: 負論理の入力・出力の旗 (`input_low` `output_low` `clock_low`)、論理でないピンの `×` (`non_logic`)、
   どこにも結ばないピンの端の `×`、破線、枠の付いた字 (`text_box`。`Analog_ADC/AD574A` の `CONTROL` など)
 

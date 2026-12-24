@@ -1,4 +1,4 @@
-import { SIM_LIMITS, reportOf } from 'fence-sim';
+import { GIVEN_LIMITS, SIM_LIMITS, reportOf } from 'fence-sim';
 import type { EngineId, Measured, SimRequest, SimResult } from 'fence-sim';
 import { jobsOf } from './document.ts';
 import type { Doc, Job } from './document.ts';
@@ -20,9 +20,10 @@ export type SimulateArgs = {
   readonly analysis?: string | undefined;
   readonly values?: Readonly<Record<string, string>> | undefined;
   readonly sweep?: Readonly<Record<string, readonly string[]>> | undefined;
+  readonly models?: Readonly<Record<string, string>> | undefined;
 };
 
-export { SIM_LIMITS };
+export { GIVEN_LIMITS, SIM_LIMITS };
 
 /** 文面を落として、構造化した結果だけを AI に見せる相手がある。印が消えないように、頼みは `notes` に載せる。 */
 const KEEP_MARK = (version: string): string =>
@@ -78,15 +79,16 @@ export function simulationReport(job: Job, result: SimResult) {
 const MAX_VALUES = 200;
 const ID_CHARS = 40;
 
-function checkIds(name: 'values' | 'sweep', record: Readonly<Record<string, unknown>> | undefined): void {
+function checkIds(name: 'values' | 'sweep' | 'models', record: Readonly<Record<string, unknown>> | undefined, most = MAX_VALUES): void {
   const ids = Object.keys(record ?? {});
-  if (ids.length > MAX_VALUES) throw new InputError(`${name} の部品が多すぎます (${MAX_VALUES} 個まで)`);
+  if (ids.length > most) throw new InputError(`${name} の部品が多すぎます (${most} 個まで)`);
   if (ids.some((id) => id.length > ID_CHARS)) throw new InputError(`${name} の部品の名前が長すぎます (${ID_CHARS} 字まで)`);
 }
 
 export async function simulateDocument(doc: Doc, args: SimulateArgs, run: Simulator): Promise<{ readonly text: string; readonly report: Record<string, unknown> }> {
   checkIds('values', args.values);
   checkIds('sweep', args.sweep);
+  checkIds('models', args.models, GIVEN_LIMITS.models);
   const job = chosenJob(doc, args.figure);
   const answer = await run({
     source: job.source,
@@ -94,6 +96,7 @@ export async function simulateDocument(doc: Doc, args: SimulateArgs, run: Simula
     ...(args.analysis === undefined ? {} : { analysis: args.analysis }),
     ...(args.values === undefined ? {} : { values: args.values }),
     ...(args.sweep === undefined ? {} : { sweep: args.sweep }),
+    ...(args.models === undefined ? {} : { models: args.models }),
   });
   if (answer === 'busy') throw new InputError(BUSY_MESSAGE);
   const result = { ...answer, problems: capped(answer.problems), notes: [...capped(answer.notes), ...(answer.figure === null || answer.engine === null ? [] : [KEEP_MARK(answer.engine.version)])] };

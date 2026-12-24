@@ -17,7 +17,7 @@ import { LIMITS } from './core/limits.ts';
 import { parts } from './core/parts.ts';
 import { renderDocument } from './core/render.ts';
 import type { Content, Drawers } from './core/render.ts';
-import { SIM_LIMITS, simulateDocument } from './core/simulate.ts';
+import { GIVEN_LIMITS, SIM_LIMITS, simulateDocument } from './core/simulate.ts';
 import type { Simulator } from './core/simulate.ts';
 import { wordsOf } from './words/index.ts';
 import type { ServerLang, Words } from './words/index.ts';
@@ -334,6 +334,7 @@ const simulateShapeOf = (words: Words) => ({
   analysis: z.string().max(ANALYSIS_CHARS).optional().describe(words.simulate.analysis),
   values: z.record(z.string(), z.string().max(VALUE_CHARS)).optional().describe(words.simulate.values),
   sweep: z.record(z.string(), z.array(z.string().max(VALUE_CHARS)).max(SIM_LIMITS.combos)).optional().describe(words.simulate.sweep),
+  models: z.record(z.string(), z.string().max(GIVEN_LIMITS.chars)).optional().describe(words.simulate.models),
 });
 
 export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {

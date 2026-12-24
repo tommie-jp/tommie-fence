@@ -4,7 +4,9 @@ import { netLookupOf } from '../model/nets.ts';
 import type { FenceError, MultiTerminalPart, OneTerminalPart, PartSpec, TwoTerminalPart } from '../types.ts';
 import { lookupPartType } from '../parts.ts';
 import { readScaled } from '../values.ts';
-import { KIND_OF, LED_COLORS, STANDARD, modelOf, zenerVolts } from './models.ts';
+import { modelNameOf } from './chooseModel.ts';
+import type { GivenModel } from './givenModel.ts';
+import { KIND_OF } from './models.ts';
 import type { SpiceModel } from './models.ts';
 import { analysisLine, isTimed, needsInput, needsOutput, sweepsTemperature, sweptSources } from './analysis.ts';
 import { TEMPERATURE, scaled } from './spec.ts';
@@ -145,6 +147,14 @@ class Deck {
   readonly #names = new Set<string>();
   readonly #nodes = new Set<string>();
   readonly #models = new Map<string, string>();
+  /** 渡されたモデル (`givenModel.ts`)。使った物と、ピン 3 本の形で書く物 (`VDMOS`) の名前。 */
+  readonly #given: readonly GivenModel[];
+  readonly usedGiven = new Set<GivenModel>();
+  readonly power = new Set<string>();
+
+  constructor(given: readonly GivenModel[] = []) {
+    this.#given = given;
+  }
 
   refuse(part: PartSpec, message: string): void {
     this.refused.push(fenceError(`${safeToken(part.id)} (${part.type}): ${message}`, part.line, null, part.id));
@@ -190,6 +200,19 @@ class Deck {
       this.#models.set(spelled, model.params);
       this.tail.push(`.model ${spelled} ${model.kind} (${model.params})`);
     }
+    return spelled;
+  }
+
+  given(name: string): GivenModel | null {
+    return this.#given.find((one) => one.name.toUpperCase() === name.toUpperCase()) ?? null;
+  }
+
+  /** 渡されたモデルの行。名前の頭の `G_` は、返すネットリストで中身を伏せる目印にもなる。 */
+  givenName(model: GivenModel): string {
+    const spelled = `G_${this.#given.indexOf(model) + 1}_${model.name.replace(/[^A-Za-z0-9]/g, '_').slice(0, 40)}`;
+    if (!this.usedGiven.has(model)) this.tail.push(`.model ${spelled} ${model.kind} (${model.params})`);
+    this.usedGiven.add(model);
+    if (model.kind === 'VDMOS') this.power.add(spelled);
     return spelled;
   }
 
@@ -373,36 +396,6 @@ function addSecondPort(deck: Deck, output: string): void {
   deck.assume(`入口と出口に ${ohms} Ω の口をつないで測ります (出口の口は直流を切ってあります。z0= で替えられます)`);
 }
 
-/** 半導体のモデルの名前。型番が表に無ければ標準のモデルで代用し、そう言う。違う種類の型番は断る。 */
-function modelNameOf(deck: Deck, part: TwoTerminalPart | MultiTerminalPart, setting: SpiceSetting): string | null {
-  const wanted = KIND_OF[part.type];
-  const written = setting.model ?? part.value;
-  if (part.type === 'zener') {
-    const volts = written === null ? null : zenerVolts(written);
-    if (volts === null || volts <= 0) {
-      deck.refuse(part, `ツェナー電圧が分かりません (値に 5.1V と書くか、spice: に ${part.id}: model=5V1 と書きます)`);
-      return null;
-    }
-    return deck.model(`Z${volts}`, { kind: 'D', params: `IS=1e-14 RS=5 CJO=100p BV=${volts} IBV=5m` });
-  }
-  const color = part.type === 'led' && written !== null && Object.hasOwn(LED_COLORS, written) ? LED_COLORS[written] : undefined;
-  if (color !== undefined) return deck.model(`LED_${written}`, color);
-  const found = written === null ? null : modelOf(written);
-  if (found !== null && found.model.kind === wanted) return deck.model(found.name, found.model);
-  if (found !== null) {
-    deck.refuse(part, `${safeToken(written ?? '')} は ${found.model.kind} の型番で、記号と合いません`);
-    return null;
-  }
-  if (setting.model !== undefined) {
-    deck.refuse(part, `model=${safeToken(setting.model)} のモデルがありません`);
-    return null;
-  }
-  const standard = STANDARD[part.type];
-  if (standard === undefined) return null;
-  deck.assume(`${part.id}${written === null ? '' : ` (${safeToken(written)})`} は標準の ${part.type} のモデルで代用します (その型番のモデルはありません)`, part.line);
-  return deck.model(`STD_${part.type}`, standard);
-}
-
 /** 始めの値 (`ic=`) の字。時間波形のときだけ効く。単位が部品と合わなければ断る。 */
 function initialOf(deck: Deck, part: TwoTerminalPart, { ic }: SpiceSetting, unit: 'V' | 'A', analysis: SpiceAnalysis | null): string | null {
   if (ic === undefined) return '';
@@ -531,8 +524,8 @@ function addMultiTerminal(deck: Deck, part: MultiTerminalPart, parts: readonly P
     deck.add('Q', part.id, `${a} ${b} ${c} ${model}`);
     deck.conducts.push([a, b], [b, c]);
   } else if (kind === 'NMOS' || kind === 'PMOS') {
-    // 基板 (バルク) はソースにつなぐ (3 本足の実物と同じ)。
-    deck.add('M', part.id, `${a} ${b} ${c} ${c} ${model}`);
+    // 基板 (バルク) はソースにつなぐ (3 本足の実物と同じ)。`VDMOS` には基板のピンが無い。
+    deck.add('M', part.id, `${a} ${b} ${c} ${deck.power.has(model) ? '' : `${c} `}${model}`);
     deck.conducts.push([a, c]);
   } else {
     deck.add('J', part.id, `${a} ${b} ${c} ${model}`);
@@ -673,9 +666,9 @@ const nodesOf = (line: string): readonly string[] => line.split(' ').slice(1, li
 
 const EMPTY_SPEC: SpiceSpec = { line: null, analysis: null, input: null, output: null, temp: null, parts: new Map() };
 
-export function toSpice(circuit: Circuit, written: SpiceSpec | null): SpiceResult {
+export function toSpice(circuit: Circuit, written: SpiceSpec | null, given: readonly GivenModel[] = []): SpiceResult {
   const spec = written ?? EMPTY_SPEC;
-  const deck = new Deck();
+  const deck = new Deck(given);
   const lookup = netLookupOf(circuit);
   const netNames = lookup.nets.map((net) => net.name);
   const cell = (address: Parameters<typeof lookup.ofCell>[0]): string => lookup.ofCell(address) ?? '';
@@ -733,6 +726,7 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null): SpiceResul
     if (analysis?.kind === 'disto') deck.refused.push(fenceError(`disto は ${ids} のひずみを数えられません (tran か fft で見ます)`, spec.line));
     if (analysis?.kind === 'noise') deck.assume(`${ids} の中の雑音は数えていません (モデルに入っていません)`);
   }
+  for (const { name } of given.filter((one) => !deck.usedGiven.has(one))) deck.assume(`models の ${safeToken(name)} は、どの部品も使っていません (部品の値か model= に、同じ名前を書きます)`);
   addRails(deck, circuit, (part) => node(cell(part.at)));
   if (analysis?.kind === 'sp' && outNet !== null && node(outNet) !== '0') addSecondPort(deck, node(outNet));
   breakCoilLoops(deck);

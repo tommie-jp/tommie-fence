@@ -51,6 +51,16 @@ describe('fence_simulate', () => {
     expect(result.structuredContent?.['notes']).toContainEqual(expect.stringContaining('「- text below: tommie-fence の ngspice 45 で計算」は、消さずに'));
   });
 
+  it('models はそのまま計算の側へ渡し、多すぎる・長すぎる分は回す前に断る', async () => {
+    const { asked, run } = recording();
+    const models = { BAS16: '.model BAS16 D(IS=1n)' };
+    await run({ source: RC, models });
+    expect(asked[0]?.models).toEqual(models);
+    expect(said(await run({ source: RC, models: Object.fromEntries(Array.from({ length: 17 }, (_, index) => [`D${index}`, 'x'])) }))).toContain('16 個まで');
+    expect((await run({ source: RC, models: { A: 'x'.repeat(4001) } })).isError).toBe(true);
+    expect(asked).toHaveLength(1);
+  });
+
   it('回路図が何枚もあれば、番号を並べて選ばせる。番号は fence_check と同じ', async () => {
     const { asked, run } = recording();
     const markdown = [fenced('circuit', RC), fenced('perf', 'board:\n  size: 12x6'), fenced('circuit', RC.replace('1k', '3.3k'))].join('\n\n');
