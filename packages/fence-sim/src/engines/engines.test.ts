@@ -1,0 +1,108 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { afterAll, describe, expect, test } from 'vitest';
+import { slimEngine } from '../../scripts/bundle.mjs';
+import type { Engine } from '../core/types.ts';
+import { engineOf, isEngineChoice } from './auto.ts';
+import { processEngine, processVersion, troubleOf } from './process.ts';
+import { readRaw } from './raw.ts';
+import { wasmEngine } from './wasm.ts';
+
+/**
+ * エンジンの契約。**WebAssembly 版では常に、ネイティブ版は ngspice のある機械でだけ**回す (無ければ飛ばしたと出る)。
+ */
+const worker = new URL('./wasmWorker.mjs', import.meta.url);
+const DIVIDER = '* t\nV1 in 0 DC 5\nR1 in out 2000\nR2 out 0 3000\n.op\n.end\n';
+const LOWPASS = '* t\nV1 in 0 DC 0 AC 1\nR1 in out 1000\nC1 out 0 1e-7\n.ac dec 10 10 1000000\n.end\n';
+const RISE = '* t\nV1 in 0 PULSE(0 1 0 1e-9 1e-9 1 2)\nR1 in out 1000\nC1 out 0 1e-7\n.tran 1e-6 5e-4 0 1e-6\n.end\n';
+/** 相手のいない節点を持つ、解けない回路。 */
+const BROKEN = '* t\nV1 a 0 DC 1\nV2 a 0 DC 2\n.op\n.end\n';
+
+function contract(name: string, engine: Engine): void {
+  describe(`エンジンの契約: ${name}`, () => {
+    afterAll(() => engine.dispose());
+    const run = async (deck: string) => {
+      const result = await engine.run(deck, { timeoutMs: 20_000 });
+      if (!result.ok) throw new Error(result.message);
+      return new Map(result.vectors.map((vector) => [vector.name, vector]));
+    };
+
+    test('直流の分圧', async () => {
+      const vectors = await run(DIVIDER);
+      expect(vectors.get('v(out)')?.real[0]).toBeCloseTo(3, 9);
+      expect(vectors.get('i(v1)')?.real[0]).toBeCloseTo(-0.001, 9);
+    });
+
+    test('交流は複素数で返り、先頭が周波数', async () => {
+      const vectors = await run(LOWPASS);
+      expect([...vectors.keys()][0]).toBe('frequency');
+      const out = vectors.get('v(out)');
+      const at = vectors.get('frequency')?.real.findIndex((f) => Math.abs(f - 1000) < 1e-6) ?? -1;
+      const x = 2 * Math.PI * 1000 * 1000 * 1e-7;
+      expect(out?.real[at]).toBeCloseTo(1 / (1 + x * x), 9);
+      expect(out?.imag?.[at]).toBeCloseTo(-x / (1 + x * x), 9);
+    });
+
+    test('過渡解析', async () => {
+      const vectors = await run(RISE);
+      const [time, out] = [vectors.get('time')?.real as Float64Array, vectors.get('v(out)')?.real as Float64Array];
+      const at = time.findIndex((t) => t >= 1e-4);
+      expect(out[at]).toBeCloseTo(1 - Math.exp(-(time[at] as number) / 1e-4), 3);
+    });
+
+    test('解けない回路は失敗で返し、次の計算はふつうに回る', async () => {
+      const failed = await engine.run(BROKEN, { timeoutMs: 1500 });
+      expect(failed.ok).toBe(false);
+      expect((await run(DIVIDER)).get('v(out)')?.real[0]).toBeCloseTo(3, 9);
+    });
+
+    test('時間切れで止める', async () => {
+      const long = RISE.replace('.tran 1e-6 5e-4 0 1e-6', '.tran 1e-9 1 0 1e-9');
+      expect(await engine.run(long, { timeoutMs: 300 })).toMatchObject({ ok: false, reason: 'timeout' });
+    });
+  });
+}
+
+contract('WebAssembly 版', wasmEngine({ worker, runsPerThread: 2 }));
+const native = await processVersion();
+if (native === null) test.skip('ネイティブ版 (この機械には ngspice が無い)', () => undefined);
+else contract(`ネイティブ版 ${native}`, processEngine());
+
+describe('エンジンの選び方と、読み取り', () => {
+  test('ngspice が見つからなければ、そう言う', async () => {
+    expect(await processVersion('no-such-ngspice')).toBeNull();
+    expect(await processEngine({ command: 'no-such-ngspice' }).run(DIVIDER, { timeoutMs: 1000 })).toMatchObject({ ok: false, message: 'ngspice が見つかりません' });
+    expect(isEngineChoice('wasm')).toBe(true);
+    expect(isEngineChoice('ltspice')).toBe(false);
+    expect((await engineOf('wasm', { worker })).name).toBe('wasm');
+    expect((await engineOf('process', { worker })).name).toBe('process');
+    expect((await engineOf('auto', { worker })).name).toBe(native === null ? 'wasm' : 'process');
+  });
+
+  test('.raw の見出しとバイナリを読む。書きかけや別の物は null', () => {
+    const head = 'Title: t\nPlotname: AC Analysis\nFlags: complex\nNo. Variables: 2\nNo. Points: 2       \nVariables:\n\t0\tfrequency\tfrequency\tgrid=3\n\t1\tv(OUT)\tvoltage\nBinary:\n';
+    const body = Buffer.alloc(64);
+    [10, 0, 1, -0.5, 20, 0, 0.5, -0.25].forEach((value, index) => body.writeDoubleLE(value, index * 8));
+    const vectors = readRaw(Buffer.concat([Buffer.from(head), body]));
+    expect(vectors?.map(({ name }) => name)).toEqual(['frequency', 'v(out)']);
+    expect([...(vectors?.[1]?.imag ?? [])]).toEqual([-0.5, -0.25]);
+    expect(readRaw(Buffer.concat([Buffer.from(head), body.subarray(8)]))).toBeNull();
+    expect(readRaw(Buffer.from('hello'))).toBeNull();
+    expect(readRaw(Buffer.from('No. Points: 0\nBinary:\n'))).toBeNull();
+  });
+
+  test('ngspice の言い分から、エラーの行だけを残す。フォルダの名前は出さない', () => {
+    expect(troubleOf('Circuit: * t\nError on line 2 of /tmp/x/deck.cir\nStack = 0 bytes.\nWarning: singular matrix\n', '/tmp/x'))
+      .toBe('Error on line 2 of /deck.cir\nWarning: singular matrix');
+  });
+
+  test('配布物から半導体の工場のモデルを外せる (外せない版になったら止まる)', () => {
+    // exports の条件を通さずに、束ねるときに読む `.mjs` を開く。
+    const path = createRequire(import.meta.url).resolve('eecircuit-engine').replace(/\.umd\.js$/, '.mjs');
+    const slim = slimEngine(readFileSync(path, 'utf8'));
+    expect(slim).not.toContain('/modelcard.');
+    expect(slim).not.toContain('sky130');
+    expect(slim.length).toBeLessThan(9_000_000);
+    expect(() => slimEngine('')).toThrow('WebAssembly の入り方');
+  });
+});

@@ -87,6 +87,13 @@ jobs:
             build: true
             docs: false
             generated: ""
+          # 回路図を ngspice で回す。WebAssembly 版と、apt で入れるネイティブ版の両方に同じ契約の試験を当てる。
+          - pkg: fence-sim
+            pack: false
+            packed: ""
+            build: true
+            docs: false
+            generated: ""
           # 生成物のうち、どの環境でも同じバイト列になるものだけ差分を見る。
           # circuit-fence: SVG は決まる (自前の描き手。字の幅は字送りの表で数える)。PNG はフォント環境で変わる。
           # breadboard-fence: SVG は決まるが、PNG はフォントの描画で変わる。
@@ -162,6 +169,8 @@ jobs:
           cache-dependency-path: package-lock.json
       # PNG の日本語の字 (scripts/fonts.conf が sans-serif を寄せる先)。無いと豆腐になる。
       - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends fonts-noto-cjk
+      - if: matrix.pkg == 'fence-sim'
+        run: sudo apt-get install -y -q --no-install-recommends ngspice
       - run: npm ci
       - run: npm run typecheck --workspace=${{ matrix.pkg }}
       - run: npm test --workspace=${{ matrix.pkg }}

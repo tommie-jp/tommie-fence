@@ -1,0 +1,40 @@
+{
+  "name": "fence-sim",
+  "description": "circuit フェンスの回路図を ngspice で回し、数の表と graph フェンスにする",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts",
+    "./bundle": "./scripts/bundle.mjs",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "fence-sim": "./dist/cli.cjs"
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "check": "npm run typecheck && npm run test"
+  },
+  "dependencies": {
+    "eecircuit-engine": "1.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@vitest/coverage-v8": "^4.1.11",
+    "circuit-fence": "*",
+    "esbuild": "^0.28.2",
+    "fence-kit": "*",
+    "graph-fence": "*",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.11"
+  }
+}

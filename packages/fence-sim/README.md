@@ -1,0 +1,35 @@
+# fence-sim
+
+Runs the schematic in a `circuit` fence through ngspice and returns the numbers and a `graph` fence.
+
+```sh
+npm run build --workspace=fence-sim
+node packages/fence-sim/dist/cli.cjs run packages/circuit-fence/examples/26-spice.md --figure 4
+node packages/fence-sim/dist/cli.cjs run amp.md --sweep R3=2.2k,4.7k,6.8k      # a table, one row per value
+node packages/fence-sim/dist/cli.cjs run amp.md --set R3=4.7k --analysis "tran 2u 20m"
+```
+
+The fence says what to run in its `spice:` section (see `packages/circuit-fence/docs/01-syntax.md`). `circuit-fence` writes
+the netlist, an engine runs it, and this package reads the vectors: operating point, gain peak and −3 dB points, or
+peak / mean / RMS / THD / clipping of a waveform. `--set` and `--sweep` rewrite the value in the fence itself and read it
+again, so the schematic you get back and the circuit that was simulated cannot differ.
+
+## Engines
+
+| Engine | What runs | Notes |
+| --- | --- | --- |
+| `process` | the `ngspice` installed on the machine (`ngspice -b -n`) | about 3 times faster on long transients and far lighter. Not used on Windows |
+| `wasm` | ngspice 45.2 compiled to WebAssembly ([eecircuit-engine](https://github.com/eelab-dev/EEcircuit-engine)), in a worker thread | nothing to install; about 200 MB while it runs, released after 30 s idle |
+
+`auto` (the default) takes `process` when `ngspice` is found and `wasm` otherwise. The result always names the engine and
+its version. The contract test in `src/engines/engines.test.ts` runs the same circuits through both.
+
+No SPICE text is accepted from outside: the deck is built from numbers, identifiers and the built-in models only. The number
+of points, the size of the result, the number of value combinations and the total time are limited in `src/core/limits.ts`.
+
+## Third-party code
+
+`dist/sim-worker.mjs` contains eecircuit-engine 1.9.0 (MIT, © 2024 EElab.dev) and, inside it, ngspice 45.2 (mostly the
+3-clause BSD license; `numparam` is LGPL-2, and a few files carry other permissive licenses — see
+[COPYING](https://sourceforge.net/p/ngspice/ngspice/ci/master/tree/COPYING)). `scripts/bundle.mjs` leaves out the foundry
+model files that eecircuit-engine carries (SKY130, GF180, FreePDK, PTM), because a fence cannot use them.

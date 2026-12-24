@@ -44,6 +44,7 @@ package "ホスト (コアを呼ぶ側)" {
   [playground\n(GitHub Pages)] as pg
   [各コアの CLI\n(check / render)] as cli
   [fence-check\n(図の崩れを数える)] as fc
+  [fence-sim\n(回路図を ngspice で回す)] as sim
   [fence-mcp\n(MCP サーバー)] as mcp
 }
 
@@ -72,6 +73,7 @@ package "共通" {
 
 node "外部の依存" {
   [yaml] as yaml
+  [ngspice\n(機械の物か WebAssembly 版)] as ngspice
 }
 
 ext --> circuit
@@ -85,6 +87,9 @@ fc --> bread : scenesOf*
 fc --> perf : scenesOf*
 mcp --> circuit : 9 つ全部
 mcp --> card
+mcp --> sim : fence_simulate
+sim --> circuit : ネットリスト
+sim --> ngspice
 
 circuit --> kit
 bread --> kit
@@ -461,6 +466,18 @@ circuit / breadboard / perfboard の `scenesOf*` が返す幾何を見て、図�
 自分では描かない。部品カードを検査し、KiCad の記号を探して写す `part-card` コマンドも持つ (探すのは part-index)。
 `compare` は、同じ回路を描いた図 (回路図・ブレッドボード図・基板図) のネットリストを突き合わせる。
 比べる関数は fence-kit の `compareNetlists` で、題が同じ図を組にするのはここの `compareFigures`。
+
+### fence-sim (packages/fence-sim)
+
+circuit フェンスの回路図を ngspice で回し、数の表 (動作点・利得・−3 dB・ひずみ率など) と graph フェンスにする。3 つの層に分かれる。
+
+- **書き出し** — circuit-fence の `src/core/spice/`。回路とつながりから SPICE のネットリストを組む同期の純関数。
+  書き出せない部品が 1 つでもあれば断り、補った物と代用したモデルは言う
+- **計算** — ここの `src/engines/`。受け取った字を回すだけの口が 2 つ: 機械の `ngspice` を起こす `process` と、
+  束に入れた WebAssembly 版をスレッドで回す `wasm`。同じ契約の試験を両方に当てる
+- **読み取り** — ここの `src/core/`。結果の並びから数を測り、graph フェンスの字にする。エンジンもファイルも知らない
+
+値を振るときは、本文の値の字を書き替えて (`replaceValues`) 読み直す。返す回路図と計算した回路は同じ本文から出る。
 
 ### fence-mcp (packages/fence-mcp)
 

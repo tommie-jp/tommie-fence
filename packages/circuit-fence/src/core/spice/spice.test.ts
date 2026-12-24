@@ -87,7 +87,7 @@ C1 out 0 1e-7
 .ac dec 10 10 1000000
 .end
 `);
-    expect(input).toMatchObject({ node: 'N1', ref: '0' });
+    expect(input).toMatchObject({ node: 'N1', ref: '0', part: 'V1' });
     expect(output).toMatchObject({ net: 'out', node: 'out' });
     expect(nodes).toContainEqual({ net: 'GND', node: '0' });
   });

@@ -68,6 +68,11 @@
   通る・線の十字と 4 方向の交点・名札の衝突) を数える CLI (52 の docs/148)。**自分では描かない** —
   各コアの `scenesOf*` が返す幾何 (fence-kit の `Scene`) を見るだけ。`compare` は、同じ回路を描いた図の
   ネットリストを突き合わせる (比べる関数は fence-kit の `compareNetlists`)。Release の対象ではない
+- `packages/fence-sim` — circuit フェンスの回路図を ngspice で回し、数の表と graph フェンスにする (52 の docs/202・203)。
+  ネットリストを組むのは circuit-fence (`src/core/spice/`。同期の純関数で、計算はしない)、回すのはここのエンジン 2 つ
+  (機械の `ngspice` と、束に入れた WebAssembly 版)。**エンジンは字を回すだけ**で、フェンスも上限も知らない。
+  **SPICE の字を外から受け取らない** (語と数だけ。`spice:` の欄も同じ)。値を替えるときは本文を書き替えて読み直す (`replaceValues`) ので、
+  返す図と計算した回路が食い違わない。Release の対象ではない (fence-mcp の束に入って配られる)
 - `packages/fence-mcp` — 9 つのフェンスを MCP のサーバーとして AI に渡す。道具は 6 つ
   (`fence_guide`・`fence_examples`・`fence_check`・`fence_compare`・`fence_parts`・`fence_render`) で、**どれも読むだけ**。
   `fence_check` の文面は CLI の `check` と同じに保つ (`src/host/parity.test.ts` が例の全部で

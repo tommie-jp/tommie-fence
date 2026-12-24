@@ -1,0 +1,98 @@
+import { spawn } from 'node:child_process';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Engine, EngineResult } from '../core/types.ts';
+import { readRaw } from './raw.ts';
+
+/**
+ * 機械に入っている ngspice を起こす。使い捨てのフォルダに字を置き、結果の `.raw` を読んで、フォルダごと消す。
+ *
+ * 渡す字は circuit-fence が数と識別子から組んだ物だけ。それでも、起こす側で量を切る —
+ * `ulimit` で CPU の時間とファイルの大きさを決めておくので、見張りのスレッドごと止められても回り続けない。
+ */
+export type ProcessOptions = { readonly command?: string };
+
+const MAX_LOG = 4000;
+const FILE_BLOCKS = 131_072; // 512 バイト × これ = 64 MB
+const GRACE_MS = 200;
+
+/** `sh` (dash) の `ulimit` は 1 度に 1 つしか受けない。 */
+const LIMITED = 'ulimit -t "$1" && ulimit -f "$2" && shift 2 && exec "$@"';
+
+type Ended = { readonly code: number | null; readonly output: string; readonly timedOut: boolean; readonly error: string | null };
+
+function execute(command: string, args: readonly string[], cwd: string, timeoutMs: number): Promise<Ended> {
+  return new Promise((resolve) => {
+    const seconds = String(Math.ceil(timeoutMs / 1000) + 1);
+    const child = spawn('/bin/sh', ['-c', LIMITED, 'sh', seconds, String(FILE_BLOCKS), command, ...args], {
+      cwd,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      // 親の環境 (鍵など) は渡さない。
+      env: { PATH: process.env['PATH'] ?? '/usr/bin:/bin', HOME: cwd, LANG: 'C', OMP_NUM_THREADS: '1' },
+    });
+    let output = '';
+    let timedOut = false;
+    const collect = (chunk: Buffer): void => {
+      if (output.length < MAX_LOG * 4) output += chunk.toString('latin1');
+    };
+    child.stdout.on('data', collect);
+    child.stderr.on('data', collect);
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGKILL');
+    }, timeoutMs);
+    const end = (code: number | null, error: string | null): void => {
+      clearTimeout(timer);
+      resolve({ code, output, timedOut, error });
+    };
+    child.on('error', (error) => end(null, error.message));
+    child.on('close', (code) => end(code, null));
+  });
+}
+
+/** エラーの行だけを残す (版の名乗りやメモリの報告は要らない)。フォルダの名前は消す。 */
+export const troubleOf = (output: string, folder: string): string => {
+  const lines = output.replaceAll(folder, '').split('\n').map((line) => line.trim())
+    .filter((line) => /error|warning|singular|timestep|too small|failed|unknown|abort/i.test(line));
+  return [...new Set(lines)].slice(0, 12).join('\n').slice(0, MAX_LOG);
+};
+
+export async function processVersion(command = 'ngspice'): Promise<string | null> {
+  if (process.platform === 'win32') return null;
+  const { output, error } = await execute(command, ['--version'], tmpdir(), 3000);
+  return error === null ? (/ngspice-(\d+(?:\.\d+)?)/.exec(output)?.[1] ?? null) : null;
+}
+
+export function processEngine({ command = 'ngspice' }: ProcessOptions = {}): Engine {
+  let version: Promise<string | null> | null = null;
+  return {
+    name: 'process',
+    dispose: () => Promise.resolve(),
+    run: async (deck, { timeoutMs }): Promise<EngineResult> => {
+      version ??= processVersion(command);
+      const known = await version;
+      if (known === null) {
+        version = null;
+        return { ok: false, reason: 'failed', message: 'ngspice が見つかりません' };
+      }
+      const folder = await mkdtemp(join(tmpdir(), 'fence-sim-'));
+      try {
+        await writeFile(join(folder, 'deck.cir'), deck);
+        const { output, timedOut } = await execute(command, ['-b', '-n', '-r', 'out.raw', 'deck.cir'], folder, timeoutMs + GRACE_MS);
+        if (timedOut) return { ok: false, reason: 'timeout', message: '時間切れ' };
+        const path = join(folder, 'out.raw');
+        const size = await stat(path).then((found) => found.size, () => 0);
+        const vectors = size === 0 ? null : readRaw(await readFile(path));
+        const trouble = troubleOf(output, folder);
+        // 途中で収束しなくなると、書きかけの結果を残して終わる。それを答えにしない。
+        if (vectors === null || /simulation\(s\) aborted|timestep too small|singular matrix.*\n.*abort/i.test(output)) {
+          return { ok: false, reason: 'failed', message: trouble === '' ? '結果が出ませんでした' : trouble };
+        }
+        return { ok: true, version: known, vectors };
+      } finally {
+        await rm(folder, { recursive: true, force: true });
+      }
+    },
+  };
+}

@@ -25,9 +25,11 @@ export type SpiceResult = {
   readonly analysis: SpiceAnalysis | null;
   readonly nodes: readonly SpiceNode[];
   readonly elements: readonly SpiceElement[];
-  /** 利得の分母 (入口の電源の + 側。`ref` は − 側の節点) と分子の節点。決まらなければ null。 */
-  readonly input: (SpiceNode & { readonly ref: string }) | null;
+  /** 利得の分母 (入口の電源 `part` の + 側。`ref` は − 側の節点) と分子の節点。決まらなければ null。 */
+  readonly input: (SpiceNode & { readonly ref: string; readonly part: string }) | null;
   readonly output: SpiceNode | null;
+  /** 入口の電源の周波数 (`freq=`)。書いていなければ null。 */
+  readonly frequency: number | null;
   readonly refused: readonly FenceError[];
   readonly assumed: readonly FenceError[];
 };
@@ -447,7 +449,7 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null): SpiceResul
   const joins = circuit.parts.flatMap((part): [string, string][] =>
     (part.kind === 'two-terminal' && part.type === 'short' ? [[cell(part.from), cell(part.to)]] : []));
   const names = nodeNamesOf(circuit, netNames, deck, joins);
-  const nothing = { deck: null, analysis: spec.analysis, nodes: [], elements: [], input: null, output: null };
+  const nothing = { deck: null, analysis: spec.analysis, nodes: [], elements: [], input: null, output: null, frequency: null };
   if (names === null) {
     return { ...nothing, refused: [fenceError('ground がありません (0 V の基準が無いと回せません)', null)], assumed: [] };
   }
@@ -513,8 +515,9 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null): SpiceResul
     analysis,
     nodes,
     elements: deck.elements,
-    input: input === null || voltage === null ? null : { ...input, ref: node(cell(voltage.to)) },
+    input: input === null || voltage === null ? null : { ...input, ref: node(cell(voltage.to)), part: voltage.id },
     output: at(outNet),
+    frequency: inputPart === undefined ? null : settingOf(inputPart).numbers.freq ?? null,
     refused: [],
     assumed: deck.assumed,
   };

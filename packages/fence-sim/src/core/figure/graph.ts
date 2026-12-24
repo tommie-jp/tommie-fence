@@ -1,0 +1,83 @@
+import { axisScale, digits } from '../format.ts';
+import type { AcSummary, Response } from '../measure/ac.ts';
+import { simplify } from '../simplify.ts';
+
+/** graph フェンスの 1 本。`name` に使えない字は落としてから渡す。 */
+export type Line = { readonly name: string; readonly x: ArrayLike<number>; readonly y: ArrayLike<number> };
+
+/** 1 本に載せる点の数。図の幅 (数百 px) に足り、AI に返す字が膨らみすぎない数。 */
+export const POINTS_PER_LINE = 200;
+/** graph フェンスが縦に積める枠の数。 */
+const FRAMES = 3;
+
+/** 点の並び。数は 6 桁に丸める。 */
+const rows = ({ x, y }: Line, xScale: number, yScale: number, log = false): readonly string[] => {
+  const seen = new Set<string>();
+  return simplify(log ? Array.from(x, Math.log) : x, y, POINTS_PER_LINE).flatMap((index) => {
+    const at = digits((x[index] as number) / xScale);
+    // 丸めて同じ x になった点は、graph フェンスが断るので 1 つにする。
+    if (seen.has(at)) return [];
+    seen.add(at);
+    return [`    - ${at} ${digits((y[index] as number) / yScale)}`];
+  });
+};
+
+const nameOf = (name: string): string => name.replace(/[^A-Za-z0-9_]/g, '_');
+
+const fence = (lines: readonly string[]): string => ['```graph', ...lines, '```'].join('\n');
+
+/** 周波数特性。利得と位相を縦に積み、−3 dB に印を付ける。 */
+export function responseFigure(response: Response, { low, high }: AcSummary, gain: boolean): string {
+  const { hertz, decibels, degrees } = response;
+  const [from = 1, to = 1] = [hertz[0], hertz.at(-1)];
+  const marks = [low, high].filter((value): value is number => value !== null);
+  return fence([
+    'title: 周波数特性 (シミュレーション)',
+    `x: 周波数 Hz log ${digits(from)}..${digits(to)}`,
+    'y:',
+    `  - ${gain ? '利得' : '電圧'} dB`,
+    '  - 位相 deg',
+    'lines:',
+    `  ${gain ? '利得' : '電圧'} dB:`,
+    ...rows({ name: '', x: hertz, y: decibels }, 1, 1, true),
+    '  位相 deg:',
+    ...rows({ name: '', x: hertz, y: degrees }, 1, 1, true),
+    ...(marks.length === 0 ? [] : ['notes:', ...marks.map((value) => `  - mark ${digits(Number(value.toPrecision(4)))}`)]),
+  ]);
+}
+
+const largest = (lines: readonly Line[], pick: 'x' | 'y'): number =>
+  lines.reduce((best, line) => Array.from(line[pick]).reduce((size, value) => Math.max(size, Math.abs(value)), best), 0);
+
+/** 軸の両端を、範囲の 1/100 より細かい所で外側へ丸める (`15.0006` を `15` に)。 */
+function roundOut(from: number, to: number): readonly [number, number] {
+  if (to <= from) return [from, to];
+  const step = 10 ** (Math.floor(Math.log10(to - from)) - 2);
+  return [Math.floor(from / step + 1e-6) * step, Math.ceil(to / step - 1e-6) * step];
+}
+
+/** ほかの線よりこれだけ小さい線は、同じ枠では平らに見えるので、単位を替えて別の枠にする。 */
+const SMALL = 20;
+
+/** 時間波形と、電圧を振ったときの特性。同じくらいの大きさの電圧は、1 つの枠で同じ尺度にして比べる。 */
+export function linesFigure(lines: readonly Line[], x: { readonly name: string; readonly unit: string }, title: string): string {
+  const across = axisScale(largest(lines, 'x'));
+  const ends = roundOut((lines[0]?.x[0] ?? 0) / across.scale, (lines[0]?.x[(lines[0]?.x.length ?? 1) - 1] ?? 0) / across.scale);
+  const top = largest(lines, 'y');
+  const scaleOf = (line: Line): ReturnType<typeof axisScale> => {
+    const size = largest([line], 'y');
+    return axisScale(size > 0 && size * SMALL < top ? size : top);
+  };
+  const units = [...new Set(lines.map((line) => scaleOf(line).prefix))].slice(0, FRAMES);
+  const shown = lines.filter((line) => units.includes(scaleOf(line).prefix));
+  return fence([
+    `title: ${title} (シミュレーション)`,
+    `x: ${x.name} ${across.prefix}${x.unit} ${ends.map(digits).join('..')}`,
+    ...(units.length === 1 ? [`y: 電圧 ${units[0]}V`] : ['y:', ...units.map((prefix) => `  - 電圧 ${prefix}V`)]),
+    'lines:',
+    ...shown.flatMap((line) => {
+      const { scale, prefix } = scaleOf(line);
+      return [`  ${nameOf(line.name)} ${prefix}V:`, ...rows(line, across.scale, scale)];
+    }),
+  ]);
+}

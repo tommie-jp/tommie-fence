@@ -1,0 +1,41 @@
+import { parentPort } from 'node:worker_threads';
+import { Simulation } from 'eecircuit-engine';
+
+/**
+ * WebAssembly 版の ngspice を回すスレッド。1 つ頼まれたら 1 つ返す。
+ *
+ * 致命的なエラーのあと `runSim()` は返らないので、時間の見張りは頼んだ側 (`wasm.ts`) が持ち、スレッドごと止める。
+ * 結果は `{real, img}` の並びで来る。すぐ `Float64Array` に写し、写さずに渡す (移す)。
+ */
+if (parentPort === null) throw new Error('スレッドとして起こしてください');
+const port = parentPort;
+const simulation = new Simulation();
+const ready = simulation.start();
+
+const versionOf = (text) => /ngspice-(\d+(?:\.\d+)?)/.exec(text)?.[1] ?? 'unknown';
+
+function vectorOf({ name, values }, complex) {
+  if (!complex) return { name: name.toLowerCase(), real: Float64Array.from(values), imag: null };
+  return {
+    name: name.toLowerCase(),
+    real: Float64Array.from(values, (value) => value.real),
+    imag: Float64Array.from(values, (value) => value.img),
+  };
+}
+
+async function run(deck) {
+  await ready;
+  if (deck === null) return { ok: true, version: versionOf(simulation.getInitInfo()), vectors: [], log: '' };
+  simulation.setNetList(deck);
+  const result = await simulation.runSim();
+  const log = simulation.getError().join('\n').slice(0, 4000);
+  const vectors = result.data.map((row) => vectorOf(row, result.dataType === 'complex'));
+  return { ok: true, version: versionOf(simulation.getInitInfo()), vectors, log };
+}
+
+port.on('message', ({ id, deck }) => {
+  run(deck).then(
+    (result) => port.postMessage({ id, ...result }, result.vectors.flatMap(({ real, imag }) => [real.buffer, ...(imag === null ? [] : [imag.buffer])])),
+    (error) => port.postMessage({ id, ok: false, version: '', vectors: [], log: String(error instanceof Error ? error.message : error).slice(0, 4000) }),
+  );
+});
