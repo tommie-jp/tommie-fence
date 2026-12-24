@@ -186,16 +186,17 @@ def use_font():
     pyplot.rcParams["font.family"] = font_manager.FontProperties(fname=FONT).get_name()
 
 
-def draw_graphs(folder, found, ais, names, plans, outside=()):
-    """グラフを folder に置き、(ファイル名, 題) の並びを返す。outside はグラフに載せない AI の説明で、図の下に書く。"""
+def draw_graphs(folder, found, ais, names, plans, server, outside=()):
+    """グラフを folder に置き、(ファイル名, 題) の並びを返す。図の下に、server (テストした MCP サーバーの版) と、outside (グラフに載せない AI の説明) を書く。"""
     use_font()
     stats = averages(found, ais, names, plans)
     low = floor_of(stats, "score", 60)
     figures = (by_cost(stats, "score", "費用と図の出来 — 左上ほど、安くてきれい", f"図の出来 (80 点満点、縦軸は {low} 点から)", (low, 84)),
                by_time(stats), losses(stats))
+    notes = [server, *(f"※ グラフの外: {line}" for line in outside)]
     for name, figure in zip(FILES, figures):
-        for i, line in enumerate(outside):
-            figure.text(0.02, -0.02 - 0.045 * i, f"※ グラフの外: {line}", ha="left", va="top", fontsize=11, color=SOFT)
+        for i, line in enumerate(notes):
+            figure.text(0.02, -0.02 - 0.045 * i, line, ha="left", va="top", fontsize=11, color=SOFT)
         figure.savefig(folder / name, bbox_inches="tight", pad_inches=0.12)
         pyplot.close(figure)
     return list(FILES.items())

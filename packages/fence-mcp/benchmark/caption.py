@@ -1,4 +1,4 @@
-"""図の PNG の下に、描いた AI とモデルの名前を 1 行足す。図そのものには触らない。"""
+"""図の PNG の下に、描いた AI とモデルの名前と MCP サーバーの版を 1 行足す。図そのものには触らない。"""
 import io
 
 from PIL import Image, ImageDraw, ImageFont

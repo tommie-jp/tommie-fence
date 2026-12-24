@@ -34,7 +34,7 @@ python3 -m unittest                      # 採点の決まりの試験
 - `--ai` に書けるのは `claude` (Sonnet)・`claude-opus`・`claude-fable`・`claude-haiku`・`copilot`・`codex`・`gemini`・`grok`。**各アカウントの利用枠を使う**
 - 空のフォルダーで動かし、利用者の設定・`CLAUDE.md`・skill をなるべく読ませない。CLI の設定ファイルは書き換えない
 - 返事と記録は `results/` に残る (追跡しない)。`rank.py` と `sheet.py` はここを読むので、AI を呼び直さずに採点し直せる
-- 図の PNG の下に、AI とモデルの名前を 1 行足す。図とフェンスは AI が書いたまま
+- 図の PNG の下に、AI とモデルの名前と MCP サーバー (fence-mcp) の版を 1 行足す。一覧の画像とグラフにも版を書く。図とフェンスは AI が書いたまま
 - `./run.py --redraw` で、AI を呼ばずにたまった結果の図を描き直せる
 - 図ごとのコメントは `comments.json` に人か AI が書く。無ければ減点の理由が出る
 - `vote.py` のページは手元でだけ開ける (`http://localhost:8797/`)。押すたびに `votes.json` に残り、次の `./sheet.py` で点数の横に載る。やめても続きから始まる。キーは 1・2・3 で評価、← で戻る、→ で飛ばす

@@ -36,7 +36,8 @@ HARD_NOTE = ("題 6・8 はラジオ、7 は RF アンプ (LTspice で計算)、
              "22 は回路図とブレッドボードをそろえる、23 は 46 部品の 6 石スーパー。引く点の重みは題ごとに違う (README の「点数の付け方」)。")
 REPORTS = HERE / "reports"
 WIDTH, HEIGHT, BAND, GAP = 900, 700, 140, 24
-HEAD, PODIUM = 340, 4  # 一番上のおすすめの欄の高さと、載せる順位の数
+TITLE = 90  # 一番上の、MCP サーバーの版の行の高さ
+HEAD, PODIUM = TITLE + 340, 4  # 版の行とおすすめの欄を合わせた高さと、載せる順位の数
 NOTE, NOTE_LINE = 250, 46  # 図の下のコメント欄の高さと行の高さ
 
 
@@ -168,6 +169,24 @@ def gap_lines(found, given):
     return ["## 点と人の目が食い違う図", "\n".join(lines) or "食い違う図は無い。"]
 
 
+def server_of(found):
+    """画像に書く、テストした MCP サーバーの版。複数あれば全部。"""
+    versions = {row["versions"]["fence-mcp"] for row in found.values() if row["versions"].get("fence-mcp")}
+    return f"tommie-fence MCP サーバー (fence-mcp) の版: {' / '.join(sorted(versions)) or '不明'}"
+
+
+def details(row, ai, given):
+    """枠の 2 行目。料金・モデル・MCP サーバーの版・テストした日。人の目の評価があれば最後に添える。動かなかった回には版の記録が無い。"""
+    server = row["versions"].get("fence-mcp")
+    return "  ".join(filter(None, (price(row, ai), row["model"] or "モデル不明", server and f"MCP {server}",
+                                   tested_at(row)[:10], ASIDES.get(ai)))) + seen(row, given)
+
+
+def fitted(font, text, width):
+    """幅に収まる大きさにした字。大きくはしない。"""
+    return font.font_variant(size=min(font.size, int(font.size * width / font.getlength(text))))
+
+
 def summary(found, given):
     """AI × 題の点数の表。人が評価した図は、点の横に添える。"""
     numbers = sorted({n for n, _ in found})
@@ -222,19 +241,20 @@ def main():
     sheet = Image.new("RGB", (WIDTH * len(ais), HEAD + (HEIGHT + BAND + NOTE) * len(numbers)), "white")
     draw, font = ImageDraw.Draw(sheet), ImageFont.truetype(FONT, 48)
     small = ImageFont.truetype(FONT, 34)
+    draw.text((GAP, 10), f"{server_of(found)}  テストした日: {tested_days(found)}", fill="#c00000", font=font)
     for left, plan in ((GAP, "有料"), (GAP + 2 * WIDTH, "無料")):
-        draw.text((left, 10), f"おすすめの AI ({plan}){tested_only(found, plan)}", fill="#1f3a7a", font=font)
+        draw.text((left, TITLE + 10), f"おすすめの AI ({plan}){tested_only(found, plan)}", fill="#1f3a7a", font=font)
         for i, line in enumerate(advice(found, plan)):
-            draw.text((left, 76 + i * 48), line, fill="#222222", font=small)
+            draw.text((left, TITLE + 76 + i * 48), line, fill="#222222", font=small)
     draw.text((GAP, HEAD - 54), ADVICE_NOTE + COST_NOTE, fill="#444444", font=small)
     for (number, ai), row in found.items():
         x, y, stem = ais.index(ai) * WIDTH, HEAD + numbers.index(number) * (HEIGHT + BAND + NOTE), row["stem"]
         mark = f"{row['total']}点  {row['seconds']}秒" if row["worked"] else f"0点 ({failure(row)})"
         draw.rectangle((x, y, x + WIDTH, y + BAND - 10), fill="#ffecec")
         title = f"題{number}  {NAMES[ai]}  {mark}"
-        fitted = font.font_variant(size=min(48, int(48 * (WIDTH - 2 * GAP) / font.getlength(title))))
-        draw.text((x + GAP, y + 6), title, fill="#c00000", font=fitted)
-        draw.text((x + GAP, y + 74), f"{price(row, ai)}  {row['model'] or 'モデル不明'}  {tested_at(row)[:10]}  {ASIDES.get(ai, '')}{seen(row, given)}", fill="#444444", font=small)
+        about = details(row, ai, given)
+        draw.text((x + GAP, y + 6), title, fill="#c00000", font=fitted(font, title, WIDTH - 2 * GAP))
+        draw.text((x + GAP, y + 74), about, fill="#444444", font=fitted(small, about, WIDTH - 2 * GAP))
         if stem.with_suffix(".png").exists():
             image = Image.open(stem.with_suffix(".png")).convert("RGB")
             image.thumbnail((WIDTH - 2 * GAP, HEIGHT - GAP))
@@ -252,7 +272,7 @@ def main():
         if figure.exists():
             shutil.copyfile(figure, folder / figure.name)
     out.with_suffix(".md").write_text(
-        markdown(found, comments, draw_graphs(folder, found, [ai for ai, _ in ranking(found)], NAMES, PLANS, outside(found)), given))
+        markdown(found, comments, draw_graphs(folder, found, [ai for ai, _ in ranking(found)], NAMES, PLANS, server_of(found), outside(found)), given))
     (REPORTS / "README.md").write_text(index())
     print(out, out.with_suffix(".md"), sep="\n")
 

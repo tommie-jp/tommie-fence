@@ -1,7 +1,7 @@
 import pathlib
 import unittest
 
-from sheet import advice, comment_of, outside, ranking, same_version, stamp_of, tested_days, tested_only
+from sheet import advice, comment_of, details, outside, ranking, same_version, server_of, stamp_of, tested_days, tested_only
 
 
 def found(*names):
@@ -18,6 +18,16 @@ class StampTest(unittest.TestCase):
     def test_same_version_drops_others_and_keeps_unrecorded(self):
         old, new, dead = ({"versions": v} for v in ({"fence-mcp": "1"}, {"fence-mcp": "2"}, {}))
         self.assertEqual(same_version([old, new, dead], "1"), [old, dead])
+
+    def test_writes_server_version_without_unrecorded(self):
+        rows = {n: {"versions": v} for n, v in enumerate(({"fence-mcp": "0.16.1", "circuit-fence": "0.78.0"}, {"fence-mcp": "0.16.1"}, {}))}
+        self.assertEqual(server_of(rows), "tommie-fence MCP サーバー (fence-mcp) の版: 0.16.1")
+        self.assertIn("不明", server_of({0: {"versions": {}}}))
+
+    def test_frame_shows_server_version_only_when_recorded(self):
+        row = {"versions": {"fence-mcp": "0.16.1"}, "model": "g-1", "yen": 0, "stem": pathlib.Path("20261224-093709", "1-copilot")}
+        self.assertEqual(details(row, "copilot", {}), "無料  g-1  MCP 0.16.1  2026-12-24")
+        self.assertEqual(details({**row, "versions": {}}, "copilot", {}), "無料  g-1  2026-12-24")
 
 
 class RankingTest(unittest.TestCase):

@@ -73,20 +73,21 @@ def cost_of(ai, log):
     return float(found[-1]) * YEN_PER_USD if found else None
 
 
-def signature(ai, model):
-    """図の下に入れる名前。例: Codex CLI / gpt-6-luna"""
-    return " / ".join(filter(None, (PRODUCTS[ai], model)))
+def signature(ai, model, versions):
+    """図の下に入れる名前と MCP サーバーの版。例: Codex CLI / gpt-6-luna / fence-mcp 0.16.1"""
+    server = (versions or {}).get("fence-mcp")
+    return " / ".join(filter(None, (PRODUCTS[ai], model, server and f"fence-mcp {server}")))
 
 
 def yen_text(yen):
     return "額は不明" if yen is None else f"{yen:.1f} 円"
 
 
-def draw(fence, ai, model):
-    """下に AI とモデルの名前を入れた図の PNG (base64)。描けなければ None。"""
+def draw(fence, ai, model, versions):
+    """下に AI とモデルの名前と MCP サーバーの版を入れた図の PNG (base64)。描けなければ None。"""
     pngs = [base64.b64decode(c["data"]) for one in split_fences(fence)
             for c in call_tool("fence_render", {"markdown": one})["content"] if c["type"] == "image"]
-    return base64.b64encode(captioned(stacked(pngs), signature(ai, model))).decode() if pngs else None
+    return base64.b64encode(captioned(stacked(pngs), signature(ai, model, versions))).decode() if pngs else None
 
 
 def split_fences(text):
@@ -292,7 +293,7 @@ def redraw(results=HERE / "results"):
         for row in json.loads(path.read_text()):
             stem = path.parent / f"{row['number']}-{row['ai']}"
             model = model_of(row["ai"], stem.with_suffix(".log").read_text())
-            png = draw(row["fence"], row["ai"], model) if row["fence"] else None
+            png = draw(row["fence"], row["ai"], model, row.get("versions")) if row["fence"] else None
             if png:
                 stem.with_suffix(".png").write_bytes(base64.b64decode(png))
             # 点数を付け始める前の記録には points が無い
@@ -324,7 +325,7 @@ def main():
             run = ask(ai, prompt, LONG_SEC.get(number, TIMEOUT_SEC))
             run = {**run, "yen": cost_of(ai, run["log"])}
             row = {"number": number, "title": title, "ai": ai, "seconds": run["seconds"], "yen": run["yen"], **score(number, run)}
-            row = {**row, "png": draw(row["fence"], ai, model_of(ai, run["log"])) if row["fence"] else None}
+            row = {**row, "png": draw(row["fence"], ai, model_of(ai, run["log"]), row.get("versions")) if row["fence"] else None}
             rows = [*rows, row]
             stem = out / f"{number}-{ai}"
             stem.with_suffix(".log").write_text(run["log"] + "\n--- stderr ---\n" + run["stderr"])

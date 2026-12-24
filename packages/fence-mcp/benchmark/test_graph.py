@@ -26,14 +26,14 @@ class GraphTest(unittest.TestCase):
 
     def test_draws_all_files(self):
         with tempfile.TemporaryDirectory() as folder:
-            draw_graphs(pathlib.Path(folder), FOUND, ["a", "b"], NAMES, PLANS)
+            draw_graphs(pathlib.Path(folder), FOUND, ["a", "b"], NAMES, PLANS, "版: 1")
             self.assertEqual({p.name for p in pathlib.Path(folder).iterdir()}, set(FILES))
 
     def test_names_of_dots_side_by_side_all_find_a_place(self):
         names = {f"ai{i}": f"Claude Code (Model{i})" for i in range(6)}
         found = {(1, ai): row(80, 10 + i, 23 + 3 * i) for i, ai in enumerate(names)}
         with tempfile.TemporaryDirectory() as folder:
-            draw_graphs(pathlib.Path(folder), found, list(names), names, dict.fromkeys(names, "有料"))
+            draw_graphs(pathlib.Path(folder), found, list(names), names, dict.fromkeys(names, "有料"), "版: 1")
             self.assertEqual({p.name for p in pathlib.Path(folder).iterdir()}, set(FILES))
 
 

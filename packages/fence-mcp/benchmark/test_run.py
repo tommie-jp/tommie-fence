@@ -23,11 +23,12 @@ class CostTest(unittest.TestCase):
 
 
 class SignatureTest(unittest.TestCase):
-    def test_joins_ai_and_model(self):
-        self.assertEqual(signature("codex", "g-1"), "Codex CLI / g-1")
+    def test_joins_ai_model_and_server_version(self):
+        self.assertEqual(signature("codex", "g-1", {"fence-mcp": "0.16.1"}), "Codex CLI / g-1 / fence-mcp 0.16.1")
 
-    def test_leaves_out_unknown_model(self):
-        self.assertEqual(signature("grok", None), "Grok CLI")
+    def test_leaves_out_unknown_model_and_version(self):
+        for versions in (None, {}):
+            self.assertEqual(signature("grok", None, versions), "Grok CLI")
 
 
 if __name__ == "__main__":
