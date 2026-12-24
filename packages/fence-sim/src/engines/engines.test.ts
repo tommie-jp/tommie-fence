@@ -9,10 +9,12 @@ import { findBare } from '../core/vectors.ts';
 import { engineOf, isEngineChoice } from './auto.ts';
 import { processEngine, processVersion, sweepStale, troubleOf } from './process.ts';
 import { readRaw } from './raw.ts';
+import { nativeVersion } from './testing.ts';
 import { wasmEngine } from './wasm.ts';
 
 /**
- * エンジンの契約。**WebAssembly 版では常に、ネイティブ版は ngspice のある機械でだけ**回す (無ければ飛ばしたと出る)。
+ * エンジンの契約。**WebAssembly 版では常に、ネイティブ版は ngspice のある機械でだけ**回す (無ければ飛ばしたと出る。
+ * 版を指して頼まれていれば落ちる: `testing.ts`)。
  */
 const worker = new URL('./wasmWorker.mjs', import.meta.url);
 const DIVIDER = '* t\nV1 in 0 DC 5\nR1 in out 2000\nR2 out 0 3000\n.op\n.end\n';
@@ -130,7 +132,7 @@ function contract(name: string, engine: Engine): void {
 }
 
 contract('WebAssembly 版', wasmEngine({ worker, runsPerThread: 2 }));
-const native = await processVersion();
+const native = await nativeVersion();
 if (native === null) test.skip('ネイティブ版 (この機械には ngspice が無い)', () => undefined);
 else contract(`ネイティブ版 ${native}`, processEngine());
 

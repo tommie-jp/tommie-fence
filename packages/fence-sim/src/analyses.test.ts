@@ -3,12 +3,12 @@ import { afterAll, describe, expect, test } from 'vitest';
 import { extractCircuitFences } from 'circuit-fence/src/core';
 import { renderGraph } from 'graph-fence/src/core';
 import type { Engine } from './core/types.ts';
-import { wasmEngine } from './engines/wasm.ts';
+import { testEngine } from './engines/testing.ts';
 import { simulate } from './simulate.ts';
 import type { SimResult } from './simulate.ts';
 
 /** 足した解析 (`fft` `noise` `pz` …) を、手計算か、別の解析で出した同じ数と突き合わせる。 */
-const engine = wasmEngine({ worker: new URL('./engines/wasmWorker.mjs', import.meta.url) });
+const engine = await testEngine();
 afterAll(() => engine.dispose());
 
 const markdown = readFileSync(new URL('../../circuit-fence/examples/26-spice.md', import.meta.url), 'utf8');

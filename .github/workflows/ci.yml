@@ -216,6 +216,23 @@ jobs:
             exit 1
           fi
 
+  # **公開版と同じ ngspice でも試す。** 公開版のイメージ (packages/fence-mcp/Dockerfile) は Debian trixie の
+  # 44 で、上の ubuntu-latest に入る版とは違う (2026-12 は 45.2)。版によって解析の答えや表の名前が
+  # 違うことがある。土台のイメージを変えたら、ここも合わせる。版が 44 でなければ、試験が飛ばさずに落とす (fence-sim の testing.ts)。
+  ngspice:
+    runs-on: ubuntu-latest
+    container: node:22-trixie-slim
+    timeout-minutes: 15
+    name: ngspice 44 (fence-sim)
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/apt-install.sh ngspice
+      - run: ngspice --version
+      - run: npm ci
+      - run: npm test --workspace=fence-sim
+        env:
+          FENCE_SIM_TEST_NGSPICE: '44'
+
   # **Windows でも試験とビルドを回す。** OS ごとに 1 ジョブで、全パッケージを順に回し、
   # 落ちたパッケージを最後にまとめて言う (1 つ落ちても残りは回す)。型検査・lint・例の図の差分は
   # OS に依らないので、上の Linux のジョブだけで見る。

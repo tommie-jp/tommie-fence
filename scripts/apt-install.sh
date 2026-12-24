@@ -22,8 +22,12 @@ seconds="${APT_TIMEOUT:-120}"
 # 応答が 20 秒無ければ、apt が自分でつなぎ直す。ロックは、ほかの apt が終わるまで待つ。
 options=(-q -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o DPkg::Lock::Timeout=60)
 
-sudo "$retry" "$seconds" apt-get "${options[@]}" update
-sudo "$retry" "$seconds" apt-get "${options[@]}" install -y --no-install-recommends --download-only "$@"
+# コンテナの中は初めから root で、sudo が入っていない。
+sudo=(sudo)
+if [ "$(id -u)" -eq 0 ]; then sudo=(); fi
+
+"${sudo[@]}" "$retry" "$seconds" apt-get "${options[@]}" update
+"${sudo[@]}" "$retry" "$seconds" apt-get "${options[@]}" install -y --no-install-recommends --download-only "$@"
 
 # ここからは手元のファイルを入れるだけ。途中で切ると dpkg が壊れるので、時間では打ち切らない。
-sudo apt-get "${options[@]}" install -y --no-install-recommends "$@"
+"${sudo[@]}" apt-get "${options[@]}" install -y --no-install-recommends "$@"
