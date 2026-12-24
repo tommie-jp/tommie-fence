@@ -249,7 +249,6 @@ export const LOGIC = {
   ...logic('74LS136', quad('TI SDLS048 1 頁の図')),
   ...logic('74LS33', { source: 'TI SDLS101 1 頁の図', pins: '1:1Y 2:1A 3:1B 4:2Y 5:2A 6:2B 7:GND 8:3A 9:3B 10:3Y 11:4A 12:4B 13:4Y 14:VCC' }),
   ...logic('74LS21', { source: 'TI SDLS139 1 頁の図', pins: '1:1A 2:1B 3:NC 4:1C 5:1D 6:1Y 7:GND 8:2Y 9:2A 10:2B 11:NC 12:2C 13:2D 14:VCC' }),
-  // TI の SN74LS05 の図は 9 番を 5A と刷っている (11 番も 5A)。ほかの 6 回路の反転と同じ 4A と読む。
   ...logic('74LS05', hex('TI SDLS030 1 頁の図')),
   ...logic('74LS06 74LS06N 74LS07', hex('TI SDLS020・SDLS021 1 頁の図')),
   ...latch('74HC373 74HCT373 74LS373', 'TI SN74HC373・CD74HCT373・SN74LS373 1 頁の図', 'LE'),
