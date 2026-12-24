@@ -23,6 +23,7 @@ const DRAWN: Record<string, KicadSymbolText> = {
   'Diode/1N5819': symbol(DIODE, { Description: '40V 1A Schottky Barrier Rectifier Diode' }),
   'Diode/BZX84C5V1': symbol(DIODE, { Description: '5.1V Zener diode' }),
   'Diode/SM6T12A': symbol(DIODE, { Description: '600W unidirectional Transil Transient Voltage Suppressor' }),
+  'Diode/PESD5V0S1UL': symbol(DIODE, { Description: 'Unidirectional ESD protection diode, 5V, SOD-882' }),
   'Transistor_BJT/PN2222A': symbol([['1', 'E'], ['2', 'B'], ['3', 'C']], { Description: '1A Ic, 40V Vce, NPN Transistor', 'Sim.Device': 'NPN' }),
   'Transistor_BJT/BC857': symbol([['1', 'B'], ['2', 'E'], ['3', 'C']], { Description: '0.1A Ic, 45V Vce, PNP Transistor' }),
   'Transistor_BJT/TIP120': symbol([['1', 'B'], ['2', 'C'], ['3', 'E']], { Description: '5A Ic, 60V Vce, Silicon Darlington Power NPN Transistor' }),
@@ -146,7 +147,7 @@ describe('トランジスタとレギュレーター', () => {
 
 describe('決められない部品は、黙って推測しない', () => {
   test.each([
-    ['Device/D_TVS', { 1: 'A', 2: 'GND' }], ['Diode/SM6T12A', { 1: 'A', 2: 'GND' }],
+    ['Device/D_TVS', { 1: 'A', 2: 'GND' }], ['Diode/SM6T12A', { 1: 'A', 2: 'GND' }], ['Diode/PESD5V0S1UL', { 1: 'A', 2: 'GND' }],
     ['Transistor_BJT/TIP120', { 1: 'A', 2: 'B', 3: 'GND' }], ['Transistor_FET/BF545A', { 1: 'A', 2: 'B', 3: 'GND' }],
   ])('%s はモデルが無いと断る', (ref, nets) => {
     expect(spiceOf(ref, nets as unknown as Record<string, string>).refused).toContain('SPICE のモデルがありません');

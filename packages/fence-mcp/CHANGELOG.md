@@ -7,6 +7,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- 27 個以上のユニットに分かれた KiCad の記号も、全部のユニットを描ける (`U1AA`。束ねる circuit-fence を上げた)
+
+### Fixed
+
+- `fence_simulate` が、KiCad の ESD 保護ダイオードをふつうのダイオードとして計算していた。モデルが無いと断る
+
 ## [0.25.0] - 2026-12-25
 
 ### Added

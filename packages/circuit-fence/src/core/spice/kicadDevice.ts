@@ -58,7 +58,7 @@ const plainRef = (ref: string): string => ref.replace(/(_Small|_US)+$/, '');
 const BJT: Ends = { collector: 'C', base: 'B', emitter: 'E' };
 const FET: Ends = { drain: 'D', gate: 'G', source: 'S' };
 
-const NOT_A_DIODE = /TVS|transient|suppress|varicap|varactor|photo|bidirectional|tunnel|array|dual|bridge|LED|current.?limit|thyristor/i;
+const NOT_A_DIODE = /TVS|\bESD\b|transient|suppress|varicap|varactor|photo|bidirectional|tunnel|array|dual|bridge|LED|current.?limit|thyristor/i;
 const NOT_A_BJT = /darlington|bias|digital|resistor|dual|pair|array|IGBT|photo/i;
 const NOT_A_MOSFET = /dual|depletion|JFET|IGBT|array|pair/i;
 
