@@ -42,7 +42,7 @@ describe('プラグイン', () => {
   it('スキルは、サーバーの道具を全部、その名前で呼ぶ', () => {
     const skill = readFileSync(pathOf('../plugin/skills/tommie-fence/SKILL.md'), 'utf8');
     expect(skill).toMatch(/^---\nname: tommie-fence\n/);
-    const host = { library: {}, drawers: {} } as unknown as Host;
+    const host = { library: {}, drawers: {}, simulator: () => Promise.resolve('busy') } as unknown as Host;
     for (const { name } of toolsOf(host)) expect(skill).toContain(`\`${name}\``);
   });
 });

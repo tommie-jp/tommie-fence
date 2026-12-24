@@ -16,6 +16,8 @@ import { LIMITS } from './core/limits.ts';
 import { parts } from './core/parts.ts';
 import { renderDocument } from './core/render.ts';
 import type { Content, Drawers } from './core/render.ts';
+import { SIM_LIMITS, simulateDocument } from './core/simulate.ts';
+import type { Simulator } from './core/simulate.ts';
 import { wordsOf } from './words/index.ts';
 import type { ServerLang, Words } from './words/index.ts';
 
@@ -23,7 +25,7 @@ import type { ServerLang, Words } from './words/index.ts';
  * 道具の表。**MCP の SDK を知らない** — 入口 (`server.ts`) がこの表を SDK に登録する。
  * 試験はこの表を直に呼ぶ。
  *
- * 道具は 6 つ。どれも**読むだけ**で、何も書き換えない。
+ * 道具は 7 つ (回路図を回す `fence_simulate` は、ホストが計算の口を渡したときだけ)。どれも**読むだけ**で、何も書き換えない。
  */
 
 /** 宿主 (入口) が用意して渡すもの。 */
@@ -35,6 +37,8 @@ export type Host = {
    * (公開版がサーバーの上のファイルを読まないことを、型と引数の両方で決める)。
    */
   readonly local?: (path: string, kind: Kind | null) => { readonly doc: Doc; readonly context: Context };
+  /** 回路図を ngspice で回す口。渡さなければ `fence_simulate` は並ばない。 */
+  readonly simulator?: Simulator;
   /** 手元の KiCad の公式ライブラリを引く口。**手元版だけが渡す。** */
   readonly kicad?: KicadLibrary;
   /**
@@ -297,6 +301,37 @@ const renderOutput = {
   answer: z.string().optional(),
 };
 
+const measuredRow = z.object({ key: z.string(), label: z.string(), value: z.number().optional(), unit: z.string(), text: z.string() });
+
+const simulateOutput = {
+  ok: z.boolean(),
+  index: z.number(),
+  label: z.string(),
+  problems: z.array(z.string()),
+  notes,
+  engine: z.object({ name: z.string(), version: z.string() }).optional(),
+  analysis: z.string().optional(),
+  operating: z.array(measuredRow),
+  measured: z.array(measuredRow),
+  rows: z.array(z.object({ values: z.record(z.string(), z.string()), measured: z.array(measuredRow) })),
+  best: z.number().optional().describe('Row with the highest gain peak (1-based), for an ac sweep'),
+  netlist: z.string().optional(),
+  graph: z.string().optional().describe('graph fence of the result'),
+  source: z.string().optional().describe('The circuit fence with the values replaced'),
+  versions,
+};
+
+/** 部品の値の字数。`spice:` の語 (`ac dec 50 10 1M`) の字数。 */
+const VALUE_CHARS = 40;
+const ANALYSIS_CHARS = 120;
+
+const simulateShapeOf = (words: Words) => ({
+  figure: z.number().int().min(1).optional().describe(words.simulate.figure),
+  analysis: z.string().max(ANALYSIS_CHARS).optional().describe(words.simulate.analysis),
+  values: z.record(z.string(), z.string().max(VALUE_CHARS)).optional().describe(words.simulate.values),
+  sweep: z.record(z.string(), z.array(z.string().max(VALUE_CHARS)).max(SIM_LIMITS.combos)).optional().describe(words.simulate.sweep),
+});
+
 export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
   const words = wordsOf(lang);
   const guard = <Shape extends z.ZodRawShape>(shape: Shape, body: Parameters<typeof guarded<Shape>>[1]): Tool['run'] => guarded(shape, body, host.onFailure);
@@ -325,6 +360,11 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
     base: z.number().int().min(1).optional().describe(words.compare.base),
     same: z.array(z.string().max(LIMITS.sameChars)).max(LIMITS.same).optional().describe(words.compare.same),
   };
+
+  // 回せるのは回路図だけなので、種類は聞かない。部品カードで足した IC は SPICE のモデルを持たないので、受けても使い道が無い。
+  const { kind: _simKind, files: _simFiles, cards: _simCards, lang: _simLang, ...simulateDoc } = shape;
+  const simulateShape = { ...simulateDoc, ...simulateShapeOf(words) };
+  const { simulator } = host;
 
   return [
     {
@@ -404,5 +444,17 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
         return { content, structuredContent: report };
       }),
     },
+    ...(simulator === undefined ? [] : [{
+      name: 'fence_simulate',
+      title: words.simulate.title,
+      description: words.simulate.description,
+      inputSchema: simulateShape,
+      outputSchema: simulateOutput,
+      run: guard(simulateShape, async (args) => {
+        const { doc } = documentOf(args.source === undefined ? args : { ...args, kind: 'circuit' }, host, lang);
+        const { text: said, report } = await simulateDocument(doc, args, simulator);
+        return { content: [{ type: 'text', text: said }], structuredContent: report };
+      }),
+    }]),
   ];
 }

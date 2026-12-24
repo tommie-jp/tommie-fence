@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import * as esbuild from 'esbuild';
+import { bundleSimWorker } from 'fence-sim/bundle';
 
 const production = process.argv.includes('--production');
 const here = dirname(fileURLToPath(import.meta.url));
@@ -66,6 +67,10 @@ for (const { entry, outfile, bin } of ENTRIES) {
     logLevel: 'info',
   });
 }
+
+/** 回路図を回す WebAssembly 版の ngspice (スレッドの入口)。約 8 MB あるので、使うまで読まれないように別のファイルにする。 */
+await bundleSimWorker(join(here, 'dist', 'sim-worker.mjs'), { minify: production });
+console.log('  dist/sim-worker.mjs  回路図を回す ngspice (WebAssembly 版)');
 
 /**
  * 手引きと例を 1 つの JSON にして、束の隣に置く。集める関数は TypeScript なので、

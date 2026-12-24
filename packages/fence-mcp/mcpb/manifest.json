@@ -3,7 +3,7 @@
   "name": "tommie-fence",
   "display_name": "tommie-fence",
   "description": "Write electronics figures as text in Markdown, then look up the syntax, check, compare and draw them: schematics, breadboard and board layouts, instrument screens. Markdown に文字で書いた電子工作の図 (回路図・ブレッドボードと基板の配線図・計器の画面) について、書き方を引き、確かめ、突き合わせ、描きます。",
-  "long_description": "tommie-fence is a set of nine Markdown code fences for electronics: circuit, breadboard, perfboard, copper, vna, scope, spectrum, graph and logic. This extension runs the tommie-fence MCP server on your computer. It gives Claude six tools: read the guide for a fence, find examples, look up a part, check a document, compare a schematic with its board layout, and draw the figures as PNG or SVG. Nothing is sent to a server: checking and drawing happen on this machine. The results of a check are in Japanese, the same text the fence-check command line prints.\n\ntommie-fence は、電子工作の図を描く 9 つの Markdown のフェンス (circuit・breadboard・perfboard・copper・vna・scope・spectrum・graph・logic) です。この拡張は tommie-fence の MCP サーバーを手元の機械で動かし、Claude に 6 つの道具を渡します。フェンスの手引きを読む・例を探す・部品を引く・文書を確かめる・回路図と基板の配線図を突き合わせる・図を PNG か SVG で描く、の 6 つです。サーバーへは何も送りません。確かめも描画もこの機械の中で行います。確かめた結果は日本語で、コマンドの fence-check が出す文と同じです。",
+  "long_description": "tommie-fence is a set of nine Markdown code fences for electronics: circuit, breadboard, perfboard, copper, vna, scope, spectrum, graph and logic. This extension runs the tommie-fence MCP server on your computer. It gives Claude seven tools: read the guide for a fence, find examples, look up a part, check a document, compare a schematic with its board layout, draw the figures as PNG or SVG, and simulate a schematic with ngspice. Nothing is sent to a server: checking, drawing and simulating happen on this machine. The results of a check are in Japanese, the same text the fence-check command line prints.\n\ntommie-fence は、電子工作の図を描く 9 つの Markdown のフェンス (circuit・breadboard・perfboard・copper・vna・scope・spectrum・graph・logic) です。この拡張は tommie-fence の MCP サーバーを手元の機械で動かし、Claude に 7 つの道具を渡します。フェンスの手引きを読む・例を探す・部品を引く・文書を確かめる・回路図と基板の配線図を突き合わせる・図を PNG か SVG で描く・回路図を ngspice で回す、の 7 つです。サーバーへは何も送りません。確かめも描画も計算もこの機械の中で行います。確かめた結果は日本語で、コマンドの fence-check が出す文と同じです。",
   "author": {
     "name": "tommie",
     "url": "https://github.com/tommie-jp/tommie-fence"
@@ -38,7 +38,8 @@
     { "name": "fence_parts", "description": "Look up parts and their pin names" },
     { "name": "fence_check", "description": "Check fences and report what could not be read, notices and inspection results" },
     { "name": "fence_compare", "description": "Compare the nets of two or more figures, such as a schematic and its board layout" },
-    { "name": "fence_render", "description": "Draw fences as PNG or SVG" }
+    { "name": "fence_render", "description": "Draw fences as PNG or SVG" },
+    { "name": "fence_simulate", "description": "Simulate a schematic with ngspice: operating point, gain, waveforms, part values swept" }
   ],
   "compatibility": {
     "runtimes": {

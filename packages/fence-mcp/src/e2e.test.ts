@@ -77,10 +77,13 @@ function pngSize(data: string): { readonly width: number; readonly height: numbe
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
+const LOW_PASS = ['parts:', '  V1: sine 1,1 1,3 1', '  R1: resistor 1,1 3,1 1k', '  C1: capacitor 3,1 3,3 0.1u', '  out: port 4,1', '  G1: ground 1,3', 'wires:', '  - 1,3 -- 3,3', '  - 3,1 -- 4,1', 'spice:', '  analysis: ac dec 50 10 1M'].join('\n');
+type SimReport = { readonly ok: boolean; readonly graph?: string; readonly measured: readonly { readonly key: string; readonly value?: number; readonly unit: string; readonly text: string }[] };
+
 describe('束ねたサーバー (stdio)', () => {
-  it('道具が 6 つ並び、どれも読むだけと名乗る', async () => {
+  it('道具が 7 つ並び、どれも読むだけと名乗る', async () => {
     const { tools } = await client.listTools();
-    expect(tools.map(({ name }) => name)).toEqual(['fence_guide', 'fence_examples', 'fence_check', 'fence_compare', 'fence_parts', 'fence_render']);
+    expect(tools.map(({ name }) => name)).toEqual(['fence_guide', 'fence_examples', 'fence_check', 'fence_compare', 'fence_parts', 'fence_render', 'fence_simulate']);
     for (const tool of tools) expect(tool.annotations?.readOnlyHint).toBe(true);
     // 手元版は path を受ける。
     expect(Object.keys(tools[2]?.inputSchema.properties ?? {})).toContain('path');
@@ -90,7 +93,7 @@ describe('束ねたサーバー (stdio)', () => {
     const modern = new ModernClient({ name: 'fence-mcp-test', version: '0' }, { versionNegotiation: { mode: 'auto' } });
     await modern.connect(new ModernStdioTransport({ command: process.execPath, args: ['dist/server.cjs'], cwd: home, stderr: 'ignore' }));
     expect(modern.getNegotiatedProtocolVersion()).toBe('2026-07-28');
-    expect((await modern.listTools()).tools).toHaveLength(6);
+    expect((await modern.listTools()).tools).toHaveLength(7);
     await modern.close();
   });
 
@@ -174,6 +177,19 @@ describe('束ねたサーバー (stdio)', () => {
     expect((result.structuredContent as { ok: boolean }).ok).toBe(true);
   });
 
+  it('fence_simulate: 束の中の ngspice で本当に回し、結果の graph フェンスをそのまま描ける', async () => {
+    const result = await call('fence_simulate', { source: LOW_PASS });
+    expect(result.isError).toBeFalsy();
+    const report = result.structuredContent as SimReport;
+    expect(report.ok).toBe(true);
+    // 手計算の折れ点は 1 / (2π × 1 kΩ × 0.1 µF) = 1592 Hz (−3.01 dB)。ちょうど −3 dB で読むので、わずかに下。
+    const cutoffs = report.measured.flatMap(({ unit, value }) => (unit === 'Hz' && value !== undefined ? [value] : []));
+    expect(cutoffs.some((hz) => Math.abs(hz - 1588) < 5)).toBe(true);
+    const drawn = await call('fence_render', { kind: 'graph', source: report.graph });
+    expect((drawn.structuredContent as { ok: boolean }).ok).toBe(true);
+    expect(drawn.content.some(({ type }) => type === 'image')).toBe(true);
+  });
+
   it('引数の誤りは、話を壊さずに isError で返る', async () => {
     const result = await call('fence_check', {});
     expect(result.isError).toBe(true);
@@ -184,11 +200,24 @@ describe('束ねたサーバー (stdio)', () => {
 const CIRCUIT = ['parts:', '  V1: vsource 1,1 1,3 5', '  R1: resistor 1,1 3,1 470', '  D1: led 3,1 3,3 green', '  G1: ground 1,3', 'wires:', '  - 1,3 -- 3,3'].join('\n');
 
 describe('束ねたサーバー (公開版・Streamable HTTP)', () => {
-  it('道具が 6 つ並ぶ。path は受けない', async () => {
+  it('道具が 7 つ並ぶ。path は受けない', async () => {
     const { tools } = await remote.listTools();
-    expect(tools).toHaveLength(6);
+    expect(tools).toHaveLength(7);
     for (const tool of tools) expect(Object.keys(tool.inputSchema.properties ?? {})).not.toContain('path');
     expect(textOf((await remote.callTool({ name: 'fence_guide', arguments: { kind: 'vna' } })) as unknown as Result)).toContain('[vna / cheatsheet]');
+  });
+
+  it('fence_simulate: 道具のスレッドの中からも回る。回しているあいだも、ほかの要求に答える', async () => {
+    let doneAt = 0;
+    const running = remote.callTool({ name: 'fence_simulate', arguments: { source: LOW_PASS, sweep: { R1: ['1k', '2.2k', '4.7k'] } } }).then((result) => {
+      doneAt = performance.now();
+      return result as unknown as Result;
+    });
+    const guided = remote.callTool({ name: 'fence_guide', arguments: { kind: 'vna' } }).then(() => performance.now());
+    expect(await guided).toBeLessThan((await running.then(() => doneAt)));
+    const report = (await running).structuredContent as { ok: boolean; rows: unknown[] };
+    expect(report.ok).toBe(true);
+    expect(report.rows).toHaveLength(3);
   });
 
   it('公開版も画面を配り、アドレスに ?lang=en を付けると説明が英語になる', async () => {
@@ -263,7 +292,7 @@ describe('デスクトップ拡張 (.mcpb) の中身', () => {
     expect(manifest.compatibility.platforms).toEqual([process.platform]);
     expect(existsSync(join(stage, manifest.icon))).toBe(true);
     // 公開版の入口と .map は入れない。
-    expect(readdirSync(join(stage, 'server')).sort()).toEqual(['figure-view.html', 'fonts.conf', 'library.json', 'server.cjs']);
+    expect(readdirSync(join(stage, 'server')).sort()).toEqual(['figure-view.html', 'fonts.conf', 'library.json', 'server.cjs', 'sim-worker.mjs']);
 
     const packed = new Client({ name: 'fence-mcp-test', version: '0' });
     const transport = new StdioClientTransport({ command: process.execPath, args: [join(stage, manifest.server.entry_point)], cwd: scratch, stderr: 'pipe' });

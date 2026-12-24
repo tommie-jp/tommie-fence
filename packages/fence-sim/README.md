@@ -29,7 +29,10 @@ of points, the size of the result, the number of value combinations and the tota
 
 ## Third-party code
 
-`dist/sim-worker.mjs` contains eecircuit-engine 1.9.0 (MIT, © 2024 EElab.dev) and, inside it, ngspice 45.2 (mostly the
-3-clause BSD license; `numparam` is LGPL-2, and a few files carry other permissive licenses — see
-[COPYING](https://sourceforge.net/p/ngspice/ngspice/ci/master/tree/COPYING)). `scripts/bundle.mjs` leaves out the foundry
-model files that eecircuit-engine carries (SKY130, GF180, FreePDK, PTM), because a fence cannot use them.
+`dist/sim-worker.mjs` contains eecircuit-engine 1.9.0 (MIT, © 2024 EElab.dev) and, inside it, ngspice 45.2 — the modified BSD
+license, © 1985–2018 Regents of the University of California and others, except for a few parts (`numparam` and KLU are LGPL-2,
+the sparse solver is MIT-style; the full list is in
+[COPYING](https://sourceforge.net/p/ngspice/ngspice/ci/master/tree/COPYING)). The source is at
+[eelab-dev/EEcircuit-engine](https://github.com/eelab-dev/EEcircuit-engine) and [ngspice](https://sourceforge.net/projects/ngspice/).
+`scripts/bundle.mjs` leaves out the foundry model files that eecircuit-engine carries (SKY130, GF180, FreePDK, PTM), because a
+fence cannot use them. The notices that ship with the bundle are in [THIRD_PARTY.md](THIRD_PARTY.md).

@@ -1,6 +1,8 @@
 import { parentPort } from 'node:worker_threads';
 import type { Png } from './core/render.ts';
 import { libraryNear } from './host/library.ts';
+import { simOf } from './host/env.ts';
+import { simulatorNear } from './host/simulator.ts';
 import type { FromThread, ToThread } from './host/toolThread.ts';
 import { whereOf } from './host/where.ts';
 import { toolsOf } from './tools.ts';
@@ -29,6 +31,8 @@ function ask<T>(message: (id: number) => FromThread): Promise<T> {
 }
 
 const library = libraryNear(__dirname);
+// 日本語と英語の表で、同じ 1 つの順番待ちを使う。
+const simulating = simulatorNear(__dirname, simOf(process.env));
 const tools = (lang: ServerLang): ReadonlyMap<string, Tool> => new Map(toolsOf({
   library,
   drawers: {
@@ -38,6 +42,7 @@ const tools = (lang: ServerLang): ReadonlyMap<string, Tool> => new Map(toolsOf({
       return { ...png, data: Buffer.from(png.data) };
     },
   },
+  ...simulating,
   onFailure: (error) => {
     console.error(`fence-mcp: 道具の中で失敗しました: ${whereOf(error)}`);
   },

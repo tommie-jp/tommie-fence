@@ -1,3 +1,4 @@
+import { SIM_LIMITS } from 'fence-sim';
 import { LIMITS } from '../core/limits.ts';
 import type { Words } from './types.ts';
 
@@ -11,6 +12,7 @@ export const EN: Words = {
     ' The syntax is its own, so before writing a fence read the guide with fence_guide and look at a similar example with fence_examples.',
     ' For an ordinary schematic, breadboard or perfboard diagram, the one-page quickstart that fence_guide returns for kind: circuit, breadboard or perfboard is enough; for the other kinds and for complicated figures also read doc: drawing (drawing conventions and a checklist).',
     ' After writing, verify with fence_check (netlist, unreadable lines, electrical rule check, readability tips, pin addresses); once it says nothing is left to fix, draw once with fence_render and you are done.',
+    ' A schematic can be simulated with fence_simulate (operating point, gain, waveforms, and part values swept to choose one).',
     ' Every tool is read-only and changes nothing.',
     JAPANESE,
   ].join(''),
@@ -96,6 +98,22 @@ export const EN: Words = {
     format: 'png (default, returned as images) or svg (returned as text, and also in figures[].svg of the structured result)',
     scale: `PNG scale factor (default ${LIMITS.scale.default}). The long side is capped at ${LIMITS.maxSide}px and one image at ${LIMITS.maxTokens} tokens (when it would exceed them the scale is lowered and the result says so)`,
     standalone: 'With format: svg, make the SVG viewable on its own (adds a backdrop and sets the line colour). Use it when the file is to be kept',
+  },
+  simulate: {
+    title: 'Simulate a schematic (ngspice)',
+    description: [
+      'Runs a schematic (circuit fence) through ngspice and returns the operating point (DC voltages and currents), the gain peak and −3 dB frequencies, waveform levels and distortion, a graph fence of the result and the netlist. Use it instead of working the circuit out in your head.',
+      ' Pass one schematic (source) or a whole Markdown document (markdown; pick one with figure when it holds several schematics).',
+      ' Say what to run with analysis or in the spice: section of the fence; with neither, only the netlist is returned. The syntax is in fence_guide, kind: circuit, section: spice.',
+      ' The output is the terminal (port) named out. The input is the wave source (sine and so on) when there is exactly one.',
+      ' To choose part values, sweep them, compare the rows (the DC output voltage as well as the gain), then call again with the chosen values. That returns the schematic with the values replaced; draw it and the result graph with fence_render.',
+      ' It can run resistors, capacitors, inductors, sources, diodes, transistors, FETs, op-amps and transformers. A part number without a model runs on a standard model, ICs and microcontroller boards are refused, and whatever was added or substituted is said in the notes.',
+      ' The result is a calculation on models, not a measurement of a real circuit.',
+    ].join(''),
+    figure: 'Which figure to simulate (1-based, the same number as index in fence_check). Can be omitted when there is only one schematic',
+    analysis: 'What to run: "op" (operating point), "ac dec 50 10 1M" (50 points per decade, 10 Hz to 1 MHz), "tran 1u 5m" (5 ms in 1 µs steps; the source needs a frequency), "dc V1 0 5 0.1" (V1 from 0 to 5 V). 1M means one mega. Omit it to use analysis: in the spice: section',
+    values: 'Part values to replace: ID to value (R3 to "2.2k", C1 to "10u"). The schematic with the values replaced is returned too',
+    sweep: `Values to sweep: ID to a list (R3 to ["1k","2.2k","4.7k"]). Up to ${SIM_LIMITS.sweepParts} parts and ${SIM_LIMITS.combos} combinations. Use values you can buy (E24, E12)`,
   },
   guideResource: (reading, kind) => `Guide for ${kind} (${reading}), in Japanese`,
   view: {

@@ -1,5 +1,5 @@
-import type { SimResult } from '../simulate.ts';
-import type { Measured } from '../core/types.ts';
+import type { SimResult } from './simulate.ts';
+import type { Measured } from './core/types.ts';
 
 const line = ({ label, text }: Measured): string => `  ${label}: ${text}`;
 
@@ -16,6 +16,6 @@ export function reportOf(label: string, result: SimResult, showDeck: boolean): s
       `  ${Object.entries(values).map(([id, value]) => `${id}=${value}`).join(' ')}: ${list.map(({ label: name, text }) => `${name} ${text}`).join('、')}${index === best ? ' ← 利得の山がいちばん高い' : ''}`),
     ...(showDeck && result.deck !== null ? ['', '```text', result.deck.trimEnd(), '```'] : []),
     ...(result.source === null ? [] : ['', '```circuit', result.source.trimEnd(), '```']),
-    ...(result.figure === null ? [] : ['', result.figure]),
+    ...(result.figure === null ? [] : ['', '```graph', result.figure, '```']),
   ].join('\n');
 }

@@ -4,3 +4,4 @@ export type { SimLimits } from './core/limits.ts';
 export type { Sweep } from './core/sweep.ts';
 export { simulate } from './simulate.ts';
 export type { SimRequest, SimResult, SimRow } from './simulate.ts';
+export { reportOf } from './report.ts';

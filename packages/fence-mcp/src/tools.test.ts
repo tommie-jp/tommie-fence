@@ -30,7 +30,7 @@ const example = (kind: 'circuit' | 'perfboard', index = 0): string => library[ki
 describe('道具の表', () => {
   const tools = toolsOf(host);
 
-  it('道具は 6 つ。公開版 (手元の口が無い) には path が現れない', () => {
+  it('計算の口を渡さなければ道具は 6 つ。公開版 (手元の口が無い) には path が現れない', () => {
     expect(tools.map(({ name }) => name)).toEqual(['fence_guide', 'fence_examples', 'fence_check', 'fence_compare', 'fence_parts', 'fence_render']);
     expect(Object.keys(tool(tools, 'fence_check').inputSchema)).not.toContain('path');
     expect(Object.keys(tool(toolsOf({ ...host, local: readLocal }), 'fence_check').inputSchema)).toContain('path');

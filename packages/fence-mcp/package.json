@@ -47,6 +47,7 @@
     "esbuild": "^0.28.2",
     "fence-check": "*",
     "fence-kit": "*",
+    "fence-sim": "*",
     "graph-fence": "*",
     "jsdom": "^31.3.0",
     "kicad-symbols": "*",

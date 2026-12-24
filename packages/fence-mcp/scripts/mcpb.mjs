@@ -34,7 +34,7 @@ const root = join(pkgDir, '..', '..');
 /** 束に入らない依存 (`esbuild.mjs` の NATIVE と同じ)。 */
 const NATIVE = ['sharp'];
 /** サーバーの隣に置く物 (`dist/` から)。公開版の入口 (http.cjs・tool-worker.cjs) と .map は入れない。 */
-const SERVER_FILES = ['server.cjs', 'library.json', 'figure-view.html'];
+const SERVER_FILES = ['server.cjs', 'library.json', 'figure-view.html', 'sim-worker.mjs'];
 const DEFAULT_TARGETS = ['darwin-arm64', 'darwin-x64', 'win32-x64'];
 /** sharp の OS ごとの実装の名前 (`@img/sharp-<OS>-<CPU>` と、あれば `@img/sharp-libvips-<OS>-<CPU>`)。 */
 const PLATFORM_PACKAGE = /^@img\/sharp-(?:libvips-)?([a-z0-9]+-[a-z0-9]+)$/;
@@ -185,6 +185,8 @@ function main() {
   // フォントの設定 (manifest.json の FONTCONFIG_FILE が指す)。
   cpSync(join(pkgDir, 'mcpb', 'fonts.conf'), join(out, 'server', 'fonts.conf'));
   cpSync(join(pkgDir, 'LICENSE'), join(out, 'LICENSE'));
+  // 束の中の ngspice と eecircuit-engine のライセンス (BSD は、バイナリで配るときも載せるのが条件)。
+  cpSync(join(pkgDir, '..', 'fence-sim', 'THIRD_PARTY.md'), join(out, 'THIRD_PARTY.md'));
   // 絵は VS Code の拡張と同じ 1 枚を使う (2 か所に持たない)。
   cpSync(join(pkgDir, '..', 'tommie-fence', 'icon.png'), join(out, 'icon.png'));
 

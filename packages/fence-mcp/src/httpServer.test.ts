@@ -71,7 +71,7 @@ const PERF = ['```perf', 'board:', '  size: 12x6', 'parts:', '  R1: resistor c3 
 const SECRET = 'HIMITSU1234';
 
 describe('公開版の受け口 (Streamable HTTP)', () => {
-  it('MCP のクライアントからつながる。道具は 6 つで、path は現れない', async () => {
+  it('MCP のクライアントからつながる。計算の口を渡さなければ道具は 6 つで、path は現れない', async () => {
     const { url } = await open();
     const client = new Client({ name: 'fence-mcp-test', version: '0' });
     await client.connect(new StreamableHTTPClientTransport(new URL(`${url}/mcp`)));

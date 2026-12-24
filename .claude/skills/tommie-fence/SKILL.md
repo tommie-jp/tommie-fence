@@ -59,6 +59,17 @@ node <root>/packages/<x>-fence/dist/cli.cjs check <file.md> 2>&1
 - `dist/cli.cjs` が無いときは `<root>` で `npm install` → `npm run build -w <x>-fence`。
   文法リファレンスにある書き方が「知らない」と言われたら dist が古いので組み直す
 
+### 回路図の数を確かめる (ngspice)
+
+回路図は `spice:` の欄に解析を書くと回せる (書き方は `packages/circuit-fence/docs/01-syntax.md` の「計算のための値」)。
+利得・動作点・波形を本文に書くときは、暗算でなくこれで出す。モデルの上の計算なので「測った」とは書かない。
+
+```bash
+node <root>/packages/circuit-fence/dist/cli.cjs spice <file.md> --out <tmp>            # .cir に書き出すだけ (LTspice でも読める)
+node <root>/packages/fence-sim/dist/cli.cjs run <file.md> --figure 4                    # 回して数と graph フェンスを出す
+node <root>/packages/fence-sim/dist/cli.cjs run <file.md> --sweep R3=2.2k,4.7k,6.8k     # 値を振って表にする (出口の直流も見る)
+```
+
 ## 3. 図を PNG に焼いて見る
 
 check が通っても、字の重なり・部品の胴の重なり・注釈の置き場所は分からない。

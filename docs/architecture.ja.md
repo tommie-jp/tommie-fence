@@ -481,8 +481,8 @@ circuit フェンスの回路図を ngspice で回し、数の表 (動作点・�
 
 ### fence-mcp (packages/fence-mcp)
 
-9 つのコアを MCP (Model Context Protocol) の道具として AI に渡す。道具は 6 つ
-(`fence_guide`・`fence_examples`・`fence_check`・`fence_compare`・`fence_parts`・`fence_render`) で、どれも読むだけ。
+9 つのコアを MCP (Model Context Protocol) の道具として AI に渡す。道具は 7 つ
+(`fence_guide`・`fence_examples`・`fence_check`・`fence_compare`・`fence_parts`・`fence_render`・`fence_simulate`) で、どれも読むだけ。
 
 - 確かめる文面は **CLI の `check` と同じ**。CLI の `main.ts` は外から呼べる形をしていないので、
   同じ並びをこちらで組み、例 107 本とエラー例の全部で CLI と突き合わせる試験を持つ
@@ -492,6 +492,8 @@ circuit フェンスの回路図を ngspice で回し、数の表 (動作点・�
   起動のときに fontconfig の設定を書く)
 - 突き合わせ (`fence_compare`) は fence-check の `compareFigures` を、図の崩れ (`fence_check` の `layout`) は
   fence-check の検査を、そのまま呼ぶ。部品の表 (`fence_parts`) は part-card の表を引く
+- 回路図を回すの (`fence_simulate`) は fence-sim の `simulate` を呼ぶ。同時に 1 本だけ回し、待ちが長ければ断る
+  (`src/host/simulator.ts`)。計算の口はホストが渡し、渡さなければ道具も並ばない
 - 道具の表 (`src/tools.ts`) と純関数 (`src/core/`) は SDK を知らない。入口は 2 つで、
   手元版 (stdio) と公開版 (Streamable HTTP)
 - 公開版は状態を持たない。要求ごとにサーバーを作って捨て、サインインもセッションも無い。

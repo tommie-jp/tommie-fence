@@ -1,3 +1,4 @@
+import { SIM_LIMITS } from 'fence-sim';
 import { LIMITS } from '../core/limits.ts';
 import type { Words } from './types.ts';
 
@@ -9,6 +10,7 @@ export const JA: Words = {
     '文法は独自なので、書く前に fence_guide で手引きを読み、fence_examples で近い例を見ます。',
     'ふつうの回路図・ブレッドボード図・ユニバーサル基板の図は、fence_guide に kind: circuit / breadboard / perfboard を渡すと返る「はじめの 1 枚」だけで書けます。ほかの図と込み入った図は、doc: drawing の描き方の流儀と点検表も読みます。',
     '書いたら fence_check で確かめ (ネットリスト・読めなかった所・検査・見やすくする助言・ピンの番地)、「直す所はありません」と出たら fence_render で 1 回描いて完成です。',
+    '回路図は fence_simulate で回せます (動作点・利得・時間波形。部品の値を振って選ぶこともできます)。',
     'どの道具も読むだけで、何も書き換えません。',
   ].join(''),
   guide: {
@@ -92,6 +94,22 @@ export const JA: Words = {
     format: 'png (既定。画像で返す) か svg (文字で返す。構造化した結果の figures[].svg にも入る)',
     scale: `PNG の倍率 (既定 ${LIMITS.scale.default})。長い辺は ${LIMITS.maxSide}px まで、1 枚は ${LIMITS.maxTokens} トークンまでに収める (越えるときは倍率を下げて、下げた倍率を言う)`,
     standalone: 'format: svg のとき、単体で見られる SVG にする (下地を敷き、線の色を決める)。ファイルに残すときに使う',
+  },
+  simulate: {
+    title: '回路図を回す (ngspice)',
+    description: [
+      '回路図 (circuit) を ngspice で回して、動作点 (直流の電圧と電流)・利得の山と −3 dB の周波数・時間波形の大きさとひずみ率・結果の graph フェンス・ネットリストを返す。暗算の代わりに使う。',
+      '回路図 1 枚 (source) か、Markdown 1 本 (markdown。回路図が何枚もあれば figure で選ぶ) を渡す。',
+      '何を回すかは analysis か、フェンスの spice: の欄に書く。どちらも無ければネットリストだけを返す。書き方は fence_guide の kind: circuit、section: spice。',
+      '見る場所は out という名前の端子 (port)。入口は、波の電源 (sine など) が 1 つならそれ。',
+      '部品の値を選ぶときは、sweep で振って表を見比べ (利得だけでなく出口の直流の電圧も)、選んだ値を values に書いてもう一度呼ぶ。値を差し替えた回路図が返るので、結果の図と一緒に fence_render で描く。',
+      '回せるのは R・C・L・電源・ダイオード・トランジスタ・FET・オペアンプ・トランスなど。モデルの無い型番は標準のモデルで代用し、IC やマイコンは断る (補った物と代用した物はお知らせで言う)。',
+      '結果はモデルの上の計算で、実物の測定ではない。',
+    ].join(''),
+    figure: '何枚目の図を回すか (1 始まり。fence_check の index と同じ番号)。回路図が 1 枚だけなら省ける',
+    analysis: '何を回すか。「op」(動作点)、「ac dec 50 10 1M」(1 桁 50 点で 10 Hz〜1 MHz)、「tran 1u 5m」(刻み 1 µs で 5 ms。電源に周波数が要る)、「dc V1 0 5 0.1」(V1 を 0〜5 V)。1M は 1 メガ。省くと spice: の analysis:',
+    values: '部品の値の差し替え。ID → 値 (R3 → "2.2k"、C1 → "10u")。差し替えた回路図も返す',
+    sweep: `値を振る。ID → 値の並び (R3 → ["1k","2.2k","4.7k"])。部品は ${SIM_LIMITS.sweepParts} つ、組は ${SIM_LIMITS.combos} 組まで。店で買える値 (E24・E12) で並べる`,
   },
   guideResource: (reading, kind) => `${reading} (${kind}) の手引き`,
   view: {

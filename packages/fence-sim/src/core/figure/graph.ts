@@ -11,9 +11,9 @@ export const POINTS_PER_LINE = 200;
 const FRAMES = 3;
 
 /** 点の並び。数は 6 桁に丸める。 */
-const rows = ({ x, y }: Line, xScale: number, yScale: number, log = false): readonly string[] => {
+const rows = ({ x, y }: Line, xScale: number, yScale: number, log = false, keep: readonly number[] = []): readonly string[] => {
   const seen = new Set<string>();
-  return simplify(log ? Array.from(x, Math.log) : x, y, POINTS_PER_LINE).flatMap((index) => {
+  return simplify(log ? Array.from(x, Math.log) : x, y, POINTS_PER_LINE, keep).flatMap((index) => {
     const at = digits((x[index] as number) / xScale);
     // 丸めて同じ x になった点は、graph フェンスが断るので 1 つにする。
     if (seen.has(at)) return [];
@@ -24,14 +24,17 @@ const rows = ({ x, y }: Line, xScale: number, yScale: number, log = false): read
 
 const nameOf = (name: string): string => name.replace(/[^A-Za-z0-9_]/g, '_');
 
-const fence = (lines: readonly string[]): string => ['```graph', ...lines, '```'].join('\n');
-
-/** 周波数特性。利得と位相を縦に積み、−3 dB に印を付ける。 */
+/** 周波数特性の graph フェンス (囲みの ``` の無い中身)。利得と位相を縦に積み、−3 dB に印を付ける。 */
 export function responseFigure(response: Response, { low, high }: AcSummary, gain: boolean): string {
   const { hertz, decibels, degrees } = response;
   const [from = 1, to = 1] = [hertz[0], hertz.at(-1)];
   const marks = [low, high].filter((value): value is number => value !== null);
-  return fence([
+  // 印の両隣の点を残す (間引いた線の上で読むと、−3 dB の印が −3.04 dB になる)。
+  const keep = marks.flatMap((mark) => {
+    const after = Array.from(hertz).findIndex((value) => value >= mark);
+    return after > 0 ? [after - 1, after] : [];
+  });
+  return [
     'title: 周波数特性 (シミュレーション)',
     `x: 周波数 Hz log ${digits(from)}..${digits(to)}`,
     'y:',
@@ -39,11 +42,11 @@ export function responseFigure(response: Response, { low, high }: AcSummary, gai
     '  - 位相 deg',
     'lines:',
     `  ${gain ? '利得' : '電圧'} dB:`,
-    ...rows({ name: '', x: hertz, y: decibels }, 1, 1, true),
+    ...rows({ name: '', x: hertz, y: decibels }, 1, 1, true, keep),
     '  位相 deg:',
-    ...rows({ name: '', x: hertz, y: degrees }, 1, 1, true),
+    ...rows({ name: '', x: hertz, y: degrees }, 1, 1, true, keep),
     ...(marks.length === 0 ? [] : ['notes:', ...marks.map((value) => `  - mark ${digits(Number(value.toPrecision(4)))}`)]),
-  ]);
+  ].join('\n');
 }
 
 const largest = (lines: readonly Line[], pick: 'x' | 'y'): number =>
@@ -70,7 +73,7 @@ export function linesFigure(lines: readonly Line[], x: { readonly name: string; 
   };
   const units = [...new Set(lines.map((line) => scaleOf(line).prefix))].slice(0, FRAMES);
   const shown = lines.filter((line) => units.includes(scaleOf(line).prefix));
-  return fence([
+  return [
     `title: ${title} (シミュレーション)`,
     `x: ${x.name} ${across.prefix}${x.unit} ${ends.map(digits).join('..')}`,
     ...(units.length === 1 ? [`y: 電圧 ${units[0]}V`] : ['y:', ...units.map((prefix) => `  - 電圧 ${prefix}V`)]),
@@ -79,5 +82,5 @@ export function linesFigure(lines: readonly Line[], x: { readonly name: string; 
       const { scale, prefix } = scaleOf(line);
       return [`  ${nameOf(line.name)} ${prefix}V:`, ...rows(line, across.scale, scale)];
     }),
-  ]);
+  ].join('\n');
 }

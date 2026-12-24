@@ -2,7 +2,7 @@
  * 折れ線を、形を保ったまま少ない点にする。両端から始めて、**今の折れ線からいちばん離れた点**を 1 つずつ足す。
  * 縁の立った波は縁の両側の点が、なめらかな波は曲がりの強い所の点が残る。返すのは残す点の番号。
  *
- * `x` は図の上での横の位置 (対数の軸なら対数にしてから渡す)。
+ * `x` は図の上での横の位置 (対数の軸なら対数にしてから渡す)。`keep` は、離れていなくても必ず残す点 (印を付ける所の両隣)。
  */
 type Gap = { readonly from: number; readonly to: number; readonly at: number; readonly error: number };
 
@@ -20,7 +20,7 @@ function widest(x: ArrayLike<number>, y: ArrayLike<number>, from: number, to: nu
   return { from, to, at, error };
 }
 
-export function simplify(x: ArrayLike<number>, y: ArrayLike<number>, limit: number): readonly number[] {
+export function simplify(x: ArrayLike<number>, y: ArrayLike<number>, limit: number, keep: readonly number[] = []): readonly number[] {
   const last = y.length - 1;
   if (last < 2) return Array.from({ length: y.length }, (_, index) => index);
   let [low, high] = [Infinity, -Infinity];
@@ -29,8 +29,8 @@ export function simplify(x: ArrayLike<number>, y: ArrayLike<number>, limit: numb
     high = Math.max(high, y[index] as number);
   }
   const enough = (high - low) * INVISIBLE;
-  const kept = [0, last];
-  let gaps: readonly Gap[] = [widest(x, y, 0, last)];
+  const kept = [...new Set([0, ...keep, last])].sort((a, b) => a - b);
+  let gaps: readonly Gap[] = kept.slice(1).map((to, index) => widest(x, y, kept[index] as number, to));
   while (kept.length < limit) {
     const worst = gaps.reduce((best, gap) => (gap.error > best.error ? gap : best));
     if (worst.error <= enough) break;

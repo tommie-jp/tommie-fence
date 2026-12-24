@@ -1,0 +1,43 @@
+import { join } from 'node:path';
+import { engineOf, simulate } from 'fence-sim/node';
+import type { Engine, EngineChoice } from 'fence-sim/node';
+import type { Simulator } from '../core/simulate.ts';
+
+/**
+ * 回路図を回す口。**計算は同時に 1 本だけ** — 1 本が CPU を 1 つ使い切るので、重ねても速くならず、ほかの道具を遅くするだけ。
+ *
+ * 1 本の時間は fence-sim の上限で切れる (待っている間の時間は数えない)。待ちが長くなりすぎる前に断る。
+ */
+export type SimulatorOptions = {
+  readonly choice: EngineChoice;
+  /** WebAssembly 版を回すスレッドの入口 (束の隣の `sim-worker.mjs`)。 */
+  readonly worker: string;
+  /** 受ける数の上限 (計算中の 1 本を含む)。 */
+  readonly maxPending?: number;
+};
+
+const MAX_PENDING = 4;
+
+export function createSimulator({ choice, worker, maxPending = MAX_PENDING }: SimulatorOptions): Simulator {
+  // ngspice を探すのは、初めて頼まれたとき (道具を並べるだけの相手のために、外のプログラムを起こさない)。
+  let engine: Promise<Engine> | null = null;
+  let last: Promise<unknown> = Promise.resolve();
+  let pending = 0;
+  return async (request) => {
+    if (pending >= maxPending) return 'busy';
+    pending += 1;
+    engine ??= engineOf(choice, { worker });
+    const chosen = engine;
+    const turn = last.then(async () => simulate(request, await chosen));
+    last = turn.catch(() => undefined);
+    try {
+      return await turn;
+    } finally {
+      pending -= 1;
+    }
+  };
+}
+
+/** 入口の隣に置いた束で回す口。`off` (null) なら渡さない。 */
+export const simulatorNear = (here: string, choice: EngineChoice | null): { readonly simulator?: Simulator } =>
+  (choice === null ? {} : { simulator: createSimulator({ choice, worker: join(here, 'sim-worker.mjs') }) });

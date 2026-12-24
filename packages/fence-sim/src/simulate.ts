@@ -50,7 +50,7 @@ export type SimResult = {
   readonly rows: readonly SimRow[];
   /** 利得の山がいちばん高い組の番号 (`rows` の中の 0 始まり)。`ac` で値を振ったときだけ。 */
   readonly best: number | null;
-  /** 結果の図 (graph フェンス。囲みの ``` ごと)。 */
+  /** 結果の図 (graph フェンスの中身)。 */
   readonly figure: string | null;
   /** 値を差し替えた回路図 (フェンスの中身)。差し替えなければ null。 */
   readonly source: string | null;

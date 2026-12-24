@@ -10,7 +10,7 @@
 # 外へ出すのは、手前に置く HTTPS の中継 (Caddy や nginx) の仕事にする。README.ja.md の「公開版」を参照。
 
 # ---- 束ねる ----
-FROM node:22-bookworm-slim AS build
+FROM node:22-trixie-slim AS build
 WORKDIR /repo
 
 # 依存は package-lock.json に書かれた版のまま入れる (npm ci)。入れるのは fence-mcp が束ねる分だけ。
@@ -27,11 +27,13 @@ RUN npm ci --omit=dev --workspace fence-mcp --include-workspace-root=false \
  && find node_modules -mindepth 1 -maxdepth 2 -type d -empty -delete
 
 # ---- 走らせる ----
-FROM node:22-bookworm-slim
+# trixie なのは ngspice が 44 だから (bookworm は 39)。
+FROM node:22-trixie-slim
 
 # 図の中の字 (PNG に焼くとき fontconfig が探す)。回路図の字も Noto Sans CJK JP。
+# ngspice は fence_simulate が使う (無くても束の中の WebAssembly 版で回るが、遅くメモリも食う)。
 RUN apt-get update \
- && apt-get install -y --no-install-recommends fontconfig fonts-noto-cjk \
+ && apt-get install -y --no-install-recommends fontconfig fonts-noto-cjk ngspice \
  && rm -rf /var/lib/apt/lists/* \
  && fc-cache -f
 

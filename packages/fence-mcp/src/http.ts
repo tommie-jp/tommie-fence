@@ -7,6 +7,7 @@ import type { HttpConfig } from './host/config.ts';
 import { libraryNear } from './host/library.ts';
 import { bakePng } from './host/png.ts';
 import type { PngBaker } from './host/png.ts';
+import { simulatorNear } from './host/simulator.ts';
 import { createToolThread, spawnToolThread } from './host/toolThread.ts';
 import { viewNear } from './host/view.ts';
 import { whereOf } from './host/where.ts';
@@ -66,6 +67,8 @@ const server = createHttpServer(createListener({
   host: {
     library: libraryNear(here),
     drawers,
+    // 回すのは道具のスレッドの側 (同じ設定を読む)。こちらは、道具を並べるのと、スレッドが無いときのため。
+    ...simulatorNear(here, settings.sim),
     onFailure: (error) => console.error(`fence-mcp: 道具の中で失敗しました: ${whereOf(error)}`),
     ...(settings.view && view !== undefined ? { view } : {}),
   },

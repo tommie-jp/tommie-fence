@@ -23,7 +23,7 @@ const manifest = JSON.parse(read('../mcpb/manifest.json')) as Manifest;
 
 describe('デスクトップ拡張の定義', () => {
   it('並べた道具は、サーバーの道具と同じ', () => {
-    const host = { library: {}, drawers: {} } as unknown as Host;
+    const host = { library: {}, drawers: {}, simulator: () => Promise.resolve('busy') } as unknown as Host;
     expect(manifest.tools.map(({ name }) => name).sort()).toEqual(toolsOf(host, 'en').map(({ name }) => name).sort());
     for (const { description } of manifest.tools) expect(description).toMatch(/^[\x20-\x7e]+$/);
   });

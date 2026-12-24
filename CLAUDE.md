@@ -73,8 +73,8 @@
   (機械の `ngspice` と、束に入れた WebAssembly 版)。**エンジンは字を回すだけ**で、フェンスも上限も知らない。
   **SPICE の字を外から受け取らない** (語と数だけ。`spice:` の欄も同じ)。値を替えるときは本文を書き替えて読み直す (`replaceValues`) ので、
   返す図と計算した回路が食い違わない。Release の対象ではない (fence-mcp の束に入って配られる)
-- `packages/fence-mcp` — 9 つのフェンスを MCP のサーバーとして AI に渡す。道具は 6 つ
-  (`fence_guide`・`fence_examples`・`fence_check`・`fence_compare`・`fence_parts`・`fence_render`) で、**どれも読むだけ**。
+- `packages/fence-mcp` — 9 つのフェンスを MCP のサーバーとして AI に渡す。道具は 7 つ
+  (`fence_guide`・`fence_examples`・`fence_check`・`fence_compare`・`fence_parts`・`fence_render`・`fence_simulate`) で、**どれも読むだけ**。
   `fence_check` の文面は CLI の `check` と同じに保つ (`src/host/parity.test.ts` が例の全部で
   CLI と突き合わせる — **CLI の文面を変えたら、ここの試験が落ちる**)。入口は 2 つ: 手元版 (stdio、
   `dist/server.cjs`) と公開版 (Streamable HTTP、`dist/http.cjs`)。公開版は**サインイン無し・保存無し**で、

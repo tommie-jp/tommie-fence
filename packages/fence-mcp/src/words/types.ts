@@ -53,6 +53,14 @@ export type Words = {
     readonly scale: string;
     readonly standalone: string;
   };
+  readonly simulate: {
+    readonly title: string;
+    readonly description: string;
+    readonly figure: string;
+    readonly analysis: string;
+    readonly values: string;
+    readonly sweep: string;
+  };
   /** 手引きをリソースとして載せるときの説明。 */
   readonly guideResource: (reading: string, kind: string) => string;
   /** 会話の中に図を出す画面 (リソース) の題と説明。 */

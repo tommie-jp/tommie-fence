@@ -15,6 +15,7 @@ const server = createServer({
   drawers: {
     png: () => Promise.resolve({ data: Buffer.from('png'), width: 1, height: 1 }),
   },
+  simulator: () => Promise.resolve('busy'),
 });
 const client = new Client({ name: 'fence-mcp-test', version: '0' });
 
@@ -56,7 +57,7 @@ describe('MCP のサーバー', () => {
 
   it('道具は読むだけと名乗り、引数と結果の形を言う。手元の口が無ければ path は無い', async () => {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(6);
+    expect(tools).toHaveLength(7);
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false, openWorldHint: false });
       expect(tool.description?.length).toBeGreaterThan(20);

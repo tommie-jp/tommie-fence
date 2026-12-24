@@ -5,7 +5,7 @@ import { extractCircuitFences } from 'circuit-fence/src/core';
 import { engineOf } from '../engines/auto.ts';
 import { simulate } from '../simulate.ts';
 import { USAGE, parseArgs } from './args.ts';
-import { reportOf } from './report.ts';
+import { reportOf } from '../report.ts';
 
 /** スレッドの入口は、束ねた CLI の隣にある。 */
 const here = dirname(realpathSync(process.argv[1] ?? '.'));

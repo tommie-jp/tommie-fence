@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { ConfigError, flag, serverLangOf, viewWanted } from './env.ts';
+import { ConfigError, flag, serverLangOf, simOf, viewWanted } from './env.ts';
 import { VIEW_FILE, viewNear } from './view.ts';
 
 describe('2 つの入口が共通で読む設定', () => {
@@ -21,6 +21,14 @@ describe('2 つの入口が共通で読む設定', () => {
     expect(viewWanted({ FENCE_MCP_VIEW: 'off' })).toBe(false);
     expect(viewWanted({ FENCE_MCP_VIEW: 'yes' })).toBe(true);
     expect(() => viewWanted({ FENCE_MCP_VIEW: '2' })).toThrow('FENCE_MCP_VIEW: 1 か 0 を書きます (書かれていたのは「2」)');
+  });
+
+  test('回路図を回すエンジンは、書かなければ auto。off で道具ごと出さない', () => {
+    expect(simOf({})).toBe('auto');
+    expect(simOf({ FENCE_MCP_SIM: ' WASM ' })).toBe('wasm');
+    expect(simOf({ FENCE_MCP_SIM: 'process' })).toBe('process');
+    expect(simOf({ FENCE_MCP_SIM: 'off' })).toBeNull();
+    expect(() => simOf({ FENCE_MCP_SIM: 'spice' })).toThrow(ConfigError);
   });
 
   test('flag: 書かなければ既定の値', () => {

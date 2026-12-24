@@ -196,6 +196,16 @@ step('字の範囲: 値は 24 字まで、題は 60 字まで', () => {
   assert.match(errors(title(61)).join('\n'), /title は 60 文字までです/);
 });
 
+step('fence_simulate: 動作点と、値の差し替え', () => {
+  const divider = 'title: 分圧\nparts:\n  V1: vsource 1,1 1,5 9\n  R1: resistor 1,1 3,1 10k\n  R2: resistor 3,1 3,5 10k\n  out: port 4,1\n  G1: ground 1,5\nwires:\n  - 1,5 -- 3,5\n  - 3,1 -- 4,1\n';
+  const result = call('fence_simulate', { source: divider, analysis: 'op', values: { R1: '20k' } }).structuredContent;
+  assert.equal(result.ok, true, result.problems.join('\n'));
+  const volts = result.operating.find(({ key }) => key === 'v.out')?.value;
+  assert.ok(Math.abs(volts - 3) < 0.001, `out が 3 V になりません (${volts})`);
+  assert.match(result.source, /R1: resistor 1,1 3,1 20k/);
+  return `${result.engine.name}、ngspice ${result.engine.version}`;
+});
+
 step('fence_compare: 回路図とブレッドボード図', () => {
   const markdown = `${fenced('circuit', LED)}\n${fenced('bread', BREAD)}`;
   const [same] = call('fence_compare', { markdown }).structuredContent.pairs;

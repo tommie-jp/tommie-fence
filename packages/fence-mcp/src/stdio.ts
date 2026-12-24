@@ -1,12 +1,14 @@
 import { realpathSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import type { EngineChoice } from 'fence-sim/node';
 import { bannerOf } from './core/banner.ts';
-import { ConfigError, rootOf, serverLangOf, viewWanted } from './host/env.ts';
+import { ConfigError, rootOf, serverLangOf, simOf, viewWanted } from './host/env.ts';
 import { localKicad } from './host/kicad.ts';
 import { libraryNear } from './host/library.ts';
 import { readLocal } from './host/local.ts';
 import { bakePng } from './host/png.ts';
+import { simulatorNear } from './host/simulator.ts';
 import { viewNear } from './host/view.ts';
 import { createServer } from './server.ts';
 import type { ServerLang } from './words/index.ts';
@@ -25,9 +27,9 @@ console.log = (...args: unknown[]): void => {
 const here = dirname(realpathSync(process.argv[1] ?? '.'));
 
 /** 言葉と画面の設定 (`host/env.ts`)。読めなければ、理由を標準エラーに書いて終わる。 */
-function settings(): { readonly lang: ServerLang; readonly view: boolean } {
+function settings(): { readonly lang: ServerLang; readonly view: boolean; readonly sim: EngineChoice | null } {
   try {
-    return { lang: serverLangOf(process.env), view: viewWanted(process.env) };
+    return { lang: serverLangOf(process.env), view: viewWanted(process.env), sim: simOf(process.env) };
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error;
     console.error(`fence-mcp: 設定を読めませんでした。${error.message}`);
@@ -35,10 +37,11 @@ function settings(): { readonly lang: ServerLang; readonly view: boolean } {
   }
 }
 
-const { lang, view: wanted } = settings();
+const { lang, view: wanted, sim } = settings();
 const root = rootOf(process.env);
 const view = wanted ? viewNear(here) : undefined;
 const library = libraryNear(here);
+const simulating = simulatorNear(here, sim);
 
 console.error(bannerOf(library, `Node ${process.version}, ${process.platform} ${process.arch}, lang ${lang}`));
 
@@ -48,5 +51,6 @@ serveStdio(() => createServer({
   drawers: { png: bakePng },
   local: (path, kind) => readLocal(path, kind, root),
   kicad: localKicad,
+  ...simulating,
   ...(view === undefined ? {} : { view }),
 }, lang), { onerror: (error) => console.error(error) });

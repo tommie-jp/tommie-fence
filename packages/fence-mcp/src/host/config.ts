@@ -5,7 +5,8 @@
  * (Caddy や nginx) の仕事にする。コンテナの中では `0.0.0.0` にする (Dockerfile が決める)。
  */
 
-import { ConfigError, flag, serverLangOf, viewWanted } from './env.ts';
+import type { EngineChoice } from 'fence-sim/node';
+import { ConfigError, flag, serverLangOf, simOf, viewWanted } from './env.ts';
 import type { ServerLang } from '../words/index.ts';
 
 export { ConfigError } from './env.ts';
@@ -23,6 +24,8 @@ export type HttpConfig = {
   readonly lang: ServerLang;
   /** 会話の中に図を出す画面を出すか。 */
   readonly view: boolean;
+  /** 回路図を回すエンジン。null なら `fence_simulate` を出さない。 */
+  readonly sim: EngineChoice | null;
 };
 
 /**
@@ -69,5 +72,6 @@ export function configOf(env: Readonly<Record<string, string | undefined>>): Htt
     ratePerMinute: rate === undefined || rate.trim() === '' ? DEFAULT_RATE_PER_MINUTE : wholeNumber('FENCE_MCP_RATE_PER_MINUTE', rate, 1, 100_000),
     lang: serverLangOf(env),
     view: viewWanted(env),
+    sim: simOf(env),
   };
 }

@@ -3,7 +3,7 @@
 Hands the nine tommie-fence fences to an AI as an **MCP (Model Context Protocol) server**.
 Japanese: [README.ja.md](README.ja.md).
 
-An AI asked to write a fence guesses the syntax. This server gives it six tools so that it
+An AI asked to write a fence guesses the syntax. This server gives it seven tools so that it
 **reads the guide before writing, checks its own work after writing, and looks at the picture**.
 Every tool is read-only; none of them changes a file.
 
@@ -15,6 +15,7 @@ Every tool is read-only; none of them changes a file.
 | `fence_compare` | Compares the netlists of figures that draw the same circuit (schematic, breadboard, perfboard) |
 | `fence_parts` | Looks up, by model number or word, the parts whose pins get names from a model number |
 | `fence_render` | Checks, then draws: a PNG image or the SVG as text |
+| `fence_simulate` | Runs a schematic through ngspice and returns the operating point, gain or waveform figures and a `graph` fence of the result. Part values can be swept or replaced |
 
 The text of `fence_check` is the same as each fence's CLI `check` (a test compares standard
 output, standard error and the exit status over all 107 examples and the error examples).
@@ -97,6 +98,24 @@ wire, a wire to the wrong pin and a short come back as pairs of pins that do not
 
 On the command line `fence-check compare` does the same ([fence-check](../fence-check/README.md)).
 
+## Simulating a schematic (`fence_simulate`)
+
+Turns one schematic into a netlist and runs it through ngspice. What to run comes from the `analysis` argument or the
+`spice:` section of the fence (`op`, `ac dec 50 10 1M`, `tran 1u 5m`, `dc V1 0 5 0.1`). The place to look at is the port
+named `out`. The syntax is in [circuit-fence](../circuit-fence/docs/01-syntax.md) (Japanese).
+
+- Returns the operating voltages and currents, the gain peak and −3 dB frequencies, the size and distortion of a waveform,
+  the netlist, and a `graph` fence of the result (pass it straight to `fence_render`)
+- `sweep` tries several part values and returns a table. Put the chosen value in `values` and call again to get the
+  schematic with the value replaced
+- The `ngspice` installed on the machine does the work (tested with 44), or else the bundled WebAssembly build (45.2).
+  `FENCE_MCP_SIM` selects one (see "Language and view settings"). The result says which one ran
+- R, C, L, sources, diodes, transistors, FETs, op amps and transformers can be run. ICs and microcontrollers are refused.
+  A model number without a model falls back to a standard one, and the result says so. **Results are computed from models,
+  not measured**
+- **No SPICE text is accepted**: only the fence, the analysis words and part values. When `ngspice` is started, the netlist
+  is written to a throwaway temporary folder that is removed afterwards
+
 ## Local use (stdio)
 
 Needs Node.js 20 or later. The package is not on npm, so bundle it from the repository.
@@ -133,13 +152,14 @@ the dependencies inside, see "Desktop extension" below).
 
 ## Language and view settings
 
-Two environment variables that work for both the local and the public version. If a value cannot
+Three environment variables that work for both the local and the public version. If a value cannot
 be read, the server names the variable and does not start.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `FENCE_MCP_LANG` | `ja` | The language the AI reads (tool and argument descriptions). `ja` or `en` |
 | `FENCE_MCP_VIEW` | `1` | Whether to offer the in-conversation figure view. `0` turns it off (the tools work the same) |
+| `FENCE_MCP_SIM` | `auto` | How `fence_simulate` computes: `auto` (the machine's `ngspice`, else WebAssembly), `process` (the machine's `ngspice` only), `wasm`, or `off` (the tool is not offered) |
 
 With `en`, **the text of a check result stays Japanese** (it is the same text the CLI `check`
 prints, returned as is). Tool names, argument names and the shape of the returned JSON do not
@@ -227,8 +247,8 @@ beginning." If the name and version of the skill appear (such as `readable-schem
 
 ### Running it yourself
 
-It is an entry point that serves the same six tools over HTTP. **No sign-in, nothing stored** (a server
-is created and thrown away per request; there are no sessions; nothing is written to disk. Up to
+It is an entry point that serves the same seven tools over HTTP. **No sign-in, nothing stored** (a server
+is created and thrown away per request; there are no sessions; only `fence_simulate` writes to disk, temporary files removed when the run ends. Up to
 100 drawn schematics are remembered in memory, not who sent them). It cannot read local files, so
 the tools have no `path` argument.
 
@@ -249,7 +269,7 @@ Settings come from environment variables only.
 | `FENCE_MCP_ALLOWED_HOSTS` | (empty = accept any) | Accepted `Host` header names, comma separated. Others get 403 |
 | `FENCE_MCP_TRUST_PROXY` | `0` | With `1`, the client address is read from the rightmost `X-Forwarded-For` entry. Set it **only behind a reverse proxy** |
 | `FENCE_MCP_RATE_PER_MINUTE` | `120` | Calls one client may make per minute. Beyond that, 429 |
-| `FENCE_MCP_LANG`, `FENCE_MCP_VIEW` | `ja`, `1` | See "Language and view settings" above |
+| `FENCE_MCP_LANG`, `FENCE_MCP_VIEW`, `FENCE_MCP_SIM` | `ja`, `1`, `auto` | See "Language and view settings" above |
 
 **It does not speak HTTPS.** To expose it, put an HTTPS reverse proxy (Caddy, nginx) in front and
 forward to `127.0.0.1:8787`. With Caddy that is three lines (use your own name).
@@ -290,6 +310,7 @@ unchanged.
 - The tools run on a thread of their own. If it goes silent for 20 seconds, the thread is stopped, the
   call answers "cut off", and the next call starts a new one (`/healthz` keeps answering meanwhile). Up to 32 calls may wait; beyond that a call
   answers "busy"
+- One `fence_simulate` run at a time, 4 calls accepted including the running one; beyond that a call answers "busy"
 - 30 seconds to receive a whole request, 10 seconds for its headers (cuts off slow senders)
 
 ### What is logged
@@ -318,8 +339,8 @@ docker run -d --name fence-mcp --restart unless-stopped --memory=1536m \
   fence-mcp
 ```
 
-It runs as the unprivileged `node` user and writes nothing except a fontconfig file and cache in a
-temporary folder. Noto Sans CJK is installed for Japanese text.
+It runs as the unprivileged `node` user and writes only to a temporary folder (a fontconfig file and cache, and the
+netlist and result of a simulation while it runs). Noto Sans CJK is installed for Japanese text.
 
 Memory was about 95 MB right after start. The rest was measured before TeX was removed (x86-64 Linux): about 430 MB
 after the first schematic, about 760 MB after 120 different schematics in a row, and about 880 MB right after
@@ -445,6 +466,9 @@ inside it**, and some of those carry licences with more conditions than MIT.
 | libvips ([`@img/sharp-libvips-*`](https://github.com/lovell/sharp-libvips); inside `@img/sharp-win32-x64` on Windows) | LGPL-3.0-or-later | Baking PNGs. Used by sharp |
 | [`sharp`](https://sharp.pixelplumbing.com/) | Apache-2.0 | Baking PNGs |
 
+- `server/sim-worker.mjs`, which runs simulations, contains eecircuit-engine (MIT) and, inside it, ngspice 45.2 (modified BSD;
+  `numparam` and KLU are LGPL-2). The foundry model files, which a fence cannot use, are left out. The notices are in
+  `server/THIRD_PARTY.md`
 - The other dependencies are under permissive licences such as MIT, Apache-2.0, ISC and BSD. So are
   the ones compiled into the bundle (`server/server.cjs`), such as `yaml`, `zod` and the MCP SDK.
 - Every bundled package is included **unmodified**, with its own licence file, under `node_modules/`.
@@ -503,6 +527,8 @@ The amount one call can hold is capped ([src/core/limits.ts](src/core/limits.ts)
   ERC, readings), 30,000 characters per figure and 120,000 characters overall. When it is cut, it
   says so and gives the original count (an input repeating one mistake over tens of thousands of
   lines produces a result many times its own size). The summary line keeps the real counts
+- `fence_simulate` runs for up to 10 seconds per call, 100,000 points and 300 parts per run, and sweeps up to 4 parts and
+  64 combinations ([limits.ts of fence-sim](../fence-sim/src/core/limits.ts))
 - The layout check (`layout`) returns up to 200 findings. Once it reaches that, it does not look at the
   remaining figures and says how many are left (findings grow with the square of the number of wires)
 

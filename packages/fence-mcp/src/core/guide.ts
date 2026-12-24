@@ -46,6 +46,7 @@ export function overview(library: Library): string {
     '4. フェンスを書いたら fence_check で確かめ、読めなかった所・お知らせ・検査 (ERC) を直す',
     '5. 同じ回路を回路図・ブレッドボード図・基板図に描いたら、fence_compare でネットリストを突き合わせる (回路図が基準)',
     '6. fence_render で図にして、drawing の点検表で確かめる',
+    '7. 回路図の利得・動作点・波形が要るときは fence_simulate で回す (何を回すかは circuit の早見表の「spice:」の節)',
   ].join('\n');
 }
 

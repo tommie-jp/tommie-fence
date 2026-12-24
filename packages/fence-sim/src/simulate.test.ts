@@ -5,7 +5,7 @@ import { renderGraph } from 'graph-fence/src/core';
 import { SIM_LIMITS } from './core/limits.ts';
 import type { Engine } from './core/types.ts';
 import { wasmEngine } from './engines/wasm.ts';
-import { reportOf } from './cli/report.ts';
+import { reportOf } from './report.ts';
 import { simulate } from './simulate.ts';
 import type { SimResult } from './simulate.ts';
 
@@ -20,8 +20,7 @@ const value = ({ measured, operating }: Pick<SimResult, 'measured' | 'operating'
 
 /** 出した図が、graph フェンスで言われることなく読める。 */
 function expectReadable({ figure }: SimResult): void {
-  const inner = (figure ?? '').split('\n').slice(1, -1).join('\n');
-  const drawn = renderGraph(inner);
+  const drawn = renderGraph(figure ?? '');
   expect(drawn.errors).toEqual([]);
   expect(drawn.notices).toEqual([]);
 }

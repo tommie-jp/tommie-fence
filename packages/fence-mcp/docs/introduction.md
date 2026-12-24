@@ -20,6 +20,7 @@ It can fix its own mistakes before a person ever sees them.
 | Check what it wrote (netlist, unreadable lines, inspection) | `fence_check` |
 | Compare a schematic with its board layout: are they the same circuit? | `fence_compare` |
 | Draw it and look (PNG or SVG) | `fence_render` |
+| Run a schematic through ngspice | `fence_simulate` |
 
 Every tool is read-only; none of them changes a file.
 
