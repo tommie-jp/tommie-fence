@@ -57,6 +57,18 @@ describe('fence_render の構造化した結果', () => {
     expect(png.figures[0]?.svg).toBeUndefined();
   });
 
+  it('完成した図では、そのまま貼れるフェンスの全文を、結果の一番最後に置く', async () => {
+    const LED = ['```bread', 'title: LED', 'board: half', 'parts:', '  V1:', '    type: device', '    at: top', '    label: 電源 5V', '    pins: ["+", "-"]',
+      '  R1: resistor b5 b10 330', '  D1: led d10(A) d12(K) red', 'wires:', '  - V1.+ -- +t2 red', '  - V1.- -- -t3 black', '  - +t5 -- a5 red', '  - a12 -- -t12 black', '```'].join('\n');
+    const report = (await run('fence_render', { markdown: LED })).structuredContent as Rendered & { readonly answer?: string };
+    expect(report.notes.join('\n')).toContain('この図で完成です');
+    expect(Object.keys(report).at(-1)).toBe('answer');
+    expect(report.answer).toContain(LED);
+    // まだ直す所のある図には付けない (直す前の物を貼られる)。
+    const broken = (await run('fence_render', { markdown: LED.replace('+t5 -- a5', '+t5 -- a6') })).structuredContent as { readonly answer?: string };
+    expect(broken.answer).toBeUndefined();
+  });
+
   it('図が 1 つも無いときは、理由を notes に言う (fence_check も同じ)', async () => {
     for (const name of ['fence_render', 'fence_check']) {
       const result = await run(name, { markdown: '# 図の無い文書\n\n文だけ。\n' });

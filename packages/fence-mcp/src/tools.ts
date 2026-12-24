@@ -294,6 +294,7 @@ const renderOutput = {
   })),
   total: z.number(),
   versions,
+  answer: z.string().optional(),
 };
 
 export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {

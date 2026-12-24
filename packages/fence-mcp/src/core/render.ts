@@ -5,6 +5,7 @@ import type { Context, Figure, FigureReport, Versions } from './check.ts';
 import { finishCircuit, paintCircuit } from './circuit.ts';
 import type { Doc } from './document.ts';
 import { InputError } from './input.ts';
+import type { Kind } from './kinds.ts';
 import { layoutCountLines, layoutTotalOf } from './layout.ts';
 import { LIMITS } from './limits.ts';
 import { shareLink } from './share.ts';
@@ -78,9 +79,21 @@ export type RenderReport = {
   /** 文書にある図の枚数 (描いたのは `figures` の分だけ)。 */
   readonly total: number;
   readonly versions: Versions;
+  /**
+   * 完成した図だけに付ける、そのまま貼れるフェンスの全文。**必ず最後の鍵にする** — 指示が図の長い結果より前にあると、
+   * 予告だけ書いて終わる AI がある。直前に見た物を写すだけなら、組み立て直さずに済む。
+   */
+  readonly answer?: string;
 };
 
 export type RenderResult = { readonly content: readonly Content[]; readonly report: RenderReport };
+
+/** 利用者への返事に貼る物。描いた図のフェンスを、描いたときの字のまま並べる。 */
+const answerOf = (figures: readonly Figure[]): string => [
+  '次の発言を、下のフェンスから書き始めます (前置き無し)。説明はその後に続けます。',
+  ...figures.map(({ kind, source }) => [`\`\`\`${FENCE_TAGS[kind] ?? kind}`, source.trimEnd(), '```'].join('\n')),
+].join('\n\n');
+const FENCE_TAGS: Readonly<Partial<Record<Kind, string>>> = { breadboard: 'bread', perfboard: 'perf' };
 
 const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -222,6 +235,7 @@ export async function renderDocument(doc: Doc, context: Context, request: Render
   const unseen = pictured.length === 0 ? [] : [unseenImageNote(pictured.some(({ figure }) => figure.link !== undefined))];
   const count = layoutCountLines(picked, context.cards);
   const verdict = doneLines(picked, layoutTotalOf(picked, context.cards), `この図で完成です (描き直しは要りません)。${ANSWER_NOW}`);
+  const isDone = verdict.some((line) => line.includes(ANSWER_NOW)) && drawn.every(({ figure }) => figure.ok && figure.rendered);
   const tail = ['', summaryLine(picked), ...count, ...verdict, ...more, ...unseen, versionsLine(versions)];
   return {
     content: [
@@ -234,6 +248,7 @@ export async function renderDocument(doc: Doc, context: Context, request: Render
       figures: drawn.map(({ figure }) => figure),
       total: figures.length,
       versions,
+      ...(isDone ? { answer: answerOf(picked) } : {}),
     },
   };
 }
