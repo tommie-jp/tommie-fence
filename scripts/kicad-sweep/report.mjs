@@ -16,12 +16,17 @@ function whole(name, text, least) {
   return value;
 }
 
-export function parseArgs(args, cpus = 8) {
+/** 値の付く指定。残りは付かない。 */
+const WITH_VALUE = ['html', 'list', 'sample', 'seed', 'jobs'];
+const SWEEP_TAKES = ['no-turns', 'update', 'html', 'sample', 'seed', 'jobs'];
+
+/** `takes` はその命令が受ける指定。 */
+export function parseArgs(args, cpus = 8, takes = SWEEP_TAKES) {
   const flags = new Map();
   for (const arg of args.filter((one) => one.startsWith('-'))) {
     const [, name, , value] = /^--([a-z-]+)(=(.*))?$/.exec(arg) ?? [];
-    const takesValue = ['html', 'sample', 'seed', 'jobs'].includes(name);
-    if (!takesValue && !['no-turns', 'update'].includes(name)) throw new Error(`知らない引数です: ${arg}`);
+    const takesValue = WITH_VALUE.includes(name);
+    if (!takes.includes(name)) throw new Error(`知らない引数です: ${arg}`);
     if (takesValue !== (value !== undefined && value !== '')) throw new Error(takesValue ? `--${name} には値が要ります (--${name}=…)` : `--${name} に値は付きません`);
     flags.set(name, value);
   }
@@ -30,6 +35,7 @@ export function parseArgs(args, cpus = 8) {
     turns: !flags.has('no-turns'),
     update: flags.has('update'),
     html: flags.get('html') ?? null,
+    list: flags.get('list') ?? null,
     sample: whole('sample', flags.get('sample') ?? '0', 0),
     seed: whole('seed', flags.get('seed') ?? '1', 0),
     jobs: whole('jobs', flags.get('jobs') ?? String(Math.min(8, Math.max(1, cpus - 1))), 1),

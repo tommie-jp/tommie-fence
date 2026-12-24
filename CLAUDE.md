@@ -160,7 +160,10 @@ npm run check --workspace=circuit-fence      # 1 つだけ
 npm run examples --workspace=circuit-fence   # 図を作り直す
 npm run build --workspace=playground         # 試す頁 (playground) を組む
 npm run kicad:sweep                          # KiCad の公式の記号を全部描いて崩れを探す (約 23,000 個)
+npm run kicad:nets                           # 同じ記号の全部のピンに線を引いて、ネットリストと線の端を確かめる
+npm run kicad:pads                           # ピンの番号を、KiCad のフットプリントのパッドと突き合わせる
 npm run kicad:compare                        # 同じ記号を KiCad 自身に描かせて、線と字の置き場を比べる (Docker が要る)
+npm run kicad:all                            # 上の KiCad の試験を全部、順に (使い方は scripts/kicad-sweep/README.md)
 ./doBuild.sh                                 # .vsix を作って入れ直す (拡張は 1 つ)
 ./doVersion.sh circuit-fence minor           # 版を上げる
 ```
@@ -199,6 +202,8 @@ make help             # 目標の一覧
   (それは `npm run kicad:compare`。8 つの向きの約 13 万枚で 4 分ほど、`-- --no-turns` なら回さない向きだけで 1 分ほど。
   初回に、版を固定した KiCad のコンテナ約 800 MB を取る。CI には入れていない。
   図形やピンの描き方を直したら、こちらも回す。既知の違いは `known-kicad.json`)
+- ピンの番号・名前・ネットリスト (`model/nets.ts` も) を直したら `npm run kicad:nets` と `npm run kicad:pads` も回す
+  (1 分あまりと数秒。Docker は要らず、CI でも回る)。`known-pads.json` は KiCad のデータの側の食い違いの控えで、直さない
 - **記号のデータは KiCad のまま使い、直さない。** 元から字が重なる記号は `noted.mjs` に、わけと字の組を控える (数えない)
 - 分かっている不合格は `known.json` に数で載せてある。**増えたら落ち、減っても落ちる** — 直したら `-- --update` で書き直す
 - `-- --html=<ファイル> --sample=300` で、落ちた図と無作為の図を 1 頁に並べる。頁には KiCad の図が入るのでコミットしない

@@ -145,6 +145,6 @@ describe('引数', () => {
   test('名指しと指定を読む', () => {
     const options = parseArgs(['Timer', 'Device/R', '--no-turns', '--html=out.html', '--sample=300', '--jobs=4']);
 
-    assert.deepEqual(options, { only: ['Timer', 'Device/R'], turns: false, update: false, html: 'out.html', sample: 300, seed: 1, jobs: 4 });
+    assert.deepEqual(options, { only: ['Timer', 'Device/R'], turns: false, update: false, html: 'out.html', list: null, sample: 300, seed: 1, jobs: 4 });
   });
 });

@@ -12,32 +12,25 @@
 // - 読み手か描き手を変えたときと、書庫の版を上げたときに回す。毎回の CI には入れない (コンテナが 800 MB ある)
 // - 正解の版も固定する。上げるときは IMAGE を替え、--update の差分を見る
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { kicadParentOf } from '../../packages/fence-kit/src/index.ts';
 import { loadArchive } from '../../packages/part-index/src/node.ts';
 import { AGAINST } from './against.mjs';
 import { runPool } from './pool.mjs';
-import { compare, knownOf, pageOf, parseArgs, totals } from './report.mjs';
+import { pageOf, parseArgs } from './report.mjs';
+import { runMain, settle } from './settle.mjs';
 
-const KNOWN = new URL('./known-kicad.json', import.meta.url);
 const IMAGE = 'kicad/kicad:10.0.9@sha256:a76312572fee46b01e877c387935de542c5715d5c538ae7a6b3557663e92cc10';
-const SHOWN = 30;
 /** 回路図 1 枚に並べる記号のピンの数の合計。1 枚の SVG が 20 MB ほどになる所。 */
 const SHEET_PINS = 1000;
 
-const USAGE = `使い方: npm run kicad:compare -- [ライブラリ …] [--no-turns] [--html=<ファイル>] [--update] [--jobs=<数>]`;
+const USAGE = `使い方: npm run kicad:compare -- [ライブラリ …] [--no-turns] [--html=<ファイル>] [--list=<ファイル>] [--update] [--jobs=<数>]`;
 
 function run(command, args) {
   const { status, error, stderr } = spawnSync(command, args, { encoding: 'utf8' });
   if (error !== undefined || status !== 0) throw new Error(`${command} ${args[0]} が動きません: ${(error?.message ?? stderr).trim()}`);
-}
-
-function options() {
-  const parsed = parseArgs(process.argv.slice(2), availableParallelism());
-  if (parsed.sample > 0) throw new Error('--sample は kicad:sweep だけの指定です');
-  return parsed;
 }
 
 /** 回した図の束: 派生でない記号を、ピンの数で切り分ける。 */
@@ -77,8 +70,8 @@ function merged(results) {
   return [...all.values()];
 }
 
-async function main() {
-  const { only, turns, html, update, jobs } = options();
+await runMain(async () => {
+  const { only, turns, html, list, update, jobs } = parseArgs(process.argv.slice(2), availableParallelism(), ['no-turns', 'update', 'html', 'list', 'jobs']);
   const started = performance.now();
   run('docker', ['pull', '--quiet', IMAGE]);
   const { path, libraries } = await loadArchive({ said: console.error });
@@ -102,35 +95,13 @@ async function main() {
   }
 
   console.log(`記号 ${results.length} 個・図 ${results.reduce((sum, one) => sum + one.figures, 0)} 枚を KiCad の図と比べました (${((performance.now() - started) / 1000).toFixed(1)} 秒)\n`);
-  for (const { check, symbols, count, example } of totals(results, AGAINST)) {
-    console.log(`${String(symbols).padStart(6)} 個 ${String(count).padStart(7)} 件  ${check.padEnd(9)}${AGAINST[check]}${example === '' ? '' : `\n${' '.repeat(20)}例: ${JSON.stringify(example)}`}`);
-  }
   if (html !== null) {
     const pictures = results.filter((one) => one.pictures !== undefined).flatMap(({ ref, findings, pictures: { theirs, own } }) => {
       const note = findings.map(({ check, count, detail }) => `${check} ${count} 件: ${detail}`).join(' / ');
       return [{ title: `${ref} — KiCad`, note, svg: theirs?.replace(/^[\s\S]*?(?=<svg)/, '') ?? null }, { title: `${ref} — こちら`, note: '', svg: own }];
     });
     writeFileSync(html, pageOf([{ heading: 'KiCad の図と違う記号', pictures }]));
-    console.log(`\n図の一覧: ${html}`);
+    console.log(`図の一覧: ${html}\n`);
   }
-  if (update) {
-    writeFileSync(KNOWN, `${JSON.stringify(knownOf(results, AGAINST), null, 1)}\n`);
-    console.log('\nknown-kicad.json を書き直しました');
-  }
-  const known = existsSync(KNOWN) ? JSON.parse(readFileSync(KNOWN, 'utf8')) : {};
-  const { worse, stale } = compare(results, known, { isPartial: only.length > 0 || !turns, checks: AGAINST });
-  for (const { ref, check, was, count, detail, at } of worse.slice(0, SHOWN)) console.error(`  増えた: ${check} ${ref} (${[at.id, at.words].filter((word) => word !== '').join(' ')}) ${was} → ${count} 件。${detail}`);
-  for (const { ref, check, was, count } of stale.slice(0, SHOWN)) console.error(`  減った: ${check} ${ref} ${was} → ${count} 件`);
-  if (worse.length + stale.length > 0) {
-    console.error(`\n表 (known-kicad.json) より増えた違い ${worse.length} 件・減った違い ${stale.length} 件。確かめたら npm run kicad:compare -- --update で表を書き直します`);
-    process.exitCode = 1;
-  } else console.log('\n表 (known-kicad.json) と同じです');
-}
-
-try {
-  await main();
-} catch (error) {
-  console.error(error instanceof Error ? error.message : String(error));
-  if (process.argv.length > 2) console.error(`\n${USAGE}`);
-  process.exitCode = 2;
-}
+  settle({ results, checks: AGAINST, known: new URL('./known-kicad.json', import.meta.url), command: 'npm run kicad:compare', isPartial: only.length > 0 || !turns, update, list });
+}, USAGE);

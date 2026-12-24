@@ -14,43 +14,15 @@
 //   **リポジトリには記号の字も図も入れない** (CC-BY-SA)。表に入るのは参照の名前と数だけ
 import { readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
-import { kicadParentOf } from '../../packages/fence-kit/src/index.ts';
 import { loadArchive } from '../../packages/part-index/src/node.ts';
+import { batchesOf } from './batches.mjs';
 import { CHECKS, TURNED_CHECKS, pictureOf } from './checks.mjs';
 import { runPool } from './pool.mjs';
 import { USAGE, compare, knownOf, pageOf, parseArgs, pick, totals } from './report.mjs';
 
 const KNOWN = new URL('./known.json', import.meta.url);
-/** 働き手に 1 度に渡す記号の数。大きいと、終わりぎわに 1 人だけが働く。 */
-const BATCH = 60;
 /** 端末に並べる件数。 */
 const SHOWN = 30;
-
-/** 名前と、その `extends` の親だけの字 (ライブラリ全部を働き手へ写さない)。 */
-function textsFor(names, symbols) {
-  const texts = new Map();
-  for (const name of names) {
-    for (let wanted = name; wanted !== undefined && symbols.has(wanted) && !texts.has(wanted);) {
-      const text = symbols.get(wanted);
-      texts.set(wanted, text);
-      wanted = kicadParentOf(text);
-    }
-  }
-  return texts;
-}
-
-function batchesOf(libraries, only) {
-  const wanted = new Set(only);
-  const batches = libraries.flatMap(({ library, symbols }) => {
-    const names = [...symbols.keys()].filter((name) => only.length === 0 || wanted.has(library) || wanted.has(`${library}/${name}`)).sort();
-    return Array.from({ length: Math.ceil(names.length / BATCH) }, (_, index) => names.slice(index * BATCH, (index + 1) * BATCH))
-      .map((part) => ({ library, names: part, symbols: textsFor(part, symbols) }));
-  });
-  const known = new Set(libraries.flatMap(({ library, symbols }) => [library, ...[...symbols.keys()].map((name) => `${library}/${name}`)]));
-  const unknown = only.filter((ref) => !known.has(ref));
-  if (unknown.length > 0) throw new Error(`公式ライブラリに無い名前です: ${unknown.join(', ')}`);
-  return batches;
-}
 
 function writePage(path, libraries, groups) {
   const texts = new Map(libraries.map(({ library, symbols }) => [library, symbols]));

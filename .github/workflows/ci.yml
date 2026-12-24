@@ -217,7 +217,8 @@ jobs:
           fi
 
   # **KiCad の公式の記号を全部 (約 23,000 個) 描いて調べる** (scripts/kicad-sweep/)。既に分かっている不合格の表
-  # (known.json) より増えても減っても落ちる。書庫 (12 MB。版は固定で、読むときに SHA-256 を確かめる) は控えておく。
+  # (known.json) より増えても減っても落ちる。続けて、ピンの番号とフットプリントの突き合わせ (kicad:pads) と、全部のピンに
+  # 線を引いたネットリスト (kicad:nets) を見る。書庫 2 つ (12 MB ずつ。版は固定で、読むときに SHA-256 を確かめる) は控えておく。
   kicad:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -232,9 +233,11 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.cache/tommie-fence/kicad/*.tar.gz
-          key: kicad-symbols-${{ hashFiles('packages/part-index/src/node.ts') }}
+          key: kicad-archives-${{ hashFiles('packages/part-index/src/node.ts', 'scripts/kicad-sweep/footprints.mjs') }}
       - run: npm ci
       - run: npm run kicad:check
+      - run: npm run kicad:pads
+      - run: npm run kicad:nets
       - run: npm run kicad:sweep
 
   # **公開版と同じ ngspice でも試す。** 公開版のイメージ (packages/fence-mcp/Dockerfile) は Debian trixie の
