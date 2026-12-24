@@ -37,6 +37,14 @@ class CrystalSetTest(unittest.TestCase):
                                         nets("ANT L1.1 VC1.1 D1.1", "D1.2 EP1.1", "G1 L1.2 EP1.2", "VC1.2"))
         self.assertEqual((len(spec), len(wrong)), (1, 2))
 
+    def test_accepts_named_port_as_antenna(self):
+        self.assertEqual(check_crystal_set([("ANT", "port", "1,1 in"), *SET[1:]], nets(*SET_NETS)), ([], []))
+
+    def test_missing_part_is_counted_once(self):
+        fixed = [("VC1", "capacitor", "365p") if p[0] == "VC1" else p for p in SET]
+        self.assertEqual(check_crystal_set(fixed, nets(*SET_NETS)), (["可変コンデンサーが無い"], []))
+        self.assertEqual(check_crystal_set(SET[1:], nets("L1.1 VC1.1 D1.1", *SET_NETS[1:])), (["アンテナが無い"], []))
+
     def test_finds_power_supply(self):
         self.assertEqual(len(check_crystal_set([*SET, ("V1", "battery", "9V")], nets(*SET_NETS))[0]), 1)
 
@@ -44,6 +52,10 @@ class CrystalSetTest(unittest.TestCase):
 class SpeakerRadioTest(unittest.TestCase):
     def test_accepts_reference(self):
         self.assertEqual(check_speaker_radio(LOUD, nets(*LOUD_NETS)), ([], []))
+
+    def test_accepts_bar_antenna(self):
+        bar = [("L1", "inductor", "2,1 2,3 330u l=バーアンテナ") if p[0] == "L1" else p for p in LOUD if p[0] != "ANT"]
+        self.assertEqual(check_speaker_radio(bar, nets("L1.1 VC1.1 D1.1", *LOUD_NETS[1:])), ([], []))
 
     def test_finds_reversed_output_capacitor_and_unpowered_chip(self):
         groups = [g.replace("C2.1", "C2.x").replace("C2.2", "C2.1").replace("C2.x", "C2.2").replace(" U1.VS", "") for g in LOUD_NETS]

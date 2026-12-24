@@ -3,9 +3,11 @@
 import argparse
 import json
 import pathlib
+from concurrent.futures import ThreadPoolExecutor
 
 from run import HERE, PLANS, cost_of, model_of, score, yen_text
 
+WORKERS = 8  # 同時に採点する数
 LEVELS = {"入門": (1, 2, 3), "初級": (4, 5), "ほかの図": (11, 12, 13, 14), "難しい題": (6, 7, 8, 15, 16, 21, 22, 23)}
 # 表とページを分ける組。題の数も減点の決まりも違うので、点を混ぜない
 SETS = {"circuit": range(1, 6), "figures": range(11, 15), "hard": LEVELS["難しい題"]}
@@ -13,20 +15,22 @@ SETS = {"circuit": range(1, 6), "figures": range(11, 15), "hard": LEVELS["難し
 
 def load(results=HERE / "results"):
     """たまった結果の並び。動いた回は今の決まりで採点し直す。"""
-    rows = []
-    for path in sorted(results.glob("*/summary.json")):
-        for row in json.loads(path.read_text()):
-            stem = pathlib.Path(path.parent, f"{row['number']}-{row['ai']}")
-            worked = row["verdict"] != "動かず"
-            log = stem.with_suffix(".log").read_text()
-            yen = cost_of(row["ai"], log)
-            timed_out = not worked and any("秒で打ち切り" in problem for problem in row["problems"])
-            result = score(row["number"], {"answer": stem.with_suffix(".md").read_text(), "code": 0, "stderr": "",
-                                           "seconds": row["seconds"], "yen": yen}) if worked else None
-            rows.append({"ai": row["ai"], "model": model_of(row["ai"], log), "number": row["number"], "seconds": row["seconds"], "yen": yen, "stem": stem,
-                         "versions": row.get("versions") or {},
-                         "worked": worked, "timed_out": timed_out, "result": result, "total": result["points"]["total"] if worked else 0})
-    return rows
+    found = [(path, row) for path in sorted(results.glob("*/summary.json")) for row in json.loads(path.read_text())]
+    with ThreadPoolExecutor(WORKERS) as pool:
+        return list(pool.map(lambda one: _scored(*one), found))
+
+
+def _scored(path, row):
+    stem = pathlib.Path(path.parent, f"{row['number']}-{row['ai']}")
+    worked = row["verdict"] != "動かず"
+    log = stem.with_suffix(".log").read_text()
+    yen = cost_of(row["ai"], log)
+    timed_out = not worked and any("秒で打ち切り" in problem for problem in row["problems"])
+    result = score(row["number"], {"answer": stem.with_suffix(".md").read_text(), "code": 0, "stderr": "",
+                                   "seconds": row["seconds"], "yen": yen}) if worked else None
+    return {"ai": row["ai"], "model": model_of(row["ai"], log), "number": row["number"], "seconds": row["seconds"], "yen": yen, "stem": stem,
+            "versions": row.get("versions") or {},
+            "worked": worked, "timed_out": timed_out, "result": result, "total": result["points"]["total"] if worked else 0}
 
 
 def countable(rows):

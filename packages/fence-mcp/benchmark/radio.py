@@ -5,6 +5,8 @@ from scoring import SUPPLIES
 from wiring import nets_of, supply_and_ground
 
 GERMANIUM = re.compile(r"1N34|1N60|1N270|1K60|1K188|OA\d+|SD46|ゲルマ|Ge\b", re.I)
+AERIAL_NAME = re.compile(r"ANT(ENNA)?\d*|AE(RIAL)?\d*|アンテナ", re.I)
+BAR_ANTENNA = re.compile(r"アンテナ|antenna|ferrite|フェライト", re.I)
 WINDINGS = (("A1", "A2"), ("B1", "B2"), ("A1", "CT"), ("CT", "A2"), ("B1", "CT"), ("CT", "B2"))
 
 
@@ -36,23 +38,31 @@ def reach(start, edges, walls):
     return seen
 
 
+def antennas(parts):
+    """アンテナの部品の名前。記号のほか、ANT などの名前の端子と、バーアンテナと書いたコイルも認める。"""
+    return {name for name, kind, rest in parts if kind == "antenna"
+            or kind in ("port", "node") and (AERIAL_NAME.fullmatch(name) or BAR_ANTENNA.search(rest))
+            or kind.startswith(("inductor", "transformer")) and BAR_ANTENNA.search(rest)}
+
+
 def front_end(parts, nets, ground):
     """同調と検波。(検波の出口の網の候補, 誤り)。"""
     coils = branches(parts, nets, "inductor", "transformer")
-    tuned = [hot for ends in branches(parts, nets, "capacitor-var", "varicap") for hot, cold in (ends, ends[::-1])
+    tuned = [hot for ends in branches(parts, nets, "capacitor", "varicap") for hot, cold in (ends, ends[::-1])
              if cold in ground and any(ground & {b if a == net else a for a, b in coils if net in (a, b)}
                                        for net in reach(hot, coils, ground))]
     if not tuned:
         return set(), ["コイルと可変コンデンサーの並列共振が、GND との間に無い"]
     tank = reach(tuned[0], coils, ground)
-    aerial = {nets.get(name) for name, kind, _ in parts if kind == "antenna"} - {None}
+    names = antennas(parts)
+    aerial = {net for ref, net in nets.items() if ref.partition(".")[0] in names}
     linked = [(nets.get(f"{name}.{a}"), nets.get(f"{name}.{b}")) for name, kind, _ in parts if kind.startswith("transformer")
               for a in ("A1", "A2") for b in ("B1", "B2")]
     paths = [ends for ends in coils + branches(parts, nets, "capacitor") + linked if None not in ends]
     diodes = branches(parts, nets, "diode")
     outs = {b if a in tank else a for a, b in diodes if (a in tank) != (b in tank)} - ground
     return outs, missing([
-        (any(reach(net, paths, ground) & tank for net in aerial), "アンテナが同調回路につながっていない"),
+        (not names or any(reach(net, paths, ground) & tank for net in aerial), "アンテナが同調回路につながっていない"),
         (outs, "ダイオードが同調回路から検波の出口へつながっていない"),
     ])
 
@@ -63,7 +73,7 @@ def _common(parts):
     return [
         (len(diodes) == 1, f"ダイオードが {len(diodes)} 個 (正しくは 1 個)"),
         (all(GERMANIUM.search(rest) for rest in diodes), "ダイオードの型番がゲルマニウムでない"),
-        ("antenna" in kinds, "アンテナが無い"),
+        (antennas(parts), "アンテナが無い"),
         (any(k.startswith(("capacitor-var", "varicap")) for k in kinds), "可変コンデンサーが無い"),
     ]
 

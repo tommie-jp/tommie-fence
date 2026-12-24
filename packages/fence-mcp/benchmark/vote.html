@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>図の評価</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: #f2f3f5; color: #1c1f23;
+    font-family: "Noto Sans JP", "Yu Gothic UI", "Hiragino Sans", sans-serif; }
+  header { padding: 12px 20px 8px; }
+  h1 { font-size: 19px; margin: 0 0 4px; }
+  #look { margin: 0; font-size: 14px; line-height: 1.6; color: #4b5158; max-width: 80em; }
+  #count { float: right; font-size: 14px; color: #4b5158; font-variant-numeric: tabular-nums; }
+  main { flex: 1; min-height: 0; margin: 0 20px; background: #fff; border-radius: 6px; position: relative; overflow: auto; }
+  #figure { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); object-fit: contain; cursor: zoom-in; }
+  #figure.big { position: static; width: auto; height: auto; cursor: zoom-out; }
+  footer { padding: 12px 20px 14px; display: grid; gap: 8px; justify-items: center; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  button { font: inherit; border: 1px solid #b9bfc6; background: #fff; border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #1f6feb; outline-offset: 2px; }
+  button:disabled { opacity: .45; cursor: default; }
+  .mark { min-width: 9em; padding: 14px 20px; font-size: 18px; font-weight: 700; color: #fff; border: 0; }
+  .mark:nth-child(1) { background: #14703f; } .mark:nth-child(2) { background: #8a5a00; } .mark:nth-child(3) { background: #b3261e; }
+  .mark small { font-weight: 400; margin-left: .5em; }
+  #why { min-height: 40px; visibility: hidden; align-items: center; }
+  #why.on { visibility: visible; }
+  #why button[aria-pressed="true"] { background: #1c1f23; color: #fff; border-color: #1c1f23; }
+  #after { min-height: 1.5em; margin: 0; font-size: 14px; color: #4b5158; }
+  #after.bad { color: #b3261e; font-weight: 700; }
+</style>
+<header><span id="count"></span><h1 id="title">図を読んでいます…</h1><p id="look"></p></header>
+<main><img id="figure" alt=""></main>
+<footer>
+  <div class="row" id="marks"></div>
+  <div class="row" id="why"></div>
+  <div class="row"><button id="back">戻る (←)</button><button id="skip">飛ばす (→)</button></div>
+  <p id="after" role="status"></p>
+</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+let cards = [], total = 0, at = 0, busy = false, last = null;
+const voted = new Map();
+
+const say = (text, bad = false) => { $('after').textContent = text; $('after').className = bad ? 'bad' : ''; };
+
+async function send(path, body) {
+  const reply = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!reply.ok) throw new Error((await reply.json()).error);
+  return reply.json();
+}
+
+// 保存できたときだけ進む。できなければ、その図に留まって言う
+async function guard(work) {
+  if (busy) return;
+  busy = true;
+  try { await work(); } catch (error) { say(`保存できませんでした: ${error.message}。vote.py が動いているか確かめてください`, true); } finally { busy = false; }
+}
+
+function show() {
+  const card = cards[at];
+  const left = cards.length - voted.size;
+  $('count').textContent = `${total - left} / ${total} 枚`;
+  $('back').disabled = at === 0;
+  $('skip').disabled = !card;
+  for (const button of $('marks').children) button.disabled = !card;
+  $('title').textContent = card ? card.title : left ? `終わりです。飛ばした図が ${left} 枚あります (開き直すと出ます)` : '全部見終わりました。ありがとうございました';
+  $('look').textContent = card ? `見る所: ${card.look}` : './sheet.py を回すと、結果のページに載ります';
+  $('figure').hidden = !card;
+  $('figure').className = '';
+  if (card) { $('figure').src = `/image/${card.id}`; $('figure').alt = card.title; }
+}
+
+// 理由は、いま付けた図 (1 つ前) に足す。押さずに次の図へ進んでよい
+function showReasons() {
+  $('why').classList.toggle('on', Boolean(last) && last.mark !== '良い');
+  for (const button of $('why').querySelectorAll('button')) button.setAttribute('aria-pressed', String(Boolean(last?.reasons.includes(button.textContent))));
+}
+
+const vote = (mark) => guard(async () => {
+  const card = cards[at];
+  if (!card) return;
+  const { after } = await send('/vote', { id: card.id, mark, reasons: [] });
+  voted.set(card.id, mark);
+  last = { id: card.id, mark, reasons: [] };
+  at += 1;
+  say(`前の図: ${mark} — ${after}`);
+  showReasons();
+  show();
+});
+
+const reason = (word) => guard(async () => {
+  const reasons = last.reasons.includes(word) ? last.reasons.filter((one) => one !== word) : [...last.reasons, word];
+  await send('/vote', { id: last.id, mark: last.mark, reasons });
+  last = { ...last, reasons };
+  showReasons();
+});
+
+const back = () => guard(async () => {
+  if (at === 0) return;
+  const card = cards[at - 1];
+  if (voted.has(card.id)) { await send('/undo', { id: card.id }); voted.delete(card.id); }
+  at -= 1; last = null;
+  say('前の図に戻りました。評価を付け直せます');
+  showReasons();
+  show();
+});
+
+const skip = () => { if (busy || !cards[at]) return; at += 1; last = null; say('飛ばしました'); showReasons(); show(); };
+
+function add(where, words, act, hint) {
+  words.forEach((word, i) => {
+    const button = document.createElement('button');
+    button.textContent = word;
+    if (hint) { button.className = 'mark'; button.insertAdjacentHTML('beforeend', `<small>${i + 1}</small>`); }
+    button.onclick = () => act(word);
+    $(where).append(button);
+  });
+}
+
+$('back').onclick = back; $('skip').onclick = skip;
+$('figure').onclick = () => $('figure').classList.toggle('big');
+fetch('/cards').then((reply) => reply.json()).then((data) => {
+  ({ waiting: cards, total } = data);
+  add('marks', data.marks, vote, true);
+  const lead = document.createElement('span');
+  lead.textContent = '前の図の理由 (押さなくてよい):';
+  $('why').append(lead);
+  add('why', data.reasons, reason, false);
+  addEventListener('keydown', (event) => {
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    const mark = data.marks[Number(event.key) - 1];
+    if (mark) vote(mark); else if (event.key === 'ArrowLeft') back(); else if (event.key === 'ArrowRight') skip();
+  });
+  show();
+}).catch((error) => say(`図を読めませんでした: ${error.message}`, true));
+</script>
+</html>

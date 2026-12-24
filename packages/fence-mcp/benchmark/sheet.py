@@ -11,6 +11,7 @@ import shutil
 
 from PIL import Image, ImageDraw, ImageFont
 
+import votes
 from caption import FONT
 from graph import draw_graphs
 from rank import SETS, countable, load, mean
@@ -151,19 +152,34 @@ def versions_of(found):
     return " / ".join(sorted(texts)) or "不明"
 
 
-def summary(found):
-    """AI × 題の点数の表。"""
+def seen(row, given):
+    """点の横に書く、人の目の評価。まだなら空。"""
+    vote = given.get(votes.key_of(row["stem"]))
+    return f"・人の目: {votes.words(vote)}" if vote else ""
+
+
+def gap_lines(found, given):
+    """機械の点と人の目が食い違う図の節。評価がまだ無ければ何も書かない。"""
+    if not any(votes.key_of(row["stem"]) in given for row in found.values()):
+        return []
+    lines = [f"- 題 {n} {NAMES[ai]}: 機械は {total} 点、人の目は「{votes.words(vote)}」" for n, ai, total, vote in votes.gaps(found, given)]
+    return ["## 点と人の目が食い違う図", "\n".join(lines) or "食い違う図は無い。"]
+
+
+def summary(found, given):
+    """AI × 題の点数の表。人が評価した図は、点の横に添える。"""
     numbers = sorted({n for n, _ in found})
     rows = ["| AI | 料金 | モデル | " + " | ".join(f"題 {n}" for n in numbers) + " |", "| --- |" + " --- |" * (len(numbers) + 2)]
     for ai in (a for a in AIS if any(a == other for _, other in found)):
         mine = {n: found[n, ai] for n in numbers if (n, ai) in found}
         models = "・".join(sorted({r["model"] for r in mine.values() if r["model"]})) or "不明"
-        cells = [f"{mine[n]['total']}" if n in mine else "—" for n in numbers]
+        cells = [f"{mine[n]['total']}" + (f" ({given[votes.key_of(mine[n]['stem'])]['mark']})" if votes.key_of(mine[n]["stem"]) in given else "")
+                 if n in mine else "—" for n in numbers]
         rows.append(f"| {NAMES[ai]} | {PLANS[ai]} | {models} | " + " | ".join(cells) + " |")
     return "\n".join(rows)
 
 
-def markdown(found, comments, graphs):
+def markdown(found, comments, graphs, given):
     """画像と同じ中身の Markdown。図は画像で置き、フェンスの本文は畳んでおく。"""
     blocks = ["# tommie-fence MCP ベンチマークの結果", f"テストした日: {tested_days(found)} (各題 1 回ずつ)", f"版: {versions_of(found)}", "\n".join((
         f"- [問題と点数の付け方](../../README.ja.md)",
@@ -175,13 +191,13 @@ def markdown(found, comments, graphs):
         *(block for plan in ("有料", "無料") for block in (f"### {plan}の AI{tested_only(found, plan)}", "\n".join(f"- {line}" for line in advice(found, plan)))),
         ADVICE_NOTE, *(f"{line}。順位とグラフの点には入れていない。" for line in outside(found)), COST_NOTE,
         "## グラフ", GRAPH_NOTE, *(f"![{title}]({name})" for name, title in graphs),
-        "## 点数", NOTE_TO_READERS, *([OTHER_NOTE] if min(n for n, _ in found) in SETS["figures"] else []), summary(found)]
+        "## 点数", NOTE_TO_READERS, *([OTHER_NOTE] if min(n for n, _ in found) in SETS["figures"] else []), summary(found, given), *gap_lines(found, given)]
     for number in sorted({n for n, _ in found}):
         blocks.append(f"## 題 {number}")
         for ai in (a for a in AIS if (number, a) in found):
             row = found[number, ai]
             mark = f"{row['total']} 点・{row['seconds']} 秒" if row["worked"] else f"0 点 ({failure(row)})"
-            blocks += [f"### 題 {number}: {NAMES[ai]} — {mark}", f"{price(row, ai)}・`{row['model'] or 'モデル不明'}`・{tested_at(row)}",
+            blocks += [f"### 題 {number}: {NAMES[ai]} — {mark}{seen(row, given)}", f"{price(row, ai)}・`{row['model'] or 'モデル不明'}`・{tested_at(row)}",
                        comment_of(row, comments)]
             if row["stem"].with_suffix(".png").exists():
                 blocks.append(f"![題 {number} の {NAMES[ai]} の図]({row['stem'].name}.png)")
@@ -196,7 +212,7 @@ def main():
     parser.add_argument("--ai", help="この AI だけを載せる (カンマ区切り。例: claude,copilot,codex)")
     parser.add_argument("--set", choices=SETS, default="circuit", help="題の組。回路図 (既定)・ほかの図・難しい題")
     args = parser.parse_args()
-    comments = json.loads((HERE / "comments.json").read_text())
+    comments, given = json.loads((HERE / "comments.json").read_text()), votes.read()
     found = latest(args.version, args.ai and args.ai.split(","), SETS[args.set])
     numbers = sorted({n for n, _ in found})
     ais = [ai for ai in AIS if any(a == ai for _, a in found)]
@@ -215,7 +231,7 @@ def main():
         title = f"題{number}  {NAMES[ai]}  {mark}"
         fitted = font.font_variant(size=min(48, int(48 * (WIDTH - 2 * GAP) / font.getlength(title))))
         draw.text((x + GAP, y + 6), title, fill="#c00000", font=fitted)
-        draw.text((x + GAP, y + 74), f"{price(row, ai)}  {row['model'] or 'モデル不明'}  {tested_at(row)[:10]}  {ASIDES.get(ai, '')}", fill="#444444", font=small)
+        draw.text((x + GAP, y + 74), f"{price(row, ai)}  {row['model'] or 'モデル不明'}  {tested_at(row)[:10]}  {ASIDES.get(ai, '')}{seen(row, given)}", fill="#444444", font=small)
         if stem.with_suffix(".png").exists():
             image = Image.open(stem.with_suffix(".png")).convert("RGB")
             image.thumbnail((WIDTH - 2 * GAP, HEIGHT - GAP))
@@ -233,7 +249,7 @@ def main():
         if figure.exists():
             shutil.copyfile(figure, folder / figure.name)
     out.with_suffix(".md").write_text(
-        markdown(found, comments, draw_graphs(folder, found, [ai for ai, _ in ranking(found)], NAMES, PLANS, outside(found))))
+        markdown(found, comments, draw_graphs(folder, found, [ai for ai, _ in ranking(found)], NAMES, PLANS, outside(found)), given))
     (REPORTS / "README.md").write_text(index())
     print(out, out.with_suffix(".md"), sep="\n")
 
