@@ -14,10 +14,10 @@
 //   **リポジトリには記号の字も図も入れない** (CC-BY-SA)。表に入るのは参照の名前と数だけ
 import { readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
-import { Worker } from 'node:worker_threads';
 import { kicadParentOf } from '../../packages/fence-kit/src/index.ts';
 import { loadArchive } from '../../packages/part-index/src/node.ts';
 import { CHECKS, TURNED_CHECKS, pictureOf } from './checks.mjs';
+import { runPool } from './pool.mjs';
 import { USAGE, compare, knownOf, pageOf, parseArgs, pick, totals } from './report.mjs';
 
 const KNOWN = new URL('./known.json', import.meta.url);
@@ -52,33 +52,6 @@ function batchesOf(libraries, only) {
   return batches;
 }
 
-/** 束を働き手に順に配る。1 人でも倒れたら全体を失敗にする (調べ残しを「見つからなかった」にしない)。 */
-async function sweep(batches, { turns, jobs }) {
-  const results = [];
-  let next = 0;
-  const workers = Array.from({ length: Math.min(jobs, batches.length) }, () => new Worker(new URL('./worker.mjs', import.meta.url), { workerData: { turns } }));
-  try {
-    await Promise.all(workers.map((worker) => new Promise((done, fail) => {
-      const give = () => {
-        const batch = batches[next];
-        next += 1;
-        if (batch === undefined) done();
-        else worker.postMessage(batch);
-      };
-      worker.on('message', (some) => {
-        results.push(...some);
-        give();
-      });
-      worker.on('error', fail);
-      worker.on('exit', (code) => fail(new Error(`働き手が途中で終わりました (${code})`)));
-      give();
-    })));
-  } finally {
-    await Promise.all(workers.map((worker) => worker.terminate()));
-  }
-  return results.sort((a, b) => (a.ref < b.ref ? -1 : 1));
-}
-
 function writePage(path, libraries, groups) {
   const texts = new Map(libraries.map(({ library, symbols }) => [library, symbols]));
   const drawn = groups.map(({ heading, items }) => ({
@@ -96,7 +69,7 @@ async function main() {
   const started = performance.now();
   const { libraries } = await loadArchive({ said: console.error });
   const batches = batchesOf(libraries, options.only);
-  const results = await sweep(batches, options);
+  const results = await runPool(new URL('./worker.mjs', import.meta.url), batches, { workerData: { turns: options.turns }, jobs: options.jobs });
 
   const sum = (key) => results.reduce((total, one) => total + one[key], 0);
   console.log(`記号 ${results.length} 個・ユニット ${sum('units')}・図 ${sum('figures')} 枚 (${((performance.now() - started) / 1000).toFixed(1)} 秒)\n`);

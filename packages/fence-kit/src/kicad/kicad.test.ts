@@ -82,6 +82,31 @@ describe('記号を読む', () => {
     ]);
   });
 
+  test('破線・点線の図形に印を付け、実線には付けない', () => {
+    const line = (type: string): string => `(polyline (pts (xy 0 0) (xy 1 1)) (stroke (width 0) (type ${type})))`;
+    const read = readKicadSymbol('T', () => `(kicad_symbol_lib (symbol "T" (symbol "T_1_1" ${line('default')} ${line('dash')} ${line('dot')} ${PIN})))`);
+    if (!read.ok) throw new Error(read.error);
+    expect(read.value.graphics.map((graphic) => 'dashed' in graphic)).toEqual([false, true, true]);
+  });
+
+  test.each([
+    ['', [5, 2], 'center'], ['(justify left top)', [1, 4], 'left'], ['(justify right bottom)', [9, 1], 'right'],
+  ])('枠の付いた字 (text_box) を、四角と、余白の内側に寄せた字に分ける %s', (justify, at, align) => {
+    const read = readKicadSymbol('T', () => `(kicad_symbol_lib (symbol "T" (symbol "T_1_1"
+      (text_box "A\\nB" (at 0 5 0) (size 10 -5 ) (margins 1 1 1 1) (stroke (width 0.2) (type default)) (fill (type none)) (effects (font (size 1 1)) ${justify})) ${PIN})))`);
+    if (!read.ok) throw new Error(read.error);
+    expect(read.value.graphics).toMatchObject([
+      { kind: 'rectangle', from: [0, 5], to: [10, 0] }, { kind: 'text', text: 'A\nB', at: at.map((value, axis) => (axis === 1 && justify === '' ? 2.5 : value)), align },
+    ]);
+  });
+
+  test.each([['left top', [1, 1]], ['right bottom', [9, 4]], ['left bottom', [9, 1]]])('縦書きの text_box は、字の始まりを下の辺に、字の上を左の辺に寄せる (%s)', (justify, at) => {
+    const read = readKicadSymbol('T', () => `(kicad_symbol_lib (symbol "T" (symbol "T_1_1"
+      (text_box "A" (at 0 5 90) (size 10 -5) (margins 1 1 1 1) (stroke (width 0) (type default)) (fill (type none)) (effects (font (size 1 1)) (justify ${justify}))) ${PIN})))`);
+    if (!read.ok) throw new Error(read.error);
+    expect(read.value.graphics[1]).toMatchObject({ kind: 'text', at, angle: 90 });
+  });
+
   const PIN = '(pin input line (at 0 0 0) (length 1) (name "A") (number "1"))';
   test.each([
     ['ピンの数', PIN.repeat(5_001), 'ピンが多すぎます'], ['名前の長さ', PIN.replace('"A"', `"${'~{'.repeat(200)}"`), 'ピンの名前が長すぎます'],

@@ -46,13 +46,13 @@ export function parseArgs(args, cpus = 8) {
  * - `stale`: 表より減った物。直ったので、表を書き直させる (残すと、次に壊れても気付かない)
  * - `isPartial`: 一部の記号だけを回した。回していない記号のことは言わない
  */
-export function compare(results, known, { isPartial = false, turns = true } = {}) {
+export function compare(results, known, { isPartial = false, turns = true, checks = CHECKS } = {}) {
   const [worse, stale] = [[], []];
   const seen = new Set();
   for (const { ref, findings } of results) {
     seen.add(ref);
     const counts = new Map(findings.map((finding) => [finding.check, finding]));
-    for (const check of Object.keys(CHECKS)) {
+    for (const check of Object.keys(checks)) {
       const was = known[check]?.[ref] ?? 0;
       const finding = counts.get(check);
       const count = finding?.count ?? 0;
@@ -70,15 +70,15 @@ export function compare(results, known, { isPartial = false, turns = true } = {}
 }
 
 /** 検査ごとの数。何も無い検査も 0 で並べる。 */
-export const totals = (results) => Object.keys(CHECKS).map((check) => {
+export const totals = (results, checks = CHECKS) => Object.keys(checks).map((check) => {
   const hits = results.flatMap(({ ref, findings }) => findings.filter((one) => one.check === check).map((one) => ({ ref, ...one })));
   const [first] = hits;
   return { check, symbols: hits.length, count: hits.reduce((sum, one) => sum + one.count, 0), example: first === undefined ? '' : `${first.ref}: ${first.detail}` };
 });
 
 /** 書き直す表。名前の順に並べて、差分を読めるようにする。**記号の字は入れない** (参照の名前と数だけ)。 */
-export function knownOf(results) {
-  const entries = Object.keys(CHECKS).map((check) => [check, Object.fromEntries(results
+export function knownOf(results, checks = CHECKS) {
+  const entries = Object.keys(checks).map((check) => [check, Object.fromEntries(results
     .flatMap(({ ref, findings }) => findings.filter((one) => one.check === check).map((one) => [ref, one.count]))
     .sort(([a], [b]) => (a < b ? -1 : 1)))]);
   return Object.fromEntries(entries.filter(([, refs]) => Object.keys(refs).length > 0));

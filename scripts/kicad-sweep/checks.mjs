@@ -31,7 +31,7 @@ const TURNS = [0, 90, 180, 270].flatMap((rotate) => [false, true].map((mirror) =
   rotate, mirror, words: [rotate === 0 ? '' : `r${rotate}`, mirror ? 'mirror' : ''].filter((word) => word !== '').join(' '),
 })));
 
-const LETTERS = 26;
+export const LETTERS = 26;
 /** 図の置き場 (`5,5`) と、KiCad の 1 mm (pt)。**描き手の関数を借りずに**、結ぶ端の来る所を数える。 */
 const PT_PER_CM = 72.27 / 2.54;
 const ORIGIN = (5 - 1) * 2 * PT_PER_CM;
@@ -51,7 +51,7 @@ export function expandNumber(number) {
 }
 
 /** 記号と `extends` の親の字。描き手に渡す手元の写しの形 (`ライブラリ/記号` → 字)。 */
-function cardsOf(library, name, symbols) {
+export function cardsOf(library, name, symbols) {
   const kicad = {};
   for (let wanted = name; wanted !== undefined && symbols.has(wanted) && !Object.hasOwn(kicad, `${library}/${wanted}`);) {
     const text = symbols.get(wanted);
@@ -64,10 +64,10 @@ function cardsOf(library, name, symbols) {
 const lists = (node) => node.items.filter((item) => typeof item === 'object');
 const heads = (node, head) => lists(node).filter((item) => item.items[0] === head);
 
-const GRAPHICS = new Set(['rectangle', 'polyline', 'circle', 'arc', 'bezier', 'text', 'pin', 'unit_name']);
-const STROKES = new Set(['default', 'solid']);
+const GRAPHICS = new Set(['rectangle', 'polyline', 'circle', 'arc', 'bezier', 'text', 'text_box', 'pin', 'unit_name']);
+const STROKES = new Set(['default', 'solid', 'dash', 'dot', 'dash_dot', 'dash_dot_dot']);
 const FILLS = new Set(['none', 'outline', 'background']);
-const PIN_SHAPES = new Set(['line', 'inverted', 'clock', 'inverted_clock']);
+const PIN_SHAPES = new Set(['line', 'inverted', 'clock', 'inverted_clock', 'input_low', 'output_low', 'clock_low', 'non_logic']);
 
 /** 読み手が何も言わずに落とす・線だけにする物。**字から直に数える** (読み手の結果からは、落ちた物が見えない)。 */
 function unreadIn(name, symbols) {
@@ -174,7 +174,7 @@ function lostTips(pins, turn, svg) {
 }
 
 /** ユニットを 1 枚描く。断られたら理由、描けたら SVG。 */
-function drawUnit(id, words, ref, cards) {
+export function drawUnit(id, words, ref, cards) {
   try {
     const { svg, errors } = compileCircuit(`parts:\n  ${id}: kicad 5,5 ${words === '' ? '' : `${words} `}${ref}\n`, { cards });
     if (errors.length > 0 || svg === null) return { svg: null, why: errors[0]?.message ?? '図がありません' };
@@ -184,7 +184,7 @@ function drawUnit(id, words, ref, cards) {
   }
 }
 
-const idOf = (symbol, unit) => (symbol.units === 1 ? 'U1' : `U1${String.fromCharCode(65 + unit)}`);
+export const idOf = (symbol, unit) => (symbol.units === 1 ? 'U1' : `U1${String.fromCharCode(65 + unit)}`);
 
 /**
  * 記号 1 つを調べる。`symbols` は同じライブラリの記号の名前 → 字 (親を引くため)。

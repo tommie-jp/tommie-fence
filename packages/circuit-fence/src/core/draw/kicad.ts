@@ -87,16 +87,16 @@ function drawText(canvas: Canvas, graphic: KicadGraphic & { readonly kind: 'text
   const look = { size, color: NOTE_INK, align: graphic.align };
   lines.forEach((line, index) => {
     if (line.trim() === '') return;
-    const length = [...line].length * size * CHAR;
+    const length = [...kicadPlainName(line)].length * size * CHAR;
     // 合わせる点から、字の始まりと基線までの距離 (字の向きで見て)。
     const start = graphic.align === 'left' ? 0 : graphic.align === 'right' ? -length : -length / 2;
     const base = (graphic.valign === 'bottom' ? 0 : graphic.valign === 'top' ? cap : cap / 2) - above + index * pitch;
     if (graphic.angle % 180 === 0) {
-      canvas.text(escapeHtml(line), at.x, at.y - base, look);
+      canvas.text(kicadMarkup(line), at.x, at.y - base, look);
       canvas.hold({ left: at.x + start, right: at.x + start + length, bottom: at.y - base, top: at.y - base + cap });
     } else {
       // 縦の字は、KiCad と同じく下から上へ読む。
-      canvas.text(escapeHtml(line), at.x + base, at.y, { ...look, rotate: 270 });
+      canvas.text(kicadMarkup(line), at.x + base, at.y, { ...look, rotate: 270 });
       canvas.hold({ left: at.x + base - cap, right: at.x + base, bottom: at.y + start, top: at.y + start + length });
     }
   });
@@ -107,14 +107,22 @@ function drawGraphic(canvas: Canvas, graphic: KicadGraphic, place: Placer, scale
     drawText(canvas, graphic, place, scale);
     return;
   }
-  const width = graphic.width > THICK ? wire * 2 : wire;
+  // 幅が負の線は「縁を描かない」印。地の色だけの図形 (ゲートの胴の下塗り) は、線画では何も残らない。
+  const hasEdge = graphic.width >= 0;
+  if (!hasEdge && graphic.fill !== 'outline') return;
+  const width = !hasEdge ? 0 : graphic.width > THICK ? wire * 2 : wire;
   const fill = graphic.fill === 'outline' ? 'ink' : 'none';
   if (graphic.kind === 'circle') {
     const centre = place(graphic.centre[0], graphic.centre[1]);
+    // 半径がほとんど無い円は、線の太さで点を打つ KiCad の書き方 (配線の黒丸)。線を細くする図でも、点の大きさは KiCad のまま。
+    if (graphic.radius < graphic.width / 2) {
+      canvas.circle(centre.x, centre.y, (graphic.width / 2) * scale, { fill: 'ink', stroke: 0 });
+      return;
+    }
     canvas.circle(centre.x, centre.y, graphic.radius * scale, { fill, stroke: width });
     return;
   }
-  const look = { width, fill, join: 'round', cap: 'round' } as const;
+  const look = { width, fill, join: 'round', cap: 'round', ...(graphic.dashed === true ? { dash: true } : {}) } as const;
   if (graphic.kind === 'rectangle') {
     const [[x0, y0], [x1, y1]] = [graphic.from, graphic.to];
     const corners = [place(x0, y0), place(x1, y0), place(x1, y1), place(x0, y1)];
@@ -135,13 +143,35 @@ function drawGraphic(canvas: Canvas, graphic: KicadGraphic, place: Placer, scale
 }
 
 /** ピンの名前の中身 (SVG)。カードの名前は素の字、KiCad の名前は上線と添字を組む。 */
-function nameMarkup(placed: KicadPlacedPin): string {
-  if (placed.fromCard) return escapeHtml(placed.label);
-  return kicadNameParts(placed.label).map((part) => {
+const nameMarkup = (placed: KicadPlacedPin): string => (placed.fromCard ? escapeHtml(placed.label) : kicadMarkup(placed.label));
+
+/** KiCad の字の飾り (`~{RST}` の上線、`I_{DAC}` の添字) を組む。 */
+function kicadMarkup(written: string): string {
+  return kicadNameParts(written).map((part) => {
     const text = escapeHtml(part.text);
     const shifted = part.shift === null ? text : `<tspan baseline-shift="${part.shift}" font-size="70%">${text}</tspan>`;
     return part.over ? `<tspan text-decoration="overline">${shifted}</tspan>` : shifted;
   }).join('');
+}
+
+/** 胴の側にクロックの三角を持つピンの形。 */
+const CLOCKS: ReadonlySet<string> = new Set(['clock', 'inverted_clock', 'clock_low']);
+/** ピンの形の飾りの大きさ (mm)。反転の丸の半径、三角の幅の半分。 */
+const DECORATION = 0.635;
+/** どこにも結ばないピンの `×` の、真ん中から端まで (mm)。 */
+const NO_CONNECT = 0.381;
+
+/**
+ * IEEE の記号のピンの飾り: 負論理の入力・出力の旗と、論理でないピンの `×`。
+ * 旗は、横のピンでは上、縦のピンでは左に立つ (KiCad と同じ。回しても向きは変わらない)。
+ */
+function flagLines(shape: string, body: Vec, [dx, dy]: readonly [number, number], size: number): readonly (readonly (readonly [number, number])[])[] {
+  const out = [body.x - dx * 2 * size, body.y - dy * 2 * size] as const;
+  const up = dx === 0 ? [-2 * size, 0] as const : [0, 2 * size] as const;
+  if (shape === 'input_low' || shape === 'clock_low') return [[out, [out[0] + up[0], out[1] + up[1]], pair(body)]];
+  if (shape === 'output_low') return [[[body.x + up[0], body.y + up[1]], out]];
+  if (shape === 'non_logic') return [1, -1].map((turn) => [[body.x - size, body.y - turn * size], [body.x + size, body.y + turn * size]] as const);
+  return [];
 }
 
 /** ピン 1 本。`number` は刷る番号 (同じ場所に重ねたピンは `2,3` とまとめて 1 度だけ刷る)。 */
@@ -154,10 +184,17 @@ function drawPin(canvas: Canvas, unit: KicadUnit, placed: KicadPlacedPin, number
   const bubble = inverted ? 0.635 * scale : 0;
   canvas.line([pair(tip), [body.x - dx * bubble * 2, body.y - dy * bubble * 2]], wire);
   if (inverted) canvas.circle(body.x - dx * bubble, body.y - dy * bubble, bubble, { fill: 'none', stroke: wire });
-  if (pin.shape === 'clock' || pin.shape === 'inverted_clock') {
-    const [half, depth] = [0.635 * scale, 1.016 * scale];
+  if (CLOCKS.has(pin.shape)) {
+    const [half, depth] = [DECORATION * scale, 2 * DECORATION * scale];
     canvas.line([[body.x - dy * half, body.y + dx * half], [body.x + dx * depth, body.y + dy * depth], [body.x + dy * half, body.y - dx * half]], wire);
   }
+
+  if (pin.electrical === 'no_connect') {
+    // どこにも結ばないピンの端の `×` (KiCad と同じ)。
+    const arm = NO_CONNECT * scale;
+    for (const turn of [1, -1]) canvas.line([[tip.x - arm, tip.y - turn * arm], [tip.x + arm, tip.y + turn * arm]], wire);
+  }
+  for (const line of flagLines(pin.shape, body, [dx, dy], DECORATION * scale)) canvas.line(line, wire);
 
   const horizontal = dx !== 0;
   const middle = { x: (tip.x + body.x) / 2, y: (tip.y + body.y) / 2 };
@@ -169,7 +206,7 @@ function drawPin(canvas: Canvas, unit: KicadUnit, placed: KicadPlacedPin, number
 
   if (unit.symbol.showPinNames && plain !== '') {
     // クロックの三角のぶん、名前を内へ寄せる。
-    const clocked = pin.shape === 'clock' || pin.shape === 'inverted_clock' ? 1.016 * scale : 0;
+    const clocked = CLOCKS.has(pin.shape) ? 2 * DECORATION * scale : 0;
     const inset = unit.symbol.pinNameOffset === 0 ? 0 : Math.max(MIN_INSET, unit.symbol.pinNameOffset * scale) + clocked;
     if (inset === 0) {
       // 縁からの距離が 0 の記号は、名前を線の上に置く (KiCad の決め)。

@@ -58,8 +58,8 @@ describe('検査', () => {
   });
 
   test('読み手の知らない図形・線の種類・ピンの形・名前の形は unread', () => {
-    const dashed = '(polyline (pts (xy 0 0) (xy 1 1)) (stroke (width 0) (type dash)) (fill (type none)))';
-    const text = file(`(symbol "X1" (symbol "X1_1_1" ${BODY} (text_box "A" (at 0 0 0)) ${dashed} ${pin('1', { shape: 'input_low' })}) (symbol "X1_odd"))`);
+    const wavy = '(polyline (pts (xy 0 0) (xy 1 1)) (stroke (width 0) (type wavy)) (fill (type none)))';
+    const text = file(`(symbol "X1" (symbol "X1_1_1" ${BODY} (image (at 0 0) (scale 1)) ${wavy} ${pin('1', { shape: 'edge_clock_high' })}) (symbol "X1_odd"))`);
 
     assert.equal(found(look('X1', { X1: text }, { turns: false })).unread, 4);
   });

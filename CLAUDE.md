@@ -160,6 +160,7 @@ npm run check --workspace=circuit-fence      # 1 つだけ
 npm run examples --workspace=circuit-fence   # 図を作り直す
 npm run build --workspace=playground         # 試す頁 (playground) を組む
 npm run kicad:sweep                          # KiCad の公式の記号を全部描いて崩れを探す (約 23,000 個)
+npm run kicad:compare                        # 同じ記号を KiCad 自身に描かせて、線と字の置き場を比べる (Docker が要る)
 ./doBuild.sh                                 # .vsix を作って入れ直す (拡張は 1 つ)
 ./doVersion.sh circuit-fence minor           # 版を上げる
 ```
@@ -195,6 +196,8 @@ make help             # 目標の一覧
 (入っているのは、検査そのものの試験 `kicad:check` だけ)。
 
 - 見るのは、描けるか・字の重なり・ピンを番号と名前で指せるか・結ぶ端の位置・読み飛ばした物。**KiCad の図と同じ形かは見ない**
+  (それは `npm run kicad:compare`。版を固定した KiCad のコンテナ約 800 MB を初回に取り、あとは 1 分ほど。CI には入れていない。
+  図形やピンの描き方を直したら、こちらも回す。既知の違いは `known-kicad.json`)
 - 分かっている不合格は `known.json` に数で載せてある。**増えたら落ち、減っても落ちる** — 直したら `-- --update` で書き直す
 - `-- --html=<ファイル> --sample=300` で、落ちた図と無作為の図を 1 頁に並べる。頁には KiCad の図が入るのでコミットしない
 

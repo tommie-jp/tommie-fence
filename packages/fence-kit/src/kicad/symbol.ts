@@ -32,7 +32,11 @@ export type KicadPin = {
 
 export type KicadFill = 'none' | 'outline' | 'background';
 type Point = readonly [number, number];
-type Look = { readonly unit: number; readonly width: number; readonly fill: KicadFill };
+type Look = {
+  readonly unit: number; readonly width: number; readonly fill: KicadFill;
+  /** 破線・点線・鎖線 (`dash` `dot` `dash_dot` `dash_dot_dot`)。実線なら無い。 */
+  readonly dashed?: true;
+};
 
 export type KicadGraphic =
   | (Look & { readonly kind: 'polyline'; readonly points: readonly Point[] })
@@ -119,12 +123,16 @@ const isHidden = (list: SList | undefined): boolean =>
 
 const pointOf = (list: SList | undefined): Point => [numberAt(list, 1), numberAt(list, 2)];
 
+const DASHES: ReadonlySet<string> = new Set(['dash', 'dot', 'dash_dot', 'dash_dot_dot']);
+
 const lookOf = (node: SList, unit: number): Look => {
   const fill = wordAt(childOf(childOf(node, 'fill'), 'type'), 1);
+  const stroke = wordAt(childOf(childOf(node, 'stroke'), 'type'), 1) ?? 'default';
   return {
     unit,
     width: numberAt(childOf(childOf(node, 'stroke'), 'width'), 1),
     fill: fill === 'background' || fill === 'outline' ? fill : 'none',
+    ...(DASHES.has(stroke) ? { dashed: true as const } : {}),
   };
 };
 
@@ -138,6 +146,28 @@ const justifyOf = (node: SList): { readonly align: 'left' | 'center' | 'right'; 
     valign: words.includes('top') ? 'top' : words.includes('bottom') ? 'bottom' : 'center',
   };
 };
+
+/** 枠の付いた字 (`text_box`) を、四角と字に分ける。字は余白の内側で寄せ、改行は書かれたとおり (幅では折らない)。 */
+function textBoxOf(node: SList, unit: number): KicadGraphic[] {
+  const [from, size, margins, look] = [pointOf(childOf(node, 'at')), pointOf(childOf(node, 'size')), childOf(node, 'margins'), lookOf(node, unit)];
+  const to: Point = [from[0] + size[0], from[1] + size[1]];
+  const [left, right, top, bottom] = [Math.min(from[0], to[0]), Math.max(from[0], to[0]), Math.max(from[1], to[1]), Math.min(from[1], to[1])];
+  const { align, valign } = justifyOf(node);
+  const angle = numberAt(childOf(node, 'at'), 3);
+  // 縦の字は下から上へ読むので、字の始まりは下、字の上は左。
+  const [toLeft, toRight, toTop, toBottom] = angle % 180 === 0
+    ? [align === 'left', align === 'right', valign === 'top', valign === 'bottom']
+    : [valign === 'top', valign === 'bottom', align === 'right', align === 'left'];
+  const at: Point = [
+    toLeft ? left + numberAt(margins, 1) : toRight ? right - numberAt(margins, 3) : (left + right) / 2,
+    toTop ? top - numberAt(margins, 2) : toBottom ? bottom + numberAt(margins, 4) : (top + bottom) / 2,
+  ];
+  const text = wordAt(node, 1) ?? '';
+  return [
+    { kind: 'rectangle', ...look, from, to },
+    ...(text === '' ? [] : [{ kind: 'text' as const, unit, text, at, angle, size: fontSizeOf(node), align, valign }]),
+  ];
+}
 
 function graphicsOf(sub: SList, unit: number): KicadGraphic[] {
   const points = (node: SList): Point[] => childrenOf(childOf(node, 'pts') ?? node, 'xy').map(pointOf);
@@ -154,6 +184,7 @@ function graphicsOf(sub: SList, unit: number): KicadGraphic[] {
       start: pointOf(childOf(node, 'start')), mid: pointOf(childOf(node, 'mid')), end: pointOf(childOf(node, 'end')),
     })),
     ...childrenOf(sub, 'bezier').map((node) => ({ kind: 'bezier' as const, ...lookOf(node, unit), points: points(node) })),
+    ...childrenOf(sub, 'text_box').flatMap((node) => textBoxOf(node, unit)),
     ...childrenOf(sub, 'text').map((node) => ({
       kind: 'text' as const, unit, text: wordAt(node, 1) ?? '', at: pointOf(childOf(node, 'at')),
       angle: numberAt(childOf(node, 'at'), 3) / 10, size: fontSizeOf(node), ...justifyOf(node),

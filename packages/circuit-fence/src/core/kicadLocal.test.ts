@@ -47,6 +47,36 @@ describe('字の置き場', () => {
     expect(y('CD')).toBeGreaterThan(y('AB') + 5);
   });
 
+  test('ピンの形の飾り (クロック・負論理の旗・論理でないピン・結ばないピン) を描く', () => {
+    const shaped = (shape: string, electrical = 'input'): number =>
+      svgOf(body(`(pin ${electrical} ${shape} (at -7.62 0 0) (length 2.54) (name "") (number "1"))`)).match(/<path/g)?.length ?? 0;
+    const plain = shaped('line');
+
+    expect(['clock', 'input_low', 'output_low', 'clock_low', 'non_logic'].map((shape) => shaped(shape) - plain)).toEqual([1, 1, 1, 2, 2]);
+    expect(shaped('line', 'no_connect') - plain).toBe(2);
+  });
+
+  test('幅が負の線は描かず、塗りつぶした図形だけを縁なしで残す', () => {
+    const framed = (width: string, fill: string): string =>
+      svgOf(body(`(rectangle (start 0 0) (end 2 2) (stroke (width ${width}) (type default)) (fill (type ${fill})))`, up('1', '', 0)));
+    const paths = (svg: string): number => svg.match(/<path/g)?.length ?? 0;
+
+    expect(paths(framed('0', 'none')) - paths(framed('-25.4', 'none'))).toBe(1);
+    expect(paths(framed('0', 'background')) - paths(framed('-25.4', 'background'))).toBe(1);
+    expect(framed('-0.0001', 'outline')).toContain('fill="#000" stroke="none"');
+  });
+
+  test('破線は破線で、半径の無い円は線の太さの黒丸で、記号の中の字の添字は小さく描く', () => {
+    const svg = svgOf(body(
+      '(polyline (pts (xy 0 0) (xy 2 2)) (stroke (width 0) (type dash)))', '(circle (center 0 0) (radius 0.0001) (stroke (width 0.508) (type default)))',
+      '(text "I_{REF}" (at 0 0 0) (effects (font (size 1.27 1.27))))', up('1', '', 0),
+    ));
+
+    expect(svg).toContain('stroke-dasharray');
+    expect(Number(/<circle[^>]* r="([\d.]+)" fill="#000"/.exec(svg)?.[1])).toBeGreaterThan(1);
+    expect(svgTextRows(svg)).toContain('IREF');
+  });
+
   test('胴から離れた、大きさの無い四角は描かず、名札の置き場にも数えない', () => {
     const plain = svgOf(body(up('1', '', 0)));
     expect(svgTextRows(plain)).toContain('X1');
