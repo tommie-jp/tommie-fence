@@ -4,11 +4,11 @@ import argparse
 import json
 import pathlib
 
-from run import HERE, PLANS, cost_of, model_of, score
+from run import HERE, PLANS, cost_of, model_of, score, yen_text
 
-LEVELS = {"入門": (1, 2, 3), "初級": (4, 5), "ほかの図": (11, 12, 13, 14)}
-# 表とページを分ける組。回路図とほかの図は、題の数も減点の決まりも違うので、点を混ぜない
-SETS = {"circuit": range(1, 11), "figures": range(11, 21)}
+LEVELS = {"入門": (1, 2, 3), "初級": (4, 5), "ほかの図": (11, 12, 13, 14), "難しい題": (6, 7, 8, 15, 16, 21, 22, 23)}
+# 表とページを分ける組。題の数も減点の決まりも違うので、点を混ぜない
+SETS = {"circuit": range(1, 6), "figures": range(11, 15), "hard": LEVELS["難しい題"]}
 
 
 def load(results=HERE / "results"):
@@ -42,10 +42,6 @@ def mean(values):
     return sum(values) / len(values) if values else None
 
 
-def yen_text(yen):
-    return "額は不明" if yen is None else f"{yen:.1f} 円"
-
-
 def table(rows):
     """(見出し, 行の並び)。一度も動いていない AI は、どの題も 0 点。"""
     numbers = sorted({r["number"] for r in rows})
@@ -70,7 +66,7 @@ def table(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--detail", action="store_true", help="1 回ずつの内訳も出す")
-    parser.add_argument("--set", choices=SETS, default="circuit", help="回路図の題 (既定) か、ほかの図の題か")
+    parser.add_argument("--set", choices=SETS, default="circuit", help="題の組。回路図 (既定)・ほかの図・難しい題")
     args = parser.parse_args()
     rows = countable([r for r in load() if r["number"] in SETS[args.set]])
     if args.detail:

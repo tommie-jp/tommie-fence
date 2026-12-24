@@ -125,7 +125,7 @@ class VnaTest(unittest.TestCase):
 
 class FenceTest(unittest.TestCase):
     def test_every_figure_has_a_fence(self):
-        self.assertEqual(FENCES, {11: "bread", 12: "perf", 13: "copper", 14: "vna"})
+        self.assertEqual([FENCES[n] for n in (11, 12, 13, 14)], ["bread", "perf", "copper", "vna"])
 
 
 if __name__ == "__main__":

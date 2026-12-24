@@ -1,4 +1,4 @@
-"""結果をグラフにする。sheet.py が呼び、結果のフォルダーに PNG を 4 枚置く。
+"""結果をグラフにする。sheet.py が呼び、結果のフォルダーに PNG を 3 枚置く。
 
 点どうしを比べるので、全部の題を流して動いた AI だけを載せる。
 """
@@ -18,16 +18,13 @@ from caption import FONT  # noqa: E402
 
 COLORS = {"有料": "#257de0", "無料": "#f47230"}
 MARKERS = {"有料": "o", "無料": "s"}
-LOSSES = {"部品と値": (25, "#257de0"), "つなぎ方": (25, "#f47230"), "見やすさ": (20, "#00b894"),
-          "時間": (10, "#f2a600"), "費用": (10, "#ee7fac")}
-WORKMANSHIP = ("図", "部品と値", "つなぎ方", "見やすさ")
+LOSSES = {"部品と値": (25, "#257de0"), "つなぎ方": (25, "#f47230"), "見やすさ": (20, "#00b894")}
 INK, SOFT, GRID = "#191919", "#666666", "#e3e3e3"
 GOOD, GOOD_ARROW, GOOD_INK = "#0aac23", "#a9dfb1", "#006c10"  # 良い側の角の色・矢印・字
 UNDER_TICKS = -0.115  # 目盛りの字のすぐ下 (枠の高さに対する割合)
 ARROW = {"arrowstyle": "simple,head_width=2.2,head_length=1.6,tail_width=0.8", "color": GOOD_ARROW, "mutation_scale": 17}
 FREE_AT, YEN_TICKS = 0.4, (1, 3, 10, 30, 100, 300)  # 0 円は対数の軸に置けないので、左端に離して置く
 FILES = {
-    "graph-cost-score.png": "費用と点数",
     "graph-cost-work.png": "費用と図の出来",
     "graph-time-work.png": "時間と図の出来",
     "graph-loss.png": "点を落とした所",
@@ -49,7 +46,6 @@ def averages(found, ais, names, plans):
         stats.append({
             "name": names[ai].replace("Claude Code (", "").replace(")", "").replace(" CLI", "").replace(" (OpenAI", "").replace("GitHub ", ""),
             "plan": plans[ai], "score": average(row["total"] for row in rows),
-            "work": average(sum(m[k] for k in WORKMANSHIP) for m in marks),
             "seconds": average(row["seconds"] for row in rows), "yen": None if None in costs else average(costs),
             "loss": {kind: average(full - m[kind] for m in marks) for kind, (full, _) in LOSSES.items()}})
     return stats
@@ -143,8 +139,8 @@ def floor_of(stats, key, usual):
 
 
 def by_time(stats):
-    places = [(stat["seconds"], stat["work"]) for stat in stats]
-    low = floor_of(stats, "work", 60)
+    places = [(stat["seconds"], stat["score"]) for stat in stats]
+    low = floor_of(stats, "score", 60)
     figure, axes = scatter(stats, places, "速さと図の出来 — 左上ほど、速くてきれい", "1 題の時間 (秒、全部の題の平均)",
                            f"図の出来 (80 点満点、縦軸は {low} 点から)", (low, 84))
     axes.set_xlim(0, max(x for x, _ in places) * 1.25)
@@ -169,8 +165,8 @@ def losses(stats):
         left = [start + width for start, width in zip(left, widths)]
     for row, (end, stat) in enumerate(zip(left, ordered)):
         axes.text(end + 0.2, row, f"{stat['score']:.1f} 点", va="center", fontsize=11, color=INK)
-    axes.set_xlim(0, max(left) * 1.15)
-    dress(axes, "どこで点を落としたか — 短いほど良い", "落とした点 (100 点からの差、全部の題の平均)", "")
+    axes.set_xlim(0, max(5, *left) * 1.15)
+    dress(axes, "どこで点を落としたか — 短いほど良い", "落とした点 (80 点からの差、全部の題の平均)", "")
     axes.tick_params(axis="y", labelsize=12, labelcolor=INK)
     axes.xaxis.set_major_locator(MultipleLocator(5))
     axes.grid(axis="x", color=GRID, linewidth=0.8)
@@ -179,7 +175,8 @@ def losses(stats):
         axes.text(at, UNDER_TICKS, word, transform=axes.transAxes, ha="center", va="center", fontsize=size, color=color)
     axes.annotate("", (0.075, UNDER_TICKS), (0.93, UNDER_TICKS), xycoords="axes fraction", textcoords="axes fraction",
                   arrowprops=ARROW)
-    axes.legend(loc="upper right", frameon=False, fontsize=11, labelcolor=INK)
+    if any(left):
+        axes.legend(loc="upper right", frameon=False, fontsize=11, labelcolor=INK)
     figure.tight_layout()
     return figure
 
@@ -193,9 +190,8 @@ def draw_graphs(folder, found, ais, names, plans, outside=()):
     """グラフを folder に置き、(ファイル名, 題) の並びを返す。outside はグラフに載せない AI の説明で、図の下に書く。"""
     use_font()
     stats = averages(found, ais, names, plans)
-    low, base = floor_of(stats, "score", 80), floor_of(stats, "work", 60)
-    figures = (by_cost(stats, "score", "費用と点数 — 左上ほど、安くて点が高い", f"平均点 (100 点満点、縦軸は {low} 点から)", (low, 102)),
-               by_cost(stats, "work", "費用と図の出来 — 時間と費用の点を除く", f"図の出来 (80 点満点、縦軸は {base} 点から)", (base, 84)),
+    low = floor_of(stats, "score", 60)
+    figures = (by_cost(stats, "score", "費用と図の出来 — 左上ほど、安くてきれい", f"図の出来 (80 点満点、縦軸は {low} 点から)", (low, 84)),
                by_time(stats), losses(stats))
     for name, figure in zip(FILES, figures):
         for i, line in enumerate(outside):

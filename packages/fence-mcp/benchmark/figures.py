@@ -8,8 +8,8 @@ import re
 from scoring import ohms
 from wiring import led_paths, nets_of
 
-# 番号 → フェンスの綴り
-FENCES = {11: "bread", 12: "perf", 13: "copper", 14: "vna"}
+# 番号 → フェンスの綴り。+ でつないだ題は、2 枚を 1 つずつ描かせる
+FENCES = {11: "bread", 12: "perf", 13: "copper", 14: "vna", 15: "bread", 16: "perf", 22: "circuit+bread"}
 
 LED_OHMS = (270, 330)
 Z0_LIMITS = (48, 52)
@@ -167,7 +167,7 @@ def _color_flaws(number, fence):
         names = [re.sub(r"^[\w]+\.(?=.)", "", e.strip()) for e in (*ends, end)]
         for pattern, want, side in ((PLUS, "red", "+"), (MINUS, "black", "−")):
             on = any(pattern.fullmatch(n) or re.fullmatch(rf"{'[+]' if side == '+' else '-'}[tb]?\d+", n) for n in names)
-            if on and color.strip() != want and (color.strip() or number == 11):
+            if on and color.strip() != want and (color.strip() or number in (11, 15, 22)):
                 seen.append(f"電源の {side} の線が{'赤' if want == 'red' else '黒'}でない")
     return list(dict.fromkeys(seen))
 
@@ -209,6 +209,6 @@ def _scale_flaws(fence):
 
 def figure_flaws(number, fence, figure):
     """見やすさの減点。崩れの検査が見ない所と、崩れの検査が無い図 (銅張り基板・VNA) での道具のお知らせ。"""
-    if number in (11, 12):
+    if number in (11, 12, 15, 16, 22):
         return _color_flaws(number, fence) + _note_flaws(fence)
     return (_dim_flaws if number == 13 else _scale_flaws)(fence) + [f"お知らせ: {' '.join(notice.split())}" for notice in figure.get("notices", [])]

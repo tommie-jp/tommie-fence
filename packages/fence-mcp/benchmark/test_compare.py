@@ -18,7 +18,6 @@ class CompareTest(unittest.TestCase):
         rows = full("codex", 80, None) + full("codex", 90, "2") + full("codex", 94, "2") + [row("codex", 1, 10, "2")]
         [stat] = compare(rows, "1", "2")
         self.assertEqual((stat["before"]["score"], stat["after"]["score"], stat["after"]["times"]), (80, 92, 2))
-        self.assertEqual(stat["after"]["work"], 75)
         self.assertIn("+12.0", table([stat], "1", "2"))
 
     def test_skips_ai_tested_on_one_version_only(self):

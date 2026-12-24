@@ -1,5 +1,4 @@
 """プロンプトの取り出しと採点 (AI も MCP も呼ばない部分)。"""
-import math
 import re
 
 # 採点するフェンスの綴り → 返事に現れてよい綴り
@@ -18,10 +17,15 @@ def _for_auto(body, kind):
     head, mark, _ = body.partition("4. fence_render")
     if not mark:
         raise ValueError("手順 4 (fence_render) が見つかりません")
-    return head + AUTO_STEPS % kind
+    return head + AUTO_STEPS % " と ```".join(kind.split("+"))
 
 
 def extract_fence(answer, kind="circuit"):
+    """返事から採点するフェンス。2 枚を頼んだ題 (`circuit+bread`) は、ある分を空行でつなぐ。無ければ None。"""
+    return "\n\n".join(filter(None, (_last_fence(answer, one) for one in kind.split("+")))) or None
+
+
+def _last_fence(answer, kind):
     """返事の最後の、その種類のフェンスを、``` の行ごと返す。無ければ None。"""
     found = re.findall(rf"^```(?:{SPELLINGS.get(kind, kind)})\b.*?^```", answer, re.M | re.S)
     return found[-1] if found else None
@@ -83,32 +87,22 @@ def check_spec(number, fence):
     return [message for passed, message in checks if not passed]
 
 
-FAST_SEC, SLOW_SEC, TIME_POINTS = 20, 300, 10
-CHEAP_YEN, DEAR_YEN, COST_POINTS = 1.5, 150, 10
+FULL = 80
+# つなぎ方の誤り 1 つで引く点。書いていない題は 1 つでも誤りがあれば 0 点
+WIRING_STEP = {7: 9, 23: 5}
+# 見やすさの誤り 1 つで引く点。部品の多い題は、1 つの重みを軽くする
+FLAW_STEP = {8: 2, 23: 1}
 
 
-def falling(value, best, worst, full):
-    """best 以下は満点、worst 以上は 0 点。間は同じ倍率で増えるごとに同じだけ引く。"""
-    ratio = math.log(max(value, best) / best) / math.log(worst / best)
-    return round(full * max(0, 1 - ratio))
+def points(readable, spec, wiring, flaws, number=None):
+    """図の出来。80 点満点。図になる 10・部品と値 25・つなぎ方 25・見やすさ 20。決まりの無い題は None。
 
-
-def time_points(seconds, level=1):
-    """20 秒以内は満点、300 秒以上は 0 点 (level 2 の題は 2 倍の時間)。"""
-    return falling(seconds / level, FAST_SEC, SLOW_SEC, TIME_POINTS)
-
-
-def cost_points(yen, level=1):
-    """図 1 枚 1.5 円以下は満点、150 円以上は 0 点 (level 2 の題は 2 倍の額)。額が分からない (None) なら 0 点。"""
-    return 0 if yen is None else falling(yen / level, CHEAP_YEN, DEAR_YEN, COST_POINTS)
-
-
-def points(readable, spec, wiring, flaws, seconds, yen=0, level=1):
-    """100 点満点。図になる 10・部品と値 25・つなぎ方 25・見やすさ 20・時間 10・費用 10。決まりの無い題は None。"""
+    時間と費用は点に入れず、表の別の列に出す。
+    """
     if not readable:
-        return {"図": 0, "部品と値": 0, "つなぎ方": 0, "見やすさ": 0, "時間": 0, "費用": 0, "total": 0}
+        return {"図": 0, "部品と値": 0, "つなぎ方": 0, "見やすさ": 0, "total": 0}
     if spec is None or wiring is None:
         return {"total": None}
-    parts = {"図": 10, "部品と値": max(0, 25 - 10 * len(spec)), "つなぎ方": 0 if wiring else 25,
-             "見やすさ": max(0, 20 - 5 * flaws), "時間": time_points(seconds, level), "費用": cost_points(yen, level)}
+    parts = {"図": 10, "部品と値": max(0, 25 - 10 * len(spec)), "つなぎ方": max(0, 25 - WIRING_STEP.get(number, 25) * len(wiring)),
+             "見やすさ": max(0, 20 - FLAW_STEP.get(number, 5) * flaws)}
     return {**parts, "total": sum(parts.values())}

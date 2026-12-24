@@ -6,7 +6,7 @@ import pathlib
 from matplotlib import pyplot
 from matplotlib.ticker import MultipleLocator
 
-from graph import ARROW, COLORS, GOOD_INK, INK, SOFT, UNDER_TICKS, WORKMANSHIP, dress, use_font
+from graph import ARROW, COLORS, GOOD_INK, INK, SOFT, UNDER_TICKS, dress, floor_of, use_font
 from rank import countable, load, mean
 from run import HERE, PLANS
 from sheet import NAMES, REPORTS
@@ -22,10 +22,6 @@ def rounds(rows, ai, version, fallback):
     return list(zip(*by_number))
 
 
-def workmanship(row):
-    return sum(row["result"]["points"][kind] for kind in WORKMANSHIP)
-
-
 def compare(rows, before, after):
     """両方の版で題 1〜5 を流した AI ごとの平均。"""
     stats = []
@@ -35,21 +31,20 @@ def compare(rows, before, after):
             stats.append({"ai": ai, **{key: {
                 "times": len(tries), "each": [mean([r["total"] for r in one]) for one in tries],
                 "score": mean([r["total"] for one in tries for r in one]),
-                "work": mean([workmanship(r) for one in tries for r in one]),
                 "numbers": [mean([one[i]["total"] for one in tries]) for i in range(len(NUMBERS))],
             } for key, tries in (("before", old), ("after", new))}})
     return sorted(stats, key=lambda s: s["before"]["score"] - s["after"]["score"])
 
 
 def table(stats, before, after):
-    lines = ["| AI | 版 | 回数 | " + " | ".join(f"題 {n}" for n in NUMBERS) + " | 平均 | 差 | 図の出来 (80 点満点) |",
-             "| --- |" + " --- |" * (len(NUMBERS) + 5)]
+    lines = ["| AI | 版 | 回数 | " + " | ".join(f"題 {n}" for n in NUMBERS) + " | 平均 (80 点満点) | 差 |",
+             "| --- |" + " --- |" * (len(NUMBERS) + 4)]
     for stat in stats:
         for key, version in (("before", before), ("after", after)):
             one = stat[key]
             change = f"{one['score'] - stat['before']['score']:+.1f}" if key == "after" else "—"
             lines.append(f"| {NAMES[stat['ai']]} | {version} | {one['times']} | " + " | ".join(f"{p:.0f}" for p in one["numbers"])
-                         + f" | {one['score']:.1f} | {change} | {one['work']:.1f} |")
+                         + f" | {one['score']:.1f} | {change} |")
     return "\n".join(lines)
 
 
@@ -74,9 +69,9 @@ def draw(stats, before, after):
     names = [f"{NAMES[s['ai']]}\n{PLANS[s['ai']]}・{tries_text(s)}" for s in reversed(stats)]
     axes.set_yticks(range(len(stats)), names)
     axes.set_ylim(-0.6, len(stats) - 0.4)
-    axes.set_xlim(80, 100)
+    axes.set_xlim(floor_of([stat[key] for stat in stats for key in ("before", "after")], "score", 60), 84)
     axes.xaxis.set_major_locator(MultipleLocator(5))
-    dress(axes, "MCP を更新した前と後の点数", "平均点 (100 点満点、横軸は 80 点から)。大きい点が平均、小さい点が 1 回ごと", "")
+    dress(axes, "MCP を更新した前と後の点数", "図の出来 (80 点満点)。大きい点が平均、小さい点が 1 回ごと", "")
     axes.tick_params(axis="y", labelsize=12, labelcolor=INK)
     axes.grid(axis="x", color="#e3e3e3", linewidth=0.8)
     axes.xaxis.labelpad = 42

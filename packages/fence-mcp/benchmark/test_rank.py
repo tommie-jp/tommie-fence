@@ -27,8 +27,9 @@ class RankTest(unittest.TestCase):
         self.assertEqual(lines[0][1], [90, 70, None, None, 30, 5])
 
     def test_sets_do_not_share_numbers(self):
-        self.assertFalse(set(SETS["circuit"]) & set(SETS["figures"]))
-        self.assertTrue(set(LEVELS["ほかの図"]) <= set(SETS["figures"]))
+        numbers = [n for one in SETS.values() for n in one]
+        self.assertEqual(sorted(numbers), sorted(set(numbers)))
+        self.assertEqual(sorted(numbers), sorted(n for one in LEVELS.values() for n in one))
 
 
 if __name__ == "__main__":

@@ -13,8 +13,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 from caption import FONT
 from graph import draw_graphs
-from rank import SETS, countable, load, mean, yen_text
-from run import AIS, HERE, PLANS, PRODUCTS, TIMEOUT_SEC, YEN_PER_USD
+from rank import SETS, countable, load, mean
+from run import AIS, HERE, PLANS, PRODUCTS, TIMEOUT_SEC, YEN_PER_USD, yen_text
 
 NAMES = {"claude": "Claude Code (Sonnet)", "claude-opus": "Claude Code (Opus)",
          "claude-fable": "Claude Code (Fable)", "claude-haiku": "Claude Code (Haiku)",
@@ -25,11 +25,10 @@ NOTE_TO_READERS = ("点数は、同じ題を何度か流したときは最新の
                    "AI の優劣を決める物ではない。採点の決まりとコメントは、参加している Claude Code が書いた。\n\n"
                    "Codex CLI は OpenAI のコーディング用の AI で、ChatGPT のアカウントで使う。ChatGPT のチャットの画面とは別の物で、"
                    "ChatGPT のチャットはまだ試していない。")
-GRAPH_NOTE = ("緑の矢印の向きほど良い。全部の題で図ができた AI だけを載せた。1 枚目の点数には費用の点も入るので、安い AI ほど上に出やすい。"
-              "図の出来だけを見るなら 2 枚目。")
+GRAPH_NOTE = ("緑の矢印の向きほど良い。全部の題で図ができた AI だけを載せた。点は図の出来 (80 点満点) だけ。")
 COST_NOTE = (f"費用は、図 1 枚に使ったトークンの API 料金 (1 ドル {YEN_PER_USD} 円で換算)。"
              "月額のプランで実際に払う額ではない。無料の AI は 0 円とする。")
-ADVICE_NOTE = "全部の題で図ができた AI の、平均点の順。点には時間と費用も入る。1 回ずつの結果なので、数点の差は入れ替わりうる。"
+ADVICE_NOTE = "全部の題で図ができた AI の、平均点の順。点は図の出来 (80 点満点) だけで、時間と費用は入れていない。1 回ずつの結果なので、数点の差は入れ替わりうる。"
 OTHER_NOTE = ("題 11 はブレッドボード、12 はユニバーサル基板、13 は銅張り基板、14 は VNA の画面。"
               "回路図の題 (1〜5) の点とは、見る物が違うので比べられない。")
 REPORTS = HERE / "reports"
@@ -195,7 +194,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", metavar="版", help="この版の fence-mcp で流した回だけで作る (例: 0.13.0)")
     parser.add_argument("--ai", help="この AI だけを載せる (カンマ区切り。例: claude,copilot,codex)")
-    parser.add_argument("--set", choices=SETS, default="circuit", help="回路図の題 (既定) か、ほかの図の題か")
+    parser.add_argument("--set", choices=SETS, default="circuit", help="題の組。回路図 (既定)・ほかの図・難しい題")
     args = parser.parse_args()
     comments = json.loads((HERE / "comments.json").read_text())
     found = latest(args.version, args.ai and args.ai.split(","), SETS[args.set])

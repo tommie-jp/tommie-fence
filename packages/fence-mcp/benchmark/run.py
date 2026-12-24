@@ -9,6 +9,7 @@ import base64
 import collections
 import datetime
 import html
+import io
 import json
 import os
 import pathlib
@@ -18,9 +19,14 @@ import sys
 import tempfile
 import time
 
+from PIL import Image
+
 from active import ACTIVE
+from amp import check_amp
 from drawing import drawing_flaws
-from figures import FENCES, check_figure, figure_flaws
+from figures import CHECKS, FENCES, check_figure, figure_flaws
+from hard import big_nets, check_big, check_board_blinker, check_fixed, check_pair
+from radio import check_crystal_set, check_speaker_radio
 from caption import captioned
 from scoring import check_spec, extract_fence, load_prompts, parts_of, points
 from wiring import check_wiring
@@ -31,6 +37,7 @@ PROMPTS = HERE / "README.ja.md"
 NAME = "tommie-fence"
 MCP = {"mcpServers": {NAME: {"command": "node", "args": [str(SERVER)]}}}
 TIMEOUT_SEC = 600
+LONG_SEC = {8: 1200, 23: 1800}  # 部品の多い題は、打ち切るまでを長くする
 FLAWS = {"wire-part": "線が部品を横切る", "crossing": "線の十字", "diagonal": "斜めの線", "wire-overlap": "線の重なり",
          "overlap": "部品の重なり", "caption": "名札の衝突", "detour": "遠回りの線", "power-branch": "電源の線の曲がり",
          "wire-pin": "線がほかの穴の上を通る", "device-side": "機器の線が溝をまたぐ"}
@@ -70,11 +77,32 @@ def signature(ai, model):
     return " / ".join(filter(None, (PRODUCTS[ai], model)))
 
 
+def yen_text(yen):
+    return "額は不明" if yen is None else f"{yen:.1f} 円"
+
+
 def draw(fence, ai, model):
     """下に AI とモデルの名前を入れた図の PNG (base64)。描けなければ None。"""
-    content = call_tool("fence_render", {"markdown": fence})["content"]
-    png = next((c["data"] for c in content if c["type"] == "image"), None)
-    return png and base64.b64encode(captioned(base64.b64decode(png), signature(ai, model))).decode()
+    pngs = [base64.b64decode(c["data"]) for one in split_fences(fence)
+            for c in call_tool("fence_render", {"markdown": one})["content"] if c["type"] == "image"]
+    return base64.b64encode(captioned(stacked(pngs), signature(ai, model))).decode() if pngs else None
+
+
+def split_fences(text):
+    return re.findall(r"^```\w+.*?^```", text, re.M | re.S)
+
+
+def stacked(pngs):
+    """2 枚以上の図を縦に並べる。1 枚ならそのまま。"""
+    if len(pngs) == 1:
+        return pngs[0]
+    images = [Image.open(io.BytesIO(png)).convert("RGB") for png in pngs]
+    sheet = Image.new("RGB", (max(i.width for i in images), sum(i.height for i in images)), "white")
+    for at, image in enumerate(images):
+        sheet.paste(image, (0, sum(i.height for i in images[:at])))
+    out = io.BytesIO()
+    sheet.save(out, "PNG")
+    return out.getvalue()
 
 
 def json_lines(text):
@@ -145,7 +173,7 @@ def environment(ai, work):
     return {**os.environ, "HOME": work, "GROK_HOME": home}
 
 
-def ask(ai, prompt):
+def ask(ai, prompt, limit=TIMEOUT_SEC):
     command, answer_of, files = AIS[ai]
     started = time.monotonic()
     # 空のフォルダーで動かし、このリポジトリの CLAUDE.md や skill を読ませない
@@ -156,10 +184,10 @@ def ask(ai, prompt):
             path.write_text(text)
         try:
             done = subprocess.run(command(prompt), cwd=work, env=environment(ai, work), stdin=subprocess.DEVNULL, capture_output=True,
-                                  text=True, timeout=TIMEOUT_SEC)
+                                  text=True, timeout=limit)
             out, err, code = done.stdout, done.stderr, done.returncode
         except subprocess.TimeoutExpired as e:
-            out, err, code = (e.stdout or b"").decode(errors="replace"), f"{TIMEOUT_SEC} 秒で打ち切り", -1
+            out, err, code = (e.stdout or b"").decode(errors="replace"), f"{limit} 秒で打ち切り", -1
         except FileNotFoundError:
             out, err, code = "", f"{ai} の CLI がありません", -1
     return {"answer": answer_of(out), "log": out, "stderr": err, "code": code,
@@ -190,12 +218,23 @@ def call_tool(tool, arguments):
     raise RuntimeError("fence-mcp から返事がありません")
 
 
-def check_drawn(number, fence, figure):
+# 番号 → (部品, ネットリスト) から (値の誤り, つなぎ方の誤り) を返す決まり
+CIRCUITS = {**ACTIVE, 6: check_crystal_set, 7: check_amp, 8: check_speaker_radio, 21: check_fixed,
+            23: lambda parts, netlist: check_big(parts, netlist, big_nets(PROMPTS.read_text()))}
+
+
+def check_drawn(number, fence, figures):
     """(値の誤り, つなぎ方の誤り, 見やすさの減点)。"""
-    if number in FENCES:
-        return *check_figure(number, fence, figure), figure_flaws(number, fence, figure)
-    parts, netlist = parts_of(fence), figure.get("netlist", [])
-    spec, wiring = (ACTIVE[number](parts, netlist) if number in ACTIVE else
+    if number == 22:
+        fences = split_fences(fence)
+        compared = call_tool("fence_compare", {"markdown": fence}).get("structuredContent", {})
+        return *check_pair(fences, figures, compared), drawing_flaws(fences[0], parts_of(fences[0])) + figure_flaws(number, fences[-1], figures[-1])
+    if number in (15, 16):
+        return *check_board_blinker(fence, figures[0], number), figure_flaws(number, fence, figures[0])
+    if number in CHECKS:
+        return *check_figure(number, fence, figures[0]), figure_flaws(number, fence, figures[0])
+    parts, netlist = parts_of(fence), figures[0].get("netlist", [])
+    spec, wiring = (CIRCUITS[number](parts, netlist) if number in CIRCUITS else
                     (check_spec(number, fence), check_wiring(number, parts, netlist)))
     return spec, wiring, drawing_flaws(fence, parts)
 
@@ -206,7 +245,7 @@ def score(number, run):
         return {"verdict": "動かず", "problems": [run["stderr"][-400:] or "CLI が失敗"], "fence": fence, "points": {"total": None}}
     if fence is None:
         return {"verdict": "不合格", "problems": ["返事にフェンスが無い"], "fence": None,
-                "points": points(False, [], [], 0, 0)}
+                "points": points(False, [], [], 0)}
     checked = call_tool("fence_check", {"markdown": fence, "layout": True}).get("structuredContent", {})
     figures = checked.get("figures", [])
     errors = [e for f in figures for e in f.get("errors", [])]
@@ -214,10 +253,9 @@ def score(number, run):
     warnings += [f"図の崩れ {FLAWS.get(w['kind'], w['kind'])}: {w['a']} と {w['b']}"
                  for w in checked.get("layout", {}).get("findings", [])]
     readable = bool(checked.get("ok")) and not errors
-    spec, wiring, flaws = check_drawn(number, fence, figures[0]) if figures else ([], [], [])
+    spec, wiring, flaws = check_drawn(number, fence, figures) if figures else ([], [], [])
     warnings += flaws
-    marks = points(readable, spec, wiring, len(warnings), run["seconds"], run["yen"],
-                   level=2 if number in ACTIVE else 1)
+    marks = points(readable, spec, wiring, len(warnings), number)
     passed = readable and not spec and not wiring
     verdict = "不合格" if not passed else "読めた (条件は人が見る)" if spec is None else "合格"
     return {"verdict": verdict, "problems": errors + (spec or []) + (wiring or []), "warnings": warnings, "fence": fence,
@@ -230,7 +268,7 @@ def page(rows):
         notes = "".join(f"<li>{html.escape(n)}</li>" for n in r["problems"] + r.get("warnings", []))
         image = f'<img src="data:image/png;base64,{r["png"]}" alt="">' if r["png"] else "<p>図なし</p>"
         cells.append(f'<section><h2>{r["number"]}. {html.escape(r["title"])} — {r["ai"]}</h2>'
-                     f'<p><b>{r["verdict"]}</b> {r["points"]["total"]} 点 ({r["seconds"]} 秒)</p>{image}<ul>{notes}</ul>'
+                     f'<p><b>{r["verdict"]}</b> {r["points"]["total"]} / 80 点 ({r["seconds"]} 秒・{yen_text(r["yen"])})</p>{image}<ul>{notes}</ul>'
                      f'<details><summary>フェンス</summary><pre>{html.escape(r["fence"] or "")}</pre></details></section>')
     return ('<!doctype html><html lang="ja"><meta charset="utf-8"><title>tommie-fence MCP ベンチマーク</title><style>'
             "body{font-family:sans-serif;display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:1em}"
@@ -273,7 +311,7 @@ def main():
     for number in numbers:
         for ai in ais:
             title, prompt = prompts[number]
-            run = ask(ai, prompt)
+            run = ask(ai, prompt, LONG_SEC.get(number, TIMEOUT_SEC))
             run = {**run, "yen": cost_of(ai, run["log"])}
             row = {"number": number, "title": title, "ai": ai, "seconds": run["seconds"], "yen": run["yen"], **score(number, run)}
             row = {**row, "png": draw(row["fence"], ai, model_of(ai, run["log"])) if row["fence"] else None}

@@ -1,7 +1,7 @@
 import unittest
 
 from active import check_blinker, check_transistor, farads
-from scoring import parts_of, time_points
+from scoring import parts_of
 
 
 def nets(*groups):
@@ -66,8 +66,6 @@ class ActiveTest(unittest.TestCase):
         self.assertAlmostEqual(farads("1,3 1,4 4.7uF"), 4.7e-6)
         self.assertEqual(parts_of("parts:\n  R1: r 1,1 2,1 1k\n  Q1: kicad 2,2 Transistor_BJT/2SC1815\n")[0][1], "resistor")
 
-    def test_gives_harder_prompts_twice_the_time(self):
-        self.assertEqual(time_points(40, level=2), time_points(20))
 
 
 if __name__ == "__main__":
