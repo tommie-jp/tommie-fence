@@ -37,10 +37,17 @@ describe('検査', () => {
     assert.ok(found(result).overlap > 0);
   });
 
-  test('番号で指せないピンは pin-number (束ねた番号は 1 つずつ数える)', () => {
-    const result = look('X1', { X1: file(symbol('X1', BODY, pin('[1,3-4]', { name: 'GND' }))) }, { turns: false });
+  test('英字の番号と束ねた番号は、どの番号でも指せる', () => {
+    const result = look('X1', { X1: file(symbol('X1', BODY, pin('[1,3-4]', { name: 'GND', y: 5.08 }), pin('A1', { y: -5.08 }))) }, { turns: false });
 
-    assert.equal(found(result)['pin-number'], 3);
+    assert.equal(found(result)['pin-number'], undefined);
+    assert.equal(found(result)['pin-name'], undefined);
+  });
+
+  test('番号が別のピンを指すのは pin-number (束ねた番号は 1 つずつ見る)', () => {
+    const result = look('X1', { X1: file(symbol('X1', BODY, pin('[1,3-4]', { y: 5.08 }), pin('3', { y: -5.08 }))) }, { turns: false });
+
+    assert.equal(found(result)['pin-number'], 1);
   });
 
   test('同じ番号が離れて 2 つあるピンも pin-number', () => {
@@ -96,6 +103,12 @@ describe('既知の不合格との突き合わせ', () => {
 
   test('一部だけを回したときは、回していない記号を「直った」と言わない', () => {
     assert.deepEqual(compare(results, known, { isPartial: true }).stale.map(({ ref }) => ref), ['A/better', 'A/fixed']);
+  });
+
+  test('向きを回さないときは、向きに依る検査だけ「直った」と言わない', () => {
+    const none = [{ ref: 'A/x', findings: [] }];
+
+    assert.deepEqual(compare(none, { overlap: { 'A/x': 8 }, 'pin-number': { 'A/x': 1 } }, { turns: false }).stale.map(({ check }) => check), ['pin-number']);
   });
 
   test('検査ごとの数は、全部の検査を並べる', () => {

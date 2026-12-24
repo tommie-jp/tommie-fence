@@ -51,7 +51,7 @@ const rounded = (value: number): number => Math.round(value * 100) / 100;
 const isExact = (value: number): boolean => Math.abs(value - rounded(value)) < 1e-6;
 
 const SIDES: readonly PinSide[] = ['left', 'right', 'top', 'bottom'];
-const BOX_PIN = /^pin (\d+)$/;
+const BOX_PIN = /^pin (.+)$/;
 
 /** フェンスの多端子部品ごとの、ピンの番地。読めない部品は出さない。 */
 export function pinCellsOf(input: string, cards?: CardTable): readonly PartPinCells[] {

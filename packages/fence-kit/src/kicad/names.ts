@@ -15,6 +15,30 @@ const SHARED = /^(NC|N\.C\.|GND|AGND|DGND|PGND|GNDA|GNDD|GROUND|VSS|VSSA|VCC|VDD
 
 const isBarred = (raw: string): boolean => raw.startsWith('~{') && raw.indexOf('}') === raw.length - 1;
 
+/** 1 本に束ねられる番号の上限 (公式ライブラリの最大は 50)。`[1-999999999]` を開かせない。 */
+const MAX_STACKED = 256;
+/** 束ねた番号の範囲 (`3-5` `A1-A4`)。 */
+const NUMBER_RANGE = /^([A-Za-z]*)(\d+)-([A-Za-z]*)(\d+)$/;
+
+/**
+ * ピンの番号を 1 つずつに開く。KiCad 10 は、中でつながった同じ働きのピンを 1 本に束ねて書く
+ * (`[1,15,38-39]` → 1・15・38・39)。先頭が代表。束ねていない番号と、開けない書き方は書かれたままの 1 つ。
+ */
+export function kicadPinNumbers(number: string): readonly [string, ...string[]] {
+  const stacked = /^\[(.+)\]$/.exec(number)?.[1];
+  if (stacked === undefined) return [number];
+  const numbers: string[] = [];
+  for (const one of stacked.split(',').map((piece) => piece.trim())) {
+    const range = NUMBER_RANGE.exec(one);
+    const [, head = '', from = '', tail = '', to = ''] = range ?? [];
+    const count = range === null ? 1 : Number(to) - Number(from) + 1;
+    if (one === '' || head !== tail || count < 1 || numbers.length + count > MAX_STACKED) return [number];
+    for (let index = 0; index < count; index += 1) numbers.push(range === null ? one : `${head}${Number(from) + index}`);
+  }
+  const [first, ...rest] = numbers;
+  return first === undefined ? [number] : [first, ...rest];
+}
+
 type Named = { readonly pin: KicadPin; readonly name: string };
 
 /** 上線・下付きの飾りと `,` を落とす。上線を落とすと別のピンと同じになる名前だけ、`/` を前に付ける (`Q` と `~{Q}` → `/Q`)。 */
@@ -33,11 +57,12 @@ function foldNames(pins: readonly KicadPin[], given: (pin: KicadPin) => string |
  *
  * - 同じ場所に重ねたピン (KiCad は電源をよく重ねる) は、見えている 1 本が名前を持つ
  * - 同じ名前が離れて並ぶときは番号を付ける (`IN` の 1 番と 4 番 → `IN1` `IN4`)。電源・GND・NC は付けない (番号で指す)
+ * - 束ねた番号のピンに番号を付けるときは先頭の番号 (`[1,2]` の `IN` → `IN1`)
  * - `given` は確かめてある名前 (部品カードや `*.pins.yaml`)。KiCad の名前より先に使う
  */
 export function kicadPinIds(pins: readonly KicadPin[], given: (pin: KicadPin) => string | undefined = () => undefined): ReadonlyMap<string, string> {
   const named = foldNames(pins, given);
-  const numbers = new Set(pins.map((pin) => pin.number.toLowerCase()));
+  const numbers = new Set(pins.flatMap((pin) => kicadPinNumbers(pin.number)).map((number) => number.toLowerCase()));
   const groups = new Map<string, KicadPin[]>();
   for (const { pin, name } of named) {
     const group = groups.get(name.toLowerCase());
@@ -60,7 +85,7 @@ export function kicadPinIds(pins: readonly KicadPin[], given: (pin: KicadPin) =>
       continue;
     }
     if (SHARED.test(name)) continue;
-    const numbered = `${name}${pin.number}`;
+    const numbered = `${name}${kicadPinNumbers(pin.number)[0]}`;
     if (isUsable(numbered) && !groups.has(numbered.toLowerCase())) ids.set(pin.number, numbered);
   }
   return ids;

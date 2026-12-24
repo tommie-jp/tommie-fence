@@ -20,7 +20,7 @@ export const LIMIT = 800;
 
 /** 800 行を越えたまま残っているファイルと、その上限 (2026-11-16 の行数)。 */
 export const OVERSIZED = {
-  'packages/circuit-fence/src/core/parts.ts': 1912,
+  'packages/circuit-fence/src/core/parts.ts': 1891,
   'packages/fence-kit/src/editor/webview/map.ts': 1943,
   'packages/fence-kit/src/editor/session.ts': 1806,
   'packages/circuit-fence/src/core/edit/mapSvg.ts': 1170,

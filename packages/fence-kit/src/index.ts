@@ -206,6 +206,6 @@ export { KICAD_LIMITS, parseSexpr } from './kicad/sexpr.ts';
 export type { SexprResult, SList, SNode } from './kicad/sexpr.ts';
 export { KICAD_LIBRARY_LIMIT, extractKicadSymbol, kicadParentOf, scanKicadLibrary } from './kicad/library.ts';
 export type { KicadExtract, KicadLibraryScan } from './kicad/library.ts';
-export { kicadPinIds } from './kicad/names.ts';
+export { kicadPinIds, kicadPinNumbers } from './kicad/names.ts';
 export { inKicadUnit, isSafeKicadName, kicadNameParts, kicadPlainName, readKicadSymbol } from './kicad/symbol.ts';
 export type { KicadFill, KicadGraphic, KicadNamePart, KicadPin, KicadResult, KicadSource, KicadSymbol } from './kicad/symbol.ts';

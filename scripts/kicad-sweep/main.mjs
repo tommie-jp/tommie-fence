@@ -17,7 +17,7 @@ import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { kicadParentOf } from '../../packages/fence-kit/src/index.ts';
 import { loadArchive } from '../../packages/part-index/src/node.ts';
-import { CHECKS, pictureOf } from './checks.mjs';
+import { CHECKS, TURNED_CHECKS, pictureOf } from './checks.mjs';
 import { USAGE, compare, knownOf, pageOf, parseArgs, pick, totals } from './report.mjs';
 
 const KNOWN = new URL('./known.json', import.meta.url);
@@ -109,9 +109,7 @@ async function main() {
     console.log('\nknown.json を書き直しました');
   }
   const known = JSON.parse(readFileSync(KNOWN, 'utf8'));
-  // 向きを回さないと数が減るので、「直った」とは言わない。
-  const { worse, stale: fewer } = compare(results, known, { isPartial: options.only.length > 0 });
-  const stale = options.turns ? fewer : [];
+  const { worse, stale } = compare(results, known, { isPartial: options.only.length > 0, turns: options.turns });
 
   if (options.html !== null) {
     const isNamed = options.only.length > 0;
@@ -139,7 +137,8 @@ async function main() {
     if (stale.length > SHOWN) console.error(`  ほか ${stale.length - SHOWN} 件`);
   }
   if (worse.length > 0 || stale.length > 0) process.exitCode = 1;
-  else console.log('\n表 (known.json) と同じです');
+  else if (options.turns) console.log('\n表 (known.json) と同じです');
+  else console.log(`\n向きに依らない検査は表 (known.json) と同じです。${TURNED_CHECKS.join('・')} は、向きを回さないと比べ切れません (コミットの前は --no-turns を外して回します)`);
 }
 
 try {

@@ -1,5 +1,5 @@
 // kicad-sweep の引数・既知の不合格との突き合わせ・一覧の頁 (どれも純関数)。
-import { CHECKS } from './checks.mjs';
+import { CHECKS, TURNED_CHECKS } from './checks.mjs';
 
 export const USAGE = `使い方: npm run kicad:sweep -- [ライブラリか ライブラリ/記号 …] [指定]
 
@@ -46,7 +46,7 @@ export function parseArgs(args, cpus = 8) {
  * - `stale`: 表より減った物。直ったので、表を書き直させる (残すと、次に壊れても気付かない)
  * - `isPartial`: 一部の記号だけを回した。回していない記号のことは言わない
  */
-export function compare(results, known, { isPartial = false } = {}) {
+export function compare(results, known, { isPartial = false, turns = true } = {}) {
   const [worse, stale] = [[], []];
   const seen = new Set();
   for (const { ref, findings } of results) {
@@ -65,7 +65,8 @@ export function compare(results, known, { isPartial = false } = {}) {
       for (const [ref, was] of Object.entries(refs)) if (!seen.has(ref)) stale.push({ ref, check, was, count: 0 });
     }
   }
-  return { worse, stale };
+  // 向きを回さないと数が減るだけなので、向きに依る検査は「直った」と言わない。
+  return { worse, stale: turns ? stale : stale.filter(({ check }) => !TURNED_CHECKS.includes(check)) };
 }
 
 /** 検査ごとの数。何も無い検査も 0 で並べる。 */

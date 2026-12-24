@@ -5,6 +5,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- `kicadPinNumbers` — KiCad 10 の束ねたピン番号 (`[1,3-5]`) を 1 つずつに開く
+
+### Changed
+
+- `kicadPinIds` は、束ねた番号を開いてから名前と比べ、離れて並ぶ同じ名前には先頭の番号を付ける
+
 ## [0.68.0] - 2026-12-24
 
 ### Added

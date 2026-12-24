@@ -2,8 +2,9 @@ import { describe, expect, test } from 'vitest';
 import {
   NO_TURN, PART_ALIASES, PART_PREFIXES, PART_TYPES,
   closestPartType, lookupPartType, lookupPin, orientOf, partTypeNames, pinAxis,
-  pinHint, pinPlaces, pinSideOf, resolvePartTypeName,
+  pinPlaces, pinSideOf, resolvePartTypeName,
 } from './parts.ts';
+import { pinHint } from './pinHint.ts';
 import type { PartTypeName } from './parts.ts';
 
 describe('PART_TYPES', () => {

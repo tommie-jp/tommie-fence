@@ -6,7 +6,7 @@ import { EMPTY_CARD_TABLE, inKicadUnit, kicadParentOf, kicadPlainName, parseSexp
 import { compileCircuit } from '../../packages/circuit-fence/src/core/index.ts';
 import { kicadChipOf, kicadUnitOf } from '../../packages/circuit-fence/src/core/kicadPart.ts';
 import { turnKicadGraphic, turnKicadPin } from '../../packages/circuit-fence/src/core/kicadTurn.ts';
-import { lookupPin } from '../../packages/circuit-fence/src/core/parts.ts';
+import { lookupPin, pinRefName } from '../../packages/circuit-fence/src/core/parts.ts';
 import { svgTextRows } from '../../packages/circuit-fence/src/core/testing/svgText.ts';
 import { overlaps } from '../../packages/circuit-fence/src/core/testing/textBoxes.ts';
 
@@ -17,12 +17,15 @@ export const CHECKS = {
   unread: '読み手が黙って読み飛ばす物 (図形・線の種類・ピンの形)',
   draw: '描けない (エラー・例外・NaN)',
   'pin-number': '番号で指せないピン',
-  'pin-name': '呼び名が別のピンを指す・指せない',
+  'pin-name': '呼び名かネットリストの名前が、別のピンを指す・指せない',
   'pin-tip': '結ぶ端からピンの線が出ていない',
   text: '図に無い番号・名前',
   overlap: '字の重なり',
   turn: '4 回回す・2 回反転すると元に戻らない',
 };
+
+/** 描いた図を見る検査。known.json の数は 8 通りの向きの合計なので、`--no-turns` の数とは比べ切れない。 */
+export const TURNED_CHECKS = ['draw', 'pin-tip', 'text', 'overlap'];
 
 const TURNS = [0, 90, 180, 270].flatMap((rotate) => [false, true].map((mirror) => ({
   rotate, mirror, words: [rotate === 0 ? '' : `r${rotate}`, mirror ? 'mirror' : ''].filter((word) => word !== '').join(' '),
@@ -121,7 +124,8 @@ function pinTroubles(id, ref) {
     if (same === undefined) first.set(pin.number, pin);
     else if (same.x !== pin.x || same.y !== pin.y) numbers.push(`${pin.number} (離れて 2 つ)`);
     numbers.push(...expandNumber(pin.number).filter((number) => lookupPin(type, number) !== anchor));
-    if (name !== pin.number && lookupPin(type, name) !== anchor) names.push(`${pin.number} の ${name}`);
+    // 呼び名と、ネットリストに出る名前 (`U1.A1`)。どちらも、そのまま書いて同じピンに戻る。
+    names.push(...[...new Set([name, pinRefName(type, anchor)])].filter((one) => lookupPin(type, one) !== anchor).map((one) => `${pin.number} の ${one}`));
   }
   return { numbers, names };
 }

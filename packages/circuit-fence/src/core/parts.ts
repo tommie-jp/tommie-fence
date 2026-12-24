@@ -1820,8 +1820,8 @@ export function shownPinName(type: PartType, anchor: string): string {
   return type.pinNames?.[anchor] ?? printedPinLabel(type, anchor) ?? mainPinName(type, anchor);
 }
 
-/** 箱のピンのアンカー (`pin 3`)。TeX の都合の名前で、図にも実物にも無い。 */
-const BOX_ANCHOR = /^pin \d+$/;
+/** 箱のピンのアンカー (`pin 3`、KiCad の記号の `pin A1` `pin [1,15]`)。TeX の都合の名前で、図にも実物にも無い。 */
+const BOX_ANCHOR = /^pin .+$/;
 
 /**
  * ネットリストとお知らせに出すピンの呼び名。**箱のピンは図に刷ってある名前**
@@ -1843,27 +1843,6 @@ function printedPinLabel(type: PartType, anchor: string): string | null {
 export function pinAxis(type: PartType, anchor: string, turn: Turn = NO_TURN): PinAxis | null {
   const side = pinSideOf(type, anchor, turn);
   return side === null ? null : side === 'left' || side === 'right' ? 'h' : 'v';
-}
-
-/** 数字だけのピンを範囲でまとめるかどうかの境目。これを超えると並べても読めない。 */
-const LISTED_PINS = 4;
-
-/**
- * 「書けるピンはこれです」と伝えるときの並べ方。
- * DIP のように数字だけのピンは範囲にまとめる (40 本を並べても読めない)。
- */
-export function pinHint(type: PartType): string {
-  const names = pinNames(type);
-  const numbers = names.filter((name) => /^\d+$/.test(name));
-  const numbered = numbers.length > LISTED_PINS;
-  if (numbered && numbers.length === names.length) return `1〜${names.length}`;
-  // **名前を刷った DIP** は番号を範囲に畳み、名前は印字の綴りだけを並べる
-  // (小文字の別名まで並べると 2 倍の長さになる)。
-  if (numbered && type.pinNumbers !== undefined && type.pinLabels !== undefined) {
-    const printed = type.pinLabels.filter((label) => names.includes(label));
-    return `1〜${numbers.length} / ${printed.join(' / ')}`;
-  }
-  return names.join(' / ');
 }
 
 /**

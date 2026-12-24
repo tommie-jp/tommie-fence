@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { compileCircuit } from './index.ts';
 import { gridMap } from './edit/map.ts';
-import { lookupPin, partTypeOf, pinHint } from './parts.ts';
+import { lookupPin, partTypeOf } from './parts.ts';
+import { pinHint } from './pinHint.ts';
 import { parseFence } from './parser/parseFence.ts';
 import { svgTextRows } from './testing/svgText.ts';
 

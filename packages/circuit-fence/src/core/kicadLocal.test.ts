@@ -51,6 +51,50 @@ describe('手元の KiCad の記号', () => {
     expect(svgTextRows(second.svg ?? '')).toContain('NEW');
   });
 
+  test.each(['A1', 'a1'])('英字の入った番号 (BGA) を %s で指せ、ネットリストには番号で出る', (written) => {
+    const text = symbol(pin('A1', '', 2.54), pin('B2', 'GND', 0), pin('C3', 'GND', -2.54));
+    const result = compile({ 'My/X1': { text } }, ...ROWS, `  - U1.${written} -- 3,4`, '  - U1.b2 |- 3,6');
+
+    expect(result.errors).toEqual([]);
+    expect(result.netlist.find((net) => net.refs.includes('R1.2'))?.refs).toContain('U1.A1');
+    expect(result.netlist.find((net) => net.refs.includes('R2.2'))?.refs).toContain('U1.B2');
+  });
+
+  test.each(['1', '15', '39', '[1,15,38-39]'])('束ねた番号のピンを %s 番で指せ、同じ 1 つのピンになる', (written) => {
+    const text = symbol(pin('[1,15,38-39]', '', 2.54), pin('2', 'EN', 0));
+    const result = compile({ 'My/X1': { text } }, ...ROWS, `  - U1.${written} -- 3,4`, '  - U1.38 |- 3,6');
+
+    expect(result.errors).toEqual([]);
+    expect(result.netlist.find((net) => net.refs.includes('R1.2'))?.refs).toEqual(expect.arrayContaining(['U1.1', 'R2.2']));
+    expect(svgTextRows(result.svg ?? '')).toContain('[1,15,38-39]');
+    expect(said(result)).not.toContain('呼び名の読み替え');
+  });
+
+  test('束ねた番号のピンの名前を、pins.yaml にどの番号で書いても当たる', () => {
+    const text = symbol(pin('[1,15]', 'X', 2.54), pin('2', 'EN', 0));
+    const result = compile({ 'My/X1': { text, pins: { 15: 'GND' } } }, ...ROWS, '  - U1.GND -- 3,4');
+
+    expect(result.errors).toEqual([]);
+    expect(said(result)).toContain('ピンの名前は 1 本を手元の pins.yaml から、残りは KiCad のまま');
+  });
+
+  test('束ねた 1 本に pins.yaml が違う名前を付けていたら、使わない名前を言う', () => {
+    const text = symbol(pin('[1,15]', 'X', 2.54), pin('2', 'EN', 0));
+    const result = compile({ 'My/X1': { text, pins: { 1: 'A', 15: 'B' } } }, ...ROWS, '  - U1.A -- 3,4');
+
+    expect(said(result)).toContain('[1,15] は 1 本のピンなので、名前は A だけを使います (B は使いません)');
+  });
+
+  test('番号の飛んだ記号の案内は、無い番号を範囲に入れない', () => {
+    const text = symbol(pin('[1,3]', '', 5.08), ...['10', '11', '12', '13'].map((number, index) => pin(number, '', 2.54 - index * 2.54)));
+    expect(said(compile({ 'My/X1': { text } }, ...ROWS, '  - U1.zz -- 3,4'))).toContain('(1 / 3 / 10〜13)');
+  });
+
+  test('無いピンの案内に、小文字の別名を並べない', () => {
+    const text = symbol(pin('A1', 'IN', 2.54), pin('B2', '', 0));
+    expect(said(compile({ 'My/X1': { text } }, ...ROWS, '  - U1.Z9 -- 3,4'))).toContain('(IN / A1 / B2)');
+  });
+
   test('無い記号は写すコマンドを、壊れた記号は行を言って断る', () => {
     expect(said(compile({}, 'parts:', '  U1: kicad 5,4 My/X1'))).toContain('part-card vendor-kicad My/X1');
     expect(said(compile({ 'My/X1': { text: TEXT.slice(0, -2) } }, 'parts:', '  U1: kicad 5,4 My/X1'))).toContain('My/X1 を読めません: 記号 X1 の S 式が読めません (1 行目');

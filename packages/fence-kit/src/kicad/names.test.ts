@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { kicadPinIds } from './names.ts';
+import { kicadPinIds, kicadPinNumbers } from './names.ts';
 import type { KicadPin } from './symbol.ts';
 
 /** KiCad のピンの名前 → 図に書ける呼び名 (52 の docs/197 の段 B2)。 */
@@ -8,6 +8,18 @@ const pin = (number: string, name: string, more: Partial<KicadPin> = {}): KicadP
   number, name, nameSize: 1.27, electrical: 'passive', shape: 'line', x: 0, y: Number.parseInt(number, 36), angle: 0, length: 2.54, hidden: false, unit: 1, ...more,
 });
 const ids = (...pins: KicadPin[]): Record<string, string> => Object.fromEntries(kicadPinIds(pins));
+
+describe('kicadPinNumbers', () => {
+  test.each([
+    ['7', ['7']], ['A1', ['A1']], ['[1,15,38]', ['1', '15', '38']], ['[1,3-5]', ['1', '3', '4', '5']], ['[A1-A3, B2]', ['A1', 'A2', 'A3', 'B2']],
+  ])('%s を 1 つずつの番号に開く', (number, numbers) => {
+    expect(kicadPinNumbers(number)).toEqual(numbers);
+  });
+
+  test.each(['[]', '[5-3]', '[A1-B3]', '[1-', '[1-999999999]', '[1-200,201-400]'])('開けない・多すぎる %s は書かれたまま', (number) => {
+    expect(kicadPinNumbers(number)).toEqual([number]);
+  });
+});
 
 describe('kicadPinIds', () => {
   test('上線・下付き・コンマ・{slash} を落とす', () => {
@@ -32,6 +44,10 @@ describe('kicadPinIds', () => {
 
   test('番号を付けた名前が別のピンの名前と重なるなら、番号に任せる', () => {
     expect(ids(pin('1', 'IN'), pin('4', 'IN'), pin('5', 'IN1'))).toEqual({ 4: 'IN4', 5: 'IN1' });
+  });
+
+  test('束ねた番号は、開いた番号とも名前を比べ、名前には先頭の番号を付ける', () => {
+    expect(ids(pin('[A1,B2]', 'IN'), pin('C1', 'IN', { y: 99 }), pin('C2', 'B2'))).toEqual({ '[A1,B2]': 'INA1', C1: 'INC1' });
   });
 
   test('確かめてある名前を先に使う', () => {
