@@ -2,6 +2,7 @@ import { cornerOf, formatAddress } from './address.ts';
 import type { Address } from './address.ts';
 import { wireContacts } from './circuit.ts';
 import type { Circuit } from './circuit.ts';
+import { KICAD, kicadStacksOf } from '../kicadPart.ts';
 import { namesNet, partTypeOf, pinRefName } from '../parts.ts';
 import { cellOf as addressOf, nameOfEndpoint } from '../types.ts';
 import type { Endpoint, PartSpec } from '../types.ts';
@@ -115,6 +116,7 @@ export function wiringOf(circuit: Circuit): Wiring {
 
   const members = [...circuit.parts.flatMap(membersOf), ...pinMembersOf(circuit)];
   for (const member of members) add(member.cell);
+  const kicadParts = new Map(circuit.parts.flatMap((part) => (part.kind === 'multi-terminal' && part.type === KICAD ? [[part.id, part] as const] : [])));
 
   for (const wire of circuit.wires) {
     const from = addressOf(wire.from);
@@ -128,6 +130,15 @@ export function wiringOf(circuit: Circuit): Wiring {
     }
     union(nodeOf(wire.from), cellOf(corner));
     union(cellOf(corner), nodeOf(wire.to));
+  }
+
+  // **KiCad の記号の、同じ場所に重なったピンは同じ節点** (KiCad と同じ)。図では 1 点なので、別々に線を引いても割らない。
+  for (const wire of circuit.wires) {
+    for (const endpoint of [wire.from, wire.to]) {
+      const part = endpoint.kind === 'pin' ? kicadParts.get(endpoint.part) : undefined;
+      if (endpoint.kind !== 'pin' || part === undefined) continue;
+      for (const anchor of kicadStacksOf(part.id, part.value).get(endpoint.pin) ?? []) union(nodeOf(endpoint), nodeOf({ ...endpoint, pin: anchor }));
+    }
   }
 
   // 端が別の配線の途中に乗っているところ (T 字) も同じ節点。

@@ -123,6 +123,29 @@ export function kicadUnitOf(id: string, value: string | null, turn?: Turn): Kica
   return turned;
 }
 
+const stacks = new WeakMap<KicadUnit, ReadonlyMap<string, readonly string[]>>();
+
+/**
+ * ピン (アンカー名) → 同じ場所に重なっているピンの全部 (自分を含む)。重なっていないピンは入らない。
+ * 公式ライブラリは、何本もある GND や電源を 1 点に重ね、1 本だけを見せる。**KiCad では重なったピンはつながっている。**
+ */
+export function kicadStacksOf(id: string, value: string | null): ReadonlyMap<string, readonly string[]> {
+  const unit = plainUnitOf(id, value);
+  if (unit === null) return new Map();
+  const known = stacks.get(unit);
+  if (known !== undefined) return known;
+  const spots = new Map<string, string[]>();
+  for (const { pin, anchor } of unit.pins) {
+    const spot = `${pin.x},${pin.y}`;
+    const some = spots.get(spot);
+    if (some === undefined) spots.set(spot, [anchor]);
+    else some.push(anchor);
+  }
+  const found = new Map([...spots.values()].filter((some) => some.length > 1).flatMap((some) => some.map((anchor) => [anchor, some] as const)));
+  stacks.set(unit, found);
+  return found;
+}
+
 type Owners = ReadonlyMap<string, KicadPin>;
 
 /**

@@ -18,6 +18,25 @@ const compile = (kicad: Record<string, KicadSymbolText>, ...rows: string[]) =>
 const said = (result: ReturnType<typeof compile>): string => [...result.errors, ...result.notices].map((one) => one.message).join('\n');
 const ROWS = ['parts:', '  U1: kicad 5,4 My/X1', '  R1: resistor 1,4 3,4 1k', '  R2: resistor 1,6 3,6 1k', 'wires:'];
 
+describe('同じ場所に重なったピン', () => {
+  const stacked = symbol(pin('1', 'GND', 5.08), pin('2', 'GND', 5.08), pin('3', 'EP', 5.08), pin('4', 'IN', 0));
+  const refsOf = (...wires: string[]): readonly (readonly string[])[] => {
+    const result = compile({ 'My/X1': { text: stacked } }, ...ROWS, ...wires.map((wire) => `  - ${wire}`));
+    expect(result.errors).toEqual([]);
+    return result.netlist.map(({ refs }) => refs).filter((refs) => refs.length > 1);
+  };
+
+  test('別々に線を引いても、KiCad と同じく 1 つのネットになる (名前が違っても)', () => {
+    expect(refsOf('U1.1 -- 3,4', 'U1.2 -- 3,6').map((refs) => refs.filter((ref) => ref.startsWith('R')))).toEqual([['R1.2', 'R2.2']]);
+    expect(refsOf('U1.1 -- 3,4', 'U1.3 -- 3,6')[0]).toEqual(expect.arrayContaining(['R1.2', 'R2.2', 'U1.EP']));
+  });
+
+  test('離れたピンはつながず、線の無いピンはネットに出さない', () => {
+    expect(refsOf('U1.1 -- 3,4', 'U1.4 -- 3,6')).toHaveLength(2);
+    expect(refsOf('U1.4 -- 3,6')).toEqual([['R2.2', 'U1.IN']]);
+  });
+});
+
 describe('字の置き場', () => {
   const body = (...more: string[]): string => `(kicad_symbol_lib (symbol "X1" (symbol "X1_1_1" (rectangle (start -5.08 7.62) (end 5.08 -7.62)) ${more.join(' ')})))`;
   const up = (number: string, name: string, x: number, length = 2.54): string => `(pin input line (at ${x} ${-7.62 - length} 90) (length ${length}) (name "${name}") (number "${number}"))`;
