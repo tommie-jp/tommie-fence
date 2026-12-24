@@ -27,7 +27,7 @@ esac
 `, { mode: 0o755 });
   const { status, stderr } = spawnSync('bash', [SCRIPT, ...packages], {
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH}`, APT_TIMEOUT: '1', APT_PAUSE: '0' },
+    env: { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH}`, APT_TIMEOUT: '1', RETRY_PAUSE: '0' },
   });
   const calls = readFileSync(log, 'utf8').trim().split('\n').filter(Boolean);
   return { status, stderr, downloads: calls.filter((call) => call.includes('--download-only')), last: calls.at(-1) };

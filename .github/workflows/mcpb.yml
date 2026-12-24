@@ -14,6 +14,7 @@ on:
       - 'package-lock.json'
       - '.github/workflows/mcpb.yml'
       - 'scripts/apt-install.sh'
+      - 'scripts/retry.sh'
   pull_request:
     paths:
       - 'packages/fence-mcp/**'
@@ -21,6 +22,7 @@ on:
       - 'package-lock.json'
       - '.github/workflows/mcpb.yml'
       - 'scripts/apt-install.sh'
+      - 'scripts/retry.sh'
   workflow_dispatch:
 
 permissions:
