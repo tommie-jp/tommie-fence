@@ -2,6 +2,7 @@ import { applyExpectations, withCards } from 'fence-kit';
 import type { CardTable } from 'fence-kit';
 import { attachSourceText, fenceError } from './errors.ts';
 import { buildCircuit } from './model/circuit.ts';
+import { unjoinedPinTouches } from './model/pinTouch.ts';
 import { computeNets } from './model/nets.ts';
 import { checkErc } from './model/erc.ts';
 import type { Net } from './model/nets.ts';
@@ -155,6 +156,7 @@ function compile(fence: string, options: CompileOptions): CompileResult {
     notices: withSource([
       ...gridNotices(circuit, doc.style.grid, doc.style.gridTo).map((message) => fenceError(message, null)),
       ...notices,
+      ...(doc.style.check === false ? [] : unjoinedPinTouches(circuit, doc.style)),
     ]),
     erc: withSource(erc),
   }, { error: fenceError, notice: fenceError }, 0, options.erc === true);

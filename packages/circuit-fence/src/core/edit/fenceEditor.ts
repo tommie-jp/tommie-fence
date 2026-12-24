@@ -14,6 +14,7 @@ import { flipPart, turnPart } from './turn.ts';
 import { extractCircuitFences } from '../fences.ts';
 import { formatAddress, parseAddress } from '../model/address.ts';
 import type { Address } from '../model/address.ts';
+import { readPinReference } from '../parser/pinReference.ts';
 import type { Endpoint } from '../types.ts';
 import { renamePart } from './rename.ts';
 import type { MapLook } from './mapSvg.ts';
@@ -39,13 +40,6 @@ const unreadable = (written: string): EditResult =>
   ({ ok: false, error: { message: `番地として読めません: ${written}`, line: null } });
 
 /**
- * ピンを指す綴り (`Q1.C`)。**文法の読み手と同じ形**にしておく — 升目で押したピンは
- * そのまま `wires:` の端として書かれるので、ここで受ける形が食い違うと
- * 「押せたのに書けない」になる。
- */
-const PIN_REFERENCE = /^([\w-]+)\.([^\s.]+)$/;
-
-/**
  * 配線の端 1 つ。**番地として読める綴りは番地**で、そうでなければピンとして読む
  * (文法の `readEndpoint` と同じ順)。どちらでもなければ null。
  */
@@ -53,10 +47,9 @@ function endpointOf(written: string): Endpoint | null {
   const at = parseAddress(written);
   if (at !== null) return { kind: 'cell', address: at };
 
-  const pin = PIN_REFERENCE.exec(written);
-  if (pin === null) return null;
-  const [, part = '', name = ''] = pin;
-  return { kind: 'pin', part, pin: name };
+  // 升目で押したピンはそのまま `wires:` の端として書かれるので、文法の読み手と同じ決まりで受ける。
+  const pin = readPinReference(written);
+  return pin === null ? null : { kind: 'pin', ...pin };
 }
 
 /** 書ける欄。ほかの綴りが来たら断る (webview からの知らせは信用しない)。 */

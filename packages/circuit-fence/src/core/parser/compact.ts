@@ -13,6 +13,7 @@ import { DEVICE, NO_TURN, closestPartType, lookupPartType, partTypeNames, resolv
 import { readRailVolts, signedVoltsMessage } from './railVolts.ts';
 import { wordsOf } from './words.ts';
 import { NOTE_CHARSET, describeChars, isNoteDrawable, unusableChars } from '../tex/escape.ts';
+import { readPinReference } from './pinReference.ts';
 import type { Endpoint, FenceError, NoteSpec, NoteTextStyle, PartSpec, PortDirection, Result, WireSpec } from '../types.ts';
 import { NOTE_MIRROR_WORD, isNoteRotation, noteRotationOf, type NoteAlign, type NoteLeading, type NoteSize } from '../notes.ts';
 
@@ -20,9 +21,6 @@ import { NOTE_MIRROR_WORD, isNoteRotation, noteRotationOf, type NoteAlign, type 
 const WIRE_OPERATOR = /\s*(--|-\||\|-)\s*/;
 
 const typeList = (): string => partTypeNames().join(' / ');
-
-/** `U1.out` `Q1.B` の形。部品 ID とピンの名前を分ける。 */
-const PIN_REFERENCE = /^([\w-]+)\.([^\s.]+)$/;
 
 /** オペアンプの ± の並び。回転では書けない別の鍵なので、回転と併記できる。 */
 const SIGNS = ['+up', '+down'] as const;
@@ -495,11 +493,8 @@ function readEndpoint(token: string, line: number, points: Points): Result<Endpo
   if (address !== null) return ok({ kind: 'cell', address });
   if (looksLikeAddress(token)) return fail(addressProblem(token, points), line, token);
 
-  const pin = PIN_REFERENCE.exec(token);
-  if (pin) {
-    const [, part = '', name = ''] = pin;
-    return ok({ kind: 'pin', part, pin: name });
-  }
+  const pin = readPinReference(token);
+  if (pin !== null) return ok({ kind: 'pin', ...pin });
 
   // ここまで来た綴りは番地でもピンでもない。案内だけを返す
   // (番地としての読み直しは済んでいる)。

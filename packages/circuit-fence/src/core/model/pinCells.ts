@@ -63,20 +63,36 @@ export function pinCellsOf(input: string, cards?: CardTable): readonly PartPinCe
   });
 }
 
-function cellsOfPart(part: PartSpec, style: StyleSpec): PartPinCells[] {
+/** ピン 1 本の置き場所。`col` `row` は番地の目盛りで、丸めていない。 */
+export type PinPlace = {
+  /** 種類の表の正式名。節点の鍵 (`nets.ts` の `U1.pin 3`) に使う。 */
+  readonly anchor: string;
+  readonly name: string;
+  readonly number: string | null;
+  readonly side: PinSide;
+  readonly col: number;
+  readonly row: number;
+};
+
+/** 多端子部品のピンの置き場所。多端子でない部品は空。 */
+export function pinPlacesOnGrid(part: PartSpec, style: StyleSpec): readonly PinPlace[] {
   const type = part.kind === 'multi-terminal' ? partTypeOf(part) : null;
   if (part.kind !== 'multi-terminal' || type === null) return [];
   const pitch = style.pitch ?? DEFAULT_PITCH;
   const cell = pitch * PT_PER_CM;
-  const placed = pinPlaces(type, part.turn).flatMap(({ anchor, side }) => {
+  return pinPlaces(type, part.turn).flatMap(({ anchor, side }) => {
     const point = partAnchorPoint(part, anchor, pitch, style.standard ?? DEFAULT_STANDARD, style.wireWidth ?? DEFAULT_WIRE_WIDTH);
     if (point === null) return [];
     const name = shownPinName(type, anchor);
     const number = BOX_PIN.exec(anchor)?.[1] ?? null;
     // 描き手の座標は 1,1 が原点で y が上向き。
-    return [{ name, number: number === name ? null : number, side, col: point.x / cell + 1, row: -point.y / cell + 1 }];
+    return [{ anchor, name, number: number === name ? null : number, side, col: point.x / cell + 1, row: -point.y / cell + 1 }];
   });
-  if (placed.length === 0) return [];
+}
+
+function cellsOfPart(part: PartSpec, style: StyleSpec): PartPinCells[] {
+  const placed = pinPlacesOnGrid(part, style);
+  if (part.kind !== 'multi-terminal' || placed.length === 0) return [];
   const pins = SIDES.flatMap((side) => placed
     .filter((pin) => pin.side === side)
     .sort((a, b) => (side === 'left' || side === 'right' ? a.row - b.row : a.col - b.col))
