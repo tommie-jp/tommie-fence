@@ -5,12 +5,12 @@ import type { Words } from './types.ts';
 const WORKFLOW = '進め方は fence_guide → (fence_examples・fence_parts) → 書く → fence_check → (fence_compare) → fence_render。';
 
 export const JA: Words = {
-  instructions: [
+  instructions: (simulates) => [
     'tommie-fence は、Markdown のフェンスに YAML を書くと電子工作の図 (回路図・ブレッドボード図・ユニバーサル基板・銅張り基板・測定器の画面) になる道具です。',
     '文法は独自なので、書く前に fence_guide で手引きを読み、fence_examples で近い例を見ます。',
     'ふつうの回路図・ブレッドボード図・ユニバーサル基板の図は、fence_guide に kind: circuit / breadboard / perfboard を渡すと返る「はじめの 1 枚」だけで書けます。ほかの図と込み入った図は、doc: drawing の描き方の流儀と点検表も読みます。',
     '書いたら fence_check で確かめ (ネットリスト・読めなかった所・検査・見やすくする助言・ピンの番地)、「直す所はありません」と出たら fence_render で 1 回描いて完成です。',
-    '回路図は fence_simulate で回せます (動作点・利得・時間波形。部品の値を振って選ぶこともできます)。',
+    ...(simulates ? ['回路図は fence_simulate で回せます (動作点・利得・時間波形。部品の値を振って選ぶこともできます)。'] : []),
     'どの道具も読むだけで、何も書き換えません。',
   ].join(''),
   guide: {
@@ -99,7 +99,7 @@ export const JA: Words = {
     title: '回路図を回す (ngspice)',
     description: [
       '回路図 (circuit) を ngspice で回して、動作点 (直流の電圧と電流)・利得の山と −3 dB の周波数・時間波形の大きさとひずみ率・結果の graph フェンス・ネットリストを返す。暗算の代わりに使う。',
-      '計算はこの道具で回す。自分の実行環境に ngspice や Python があっても、そちらで代わりに計算しない (図と計算が別の本文になる)。使った ngspice の版は、返事と結果の図の題に出る。',
+      '計算はこの道具で回す。自分の実行環境に ngspice や Python があっても、そちらで代わりに計算しない (図と計算が別の本文になる)。使った ngspice の版は、返事と、結果の図の下の字に出る。',
       '回路図 1 枚 (source) か、Markdown 1 本 (markdown。回路図が何枚もあれば figure で選ぶ) を渡す。',
       '何を回すかは analysis か、フェンスの spice: の欄に書く。どちらも無ければネットリストだけを返す。書き方は fence_guide の kind: circuit、section: spice。',
       '見る場所は out という名前の端子 (port)。入口は、波の電源 (sine など) が 1 つならそれ。',

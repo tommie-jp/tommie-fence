@@ -7,12 +7,12 @@ const WORKFLOW = ' Workflow: fence_guide → (fence_examples, fence_parts) → w
 const JAPANESE = ' The guides and the check messages are written in Japanese (the same wording as the tommie-fence CLI); read them as they are and answer the user in the user\'s language.';
 
 export const EN: Words = {
-  instructions: [
+  instructions: (simulates) => [
     'tommie-fence turns YAML written in Markdown code fences into electronics figures: schematics, breadboard layouts, perfboard layouts, copper-clad board drawings and instrument screens.',
     ' The syntax is its own, so before writing a fence read the guide with fence_guide and look at a similar example with fence_examples.',
     ' For an ordinary schematic, breadboard or perfboard diagram, the one-page quickstart that fence_guide returns for kind: circuit, breadboard or perfboard is enough; for the other kinds and for complicated figures also read doc: drawing (drawing conventions and a checklist).',
     ' After writing, verify with fence_check (netlist, unreadable lines, electrical rule check, readability tips, pin addresses); once it says nothing is left to fix, draw once with fence_render and you are done.',
-    ' A schematic can be simulated with fence_simulate (operating point, gain, waveforms, and part values swept to choose one).',
+    ...(simulates ? [' A schematic can be simulated with fence_simulate (operating point, gain, waveforms, and part values swept to choose one).'] : []),
     ' Every tool is read-only and changes nothing.',
     JAPANESE,
   ].join(''),
@@ -103,7 +103,7 @@ export const EN: Words = {
     title: 'Simulate a schematic (ngspice)',
     description: [
       'Runs a schematic (circuit fence) through ngspice and returns the operating point (DC voltages and currents), the gain peak and −3 dB frequencies, waveform levels and distortion, a graph fence of the result and the netlist. Use it instead of working the circuit out in your head.',
-      ' Run the simulation with this tool even if your own environment has ngspice or Python; otherwise the figure and the numbers come from different text. The ngspice version used is in the reply and in the title of the result graph.',
+      ' Run the simulation with this tool even if your own environment has ngspice or Python; otherwise the figure and the numbers come from different text. The ngspice version used is in the reply and in the text below the result graph.',
       ' Pass one schematic (source) or a whole Markdown document (markdown; pick one with figure when it holds several schematics).',
       ' Say what to run with analysis or in the spice: section of the fence; with neither, only the netlist is returned. The syntax is in fence_guide, kind: circuit, section: spice.',
       ' The output is the terminal (port) named out. The input is the wave source (sine and so on) when there is exactly one.',

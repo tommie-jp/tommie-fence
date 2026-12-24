@@ -29,8 +29,12 @@ const tocOf = (sections: readonly Section[]): string[] => sections.filter(({ lev
 
 const ENGINE_READING: Readonly<Record<EngineId['name'], string>> = { process: '機械に入れた ngspice', wasm: '束に入れた WebAssembly 版' };
 
-/** 種類を言わずに呼ばれたときの案内。**何から始めるか**を言う。 */
-export function overview(library: Library, engine: EngineId | null = null): string {
+/** 回路図を回せるサーバーの、計算の口。版を答えられなければ `engine` が null。 */
+export type Simulates = { readonly engine: EngineId | null };
+
+/** 種類を言わずに呼ばれたときの案内。**何から始めるか**を言う。回せないサーバー (`simulates` が null) では、計算の道具を勧めない。 */
+export function overview(library: Library, simulates: Simulates | null = null): string {
+  const engine = simulates?.engine ?? null;
   const kinds = KINDS.map((kind) => {
     const docs = library[kind].docs.map(({ id }) => id).join(' / ');
     return `- ${kind} — ${KIND_READING[kind]} (フェンスは \`\`\`${FENCE_NAME[kind]})。手引き: ${docs}。例 ${library[kind].examples.length} 本`;
@@ -50,7 +54,7 @@ export function overview(library: Library, engine: EngineId | null = null): stri
     '4. フェンスを書いたら fence_check で確かめ、読めなかった所・お知らせ・検査 (ERC) を直す',
     '5. 同じ回路を回路図・ブレッドボード図・基板図に描いたら、fence_compare でネットリストを突き合わせる (回路図が基準)',
     '6. fence_render で図にして、drawing の点検表で確かめる',
-    '7. 回路図の利得・動作点・波形が要るときは fence_simulate で回す (何を回すかは circuit の早見表の「spice:」の節)',
+    ...(simulates === null ? [] : ['7. 回路図の利得・動作点・波形が要るときは fence_simulate で回す (何を回すかは circuit の早見表の「spice:」の節)']),
   ].join('\n');
 }
 
@@ -112,11 +116,11 @@ const quickstart = (kind: Kind, doc: LibraryDoc, docs: readonly LibraryDoc[]): s
   return `[${kind} / ${doc.id}]\n${doc.text.trimEnd()}\n\n(ここに無い書き方が要るときだけ、doc に ${names} を書いて引きます。描き方の流儀の要点は上の「置き方」に入れてあります。込み入った図のときだけ、図の描き方の流儀と点検表は doc: drawing)`;
 };
 
-export function guide(library: Library, args: GuideArgs, engine: EngineId | null = null): string {
+export function guide(library: Library, args: GuideArgs, simulates: Simulates | null = null): string {
   const kind = kindOf(args.kind);
   if (kind === null) {
     if (args.doc !== undefined || args.section !== undefined) throw new InputError(needsKind(library, args.doc));
-    return overview(library, engine);
+    return overview(library, simulates);
   }
 
   if (args.section !== undefined) {

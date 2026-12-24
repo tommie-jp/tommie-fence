@@ -48,7 +48,7 @@ describe('fence_simulate', () => {
     expect(report).toHaveProperty('versions.ngspice', '45');
     expect(said(result)).toMatch(/版: fence-mcp \S+ \/ circuit-fence \S+ \/ ngspice 45$/m);
     expect(said(result)).toContain('fence_render');
-    expect(result.structuredContent?.['notes']).toContainEqual(expect.stringContaining('「tommie-fence の ngspice 45 で計算」をそのまま'));
+    expect(result.structuredContent?.['notes']).toContainEqual(expect.stringContaining('「- text below: tommie-fence の ngspice 45 で計算」は、消さずに'));
   });
 
   it('回路図が何枚もあれば、番号を並べて選ばせる。番号は fence_check と同じ', async () => {

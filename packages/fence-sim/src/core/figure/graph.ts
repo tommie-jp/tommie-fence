@@ -42,8 +42,15 @@ function namesOf(lines: readonly Line[]): readonly string[] {
   return names;
 }
 
-/** 図の題。**道具の名前と ngspice の版を書く** — AI がほかの所の ngspice で回した図と、見ただけで分かれるように。 */
-const titleOf = (what: string, version: string): string => `title: ${what} (tommie-fence の ngspice ${version} で計算)`;
+/**
+ * 図の注釈。最後に**道具の名前と ngspice の版**を、グラフの下の字で書く — AI がほかの所の ngspice で回した図と、
+ * 見ただけで分かれるように。題には入れない (題は「何が読めるか」を書く所で、AI や人が書き替える)。
+ */
+const notesOf = (version: string, marks: readonly number[] = []): readonly string[] => [
+  'notes:',
+  ...marks.map((value) => `  - mark ${digits(Number(value.toPrecision(4)))}`),
+  `  - text below: tommie-fence の ngspice ${version} で計算`,
+];
 
 /** 周波数特性の graph フェンス (囲みの ``` の無い中身)。利得と位相を縦に積み、−3 dB に印を付ける。 */
 export function responseFigure(response: Response, { low, high }: AcSummary, gain: boolean, version: string): string {
@@ -56,7 +63,7 @@ export function responseFigure(response: Response, { low, high }: AcSummary, gai
     return after > 0 ? [after - 1, after] : [];
   });
   return [
-    titleOf('周波数特性', version),
+    'title: 周波数特性 (シミュレーション)',
     `x: 周波数 Hz log ${digits(from)}..${digits(to)}`,
     'y:',
     `  - ${gain ? '利得' : '電圧'} dB`,
@@ -66,7 +73,7 @@ export function responseFigure(response: Response, { low, high }: AcSummary, gai
     ...rows({ name: '', x: hertz, y: decibels }, 1, 1, true, keep),
     '  位相 deg:',
     ...rows({ name: '', x: hertz, y: degrees }, 1, 1, true, keep),
-    ...(marks.length === 0 ? [] : ['notes:', ...marks.map((value) => `  - mark ${digits(Number(value.toPrecision(4)))}`)]),
+    ...notesOf(version, marks),
   ].join('\n');
 }
 
@@ -97,7 +104,7 @@ export function linesFigure(lines: readonly Line[], x: { readonly name: string; 
   const units = [...new Set(lines.map((line) => scaleOf(line).prefix))].slice(0, FRAMES);
   const shown = lines.filter((line) => units.includes(scaleOf(line).prefix));
   return [
-    titleOf(title, version),
+    `title: ${title} (シミュレーション)`,
     `x: ${x.name} ${across.prefix}${x.unit} ${ends.map(place).join('..')}`,
     ...(units.length === 1 ? [`y: 電圧 ${units[0]}V`] : ['y:', ...units.map((prefix) => `  - 電圧 ${prefix}V`)]),
     'lines:',
@@ -105,5 +112,6 @@ export function linesFigure(lines: readonly Line[], x: { readonly name: string; 
       const { scale, prefix } = scaleOf(line);
       return [`  ${names[lines.indexOf(line)] ?? ''} ${prefix}V:`, ...rows(line, across.scale, scale)];
     }),
+    ...notesOf(version),
   ].join('\n');
 }

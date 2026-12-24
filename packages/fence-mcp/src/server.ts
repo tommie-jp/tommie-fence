@@ -26,7 +26,7 @@ const UNCHANGING = { tools: { listChanged: false }, resources: { listChanged: fa
  */
 export function createServer(host: Host, lang: ServerLang = 'ja', run?: ToolRunner): McpServer {
   const words = wordsOf(lang);
-  const server = new McpServer({ name: 'tommie-fence', title: 'tommie-fence', version: VERSION }, { instructions: words.instructions, capabilities: UNCHANGING });
+  const server = new McpServer({ name: 'tommie-fence', title: 'tommie-fence', version: VERSION }, { instructions: words.instructions(host.simulator !== undefined), capabilities: UNCHANGING });
   for (const tool of toolsOf(host, lang)) {
     server.registerTool(tool.name, {
       title: tool.title,

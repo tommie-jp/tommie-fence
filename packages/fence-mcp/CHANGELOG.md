@@ -7,6 +7,15 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **計算した図の ngspice の版を、題ではなくグラフの下の字で出す** (`notes:` の `- text below: tommie-fence の ngspice 44.2 で計算`)。
+  題は `周波数特性 (シミュレーション)` のように短くなり、題を書き直しても版の字は残る
+
+### Fixed
+
+- `FENCE_MCP_SIM=off` で計算の道具を出さないとき、サーバーの案内と `fence_guide` の進め方でも `fence_simulate` に触れない
+
 ## [0.20.0] - 2026-12-24
 
 ### Added

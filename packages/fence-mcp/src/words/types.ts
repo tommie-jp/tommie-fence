@@ -9,7 +9,8 @@ export type ServerLang = 'ja' | 'en';
 
 export type Words = {
   /** サーバーの案内 (つないだ AI が最初に読む)。 */
-  readonly instructions: string;
+  /** サーバーの案内。`simulates` は、回路図を回す道具があるか (無ければ、その道具に触れない)。 */
+  readonly instructions: (simulates: boolean) => string;
   readonly guide: {
     readonly title: string;
     readonly description: string;

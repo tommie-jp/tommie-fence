@@ -122,3 +122,10 @@ describe('AI が読む言葉', () => {
     expect(await svgOf('ja', { lang: 'en' })).toBe(en);
   });
 });
+
+describe('サーバーの案内', () => {
+  it.each(['ja', 'en'] as const)('%s: 回路図を回す道具が無いときは、その名前を出さない', (lang) => {
+    expect(wordsOf(lang).instructions(true)).toContain('fence_simulate');
+    expect(wordsOf(lang).instructions(false)).not.toContain('fence_simulate');
+  });
+});

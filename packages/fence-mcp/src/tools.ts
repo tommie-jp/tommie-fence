@@ -376,7 +376,7 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
       title: words.guide.title,
       description: words.guide.description,
       inputSchema: guideShape,
-      run: guard(guideShape, async (args) => text(guide(host.library, args, args.kind === undefined ? await engineIn(host.simulator) : null))),
+      run: guard(guideShape, async (args) => text(guide(host.library, args, args.kind !== undefined || simulator === undefined ? null : { engine: await engineIn(simulator) }))),
     },
     {
       name: 'fence_examples',
