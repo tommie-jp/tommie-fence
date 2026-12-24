@@ -18,6 +18,7 @@ import type { FixedPin, Half, Lead, NetId, Problem, Solution } from './solve.ts'
  */
 export type Tidied = {
   readonly source: string;
+  /** 崩れと見た目の助言の件数。 */
   readonly before: number;
   readonly after: number;
   /** つなぎ方を何から読んだか。`pins` は、ピンの名前だけで書いた線 (`intent.ts`)。 */
@@ -31,7 +32,7 @@ const MINUS = /^([-−]|OUT-|V-|GND)$/;
 const COLUMNS: Readonly<Record<string, number>> = { half: 30, full: 63 };
 /** 探す広さ。長い基板でも、部品は左に寄せて組む。 */
 const SEARCH_COLUMNS = 34;
-/** 崩れがこれより少ない図は、書いた人の置き方のままにする。 */
+/** 崩れがこれより少なく、見た目の助言も無い図は、書いた人の置き方のままにする。 */
 const WORTH = 3;
 const SEEDS = 10;
 const STEPS = 2500;
@@ -192,9 +193,11 @@ export function tidiedOf(source: string, cards?: CardTable): Tidied | null {
   const text = textOf(source);
   const plan = text === null ? null : planOf(source, cards);
   if (text === null || plan === null) return null;
-  const before = flawsOf(source, cards);
   const { groups, basis } = plan;
-  if (before < WORTH && groupsOf(source, cards) === groups) return null;
+  const flaws = flawsOf(source, cards);
+  const tips = basis === 'drawing' ? boardTipsOf(source, cards).length : 0;
+  if (flaws < WORTH && tips === 0 && groupsOf(source, cards) === groups) return null;
+  const before = flaws + tips;
   const setup = setupOf(plan.wiring, text.cols);
   if (setup === null) return null;
   const solutions = Array.from({ length: SEEDS }, (_, seed) => anneal(setup.problem, seed + 1, STEPS)).sort((a, b) => a.cost - b.cost);

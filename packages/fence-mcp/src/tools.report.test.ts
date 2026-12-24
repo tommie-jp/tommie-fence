@@ -134,7 +134,8 @@ describe('data: のファイルを受け取っていないとき', () => {
     expect((other.structuredContent as Checked).notes).toContainEqual(expect.stringContaining('受け取った名前: other.csv'));
 
     const given = await run('fence_check', { markdown, files: { [name]: library.graph.files[name] ?? '' } });
-    expect((given.structuredContent as Checked).notes).toEqual([]);
+    expect((given.structuredContent as Checked).notes.join('\n')).not.toContain('受け取っていません');
+    expect(said(given)).not.toContain('受け取っていません');
   });
 
   it('fence_compare は files を受けないので、files の話をしない', async () => {

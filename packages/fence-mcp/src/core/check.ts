@@ -298,7 +298,11 @@ export function doneLines(figures: readonly Figure[], layoutTotal: number, next:
     return DRAWN.has(kind) && ran.failed === 0 && !hasLoose(figure)
       && ran.notices.length + ran.erc.length + labels.length + doubts.length + tips.length === 0;
   });
-  if (!isSound) return [];
+  const tips = figures.reduce((sum, figure) => sum + figure.tips.length, 0);
+  // 助言は図ごとの欄にあるので、結論で言わないと見落とされる。直しは 1 回でよい (くり返すと時間切れになる)。
+  if (!isSound) {
+    return tips === 0 ? [] : [`つなぎ方は読めています。見やすくする助言が ${tips} 件あります (図ごとの tips)。**まとめて 1 回で直し**、もう一度 fence_check に渡します。`];
+  }
   if (layoutTotal === 0) return [`直す所はありません。${next}`];
   // 基板図の十字は、IC のまわりで 2〜3 か所残るのが普通。言わないと、AI は通った図を置き直し続ける。
   const isGoodEnough = figures.every(({ kind, tidied }) => BOARDS.has(kind) && tidied === undefined);

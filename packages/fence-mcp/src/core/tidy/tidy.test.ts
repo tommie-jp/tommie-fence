@@ -88,6 +88,13 @@ describe('置き方の案', () => {
     expect(report.notes.join('\n')).toContain('tidied.source');
   });
 
+  it('崩れが無くても、助言の残る図には案を出し、結論で助言に触れる', () => {
+    const slanted = `board: half\nparts:\n  V1:\n    type: device\n    at: top\n    label: 5V\n    pins: ["+", "-"]\n  R1: resistor b5 b10 330\n  D1: led d10(A) d12(K) red\nwires:\n  - V1.+ -- +t1 red\n  - V1.- -- -t2 black\n  - +t5 -- a5 red\n  - -t14 -- a12 black`;
+    const { report } = check(slanted);
+    expect(report.notes.join('\n')).toContain('見やすくする助言が 1 件');
+    expect(report.figures[0]?.tidied?.after).toBe(0);
+  });
+
   it('動かない所のある図には、案を付けない', () => {
     const broken = TANGLED.replace('- e15 -- d24 green', '- +t15 -- a15 red');
     const { report } = check(broken);
