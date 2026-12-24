@@ -16,7 +16,7 @@ import { runPool } from '../kicad-sweep/pool.mjs';
 import { parseArgs } from '../kicad-sweep/report.mjs';
 import { runMain, settle } from '../kicad-sweep/settle.mjs';
 import { CIRCUIT_CHECKS } from './judge.mjs';
-import { AROUND, KICAD_CHECKS } from './kicad.mjs';
+import { AROUND, withKicad } from './kicad.mjs';
 
 /** 働き手に 1 度に渡す記号の字の長さの目安。大きい FPGA ばかりの束を 1 人に持たせない。 */
 const HEAVY = 1_000_000;
@@ -40,5 +40,5 @@ await runMain(async () => {
   console.log(`記号 ${results.length} 個 (KiCad の公式の記号 ${all.toLocaleString('en-US')} 個の ${(results.length / all * 100).toFixed(1)}%) を、回路 ${sum('figures')} 枚に入れて、ピン ${sum('wired')} 本をつなぎました (${((performance.now() - started) / 1000).toFixed(1)} 秒)`);
   console.log(`  つなぐピンが無い記号 ${bare.length} 個 (絵だけの記号や、NC だけの記号)`);
   console.log(`  KiCad との突き合わせ: ${skipped === null ? '回した' : `飛ばした (${skipped})`}\n`);
-  settle({ results, checks: { ...CIRCUIT_CHECKS, ...KICAD_CHECKS }, known: new URL('./known-every.json', import.meta.url), command: 'npm run kicad:every', isPartial: only.length > 0 || skipped !== null, update, list });
+  settle({ results, checks: withKicad(CIRCUIT_CHECKS, skipped === null), known: new URL('./known-every.json', import.meta.url), command: 'npm run kicad:every', isPartial: only.length > 0 || skipped !== null, update, list });
 }, USAGE);

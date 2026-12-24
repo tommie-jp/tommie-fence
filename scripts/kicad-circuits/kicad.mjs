@@ -16,6 +16,9 @@ export const KICAD_CHECKS = {
   erc: 'KiCad の検査 (ERC) が誤りと言う',
 };
 
+/** 表と比べる検査。KiCad に渡さなかったときは KiCad の分を外す (外さないと、控えた指摘が「減った」になる)。 */
+export const withKicad = (checks, isAsked) => (isAsked ? { ...checks, ...KICAD_CHECKS } : checks);
+
 const MM = 1 / CELLS_PER_MM;
 /** 回路と回路の間 (番地の目盛り)。 */
 const GAP = 6;

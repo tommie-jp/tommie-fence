@@ -20,7 +20,7 @@ import { pageOf, parseArgs } from '../kicad-sweep/report.mjs';
 import { runMain, settle } from '../kicad-sweep/settle.mjs';
 import { COMPUTE_CHECKS, compute } from './compute.mjs';
 import { CIRCUIT_CHECKS, judge } from './judge.mjs';
-import { KICAD_CHECKS, askKicad } from './kicad.mjs';
+import { askKicad, withKicad } from './kicad.mjs';
 import { PARTS } from './parts.mjs';
 
 const USAGE = '使い方: npm run kicad:circuits -- [ライブラリか ライブラリ/記号 …] [--no-kicad] [--html=<ファイル>] [--list=<ファイル>] [--update]';
@@ -75,7 +75,7 @@ await runMain(async () => {
     console.log(`図の一覧: ${html}\n`);
   }
   settle({
-    results, checks: { ...CIRCUIT_CHECKS, ...COMPUTE_CHECKS, ...KICAD_CHECKS }, known: new URL('./known-circuits.json', import.meta.url),
+    results, checks: withKicad({ ...CIRCUIT_CHECKS, ...COMPUTE_CHECKS }, skipped === null), known: new URL('./known-circuits.json', import.meta.url),
     command: 'npm run kicad:circuits', isPartial: only.length > 0 || skipped !== null, update, list,
   });
 }, USAGE);

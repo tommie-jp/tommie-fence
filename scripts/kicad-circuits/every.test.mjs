@@ -5,7 +5,8 @@ import { readKicadSymbol } from '../../packages/fence-kit/src/index.ts';
 import { autoPartsOf } from './autoPart.mjs';
 import { ieeeOf } from './ieee.mjs';
 import { judge } from './judge.mjs';
-import { sheetOf, wantedOf } from './kicad.mjs';
+import { compare } from '../kicad-sweep/report.mjs';
+import { sheetOf, wantedOf, withKicad } from './kicad.mjs';
 import { dip } from './logic.mjs';
 import { PARTS } from './parts.mjs';
 
@@ -62,6 +63,16 @@ describe('KiCad に渡す図面', () => {
     const around = Object.fromEntries([['Device', 'R'], ['Connector', 'TestPoint'], ['power', 'PWR_FLAG']].map(([library, name]) => [library, symbols(name, unit(name, 1, pin('1', '', 0)))]));
     const text = sheetOf([figure, figure], (library) => new Map([...around[library], ...book]));
     for (const name of ['U101', 'U201']) assert.ok(text.includes(`(property "Value" "${name}"`), name);
+  });
+});
+
+describe('既知の表との比べ方', () => {
+  const known = { role: { 'A/x': 1 }, erc: { 'A/x': 2 } };
+  const staleOf = (isAsked) => compare([{ ref: 'A/x', findings: [{ check: 'role', count: 1 }] }], known, { isPartial: true, checks: withKicad({ role: '' }, isAsked) }).stale;
+
+  test('KiCad に渡さなかったときは、KiCad の指摘が減ったと言わない', () => {
+    assert.deepEqual(staleOf(false), []);
+    assert.deepEqual(staleOf(true).map(({ check }) => check), ['erc']);
   });
 });
 
