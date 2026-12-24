@@ -48,7 +48,7 @@
     "fence-check": "*",
     "fence-kit": "*",
     "graph-fence": "*",
-    "jsdom": "^23.2.0",
+    "jsdom": "^31.3.0",
     "kicad-symbols": "*",
     "logic-fence": "*",
     "part-card": "*",
