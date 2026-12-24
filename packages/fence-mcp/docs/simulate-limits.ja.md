@@ -27,6 +27,7 @@ FFT・雑音・温度・pz / tf / sens・disto / sp・2 電源の dc 掃引・�
 - **IC は、メーカーのモデルを待たずに始められる。** 555・電源で振り切れるオペアンプ・三端子レギュレーターを、
   今のトランジスタと同じ「自分で書いた代表値のモデル」で足す
 - **10 万点は、数を上げる前に直せる所がある。** 今は見ない節点まで全部記録し、図は終わりの 5 周期しか使っていない
+- **Qucs (高周波に強いシミュレーター) への対応**は、将来の ToDo として 1 節だけ残した。今は作らない
 - **作者の判断が要る所**は、末尾の「決めること」に 8 個並べた
 
 ## 今の作り (読んだ)
@@ -234,6 +235,35 @@ ngspice の説明書 (47+ の版) で確かめた。44.2 と 45.2 で同じか�
 | 部品のばらつき | 無い | 抵抗 ±5 % などで何組か回し、幅を言う。乱数の種は固定する (文法の方針の 7) |
 | 中点タップのトランス・`spdt`・フォトトランジスタ・IGBT | 断る | タップ付きは巻線 3 つか 4 つ、`spdt` は倒した側を書けば抵抗 1 本で書ける |
 
+## 将来の ToDo: Qucs (QucsatorRF) への対応
+
+**今は作らない。** 後で思い出すために残す項目で、下の「作る順番の案」にも入れていない。
+
+- **作者の言葉:** 「クイックス対応を将来的な項目としてトゥードゥとしてメモするように」「初心者向けというより上級者向けですね」
+  (音声入力の「クイックス」は Qucs と読んだ)
+- **読んだのは文書だけで、QucsatorRF は動かしていない**
+
+Qucs は、高周波に強い回路シミュレーター。計算の部分は QucsatorRF というコマンドで、回路図の画面の Qucs-S に付いてくる
+(24.2.0 から)。**外の資料** で確かめたこと:
+
+- **ngspice に無くてできること:** 多ポートの S パラメータのほかに、ハーモニックバランス (強い信号での、落ち着いた後のひずみを直に解く)。
+  寸法から計算する線路の部品 (マイクロストリップとその角・T 分岐、結合線路、コプレーナ、同軸、導波管)
+- **S パラメータだけなら、足す理由にならない。** ngspice も 37 からできる
+- **時間波形には向かない。** Qucs-S のヘルプに「一般の時間波形の計算にはとても不向き」とある
+- **業界で配られている SPICE モデルのほとんどと合わない** (元の Qucsator についての説明)
+- ネットリストを標準入力かファイルで受け、結果を Qucs の XML で返す。ライセンスは GPL 2
+
+**足すなら要る物 (Claude の見立て):**
+
+- `circuit-fence` からの、Qucs の書式のネットリストの書き出し (SPICE とは別の書式)。結果の XML の読み取り
+- 線路の寸法と基板の定数を書く所。銅張り基板図 (`copper`) は、もう線路の寸法から Z0 を出しているので、そこから渡せるかを先に見る
+- GPL の物なので、束に入れずに別のコマンドとして起こす形を考える。配り方の条件は確かめる
+
+**始める目安 (Claude の案):** ミキサーや高周波アンプのひずみを見たいとき。数百 MHz 以上で、基板の線路の形まで計算に入れたいとき。
+それまでは ngspice に絞る。これも Claude の意見で、作者の決定ではない。
+
+**ほかの候補:** Xyce (GPL 3。SPICE 互換を目指した作りで、ハーモニックバランスと雑音がある)。openEMS (GPL 3 以降。回路ではなく、立体の形から電磁界を計算する)。
+
 ## 作る順番の案
 
 **Claude の案。** 危なくなくて、すぐ効く物から。それぞれ 1 つのプルリクエストにする。
@@ -272,6 +302,7 @@ ngspice の説明書 (47+ の版) で確かめた。44.2 と 45.2 で同じか�
 - 74xx のモデル集の利用条件
 - 10 万点・300 万個・10 秒のそれぞれで、さくらのサーバーの時間とメモリがどれだけ余っているか
 - 自分で書く IC のモデルが、実物とどれだけ合うか
+- QucsatorRF・Xyce・openEMS は、文書を読んだだけ。QucsatorRF のネットリストの書式の細かい所と、今の版のライセンスの全文は見ていない
 
 ## 出典
 
@@ -285,3 +316,9 @@ ngspice の説明書 (47+ の版) で確かめた。44.2 と 45.2 で同じか�
 - [Analog Devices の SPICE モデルの利用条件](https://www-cce.cldnet.analog.com/jp/license/spice-models.html)
 - [Texas Instruments の掲示板: 暗号化されたモデルが LTspice で動かない](https://e2e.ti.com/support/power-management-group/power-management/f/power-management-forum/1482765/lm5181-q1-issue-with-using-encrypted-lm5181-q1-pspice-model-in-ltspice)
 - [ST の掲示板: LM358 のモデルの足の順](https://community.st.com/others-hardware-and-software-57/faulty-lm358-spice-model-156576)
+- [Qucs-S のヘルプ: RF の計算](https://qucs-s-help.readthedocs.io/en/latest/overview/simulation-types/rf.html) — QucsatorRF の得意な所と不向きな所、線路の部品、ngspice の S パラメータ
+- [Qucs-S のヘルプ: Qucs-S とは](https://qucs-s-help.readthedocs.io/en/latest/welcome/what-is-qucs-s.html) — SPICE モデルとの相性
+- [QucsatorRF の man](https://manpages.opensuse.org/Tumbleweed/qucs-s/qucsator_rf.1) — 標準入力と標準出力
+- [LinuxLinks の QucsatorRF の紹介](https://www.linuxlinks.com/qucsatorrf-rf-and-microwave-circuit-simulator/) — ライセンスと、結果の形式
+- [Xyce の紹介](https://xyce.sandia.gov/about-xyce/)
+- [openEMS の文書](https://docs.openems.de/intro.html)
