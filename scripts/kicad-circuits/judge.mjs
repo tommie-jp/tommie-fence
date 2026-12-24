@@ -7,7 +7,7 @@ import { kicadChipOf, kicadUnitOf } from '../../packages/circuit-fence/src/core/
 import { checkScene } from '../../packages/fence-check/src/core/index.ts';
 import { cardsOf, idOf } from '../kicad-sweep/checks.mjs';
 import { circuitOf, voltsOf } from './kinds.mjs';
-import { placeTwo, placeUnit, shelve, sourceOf } from './layout.mjs';
+import { placeTwo, placeUnit, shelve, sourceOf, titleOf } from './layout.mjs';
 import { roleTroubles, rolesOf } from './roles.mjs';
 
 export const CIRCUIT_CHECKS = {
@@ -17,6 +17,7 @@ export const CIRCUIT_CHECKS = {
   notice: 'KiCad の記号で描いたこと以外のお知らせが出た',
   look: '図が崩れている (fence-check)',
 };
+
 
 /** 名前の付いた端子を必ず出すネット。計算で見る所。 */
 const isWatched = (net, sim) => net === 'OUT' || sim.some(({ see }) => see.some(([key]) => key === `v.${net}`));
@@ -84,7 +85,7 @@ export function figureOf(ref, part, symbols, { change = (nets) => nets } = {}) {
     const { wanted } = blocksOf(ref, read.value, circuit);
     const { blocks, parts } = blocksOf(ref, read.value, { ...circuit, nets: change(circuit.nets) });
     const items = shelve(blocks);
-    return { ref, symbol: read.value, roles, from, cards, circuit, parts, wanted, items, source: sourceOf(items, { title: ref }) };
+    return { ref, symbol: read.value, roles, from, cards, circuit, parts, wanted, items, source: sourceOf(items, { title: titleOf(ref) }) };
   });
 }
 

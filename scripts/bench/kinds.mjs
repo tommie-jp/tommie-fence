@@ -41,7 +41,7 @@ export const KINDS = [
   { name: 'kicad', group: 'kicad', script: 'kicad:sweep', inAll: true, about: '約 23,000 個を全部描いて、崩れを探す' },
   { name: 'kicad-nets', group: 'kicad', script: 'kicad:nets', inAll: true, about: '全部のピンに線を引いて、ネットリストを確かめる' },
   { name: 'kicad-pads', group: 'kicad', script: 'kicad:pads', inAll: true, about: 'ピンの番号を、フットプリントのパッドと突き合わせる' },
-  { name: 'kicad-circuits', group: 'kicad', script: 'kicad:circuits', inAll: true, about: 'よく使う 142 個を回路の中で使い、つながりと計算の数を確かめる' },
+  { name: 'kicad-circuits', group: 'kicad', script: 'kicad:circuits', inAll: true, about: 'よく使う部品と、その系列を回路の中で使い、つながりと計算の数を確かめる' },
   { name: 'kicad-compare', group: 'kicad', script: 'kicad:compare', about: 'KiCad の描いた図と比べる (Docker が要る)' },
   { name: 'kicad-all', group: 'kicad', script: 'kicad:all', about: 'KiCad の試験だけを全部、順に' },
 ];

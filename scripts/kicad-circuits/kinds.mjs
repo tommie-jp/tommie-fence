@@ -55,22 +55,36 @@ const transistor = ({ top, control, bottom, isHigh }) => () => ({
 });
 
 const supply = ({ roles }) => ({
-  nets: { IN: V5, OUT: 'OUT', GND: 'GND', ...(roles.has('EN') ? { EN: V5, NC: null } : {}) },
-  around: [['C1', 'capacitor', '1u', V5, 'GND'], ['C2', 'capacitor', '10u', 'OUT', 'GND'], ['R1', 'resistor', '100', 'OUT', 'GND']],
-});
-
-const regulator = () => ({
-  nets: { IN: 'IN', OUT: 'OUT', GND: 'GND' },
-  around: [['V1', 'vsource', '12', 'IN', 'GND'], ['C1', 'capacitor', '330n', 'IN', 'GND'], ['C2', 'capacitor', '100n', 'OUT', 'GND'], ['R1', 'resistor', '100', 'OUT', 'GND']],
-  // 6 V では、要る入出力の差 (約 2 V) に足りず、5 V に届かない。
-  sim: [
-    { analysis: 'op', spice: '', with: { V1: '12' }, see: [['v.OUT', 5, 0.1]] },
-    { analysis: 'op', spice: '', with: { V1: '6' }, see: [['v.OUT', 4, 0.3]] },
+  nets: { IN: V5, OUT: 'OUT', GND: 'GND', NC: null, ...(roles.has('EN') ? { EN: V5 } : {}), ...(roles.has('BYP') ? { BYP: 'BYP' } : {}) },
+  around: [
+    ['C1', 'capacitor', '1u', V5, 'GND'], ['C2', 'capacitor', '10u', 'OUT', 'GND'], ['R1', 'resistor', '100', 'OUT', 'GND'],
+    ...(roles.has('BYP') ? [['C3', 'capacitor', '470p', 'BYP', 'GND']] : []),
   ],
 });
 
+/** 78xx と 78Lxx。`volts` は出る電圧、`isSmall` は 100 mA の小さい物 (負荷を軽くする)。 */
+const regulator = ({ part: { volts = 5, isSmall = false } }) => ({
+  nets: { IN: 'IN', OUT: 'OUT', GND: 'GND', NC: null },
+  around: [['V1', 'vsource', `${volts + 7}`, 'IN', 'GND'], ['C1', 'capacitor', '330n', 'IN', 'GND'], ['C2', 'capacitor', '100n', 'OUT', 'GND'], ['R1', 'resistor', isSmall ? '1k' : '100', 'OUT', 'GND']],
+  // 出る電圧より 1 V だけ高い入力では、要る入出力の差 (約 2 V、小さい物は 1.7 V) に足りず、下がる。
+  sim: [
+    { analysis: 'op', spice: '', with: { V1: `${volts + 7}` }, see: [['v.OUT', volts, volts * 0.02]] },
+    { analysis: 'op', spice: '', with: { V1: `${volts + 1}` }, see: [['v.OUT', volts - (isSmall ? 0.7 : 1), 0.3]] },
+  ],
+});
+
+/** 出る電圧を抵抗 2 本で決める物。1.25 V × (1 + 750 / 240) に、ADJ から出る 50 μA × 750 Ω を足す。 */
+const adjustable = () => ({
+  nets: { IN: 'IN', OUT: 'OUT', ADJ: 'ADJ' },
+  around: [
+    ['V1', 'vsource', '12', 'IN', 'GND'], ['C1', 'capacitor', '1u', 'IN', 'GND'], ['C2', 'capacitor', '10u', 'OUT', 'GND'],
+    ['R1', 'resistor', '240', 'OUT', 'ADJ'], ['R2', 'resistor', '750', 'ADJ', 'GND'], ['R3', 'resistor', '100', 'OUT', 'GND'],
+  ],
+  sim: [{ analysis: 'op', spice: '', with: { V1: '12' }, see: [['v.OUT', 5.194, 0.05]] }],
+});
+
 const negative = () => ({
-  nets: { IN: N12, OUT: 'OUT', GND: 'GND' },
+  nets: { IN: N12, OUT: 'OUT', GND: 'GND', NC: null },
   around: [['C1', 'capacitor', '330n', 'GND', N12], ['C2', 'capacitor', '100n', 'GND', 'OUT'], ['R1', 'resistor', '100', 'OUT', 'GND']],
 });
 
@@ -121,7 +135,7 @@ const SUPPLIES = {
 };
 const GROUNDS = ['GND', 'GROUND', 'VSS', 'DGND', 'AGND', 'GND1', 'EPAD', 'SHIELD', 'TESTEN', 'VEE'];
 /** 端子の名前に使えない字を替える (`/CS` → `nCS`、`D+` → `Dp`)。 */
-const portOf = (role) => role.replace(/^\//, 'n').replace(/\+$|^\+/, 'p').replace(/-$|^-/, 'm').replace(/[^A-Za-z0-9_]/g, '_').replace(/^(?=\d)/, 'P');
+const portOf = (role) => role.replace(/^\//, 'n').replace(/\+$|^\+/, 'p').replace(/-$|^-/, 'm').replace(/[^A-Za-z0-9_]/g, '_').replace(/^(?=\d)/, 'P').replace(/^(?=[RCVU]\d+$)/, 'P');
 
 /** 電源・GND と、名前を付けた端子だけ。電源ごとにバイパスコンデンサを付ける。 */
 const box = ({ roles }) => {
@@ -129,15 +143,15 @@ const box = ({ roles }) => {
   const nets = Object.fromEntries(names.map((name) => [name,
     name === 'NC' ? null : SUPPLIES[name] !== undefined ? railOf(SUPPLIES[name]) : GROUNDS.includes(name) ? 'GND' : portOf(name)]));
   const rails = [...new Set(names.filter((name) => SUPPLIES[name] !== undefined).map((name) => railOf(SUPPLIES[name])))];
-  // GND の役割が無い部品 (スイッチや抵抗の束) は、先頭のピンを抵抗で GND へ落とす。0 V の基準が無い回路は読めない。
+  // GND の役割が無い部品 (スイッチや抵抗の束) は、つなぐピンのうち先頭の 1 本を抵抗で GND へ落とす。0 V の基準が無い回路は読めない。
   const around = names.some((name) => GROUNDS.includes(name))
     ? rails.map((rail, index) => [`C${index + 1}`, 'capacitor', '100n', rail, 'GND'])
-    : [['R1', 'resistor', '1k', nets[names[0]], 'GND']];
+    : [['R1', 'resistor', '1k', Object.values(nets).find((net) => net !== null), 'GND']];
   return { nets, around };
 };
 
 export const KINDS = {
-  divider, lowpass, resonance, led, rectifier, zener, regulator, negative, timer, opamp, crystal, box,
+  divider, lowpass, resonance, led, rectifier, zener, regulator, adjustable, negative, timer, opamp, crystal, box,
   ldo: supply,
   contact: throughPart([
     { analysis: 'op', spice: 'state=on', see: [['v.OUT', 5, 0.001]] },
@@ -167,7 +181,7 @@ export function voltsOf(net) {
 export function circuitOf(part, roles) {
   const byRole = Map.groupBy([...roles], ([, role]) => role);
   const [first, last] = [...roles.values()];
-  const { nets: ends, around, sim = [] } = KINDS[part.kind]({ roles: byRole, first, last });
+  const { nets: ends, around, sim = [] } = KINDS[part.kind]({ roles: byRole, first, last, part });
   const unknown = [...byRole.keys()].filter((role) => ends[role] === undefined);
   if (unknown.length > 0) throw new Error(`型 ${part.kind} が決めていない役割があります: ${unknown.join(' / ')}`);
   return { nets: new Map([...roles].map(([number, role]) => [number, ends[role]])), ends, around, sim };

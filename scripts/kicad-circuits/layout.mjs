@@ -18,8 +18,15 @@ const GAP = 2;
 const VALUE_CHAR = 0.085;
 const PORT_CHAR = 0.13;
 
+/** 図の題の長さの上限 (フェンスの決まり)。 */
+const MAX_TITLE = 60;
+/** 参照から付ける図の題。長い名前のコネクタは切る。 */
+export const titleOf = (ref) => [...ref].slice(0, MAX_TITLE).join('');
+
 const tidy = (value) => Number(value.toFixed(3));
 const at = ([x, y]) => `${tidy(x)},${tidy(y)}`;
+/** 番地で書ける所か (小数は 2 桁まで)。1.27 mm 刻みのピンの列は書けない。 */
+const isWritable = (spot) => spot.every((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6);
 
 /** ピンの出ている辺ごとの、外向き・並ぶ向きの向き。記号のピンの角度 (結ぶ端から胴へ) から決まる。 */
 const SIDES = {
@@ -42,7 +49,7 @@ export function mark(net, spot, angle, nth) {
 /** 線を引くピンの行き先の段と、曲げる列。上へ寄せる線は下のピンほど外、下へ寄せる線は上のピンほど外で曲げると交わらない。 */
 export function fan(alongs) {
   const middle = alongs.reduce((sum, one) => sum + one, 0) / Math.max(1, alongs.length);
-  const rows = alongs.map((along, index) => (alongs.length === 1 ? along : Math.round((middle + (index - (alongs.length - 1) / 2) * ROW) / 0.25) * 0.25));
+  const rows = alongs.map((along, index) => (alongs.length === 1 ? Math.round(along / 0.25) * 0.25 : Math.round((middle + (index - (alongs.length - 1) / 2) * ROW) / 0.25) * 0.25));
   const ups = alongs.flatMap((along, index) => (rows[index] < along ? [index] : []));
   const downs = alongs.flatMap((along, index) => (rows[index] > along ? [index] : []));
   const lanes = alongs.map((_along, index) => {
@@ -80,7 +87,7 @@ export function placeUnit({ id, ref, type = 'kicad', pins }) {
       const [row, lane] = [rows[index], base + lanes[index] * LANE];
       const first = point(start, row);
       const bends = row === pin.along ? [] : [point(lane, pin.along), point(lane, row)];
-      items.push({ kind: 'wire', from: { id, write: pin.write, name: pin.name, spot: point(pin.out, pin.along) }, spots: [...bends, first] });
+      items.push({ kind: 'wire', from: { id, write: pin.write, name: pin.name, spot: point(pin.out, pin.along), elbow: isAcross ? '-|' : '|-' }, spots: [...bends, first] });
       if (pin.direct === undefined) items.push({ kind: 'mark', net: pin.net, angle, spots: [first] });
       else {
         const last = point(start + LENGTH, row);
@@ -144,7 +151,10 @@ export function sourceOf(items, { title, spice = [] }) {
       const head = from === undefined ? [] : [`${from.id}.${count % 2 === 0 && from.name !== undefined ? from.name : from.write}`];
       // 長さ 0 の区間は書かない (同じ番地の間の線は、エラーになる)。
       const spots = item.spots.map(at).filter((spot, index, all) => spot !== all[index - 1]);
-      if (head.length + spots.length > 1) wires.push([...head, ...spots].join(' -- '));
+      // 最初の曲がり角が番地で書けなければ、角を書かずに折れる線 (`-|`) で次の点へつなぐ。
+      const isBent = from !== undefined && spots.length > 1 && !isWritable(item.spots[0]);
+      if (isBent) wires.push(`${head[0]} ${from.elbow} ${spots.slice(1).join(' -- ')}`);
+      else if (head.length + spots.length > 1) wires.push([...head, ...spots].join(' -- '));
     }
   }
   return [`title: ${title}`, 'parts:', ...parts.map((line) => `  ${line}`), 'wires:', ...wires.map((line) => `  - ${line}`),

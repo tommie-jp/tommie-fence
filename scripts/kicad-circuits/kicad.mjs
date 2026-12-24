@@ -2,7 +2,7 @@
 //
 // 渡すのは図そのもの: 部品の置き場と線の座標を、番地から mm に直して .kicad_sch に書く。**線の端が KiCad のピンの場所に
 // 届いていなければ、KiCad のネットリストでは切れる** — こちらのピンの場所が正しいことまで確かめられる。
-// 全部の回路を 1 枚に縦に並べる (コンテナを起こす回数を減らす)。名前は回路ごとに番号を付けて分ける。
+// 回路は 1 枚に縦に並べ、大きくなりすぎない所で次の図面に分ける。名前は回路ごとに番号を付けて分ける。
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -149,8 +149,26 @@ export function netlistTroubles(nets, wanted) {
 /** ERC の誤り 1 件 → 何番めの回路か。どの部品の話でもなければ 0。 */
 const ownerOf = ({ items }) => Math.max(0, ...items.map(({ description }) => nthOf(/^Symbol (\S+)/.exec(description)?.[1] ?? '')));
 
+/** 図面 1 枚に載せるピンの数の目安。KiCad は、1 枚が大きくなるほど 1 個あたりの時間が延びる。 */
+const SHEET_PINS = 2000;
+
+/** 回路を、ピンの数が `limit` を越えない組に分ける。1 つで越える回路は、それだけで 1 組にする。 */
+export function sheetsOf(figures, limit = SHEET_PINS) {
+  const sizeOf = ({ symbol, parts }) => symbol.pins.length + parts.length * 2;
+  const { sheets } = figures.reduce(({ sheets, room }, figure) => {
+    const size = sizeOf(figure);
+    return size > room
+      ? { sheets: [...sheets, [figure]], room: limit - size }
+      : { sheets: [...sheets.slice(0, -1), [...sheets.at(-1), figure]], room: room - size };
+  }, { sheets: [], room: 0 });
+  return sheets;
+}
+
 /** 全部の回路を KiCad に調べさせ、回路ごとに見つけた物を返す。 */
-export function askKicad(figures, symbolsOf) {
+export const askKicad = (figures, symbolsOf) => sheetsOf(figures).flatMap((some) => askSheet(some, symbolsOf));
+
+/** 図面 1 枚の分。 */
+function askSheet(figures, symbolsOf) {
   const out = mkdtempSync(join(tmpdir(), 'kicad-circuits-'));
   try {
     writeFileSync(join(out, 'circuits.kicad_sch'), sheetOf(figures, symbolsOf));

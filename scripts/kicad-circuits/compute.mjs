@@ -4,7 +4,7 @@
 // モデルの無い部品は、黙って違う数を出さずに断るのが正しい。断ったかを見て、計算した数には入れない。
 import { pinCellsOf } from '../../packages/circuit-fence/src/core/index.ts';
 import { simulate } from '../../packages/fence-sim/src/simulate.ts';
-import { CELLS_PER_MM, placeTwo, placeUnit, shelve, sourceOf } from './layout.mjs';
+import { CELLS_PER_MM, placeTwo, placeUnit, shelve, sourceOf, titleOf } from './layout.mjs';
 
 export const COMPUTE_CHECKS = {
   run: '回路を回せない',
@@ -49,7 +49,7 @@ function twinOf({ kind, native, model = '' }, { ends }, spice) {
   }
   const lines = spice === '' ? [] : [`U1: ${spice}`];
   if (kind === 'timer') return { blocks: [placeNative('U1', 'ic', 'NE555', (pin) => ends[pin])], spice: lines };
-  if (native in NATIVE_PINS) return { blocks: [placeNative('U1', native, model, (pin) => ends[NATIVE_PINS[native][pin]])], spice: lines };
+  if (native in NATIVE_PINS) return { blocks: [placeNative('U1', native, model, (pin) => ends[NATIVE_PINS[native][pin]] ?? ends.ADJ)], spice: lines };
   // 残りは 2 端子。可変抵抗のつまみだけ、線を 1 本足す。
   const order = ends.A !== undefined && ends.K !== undefined ? [ends.A, ends.K] : kind === 'pot' ? [ends.END1, ends.END2] : Object.values(ends);
   const block = placeTwo({ id: 'U1', type: native, value: model, nets: order });
@@ -65,9 +65,9 @@ const differs = (a, b, share) => (a === null || b === null ? a !== b : Math.abs(
 async function runOne(figure, part, { analysis, spice, with: values, see }, engine) {
   const more = spiceOf(figure.parts);
   const request = { analysis, ...(values === undefined ? {} : { values }) };
-  const own = { ...request, cards: figure.cards, source: sourceOf(figure.items, { title: figure.ref, spice: [...(spice === '' ? [] : [`U1: ${spice}`]), ...more] }) };
+  const own = { ...request, cards: figure.cards, source: sourceOf(figure.items, { title: titleOf(figure.ref), spice: [...(spice === '' ? [] : [`U1: ${spice}`]), ...more] }) };
   const twin = twinOf(part, figure.circuit, spice);
-  const other = { ...request, source: sourceOf(shelve([...twin.blocks, ...figure.parts.map(placeTwo)]), { title: figure.ref, spice: [...twin.spice, ...more] }) };
+  const other = { ...request, source: sourceOf(shelve([...twin.blocks, ...figure.parts.map(placeTwo)]), { title: titleOf(figure.ref), spice: [...twin.spice, ...more] }) };
   const name = `${analysis}${spice === '' ? '' : ` ${spice}`}${values === undefined ? '' : ` ${JSON.stringify(values)}`}`;
   const [mine, theirs] = [await simulate(own, engine), await simulate(other, engine)];
   const broken = [['', mine], ['(今までの記号の図) ', theirs]].filter(([, { ok }]) => !ok).map(([which, { problems }]) => `${name}: ${which}${problems.join(' / ')}`);
@@ -86,7 +86,7 @@ async function runOne(figure, part, { analysis, spice, with: values, see }, engi
 
 /** モデルの無い部品。断れば良い。 */
 async function mustRefuse(figure, engine) {
-  const { ok, problems, deck } = await simulate({ analysis: 'op', cards: figure.cards, source: sourceOf(figure.items, { title: figure.ref, spice: spiceOf(figure.parts) }) }, engine);
+  const { ok, problems, deck } = await simulate({ analysis: 'op', cards: figure.cards, source: sourceOf(figure.items, { title: titleOf(figure.ref), spice: spiceOf(figure.parts) }) }, engine);
   const said = problems.some((line) => /モデルがありません/.test(line));
   return !ok && said && deck === null ? [] : [problems.length > 0 ? `断る理由が違う: ${problems[0]}` : '断らずに計算した'];
 }

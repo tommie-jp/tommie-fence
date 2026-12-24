@@ -1,10 +1,13 @@
-// kicad:circuits が試す部品の表。よく使う 100 個と、それに無い内蔵の記号 42 個。
+// kicad:circuits が試す部品の表。よく使う 100 個と、それに無い内蔵の記号と、同じ回路で試せる系列 (`families.mjs`)。
 //
 // **ピンの役割は KiCad の記号から書かない** (記号から取ると、記号の誤りも読み違いも同じ答えになって通る)。`pins` は
 // データシートか規格を見て書いた `番号:役割` で、`source` がその出どころ。同梱の部品カードがある記号は、カードの名前を使う
 // (カードもデータシートで確かめてある)。`kicad` は、役割と KiCad の名前の綴りが違うところだけの読み替え。
 //
 // 100 個は、公開されている KiCad の回路図 3,546 枚で使っている人の多い順 (2026-12-25 に数えた)。
+import { FAMILIES } from './families.mjs';
+import { letters } from './letters.mjs';
+
 /** 向きの無い 2 ピン。役割の取り違えが無い。 */
 const EITHER = { pins: '1:A 2:B', source: '向きの無い部品', isSame: true };
 /** ダイオードの仲間。実物の印は帯で、番号は KiCad とフットプリントの決まり (1 番がカソード)。 */
@@ -29,8 +32,6 @@ const USB_C = 'USB Type-C Cable and Connector Specification 表 3-4';
 /** 資料で確かめられなかった部品の `source` (今は 0 個)。 */
 export const UNCONFIRMED = null;
 
-/** 名前の綴りの流儀 (TI の `1A1`、Nexperia の `1A0` など) の読み替え。左が部品カード、右が KiCad。 */
-const letters = (from, to) => Object.fromEntries(from.split(' ').map((one, index) => [one, to.split(' ')[index]]));
 const FLOP = letters('1CLR 1CLK 1PRE 2CLR 2CLK 2PRE', '/R C /S /R C /S');
 const BUFFER = letters('1A1 1A2 1A3 1A4 1Y1 1Y2 1Y3 1Y4 2A1 2A2 2A3 2A4 2Y1 2Y2 2Y3 2Y4', '1A0 1A1 1A2 1A3 1Y0 1Y1 1Y2 1Y3 2A3 2A2 2A1 2A0 2Y3 2Y2 2Y1 2Y0');
 
@@ -193,4 +194,4 @@ export const BUNDLED = {
   'Sensor/DHT11': { ...BOX, kicad: letters('VCC', 'VDD') },
 };
 
-export const PARTS = { ...TOP, ...BUNDLED };
+export const PARTS = { ...TOP, ...BUNDLED, ...FAMILIES };
