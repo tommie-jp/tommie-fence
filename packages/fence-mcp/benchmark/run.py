@@ -154,7 +154,8 @@ AIS = {
     "copilot": (lambda p: ["copilot", "-p", p, "--model", "auto", "--no-custom-instructions", "--disable-builtin-mcps",
                            "--additional-mcp-config", json.dumps(MCP), "--allow-tool", NAME,
                            "--available-tools", NAME, "--output-format", "json"], copilot_answer, {}),
-    "codex": (lambda p: ["codex", "exec", "--json", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check",
+    # ChatGPT につないだコネクタ (apps) も切る。公開版の MCP をつないだ人の手元では、測りたい版でなくそちらを使うことがある
+    "codex": (lambda p: ["codex", "exec", "--json", "--disable", "apps", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check",
                          "-s", "read-only", "-m", CODEX_MODEL, "-c", f'mcp_servers.{NAME}.command="node"',
                          "-c", f"mcp_servers.{NAME}.args={json.dumps([str(SERVER)])}", p], codex_answer, {}),
     "gemini": (lambda p: ["gemini", "-p", p, "-m", os.environ.get("GEMINI_TEST_MODEL", "flash"), "--skip-trust",
@@ -289,6 +290,17 @@ def page(rows):
             "section{border:1px solid #bbb;padding:1em}img{max-width:100%}pre{overflow:auto}</style>" + "".join(cells))
 
 
+def new_folder(results):
+    """始めた時刻の名前の、新しいフォルダー。同じ秒に 2 つ始まっても、名前を取り合わない。"""
+    while True:
+        out = results / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        try:
+            out.mkdir(parents=True)
+            return out
+        except FileExistsError:
+            time.sleep(1)
+
+
 def redraw(results=HERE / "results"):
     """たまった結果の図を描き直す。AI は呼ばない。"""
     for path in sorted(results.glob("*/summary.json")):
@@ -319,8 +331,7 @@ def main():
         parser.error(f"手元版の MCP がありません (先に npm run build --workspace=fence-mcp): {SERVER}")
     if args.redraw:
         return redraw()
-    out = HERE / "results" / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    out.mkdir(parents=True)
+    out = new_folder(HERE / "results")
     rows = []
     for number in numbers:
         for ai in ais:

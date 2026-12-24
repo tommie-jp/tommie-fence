@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { chargeDoubtsOf } from './charge.ts';
 import { timerNotes } from './timer.ts';
 
 const NETS = [
@@ -15,4 +16,14 @@ it('555 の周期を、値から計算して言う', () => {
 it('値の読めない図と、くり返し発振の形でない図では言わない', () => {
   expect(timerNotes(source(''), NETS)).toEqual([]);
   expect(timerNotes(source('68k'), [NETS[0]!, NETS[1]!, { refs: ['U1.THRES', 'C1.+'] }, NETS[3]!])).toEqual([]);
+});
+
+it('抵抗の先がコンデンサーで行き止まりの 555 を言い、正しい回路では言わない', () => {
+  const capacitors = new Set(['C1']);
+  const cut = [
+    { name: '+t', refs: ['U1.VCC', 'R1.1'] }, { name: 'N1', refs: ['U1.DISCH', 'R1.2'] },
+    { name: 'N2', refs: ['U1.THRES', 'U1.TRIG', 'R2.1'] }, { name: 'N3', refs: ['R2.2', 'C1.1'] }, { name: '-t', refs: ['U1.GND', 'C1.2'] },
+  ];
+  expect(chargeDoubtsOf(cut, capacitors).join()).toContain('充電する道がありません');
+  expect(chargeDoubtsOf(NETS.map((net, index) => ({ name: ['+t', 'N1', 'N2', '-t'][index]!, refs: net.refs.map((ref) => ref.replace('+', '1').replace('-', '2')) })), capacitors)).toEqual([]);
 });

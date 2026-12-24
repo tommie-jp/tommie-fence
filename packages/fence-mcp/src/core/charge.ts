@@ -1,12 +1,13 @@
 /**
- * **充電する道の無いコンデンサー。** 555 の仲間 (THRES・TRIG のあるタイマー IC) の入力のネットに、コンデンサーと IC の入力しか
- * いない図。電流を流し込む物が無いので、電圧が変わらず、タイマーは動かない。
+ * **555 の仲間 (THRES・TRIG のあるタイマー IC) の、つなぎ忘れとしては見つからない間違い。**
  *
- * どのピンにも相手がいるので、つなぎ忘れとしては見つからない (ベンチマークの 555 の題で、2 本の抵抗を直列に DISCH へ
- * つないで完成とした AI がいた)。抵抗でもトランジスタでもスイッチでも、ほかの物が 1 つでもつながっていれば言わない。
+ * - 時間を決めるコンデンサーを充電する道が無い。どのピンにも相手がいるので、ほかの検査は通る (ベンチマークで、2 本の抵抗を
+ *   直列に DISCH へつないだ図と、抵抗の先が溝の向こうで切れた図を、AI が完成とした)
+ * - CONT を電源か GND に直につないでいる
  */
 const INPUT = /\.(THRES|THR|TRIG)$/;
-type Nets = readonly { readonly refs: readonly string[] }[];
+
+type Nets = readonly { readonly name?: string; readonly refs: readonly string[] }[];
 
 /** しきい値を決める CONT (5 番) が、同じ IC の電源か GND と同じネットにある。 */
 const controlDoubts = (nets: Nets): string[] => nets.flatMap(({ refs }) => refs.filter((ref) => /\.CONT$/.test(ref)).flatMap((ref) => {
@@ -21,13 +22,36 @@ export function chargeDoubtsOf(nets: Nets, capacitors: ReadonlySet<string>): str
   return [...controlDoubts(nets), ...uncharged(nets, capacitors)];
 }
 
+/** 番号か A・K でピンを呼ぶ部品。電池や電源の機器 (`V1.+`) は、電流の出どころとして見るので入れない。 */
+const LEAD = /\.([12AK]|C)$/;
+
+/**
+ * このネットから、コンデンサーを除く 2 ピンの部品をたどって、電流の出どころ (電源・IC の出力・3 本足の部品・名前のあるネット) に
+ * 届くか。抵抗の先が別の抵抗かコンデンサーで行き止まりなら、つないだつもりの溝の向こうや隣の列で切れている。
+ */
+function isDeadEnd(start: Nets[number], nets: Nets, capacitors: ReadonlySet<string>): boolean {
+  const all = nets.flatMap(({ refs }) => refs);
+  const idOf = (ref: string): string => ref.split('.', 1)[0]!;
+  const isLead = (ref: string): boolean => LEAD.test(ref) && all.filter((other) => idOf(other) === idOf(ref)).length === 2;
+  const isPassive = (ref: string): boolean => INPUT.test(ref) || /\.DISCH$/.test(ref) || capacitors.has(idOf(ref)) || isLead(ref);
+  const seen = new Set([start]);
+  // 見つけたネットを後ろへ足しながら回る (Set は、回っている間に足した物も回る)。
+  for (const net of seen) {
+    if ((net.name !== undefined && !/^N\d+$/.test(net.name)) || !net.refs.every(isPassive)) return false;
+    const through = net.refs.filter((ref) => isLead(ref) && !capacitors.has(idOf(ref))).map(idOf);
+    for (const next of nets) if (next.refs.some((ref) => through.includes(idOf(ref)))) seen.add(next);
+  }
+  return true;
+}
+
 function uncharged(nets: Nets, capacitors: ReadonlySet<string>): string[] {
-  return nets.flatMap(({ refs }) => {
-    const inputs = refs.filter((ref) => INPUT.test(ref));
-    const others = refs.filter((ref) => !inputs.includes(ref));
-    if (inputs.length === 0 || others.length === 0 || !others.every((ref) => capacitors.has(ref.split('.', 1)[0]!))) return [];
+  return nets.flatMap((net) => {
+    const inputs = net.refs.filter((ref) => INPUT.test(ref));
+    if (inputs.length === 0 || net.refs.length === inputs.length || !isDeadEnd(net, nets, capacitors)) return [];
     const chip = inputs[0]!.split('.', 1)[0]!;
-    return [`${others.join('、')} を充電する道がありません。${inputs.join('、')} のネットにコンデンサーしかつながっていないので、電圧が変わらず ${chip} は動きません。`
-      + `時間を決める抵抗の片方を、このネットへつなぎます (くり返し発振させる回路では、電源 → 抵抗 → ${chip}.DISCH → 抵抗 → このネット の順)`];
+    const others = net.refs.filter((ref) => !inputs.includes(ref));
+    return [`${chip} の時間を決めるコンデンサーを充電する道がありません。${inputs.join('、')} のネットには ${others.join('、')} がつながっていますが、`
+      + `その先が電源に届いていないので、電圧が変わらず ${chip} は動きません。くり返し発振させる回路では、電源 → 抵抗 → ${chip}.DISCH → 抵抗 → このネット の順につなぎ、`
+      + 'コンデンサーをこのネットと GND の間に入れます (同じ列でも、溝の上と下はつながっていません)'];
   });
 }

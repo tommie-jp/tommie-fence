@@ -140,7 +140,7 @@ describe('ブレッドボード図の、動かないかもしれない所', () =
       ['U1: dip8 @ e12 NE555', 'R1: resistor b5 b9 10k', 'R2: resistor c9 c13 68k', 'C1: capacitor/electrolytic b14 b19 10u'],
       [...FEED, '+t12 -- a12 red', '-t10 -- a10 black', 'e10 -- f10', 'j10 -- j12 black', '+t5 -- a5 red', '-t19 -- a19 black', 'g13 -- g17', 'f17 -- e17', 'd17 -- d14', wire],
     );
-    expect(boardDoubtsOf(timer('+t25 -- a25 red')).join()).toContain('C1.1 を充電する道がありません。U1.TRIG、U1.THRES のネット');
+    expect(boardDoubtsOf(timer('+t25 -- a25 red')).join()).toContain('充電する道がありません。U1.TRIG、U1.THRES のネットには C1.1');
     expect(boardDoubtsOf(timer('a13 -- a14')).join()).not.toContain('充電する道');
   });
 
@@ -158,7 +158,7 @@ describe('ユニバーサル基板の図', () => {
   it('電源の短絡と、充電する道の無いコンデンサーを言う', () => {
     expect(reportOf(perf([], ['a1 -- a2'])).figures[0]!.doubts.join()).toContain('電源 V1 の + と − が短絡しています');
     const open = perf(['U1: dip8 j9 NE555', 'C1: capacitor p6 r6 10u'], ['m10 -- p6', 'r6 -- a1']);
-    expect(reportOf(open).figures[0]!.doubts.join()).toContain('C1.1 を充電する道がありません');
+    expect(reportOf(open).figures[0]!.doubts.join()).toContain('充電する道がありません');
   });
 
   it('IC のピンの穴を言う', () => {
