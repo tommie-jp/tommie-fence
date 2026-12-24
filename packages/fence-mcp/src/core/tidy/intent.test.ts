@@ -40,6 +40,16 @@ describe.each([['bread', bread], ['perf', perf]] as const)('%s: 線をピンの�
     expect(second.notes.join('\n')).toContain('周期 約 1 秒');
   });
 
+  it('案を返すときは、ピンの名前が読めないというエラーと、仮の穴の指摘を並べない', () => {
+    const [figure] = first.figures;
+    expect([...figure!.errors, ...figure!.notices, ...figure!.erc].join('\n')).not.toMatch(/そんな機器はありません|当た|つながっていません/);
+    expect(figure!.errors.length).toBeLessThanOrEqual(1);
+    // ネットリストは、書いたつなぎ方のとおり (仮の穴のものではない)。
+    const nets = figure!.netlist.map(({ refs }) => refs);
+    expect(nets.find((refs) => refs.includes('U1.TRIG'))).toEqual(expect.arrayContaining(['U1.THRES', 'R2.2']));
+    expect(first.layout).toBeUndefined();
+  });
+
   it('無いピンを書いたら、その部品のピンの名前を言う', () => {
     const { notes, figures } = check(tag, fence([...PINS, 'U1.TRG -- R3.1']));
     expect(notes.join('\n')).toContain('U1.TRG (U1 のピンは GND・TRIG・OUT');
@@ -54,4 +64,15 @@ describe.each([['bread', bread], ['perf', perf]] as const)('%s: 線をピンの�
 it('短絡した基板図に、ピンの名前で書く方法をすすめる', () => {
   const { notes } = check('bread', bread(['V1.+ -- +t1 red', 'V1.- -- -t2 black', '+t12 -- a12 red', '-t13 -- a13 black']));
   expect(notes.join('\n')).toContain('線を全部ピンの名前だけで書き直す');
+});
+
+it('案を返した図に、自分で置き直せとは言わない', () => {
+  const crossed = perf(['V1.+ -- a2 red', 'V1.- -- a1 black', 'a2 -- j2 red', 'j2 -- j9 red', 'a1 -- m1 black', 'm1 -- m9 black', 'a2 -- a5 red', 'a5 -- b5 red',
+    'b9 -- d9 yellow', 'd9 -- d10 yellow', 'd10 -- j10 yellow', 'c14 -- d14 yellow', 'd14 -- d10 yellow', 'c18 -- t18 green', 't18 -- t10 green', 't10 -- m10 green',
+    'j11 -- g11 green', 'g11 -- g18 green', 'e14 -- g14 green', 'e16 -- v16 black', 'v16 -- v1 black', 'v1 -- m1 black', 'm11 -- p11 blue', 'p11 -- p12 blue',
+    'p16 -- s16 yellow', 's16 -- s5 yellow', 's5 -- r5 yellow', 'r7 -- v7 black', 'm12 -- m15 red', 'm15 -- a15 red', 'a15 -- a5 red']);
+  const { notes, figures } = checkDocument({ whole: false, name: '図', markdown: ['```perf', crossed, '```'].join('\n') }, {}, { layout: true }).report;
+  expect(figures[0]?.tidied?.basis).toBe('drawing');
+  expect(notes.join('\n')).toContain('まだ完成ではありません');
+  expect(notes.join('\n')).not.toContain('部品と線を置き直してから');
 });

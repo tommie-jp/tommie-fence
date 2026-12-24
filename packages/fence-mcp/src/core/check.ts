@@ -14,6 +14,7 @@ import { pairDoubtsOf } from './pairs.ts';
 import { perfDoubtsOf } from './perfDoubts.ts';
 import { PERFBOARD_HOLES, holeLines, holeRowsOf, perfHoleRowsOf, pinLines, pinRowsOf } from './pins.ts';
 import type { PinRow } from './pins.ts';
+import { netlistLines } from './ran.ts';
 import type { DataSource, NetRow, Ran } from './ran.ts';
 import { perfIntentOf, tidiedPerfOf } from './tidy/perf.ts';
 import { boardIntentOf, tidiedLines, tidiedNote, tidiedOf } from './tidy/tidy.ts';
@@ -293,7 +294,10 @@ export function doneLines(figures: readonly Figure[], layoutTotal: number, next:
   if (doubts > 0) return [`**まだ完成ではありません。** 「このままでは動かないかもしれない所」が ${doubts} 件あります。直してから、もう一度 fence_check に渡します。`];
   // 避けられない交差は 1〜2 件で収まる。それより多いのは、置き方から直す図。
   if (figures.length > 0 && layoutTotal >= MANY_FLAWS * figures.length && figures.every(({ kind }) => DRAWN.has(kind)) && figures.some(({ kind }) => BOARDS.has(kind))) {
-    return [`**まだ完成ではありません。** 図の崩れが ${layoutTotal} 件あり、配線を目で追えません。fence_check に layout: true を付けて場所を見て、`
+    const head = `**まだ完成ではありません。** 図の崩れが ${layoutTotal} 件あり、配線を目で追えません。`;
+    // 案を付けた図では、使い方を `tidiedNote` が言う。手で直す方法を並べると、案が使われない。
+    if (figures.some(({ tidied }) => tidied !== undefined)) return [head];
+    return [`${head}fence_check に layout: true を付けて場所を見て、`
       + `部品と線を置き直してから、もう一度 fence_check に渡します (${figures.some(({ kind }) => kind === 'perfboard') ? PERF_ADVICE : BOARD_ADVICE})。`];
   }
   // ブレッドボード図の空いたピンは、IC の使わないピンなら構わない。2 本足の部品の空きは、つなぎ忘れ。
@@ -338,9 +342,24 @@ function withTidied(figures: readonly Figure[], cards: CardTable | undefined): r
   return figures.map((figure) => {
     const tidied = boards.includes(figure) ? tidiedOf(figure.source, cards) : perfs.includes(figure) ? tidiedPerfOf(figure.source, cards) : null;
     if (tidied === null) return figure;
-    // ピンの名前だけで書いた図の、仮の穴の短絡などは言わない (穴は案が決め直す)。
-    return tidied.basis === 'pins' ? { ...figure, tidied, doubts: [], tips: [] } : { ...figure, tidied };
+    return tidied.basis === 'pins' ? plannedOf(figure, tidied, cards) : { ...figure, tidied };
   });
+}
+
+const PLANNED = '線がピンの名前だけで書いてあります。つなぎ方は全部読めました。置き方の案 (tidied.source) が、同じつなぎ方で穴を決めた図なので、そちらに差し替えます';
+
+/**
+ * ピンの名前だけで書いた図には、書いたつなぎ方のネットリストと、差し替えることだけを言う。
+ * 「U1 という機器はありません」や仮の穴の短絡を案と並べると、AI は名前で書くのをやめて、穴を数え始める。
+ */
+function plannedOf(figure: Figure, tidied: Tidied, cards: CardTable | undefined): Figure {
+  const { netlist } = runFigure(figure.kind, tidied.source, { label: figure.label, offset: 0, ...(cards === undefined ? {} : { cards }) });
+  const errors = figure.ran.failed > 0 ? [PLANNED] : [];
+  const ran: Ran = {
+    ...figure.ran, netlist, errors, notices: [], erc: [], failed: errors.length,
+    stdout: [`${figure.label}`, ...netlistLines(netlist)], stderr: [`  ${PLANNED}`],
+  };
+  return { ...figure, ran, tidied, pins: [], doubts: [], tips: [] };
 }
 
 export type CheckResult = { readonly text: string; readonly report: CheckReport };
@@ -355,10 +374,12 @@ export function checkDocument(doc: Doc, context: Context = {}, options: CheckOpt
   const figures = withTidied(ran, context.cards);
   const versions = versionsOf(figures.map(({ kind }) => kind));
   const head = headLines(context, dropped);
-  const laid = options.layout === true && figures.length > 0 ? layoutOf(doc.name, figures, context.cards) : null;
+  // 穴をこれから決める図の、仮の置き方の崩れは見ない。
+  const placed = figures.filter(({ tidied }) => tidied?.basis !== 'pins');
+  const laid = options.layout === true && placed.length > 0 ? layoutOf(doc.name, placed, context.cards) : null;
   const isBroken = figures.some(({ kind, doubts }) => BOARDS.has(kind) && doubts.length > 0);
   const layout = laid !== null && isBroken ? laterLayout(laid) : laid;
-  const count = options.layout === true ? [] : layoutCountLines(figures, context.cards);
+  const count = options.layout === true ? [] : layoutCountLines(placed, context.cards);
   // 結論は構造化した結果の `notes` にも載せる (文面を落として、構造化した結果だけを AI に見せる相手がある)。
   const isPlanned = figures.some(({ tidied }) => tidied?.basis === 'pins');
   const unknown = figures.flatMap(({ kind, source }) => pinWireNotes(kind, source, context.cards));
