@@ -1,5 +1,6 @@
 import {
-  ANSWER_NOW, NO_FENCE, doneLines, figureReport, figureText, headLines, runDocument, summaryLine, versionsLine, versionsOf,
+  ANSWER_NOW, NO_FENCE, doneLines, figureReport, figureText, headLines, runDocument, runJob, summaryLine, versionsLine, versionsOf,
+  withTidied,
 } from './check.ts';
 import type { Context, Figure, FigureReport, Versions } from './check.ts';
 import { finishCircuit, paintCircuit } from './circuit.ts';
@@ -9,6 +10,7 @@ import type { Kind } from './kinds.ts';
 import { layoutCountLines, layoutTotalOf } from './layout.ts';
 import { LIMITS } from './limits.ts';
 import { shareLink } from './share.ts';
+import { tidiedNote } from './tidy/tidy.ts';
 
 /**
  * `fence_render` の中身。確かめた上で図にする。**SDK を知らない** — PNG を焼く人は
@@ -209,8 +211,17 @@ function pick(figures: readonly Figure[], figure: number | undefined): readonly 
   return [found];
 }
 
+/** 線をピンの名前だけで書いた図は、仮の穴ではなく、同じつなぎ方で穴を決めた図を描く。 */
+function placedOf(figure: Figure, context: Context): Figure {
+  if (figure.placed === undefined) return figure;
+  const { index, kind, line, label } = figure;
+  const placed = runJob({ index, kind, line, label, source: figure.placed }, context);
+  return { ...placed, doubts: figure.doubts, tips: figure.doubts.length > 0 ? [] : placed.tips };
+}
+
 export async function renderDocument(doc: Doc, context: Context, request: RenderRequest, drawers: Drawers): Promise<RenderResult> {
-  const { figures, dropped } = runDocument(doc, context);
+  const { figures: ran, dropped } = runDocument(doc, context);
+  const figures = withTidied(ran, context.cards).map((figure) => placedOf(figure, context));
   const versions = versionsOf(figures.map(({ kind }) => kind));
   const head = headLines(context, dropped);
 
@@ -235,8 +246,9 @@ export async function renderDocument(doc: Doc, context: Context, request: Render
   const unseen = pictured.length === 0 ? [] : [unseenImageNote(pictured.some(({ figure }) => figure.link !== undefined))];
   const count = layoutCountLines(picked, context.cards);
   const verdict = doneLines(picked, layoutTotalOf(picked, context.cards), `この図で完成です (描き直しは要りません)。${ANSWER_NOW}`);
+  const plans = picked.flatMap(({ tidied }) => (tidied === undefined ? [] : [tidiedNote(tidied)]));
   const isDone = verdict.some((line) => line.includes(ANSWER_NOW)) && drawn.every(({ figure }) => figure.ok && figure.rendered);
-  const tail = ['', summaryLine(picked), ...count, ...verdict, ...more, ...unseen, versionsLine(versions)];
+  const tail = ['', summaryLine(picked), ...count, ...verdict, ...plans, ...more, ...unseen, versionsLine(versions)];
   return {
     content: [
       { type: 'text', text: [...head, ...drawn.flatMap(({ lines }) => lines), ...tail].join('\n') },
@@ -244,7 +256,7 @@ export async function renderDocument(doc: Doc, context: Context, request: Render
     ],
     report: {
       ok: drawn.every(({ figure }) => figure.ok && figure.rendered),
-      notes: [...verdict, ...head, ...drawn.flatMap(({ notes }) => notes), ...count, ...more],
+      notes: [...verdict, ...plans, ...head, ...drawn.flatMap(({ notes }) => notes), ...count, ...more],
       figures: drawn.map(({ figure }) => figure),
       total: figures.length,
       versions,

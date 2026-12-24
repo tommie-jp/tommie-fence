@@ -11,7 +11,10 @@ export type Intent = {
   readonly groups: readonly Group[];
   /** 読めなかった端 (無い部品・無いピン)。 */
   readonly unknown: readonly string[];
+  /** 読めた線 (両端のピンと、書いたままの字)。 */
+  readonly wires: readonly IntentWire[];
 };
+export type IntentWire = { readonly from: string; readonly to: string; readonly text: string };
 
 const REF = /^([\w-]+)\.(\S+)$/;
 const RAIL = /^([+-])[tb]?\d*$/;
@@ -57,15 +60,44 @@ function readIntent(lines: readonly string[], parts: PinNames): Intent | null {
   const ends = written.map((wire) => [wire![1]!, wire![2]!] as const);
   if (ends.flat().some((end) => !REF.test(end) && !RAIL.test(end))) return null;
   let groups: Group[] = [...parts.flatMap(({ id, names }) => names.map((name) => [`${id}.${name}`])), ['rail:+'], ['rail:-']];
+  const wires: IntentWire[] = [];
   for (const [from, to] of ends) {
     const [a, b] = [nameOf(from), nameOf(to)];
     if (a === null || b === null) continue;
+    wires.push({ from: a, to: b, text: `${from} -- ${to}` });
     const joined = groups.filter((group) => group.includes(a) || group.includes(b));
     groups = [...groups.filter((group) => !joined.includes(group)), joined.flat()];
   }
   // 2 ピンの部品に線の来ていないピンがあれば、同じ列に挿してつないだ、ふつうの図。名前だけではつなぎ方が決まらない。
   const isLoose = groups.some((group) => group.length === 1 && parts.some(({ id, names }) => names.length === 2 && names.some((name) => group[0] === `${id}.${name}`)));
-  return isLoose && unknown.length === 0 ? null : { groups, unknown: [...new Set(unknown)] };
+  return isLoose && unknown.length === 0 ? null : { groups, unknown: [...new Set(unknown)], wires };
+}
+
+/** ピンからピンまで、書いた線をたどった道。 */
+function pathOf(wires: readonly IntentWire[], start: string, goal: string): readonly IntentWire[] {
+  const paths = new Map<string, readonly IntentWire[]>([[start, []]]);
+  // 見つけたピンを後ろへ足しながら回る。
+  for (const [pin, path] of paths) {
+    if (pin === goal) return path;
+    for (const wire of wires) {
+      const next = wire.from === pin ? wire.to : wire.to === pin ? wire.from : null;
+      if (next !== null && !paths.has(next)) paths.set(next, [...path, wire]);
+    }
+  }
+  return [];
+}
+
+/** 書いた線そのものが、2 ピンの部品か電源の両端を結んでいる所。穴の番地には関係しない。 */
+export function shortsOf({ groups, wires }: Intent): string[] {
+  const refs = groups.flat().filter((ref) => !ref.startsWith('rail:'));
+  const idOf = (ref: string): string => ref.slice(0, ref.indexOf('.'));
+  return [...new Set(refs.map(idOf))].flatMap((id) => {
+    const [one, other, third] = refs.filter((ref) => idOf(ref) === id);
+    if (one === undefined || other === undefined || third !== undefined) return [];
+    if (!groups.some((group) => group.includes(one) && group.includes(other))) return [];
+    const path = pathOf(wires, one, other).map(({ text }) => `「${text}」`).join(' → ');
+    return [`${id} の両端が、書いた線でつながって短絡しています: ${path}。この中に、つなぐ相手を間違えた線があります`];
+  });
 }
 
 /** 組の比べ方。レールは案で足すことがあるので、2 つ以上のピンのつながりだけを見る。 */

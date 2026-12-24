@@ -4,6 +4,7 @@
  * - 時間を決めるコンデンサーを充電する道が無い。どのピンにも相手がいるので、ほかの検査は通る (ベンチマークで、2 本の抵抗を
  *   直列に DISCH へつないだ図と、抵抗の先が溝の向こうで切れた図を、AI が完成とした)
  * - CONT を電源か GND に直につないでいる
+ * - TRIG を GND に直につないでいる (出力が High のまま動かない)
  */
 const INPUT = /\.(THRES|THR|TRIG)$/;
 
@@ -18,8 +19,15 @@ const controlDoubts = (nets: Nets): string[] => nets.flatMap(({ refs }) => refs.
     + `この線を消し、${ref} は 10 nF のコンデンサーで GND へ落とすか、空けておきます`];
 }));
 
+const triggerDoubts = (nets: Nets): string[] => nets.flatMap(({ refs }) => refs.filter((ref) => /\.TRIG$/.test(ref)).flatMap((ref) => {
+  const chip = ref.split('.', 1)[0]!;
+  return !refs.includes(`${chip}.GND`) || !nets.some((net) => net.refs.includes(`${chip}.THRES`)) ? [] : [
+    `${ref} が GND に直につながっているので、${chip} の出力は High のまま変わりません。${ref} から GND への線を消します。くり返し発振させる回路では、`
+    + `${ref} は ${chip}.THRES とつなぎ、そこから GND へは時間を決めるコンデンサーを通します`];
+}));
+
 export function chargeDoubtsOf(nets: Nets, capacitors: ReadonlySet<string>): string[] {
-  return [...controlDoubts(nets), ...uncharged(nets, capacitors)];
+  return [...controlDoubts(nets), ...triggerDoubts(nets), ...uncharged(nets, capacitors)];
 }
 
 /** 番号か A・K でピンを呼ぶ部品。電池や電源の機器 (`V1.+`) は、電流の出どころとして見るので入れない。 */

@@ -16,6 +16,7 @@ import { PERFBOARD_HOLES, holeLines, holeRowsOf, perfHoleRowsOf, pinLines, pinRo
 import type { PinRow } from './pins.ts';
 import { netlistLines } from './ran.ts';
 import type { DataSource, NetRow, Ran } from './ran.ts';
+import { shortsOf } from './tidy/intent.ts';
 import { perfIntentOf, tidiedPerfOf } from './tidy/perf.ts';
 import { boardIntentOf, tidiedLines, tidiedNote, tidiedOf } from './tidy/tidy.ts';
 import type { Tidied } from './tidy/tidy.ts';
@@ -54,26 +55,14 @@ export type Figure = Job & {
   readonly tips: readonly string[];
   /** 崩れの多い基板図の、置き方の案 (`tidy/tidy.ts`)。`fence_check` だけが付ける。 */
   readonly tidied?: Tidied;
+  /** 線をピンの名前だけで書いた図の、同じつなぎ方で穴を決めた中身。`fence_render` はこちらを描く。 */
+  readonly placed?: string;
 };
 
 /** 文書の図を全部確かめる (circuit は TeX まで。図は描かない)。 */
 export function runDocument(doc: Doc, context: Context = {}): { readonly figures: readonly Figure[]; readonly dropped: number } {
   const { jobs, dropped } = jobsOf(doc);
-  const figures = jobs.map((job) => {
-    const data = context.dataFor?.(job.kind);
-    const ran = runFigure(job.kind, job.source, {
-      label: job.label,
-      offset: job.line,
-      ...(context.lang === undefined ? {} : { lang: context.lang }),
-      ...(data === undefined ? {} : { data }),
-      ...(context.cards === undefined ? {} : { cards: context.cards }),
-    });
-    // 読めなかった所のある図では言わない (落ちた部品を勘定に入れないまま、字の並びを言うことになる)。
-    const labels = job.kind === 'circuit' && ran.failed === 0 ? crowdedLabelsOf(job.source, context.cards) : [];
-    // 読めなかった所があっても言う (置けた部品のピンの場所は、直す手がかりになる)。
-    const pins = pinsOf(job, ran, context.cards);
-    return { ...job, ran, labels, pins, ...adviceOf(job, ran, pins, context.cards) };
-  });
+  const figures = jobs.map((job) => runJob(job, context));
   const pairs = pairDoubtsOf(figures);
   return {
     figures: figures.map((figure) => {
@@ -82,6 +71,23 @@ export function runDocument(doc: Doc, context: Context = {}): { readonly figures
     }),
     dropped,
   };
+}
+
+/** 図 1 枚を確かめる。 */
+export function runJob(job: Job, context: Context): Figure {
+  const data = context.dataFor?.(job.kind);
+  const ran = runFigure(job.kind, job.source, {
+    label: job.label,
+    offset: job.line,
+    ...(context.lang === undefined ? {} : { lang: context.lang }),
+    ...(data === undefined ? {} : { data }),
+    ...(context.cards === undefined ? {} : { cards: context.cards }),
+  });
+  // 読めなかった所のある図では言わない (落ちた部品を勘定に入れないまま、字の並びを言うことになる)。
+  const labels = job.kind === 'circuit' && ran.failed === 0 ? crowdedLabelsOf(job.source, context.cards) : [];
+  // 読めなかった所があっても言う (置けた部品のピンの場所は、直す手がかりになる)。
+  const pins = pinsOf(job, ran, context.cards);
+  return { ...job, ran, labels, pins, ...adviceOf(job, ran, pins, context.cards) };
 }
 
 function pinsOf({ kind, source }: Job, ran: Ran, cards: CardTable | undefined): readonly PinRow[] {
@@ -308,7 +314,11 @@ export function doneLines(figures: readonly Figure[], layoutTotal: number, next:
     return DRAWN.has(kind) && ran.failed === 0 && !hasLoose(figure)
       && ran.notices.length + ran.erc.length + labels.length + doubts.length + tips.length === 0;
   });
-  const tips = figures.reduce((sum, figure) => sum + figure.tips.length, 0);
+  // 案のある図の助言は、案に差し替えれば直る。手で直すように言うと、案が使われない。
+  const tips = figures.reduce((sum, figure) => sum + (figure.tidied === undefined ? figure.tips.length : 0), 0);
+  if (!isSound && tips === 0 && figures.some(({ tidied }) => tidied !== undefined)) {
+    return ['つなぎ方は読めています。見やすくする助言と図の崩れは、置き方の案に差し替えるとまとめて直ります。'];
+  }
   // 助言は図ごとの欄にあるので、結論で言わないと見落とされる。直しは 1 回でよい (くり返すと時間切れになる)。
   if (!isSound) {
     return tips === 0 ? [] : [`つなぎ方は読めています。見やすくする助言が ${tips} 件あります (図ごとの tips)。**まとめて 1 回で直し**、もう一度 fence_check に渡します。`];
@@ -332,20 +342,29 @@ function laterLayout(laid: ReturnType<typeof layoutOf>): ReturnType<typeof layou
 const TIDIED_FIGURES = { breadboard: 4, perfboard: 1 } as const;
 
 /** 動かない所の無い基板図に、置き方の案を付ける。 */
-function withTidied(figures: readonly Figure[], cards: CardTable | undefined): readonly Figure[] {
+export function withTidied(figures: readonly Figure[], cards: CardTable | undefined): readonly Figure[] {
   // 線をピンの名前だけで書いた図は、穴の番地が合っていなくても (短絡して見えても) 案を作れる。
   const isReady = ({ kind, source, ran, doubts }: Figure): boolean => (ran.failed === 0 && doubts.length === 0)
     || (kind === 'breadboard' ? boardIntentOf(source, cards) : perfIntentOf(source, cards)) !== null;
   const ready = (kind: keyof typeof TIDIED_FIGURES): readonly Figure[] =>
     figures.filter((figure) => figure.kind === kind).filter(isReady).slice(0, TIDIED_FIGURES[kind]);
   const [boards, perfs] = [ready('breadboard'), ready('perfboard')];
-  return figures.map((figure) => {
+  const planned = figures.map((figure) => {
     const tidied = boards.includes(figure) ? tidiedOf(figure.source, cards) : perfs.includes(figure) ? tidiedPerfOf(figure.source, cards) : null;
     if (tidied === null) return figure;
     return tidied.basis === 'pins' ? plannedOf(figure, tidied, cards) : { ...figure, tidied };
   });
+  // 回路図との突き合わせは、仮の穴ではなく、書いたつなぎ方のネットリストでやり直す。
+  const pairs = pairDoubtsOf(planned);
+  return planned.map((figure) => {
+    const said = figure.placed === undefined ? undefined : pairs.get(figure.index);
+    if (said === undefined) return figure;
+    const { tidied: _unused, ...rest } = figure;
+    return { ...rest, doubts: [...figure.doubts, ...said] };
+  });
 }
 
+const PLANNED_WRONG = '線をピンの名前だけで書く書き方は合っています。つなぐ相手を間違えた線があるので、その線だけを直します (穴の番地は書かないままにします。直ったら、穴を全部決めた図を返します)';
 const PLANNED = '線がピンの名前だけで書いてあります。つなぎ方は全部読めました。置き方の案 (tidied.source) が、同じつなぎ方で穴を決めた図なので、そちらに差し替えます';
 
 /**
@@ -353,13 +372,19 @@ const PLANNED = '線がピンの名前だけで書いてあります。つなぎ
  * 「U1 という機器はありません」や仮の穴の短絡を案と並べると、AI は名前で書くのをやめて、穴を数え始める。
  */
 function plannedOf(figure: Figure, tidied: Tidied, cards: CardTable | undefined): Figure {
-  const { netlist } = runFigure(figure.kind, tidied.source, { label: figure.label, offset: 0, ...(cards === undefined ? {} : { cards }) });
-  const errors = figure.ran.failed > 0 ? [PLANNED] : [];
+  const { kind, source, label } = figure;
+  const { netlist } = runFigure(kind, tidied.source, { label, offset: 0, ...(cards === undefined ? {} : { cards }) });
+  const intent = kind === 'breadboard' ? boardIntentOf(source, cards) : perfIntentOf(source, cards);
+  // 線そのものの間違いは、穴を決める前に言う。短絡は穴の話を混ぜず、書いた線をたどって言う。
+  const others = kind === 'breadboard' ? boardDoubtsOf(tidied.source, cards) : perfDoubtsOf(tidied.source, netlist, cards);
+  const doubts = [...(intent === null ? [] : shortsOf(intent)), ...others.filter((line) => !line.includes('短絡'))];
+  const said = doubts.length > 0 ? PLANNED_WRONG : PLANNED;
+  const errors = figure.ran.failed > 0 ? [said] : [];
   const ran: Ran = {
     ...figure.ran, netlist, errors, notices: [], erc: [], failed: errors.length,
-    stdout: [`${figure.label}`, ...netlistLines(netlist)], stderr: [`  ${PLANNED}`],
+    stdout: [label, ...netlistLines(netlist)], stderr: [`  ${said}`],
   };
-  return { ...figure, ran, tidied, pins: [], doubts: [], tips: [] };
+  return { ...figure, ran, ...(doubts.length > 0 ? {} : { tidied }), placed: tidied.source, pins: [], doubts, tips: [] };
 }
 
 export type CheckResult = { readonly text: string; readonly report: CheckReport };
@@ -375,7 +400,7 @@ export function checkDocument(doc: Doc, context: Context = {}, options: CheckOpt
   const versions = versionsOf(figures.map(({ kind }) => kind));
   const head = headLines(context, dropped);
   // 穴をこれから決める図の、仮の置き方の崩れは見ない。
-  const placed = figures.filter(({ tidied }) => tidied?.basis !== 'pins');
+  const placed = figures.filter((figure) => figure.placed === undefined);
   const laid = options.layout === true && placed.length > 0 ? layoutOf(doc.name, placed, context.cards) : null;
   const isBroken = figures.some(({ kind, doubts }) => BOARDS.has(kind) && doubts.length > 0);
   const layout = laid !== null && isBroken ? laterLayout(laid) : laid;
@@ -387,8 +412,9 @@ export function checkDocument(doc: Doc, context: Context = {}, options: CheckOpt
     ...unknown,
     ...(isPlanned || unknown.length > 0 ? ['**まだ完成ではありません。**'] : doneLines(figures, layout?.report.total ?? layoutTotalOf(figures, context.cards), 'fence_render で 1 回描けば完成です。')),
     ...figures.flatMap(({ tidied }) => (tidied === undefined ? [] : [tidiedNote(tidied)])),
-    ...(figures.some(({ kind, doubts }) => BOARDS.has(kind) && doubts.length > 0) ? [PIN_WIRES] : []),
-    ...figures.flatMap(({ source, ran, tidied }) => (tidied?.basis === 'pins' ? [] : timerNotes(source, ran.netlist))),
+    ...(figures.some(({ placed: holes, doubts }) => holes !== undefined && doubts.length > 0) ? [`**${PLANNED_WRONG}**`] : []),
+    ...(figures.some(({ kind, doubts, placed: holes }) => BOARDS.has(kind) && doubts.length > 0 && holes === undefined) ? [PIN_WIRES] : []),
+    ...figures.flatMap(({ source, ran, placed: holes }) => (holes !== undefined ? [] : timerNotes(source, ran.netlist))),
   ];
   // まとめの 1 行と版は、文面を切っても必ず最後に付ける。
   const said = clipText(

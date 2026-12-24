@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkDocument } from '../check.ts';
+import { renderDocument } from '../render.ts';
 
 const bread = (wires: readonly string[]): string => `board: half
 parts:
@@ -54,6 +55,29 @@ describe.each([['bread', bread], ['perf', perf]] as const)('%s: 線をピンの�
     const { notes, figures } = check(tag, fence([...PINS, 'U1.TRG -- R3.1']));
     expect(notes.join('\n')).toContain('U1.TRG (U1 のピンは GND・TRIG・OUT');
     expect(figures[0]?.tidied).toBeUndefined();
+  });
+
+  it('つなぐ相手を間違えた線は、案を返す前に、書いた線をたどって言う', () => {
+    const { notes, figures } = check(tag, fence([...PINS, 'V1.- -- U1.TRIG']));
+    expect(figures[0]?.tidied).toBeUndefined();
+    expect(figures[0]?.doubts.join('\n')).toContain('C1 の両端が、書いた線でつながって短絡しています: 「U1.TRIG -- C1.+」 → 「V1.- -- U1.TRIG」 → 「C1.- -- V1.-」');
+    expect(figures[0]?.doubts.join('\n')).toContain('U1.TRIG が GND に直につながっている');
+    expect(notes[0]).toContain('まだ完成ではありません');
+    expect(notes.join('\n')).toContain('その線だけを直します');
+    expect(notes.join('\n')).not.toContain('線を全部ピンの名前だけで書き直す');
+  });
+
+  it('fence_render は、仮の穴ではなく、穴を決めた図を描いて、その全文を返す', async () => {
+    const doc = { whole: false as const, name: '図', markdown: [`\`\`\`${tag}`, fence(PINS), '```'].join('\n') };
+    const { report } = await renderDocument(doc, {}, { format: 'svg' } as Parameters<typeof renderDocument>[2], {} as Parameters<typeof renderDocument>[3]);
+    expect(report.ok).toBe(true);
+    expect(report.figures[0]?.doubts).toEqual([]);
+    expect(report.figures[0]?.errors).toEqual([]);
+    expect(report.figures[0]?.svg).toContain('<svg');
+    expect(report.figures[0]?.netlist.find(({ refs }) => refs.includes('U1.TRIG'))?.refs).toEqual(expect.arrayContaining(['U1.THRES', 'C1.1']));
+    // CONT が空いたままのユニバーサル基板は、つなぎ忘れの検査が残るので、まだ完成ではない。
+    if (tag === 'bread') expect(report.answer).toContain('U1: dip8 @');
+    expect(report.answer ?? '').not.toContain('U1.TRIG -- U1.THRES');
   });
 
   it('線の来ていない 2 ピンの部品がある図は、名前だけでは決めない', () => {
