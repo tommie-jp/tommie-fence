@@ -34,7 +34,9 @@ notes:
 
 - **Lines** are an expression of `x` (the axis value; SI prefixes `1.59k` `25.9m`
   `10M` are factors) or points written one per line (`- 2k 0.38`; `- 2k 0.38: text` puts a dot and a label at the point). Ideal lines
-  are dashed
+  are solid, measured points are circles
+- **Curves that come back on themselves** (hysteresis, Lissajous) go under `path:` and are joined in the order
+  written. **Families of curves** may have 24 lines; past 8 they are shaded light to dark in the order written
 - **Units** separate the panels: lines with different units stack in panels that
   share the x axis (three at most). Axis names read "quantity/unit"
 - **Magnitudes start at 0** when you leave the range out; dB and degrees wrap the values

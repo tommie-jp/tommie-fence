@@ -1,5 +1,5 @@
 import { LineCounter, isMap, isScalar, isSeq, parseDocument } from 'yaml';
-import type { Node, Pair } from 'yaml';
+import type { Node, Pair, YAMLMap } from 'yaml';
 import { rememberRecent, resolveLang } from 'fence-kit';
 import type { Lang } from 'fence-kit';
 import { dropInvisible, fenceError, notice, safeToken } from '../errors.ts';
@@ -192,69 +192,118 @@ function readLines(pair: Pair, xUnit: string, source: string, lineOf: LineOf, er
       continue;
     }
     names.add(`${name} ${unit}`);
-    const read = readLineValue(item.value, keyLine, xUnit, unit, source, lineOf, errors, budget);
+    const read = readLineValue(item.value, { keyLine, xUnit, yUnit: unit, source, lineOf, errors, budget });
     if (read !== null) lines.push({ name, unit, source: read, index: lines.length, line: keyLine });
   }
   return lines;
 }
 
-function readLineValue(
-  value: unknown, keyLine: number | null, xUnit: string, yUnit: string, source: string, lineOf: LineOf, errors: FenceError[],
-  budget: { labels: number },
-): LineSpec['source'] | null {
-  if (isSeq(value)) {
-    if (value.items.length === 0) {
-      errors.push(fenceError('点の並びが空です (- 2k 0.38 のように 1 行 1 点)', keyLine));
+/** 線 1 本の点を読むのに要る物。 */
+type PointContext = {
+  readonly keyLine: number | null;
+  readonly xUnit: string;
+  readonly yUnit: string;
+  readonly source: string;
+  readonly lineOf: LineOf;
+  readonly errors: FenceError[];
+  /** 名札の数 (図 1 枚で数える)。 */
+  readonly budget: { labels: number };
+};
+
+/** 点の並びを書いた順に読む。1 つでも読めない点があれば null (**欠けた線を描かない**)。 */
+function readPoints(items: readonly unknown[], context: PointContext): readonly Point[] | null {
+  const { keyLine, xUnit, yUnit, source, lineOf, errors, budget } = context;
+  if (items.length === 0) {
+    errors.push(fenceError('点の並びが空です (- 2k 0.38 のように 1 行 1 点)', keyLine));
+    return null;
+  }
+  const points: Point[] = [];
+  let broken = false;
+  for (const item of items) {
+    const line = lineOf(item as Node);
+    if (points.length >= LIMITS.pointsPerLine) {
+      errors.push(fenceError(`点は 1 本に ${LIMITS.pointsPerLine} 個までです`, line));
+      broken = true;
+      break;
+    }
+    // `- 4 3: 字` は 1 項目のマップ。座標がキー、名札が値 (注釈の `- text …: 字` と同じ形)。
+    const pair = isMap(item) && item.items.length === 1 ? item.items[0] : undefined;
+    const text = pair === undefined
+      ? writtenText(item, source) ?? scalarText(item) ?? ''
+      : writtenText(pair.key, source) ?? scalarText(pair.key) ?? '';
+    const read = parsePoint(text, xUnit, yUnit);
+    if (!read.ok) {
+      errors.push({ ...read.error, line });
+      broken = true;
+      continue;
+    }
+    if (pair === undefined) {
+      points.push(read.value);
+      continue;
+    }
+    const label = parsePointLabel(scalarText(pair.value));
+    if (!label.ok) {
+      errors.push({ ...label.error, line });
+      broken = true;
+      continue;
+    }
+    budget.labels += 1;
+    if (budget.labels > LIMITS.pointLabels) {
+      errors.push(fenceError(`点の名札は 1 枚に ${LIMITS.pointLabels} 個までです`, line));
+      broken = true;
+      break;
+    }
+    points.push({ ...read.value, label: label.value });
+  }
+  return broken ? null : points;
+}
+
+/** 点列。**x の順に並べ直す**ので、同じ x が 2 つあれば断る (どちらが先か決まらない)。 */
+function readSorted(items: readonly unknown[], context: PointContext): LineSpec['source'] | null {
+  const points = readPoints(items, context);
+  if (points === null) return null;
+  const sorted = [...points].sort((a, b) => a.x - b.x);
+  for (let index = 1; index < sorted.length; index += 1) {
+    if (sorted[index]?.x === sorted[index - 1]?.x) {
+      context.errors.push(fenceError(
+        `x = ${sorted[index]?.x} の点が 2 つあります (1 つにします。戻りのある曲線なら、点の並びを path: の下に書きます)`, context.keyLine,
+      ));
       return null;
     }
-    const points: Point[] = [];
-    let broken = false;
-    for (const item of value.items) {
-      const line = lineOf(item as Node);
-      if (points.length >= LIMITS.pointsPerLine) {
-        errors.push(fenceError(`点は 1 本に ${LIMITS.pointsPerLine} 個までです`, line));
-        broken = true;
-        break;
-      }
-      // `- 4 3: 字` は 1 項目のマップ。座標がキー、名札が値 (注釈の `- text …: 字` と同じ形)。
-      const pair = isMap(item) && item.items.length === 1 ? item.items[0] : undefined;
-      const text = pair === undefined
-        ? writtenText(item, source) ?? scalarText(item) ?? ''
-        : writtenText(pair.key, source) ?? scalarText(pair.key) ?? '';
-      const read = parsePoint(text, xUnit, yUnit);
-      if (!read.ok) {
-        errors.push({ ...read.error, line });
-        broken = true;
-        continue;
-      }
-      if (pair === undefined) {
-        points.push(read.value);
-        continue;
-      }
-      const label = parsePointLabel(scalarText(pair.value));
-      if (!label.ok) {
-        errors.push({ ...label.error, line });
-        broken = true;
-        continue;
-      }
-      budget.labels += 1;
-      if (budget.labels > LIMITS.pointLabels) {
-        errors.push(fenceError(`点の名札は 1 枚に ${LIMITS.pointLabels} 個までです`, line));
-        broken = true;
-        break;
-      }
-      points.push({ ...read.value, label: label.value });
-    }
-    if (broken) return null;
-    const sorted = [...points].sort((a, b) => a.x - b.x);
-    for (let index = 1; index < sorted.length; index += 1) {
-      if (sorted[index]?.x === sorted[index - 1]?.x) {
-        errors.push(fenceError(`x = ${sorted[index]?.x} の点が 2 つあります (1 つにします)`, keyLine));
-        return null;
-      }
-    }
-    return { kind: 'points', points: sorted };
   }
+  return { kind: 'points', points: sorted };
+}
+
+const PATH_HINT = '線の下に書けるのは点の並び (- 2k 0.38) か、書いた順につなぐ path: です (path: の下に点の並び)';
+
+/**
+ * `path:` — 書いた順につなぐ点 (リサージュ・ヒステリシス)。同じ x を何度通ってもよいので、
+ * **x の重なりは断れない**。代わりに、同じ点が続くのを言う (2 度書いた行。図は変わらないのでお知らせ)。
+ */
+function readPath(value: YAMLMap, context: PointContext): LineSpec['source'] | null {
+  const { lineOf, errors, keyLine } = context;
+  const [pair] = value.items;
+  const list = pair?.value;
+  if (value.items.length !== 1 || scalarText(pair?.key) !== 'path' || !isSeq(list)) {
+    const wrong = value.items.find((item) => scalarText(item.key) !== 'path') ?? pair;
+    errors.push(fenceError(PATH_HINT, lineOf((wrong?.key ?? null) as Node | null) ?? keyLine, scalarText(wrong?.key) ?? undefined));
+    return null;
+  }
+  const points = readPoints(list.items, context);
+  if (points === null) return null;
+  points.forEach((point, index) => {
+    const before = points[index - 1];
+    if (before?.x === point.x && before.y === point.y) {
+      errors.push(notice(`path: に同じ点が続けて 2 つあります (${point.x} ${point.y}。書き間違いでなければ 1 つにします)`, lineOf(list.items[index] as Node)));
+    }
+  });
+  return { kind: 'path', points };
+}
+
+function readLineValue(value: unknown, context: PointContext): LineSpec['source'] | null {
+  const { keyLine, source, lineOf, errors } = context;
+  if (isSeq(value)) return readSorted(value.items, context);
+  if (isMap(value)) return readPath(value, context);
   const text = writtenText(value, source) ?? scalarText(value);
   if (text === null || text.trim() === '') {
     errors.push(fenceError('線の値には式を 1 行で書くか、下に点を「- 2k 0.38」の並びで書きます', keyLine));
