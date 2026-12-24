@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import { slimEngine } from '../../scripts/bundle.mjs';
-import type { Engine } from '../core/types.ts';
+import type { Engine, PlotName } from '../core/types.ts';
+import { findBare } from '../core/vectors.ts';
 import { engineOf, isEngineChoice } from './auto.ts';
 import { processEngine, processVersion, sweepStale, troubleOf } from './process.ts';
 import { readRaw } from './raw.ts';
@@ -29,11 +30,12 @@ function contract(name: string, engine: Engine): void {
       expect(ran).toMatchObject({ ok: true, version: await engine.version() });
     });
 
-    const run = async (deck: string) => {
-      const result = await engine.run(deck, { timeoutMs: 20_000, maxValues: 1_000_000 });
+    const vectorsOf = async (deck: string, plot?: PlotName) => {
+      const result = await engine.run(deck, { timeoutMs: 20_000, maxValues: 1_000_000, ...(plot === undefined ? {} : { plot }) });
       if (!result.ok) throw new Error(result.message);
-      return new Map(result.vectors.map((vector) => [vector.name, vector]));
+      return result.vectors;
     };
+    const run = async (deck: string) => new Map((await vectorsOf(deck)).map((vector) => [vector.name, vector]));
 
     test('直流の分圧', async () => {
       const vectors = await run(DIVIDER);
@@ -56,6 +58,51 @@ function contract(name: string, engine: Engine): void {
       const [time, out] = [vectors.get('time')?.real as Float64Array, vectors.get('v(out)')?.real as Float64Array];
       const at = time.findIndex((t) => t >= 1e-4);
       expect(out[at]).toBeCloseTo(1 - Math.exp(-(time[at] as number) / 1e-4), 3);
+    });
+
+    test('雑音の密度と、部品ごとの分', async () => {
+      const vectors = await vectorsOf(LOWPASS.replace(/^\.ac.*$/m, '.noise v(out) V1 dec 5 10 1000000 1'));
+      // 1 kΩ の熱雑音 √(4kTR) は 27 ℃ で 4.07 nV/√Hz。
+      expect(vectors[0]?.name).toBe('frequency');
+      expect((findBare(vectors, 'onoise_spectrum')?.real[0] ?? 0) * 1e9).toBeCloseTo(4.07, 2);
+      expect((findBare(vectors, 'inoise_spectrum')?.real[0] ?? 0) * 1e9).toBeCloseTo(4.07, 2);
+      expect((findBare(vectors, 'onoise_r1')?.real[0] ?? 0) * 1e9).toBeCloseTo(4.07, 2);
+    });
+
+    test('ひずみの 2 枚の表を、名前で選ぶ。続けて回しても取り違えない', async () => {
+      const decks = '* t\nV1 in 0 DC 0.6 AC 0.001 DISTOF1 0.001\nR1 in out 100\nD1 out 0 DM\n.model DM D (IS=1e-14)\n.disto dec 1 100 1000\n.end\n';
+      const size = async (plot: PlotName): Promise<number> => {
+        const out = (await vectorsOf(decks, plot)).find(({ name }) => name === 'v(out)');
+        return Math.hypot(out?.real[0] ?? 0, out?.imag?.[0] ?? 0);
+      };
+      const [second, third] = [await size('disto1'), await size('disto2')];
+      expect(second).toBeGreaterThan(third * 10);
+      expect(third).toBeGreaterThan(0);
+      expect(await size('disto1')).toBe(second);
+    });
+
+    test('極と零点・伝達関数・感度', async () => {
+      const poles = await vectorsOf(LOWPASS.replace(/^\.ac.*$/m, '.pz in 0 out 0 vol pz'));
+      expect(findBare(poles, 'pole(1)')?.real[0]).toBeCloseTo(-1e4, 3);
+      const transfer = await vectorsOf(DIVIDER.replace('.op', '.tf v(out) V1'));
+      expect(findBare(transfer, 'transfer_function')?.real[0]).toBeCloseTo(0.6, 6);
+      const slopes = await vectorsOf(DIVIDER.replace('.op', '.sens v(out)'));
+      expect(findBare(slopes, 'r1')?.real[0]).toBeCloseTo(-5 * 3000 / 5000 ** 2, 6);
+    });
+
+    test('2 つの電源と温度の掃引は、1 つめを振り切るたびに 2 つめが進む', async () => {
+      const vectors = await vectorsOf('* t\nV1 in 0 DC 5\nR1 in out 1000\nD1 out 0 DM\n.model DM D (IS=1e-14)\n.dc V1 0 2 1 temp -40 85 62.5\n.end\n');
+      expect([...(vectors[0]?.real ?? [])]).toEqual([0, 1, 2, 0, 1, 2, 0, 1, 2]);
+      const out = vectors.find(({ name }) => name === 'v(out)')?.real ?? new Float64Array();
+      // 温度が上がると、順方向電圧は下がる。
+      expect(out[2]).toBeGreaterThan(out[5] as number);
+      expect(out[5]).toBeGreaterThan(out[8] as number);
+    });
+
+    test('始めの値から回し始める', async () => {
+      const out = (await run('* t\nR1 out 0 1000\nC1 out 0 1e-6 IC=5\n.tran 1e-5 1e-3 0 1e-5 uic\n.end\n')).get('v(out)')?.real as Float64Array;
+      expect(out[0]).toBeCloseTo(5, 1);
+      expect(out.at(-1)).toBeCloseTo(5 * Math.exp(-1), 2);
     });
 
     test('解けない回路は失敗で返し、次の計算はふつうに回る', async () => {

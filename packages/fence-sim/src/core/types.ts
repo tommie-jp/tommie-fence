@@ -10,7 +10,15 @@ export type EngineResult =
   | { readonly ok: true; readonly version: string; readonly vectors: readonly Vector[] }
   | { readonly ok: false; readonly reason: 'timeout' | 'large' | 'failed'; readonly message: string };
 
-export type RunOptions = { readonly timeoutMs: number; readonly maxValues: number };
+/** 1 回で結果の表が何枚も出る解析の、欲しい 1 枚。`.disto` は 2 次と 3 次の高調波が別の表で出る。 */
+export type PlotName = 'disto1' | 'disto2';
+
+export type RunOptions = {
+  readonly timeoutMs: number;
+  readonly maxValues: number;
+  /** 省くと 1 枚め。 */
+  readonly plot?: PlotName;
+};
 
 /**
  * 動作点が解けないと、ngspice は 10 µs ほど回した**途中の値**を動作点として続ける。その先の数は全部ずれるので、答えにしない。
