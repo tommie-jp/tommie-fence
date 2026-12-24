@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-25
+
 ### Added
 
 - **`fence_simulate` に、部品のモデルを渡す `models` を足した** (`BAS16` → `.model BAS16 D(IS=2.52n N=1.752)`)。受けるのは数だけの `.model` で、
