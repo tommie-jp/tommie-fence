@@ -2,75 +2,205 @@
 
 [English](README.md) | [日本語](README.ja.md)
 
-> **本プロジェクトは現在、αバージョンです。** およそ動きますが、細かい動きが
-> まだ不安定です。[プレイグラウンド](https://tommie-jp.github.io/tommie-fence/)ですぐ
-> お試しできます。
+**Markdown に文字で書くと、電子工作の図になる。**
+回路図・ブレッドボードやユニバーサル基板の実体配線図・測定器の画面など、9 種類の図を描ける。
+自分で書いても、AI に書かせてもよい。
 
 [![Markdown に書くと、電子工作の図になる](docs/images/social-card.ja.png)](https://tommie-jp.github.io/tommie-fence/)
 
-電子工作の図を描く Markdown フェンス言語のファミリーを、1 つのモノレポで育てる:
-回路図、ブレッドボード、ユニバーサル基板、銅張り基板、VNA (NanoVNA) の画面、オシロスコープの画面、スペクトラムの画面、教科書の x-y グラフ、ロジックアナライザの画面。
+**[ブラウザで試す (プレイグラウンド)](https://tommie-jp.github.io/tommie-fence/)** — インストールも登録も要らない。
 
-| パッケージ | フェンス | 描くもの |
+> **現在は α 版。** およそ動くが、細かい動きはまだ不安定。
+
+## 書き方の例
+
+Markdown の中の、` ``` ` で囲んだ部分を**フェンス**と呼ぶ。先頭に `circuit` などの種類を書くと、中身が図になる。
+電池と抵抗で LED を光らせる回路図なら、これだけで描ける。
+
+````markdown
+```circuit
+title: 図01 LED と抵抗
+parts:
+  B1: battery 1,1 1,3 3
+  R1: resistor 1,1 3,1 330
+  D1: led 3,1 3,3 red
+  G1: ground 1,3
+wires:
+  - 1,3 -- 3,3
+```
+````
+
+<img src="packages/circuit-fence/examples/out/00-led.png" alt="図01 LED と抵抗" width="260">
+
+- **位置は番地で書く。** `3,1` は左から 3 列目、上から 1 行目
+- **つながりが分かる。** 回路図と基板の図からは、ネットリスト (どのピンがどこにつながるか) も出る
+- **間違いは、行番号とその行の中身で返る。** 読めた所は、そのまま図になる
+
+## 使い方を選ぶ
+
+| したいこと | 使う物 | 要る物 |
 | --- | --- | --- |
-| circuit-fence | ` ```circuit ` | 回路図 — 部品を番地で置き、ネットリストを導出する |
-| breadboard-fence | ` ```bread ` | ブレッドボード実体配線図 — ボード内部の導通からネットリストを導出する |
-| perfboard-fence | ` ```perf ` | ユニバーサル基板の配線図 — 全穴が独立していて、導通は配線でしか生まれない |
-| copper-fence | ` ```copper ` | 銅張り基板の寸法図 — 位置は mm、導通は銅の形そのもの。線路の Z0 を図に出す |
-| vna-fence | ` ```vna ` | VNA (NanoVNA) の画面 — Log Mag・Smith チャート・SWR・TDR。理想の模型から計算し、測った Touchstone を重ねる |
-| scope-fence | ` ```scope ` | オシロスコープの画面 — 時間波形・トリガ・カーソル・Measurements。波形発生器の波と通す操作 (RC・頭打ち) から計算し、測った CSV (WaveForms) を重ねる |
-| spectrum-fence | ` ```spectrum ` | スペクトラムの画面 — FFT 型 (Analog Discovery の Spectrum) と掃引型 (tinySA) を `device:` で分ける。波形発生器の波から窓と FFT か受信機 (RBW・ATT・フロア) で計算する |
-| graph-fence | ` ```graph ` | 教科書の x-y グラフ — 周波数応答 (共振曲線・ボード線図) と特性曲線を、式か表の点から描く。対数の軸、測った CSV は ○ で重ねる。計器の画面ではない |
-| logic-fence | ` ```logic ` | ロジックアナライザの画面 — レーン・値の見えるバス・時間軸・カーソル・突き合わせ済みのトリガの印・UART の読み下し (WaveForms / Analog Discovery 3)。クロック・パターン・カウンタから計算する |
+| すぐ試す | [プレイグラウンド](https://tommie-jp.github.io/tommie-fence/) | ブラウザだけ |
+| AI に描かせる | [MCP サーバー](#mcp-サーバーを入れる) | Claude Code や Claude Desktop など、MCP を使える AI |
+| 自分の Markdown に描く | [VS Code 拡張](#vs-code-拡張を入れる) | VS Code 1.90 以上 |
+| 入れる前に拡張を試す | [Codespaces](https://codespaces.new/tommie-jp/tommie-fence?quickstart=1) | GitHub のアカウント |
 
-` ```bread ` / ` ```perf ` は短い綴りで、長い綴り (` ```breadboard ` / ` ```perfboard `) も
-同じように図になる。長い綴りで書いた文書は、書き直さなくてよい。
+## AI に描かせる
 
-言語は別、作法は同じ: YAML をホストにしたフェンス、番地で書く位置、
-Markdown の行番号とその行の中身で返るエラー (vna・scope・spectrum・graph・logic は基板を描かないので、
-位置は周波数か時間か軸の値。ネットリストとマップは無い)。
+MCP サーバー (AI のアプリに道具を足すしくみ) をつなぐと、AI は書く前に手引きを読み、書いた後に自分で確かめてから図を返す。
+回路図は、回路シミュレーターの ngspice で計算して、利得や波形の数も出せる。
+入れ方は[下の「MCP サーバーを入れる」](#mcp-サーバーを入れる)にある。
 
-## 何も入れずに試す
+### ベンチマーク: AI はどこまで描けるか
 
-**[playground を開く](https://tommie-jp.github.io/tommie-fence/)** —
-アカウントも登録も要らない。**`.md` を開いて、中のフェンスを直して、
-`.md` に書き戻す** — 拡張がしていることと同じ手順を、ブラウザだけでなぞる。
-**9 つとも描ける** — 回路図も、ほかのフェンスと同じくその場で描く。**開くと、図を掴んで
-動かすマップが出ている** — 部品をドラッグするとフェンスの番地が書き換わる、
-拡張と同じものが動く。`.md` の字と描いた図は「Markdown」の窓で見る。例は各パッケージの `examples/` の `.md` がそのまま 74 本。
-手元のファイルを開いて (釦・落とす・`?doc=`)、直して、書き戻せる。
+同じお題を AI に渡し、返ってきた図をプログラムで採点している。
+次の図は、Codex が「555 で LED を点滅させる」お題に返したブレッドボード図 (80 点満点の 80 点)。
+
+[<img src="packages/fence-mcp/benchmark/reports/2026-12-24_1403/15-codex.png" alt="Codex が描いた、555 で LED を点滅させるブレッドボード図" width="420">](packages/fence-mcp/benchmark/reports/2026-12-24_1403/sheet-2026-12-24_1403.md)
+
+基板の図を描く 5 題の平均 (2026-12-24、80 点満点、各題 2 回):
+
+| AI | 平均 | いちばん低い回 |
+| --- | --- | --- |
+| Codex CLI | 79.1 | 75 |
+| GitHub Copilot CLI | 78.8 | 75 |
+| Claude Code (Sonnet) | 78.6 | 75 |
+
+回数が少ないので、この差で順位は決められない。目的も順位付けではなく、AI がつまずく所を見つけて直すこと。
+
+- [お題・採点の決まり・全部の結果](packages/fence-mcp/benchmark/README.ja.md) (回路図や、シミュレーションを使うお題もある)
+- [AI が描いた図の一覧](packages/fence-mcp/benchmark/reports/README.md)
+
+## 描ける図
+
+| 図 | フェンス | 描くもの | 読む |
+| --- | --- | --- | --- |
+| 回路図 | ` ```circuit ` | 部品を番地で置くと、ネットリストも出る | [例](packages/circuit-fence/examples/README.md)・[早見表](packages/circuit-fence/docs/02-cheatsheet.md)・[文法](packages/circuit-fence/docs/01-syntax.md) |
+| ブレッドボード | ` ```bread ` | 実体配線図。ボードの中の導通もたどる | [例](packages/breadboard-fence/examples/README.md)・[早見表](packages/breadboard-fence/docs/02-cheatsheet.md)・[文法](packages/breadboard-fence/docs/01-syntax.md) |
+| ユニバーサル基板 | ` ```perf ` | 実体配線図。穴は独立していて、配線した所だけがつながる | [例](packages/perfboard-fence/examples/README.md)・[早見表](packages/perfboard-fence/docs/02-cheatsheet.md)・[文法](packages/perfboard-fence/docs/01-syntax.md) |
+| 銅張り基板 | ` ```copper ` | mm で書く寸法図。線路の Z0 も出る | [例](packages/copper-fence/examples/README.md)・[早見表](packages/copper-fence/docs/02-cheatsheet.md)・[文法](packages/copper-fence/docs/01-syntax.md) |
+| VNA (NanoVNA) の画面 | ` ```vna ` | Log Mag・Smith チャート・SWR・TDR | [例](packages/vna-fence/examples/README.md)・[早見表](packages/vna-fence/docs/02-cheatsheet.md)・[文法](packages/vna-fence/docs/01-syntax.md) |
+| オシロスコープの画面 | ` ```scope ` | 時間波形・トリガ・カーソル・Measurements | [例](packages/scope-fence/examples/README.md)・[早見表](packages/scope-fence/docs/02-cheatsheet.md)・[文法](packages/scope-fence/docs/01-syntax.md) |
+| スペクトラムの画面 | ` ```spectrum ` | FFT 型 (Analog Discovery) と掃引型 (tinySA) | [例](packages/spectrum-fence/examples/README.md)・[早見表](packages/spectrum-fence/docs/02-cheatsheet.md)・[文法](packages/spectrum-fence/docs/01-syntax.md) |
+| x-y グラフ | ` ```graph ` | 教科書の共振曲線・ボード線図・特性曲線 | [例](packages/graph-fence/examples/README.md)・[早見表](packages/graph-fence/docs/02-cheatsheet.md)・[文法](packages/graph-fence/docs/01-syntax.md) |
+| ロジックアナライザの画面 | ` ```logic ` | レーン・バス・カーソル・トリガ・UART の読み下し | [例](packages/logic-fence/examples/README.md)・[早見表](packages/logic-fence/docs/02-cheatsheet.md)・[文法](packages/logic-fence/docs/01-syntax.md) |
+
+初めてなら **[例の一覧](examples/README.ja.md)** から。どのフェンスにも、それを描いた図が並べてある。
+
+- 使える部品を見る: [部品ギャラリー](examples/parts-gallery.ja.md) (回路図・ブレッドボード・ユニバーサル基板)
+- フェンスの中身の書き方: [YAML の書き方](examples/yaml.ja.md)
+- 表に無い部品を足す: [部品カード](packages/part-card/README.ja.md) (`*.part.yaml` を置くだけで、コードは書かない)
+
+測定器の画面とグラフは、理想のモデルや式から計算して描く。
+VNA・オシロスコープ・スペクトラム・グラフでは、測ったデータ (Touchstone や CSV) を重ねられる。
+
+## 使い方の詳細
+
+### プレイグラウンド
+
+`.md` を開いて、中のフェンスを直して、`.md` に書き戻せる。9 種類とも描ける。
+部品を置く図は、マップの上で部品をドラッグすると、フェンスの番地が書き換わる。
+
+### MCP サーバーを入れる
+
+今すぐ入れられるのは次の 2 つ。どちらも、図は自分の PC の中で描く。
+
+- **Claude Desktop (Windows 11):** [デスクトップ拡張](packages/fence-mcp/README.ja.md#デスクトップ拡張-mcpb)。ファイル 1 つを入れるだけ
+- **Claude Code など:** [リポジトリから作る版](packages/fence-mcp/README.ja.md#手元で使う-stdio)。Node.js 20 以上でビルドする
+
+ほかに、ネット越しに使う公開版のサーバーもある。使えるのは、管理者からアクセスキーをもらった人だけ
+([入れ方の一覧](packages/fence-mcp/docs/introduction.ja.md#試し方))。
+
+#### npm から入れる (予定)
+
+> **予定: npm にはまだ公開していない。** 次の手順は、公開した後に使えるようになる。
+
+**自分の PC で動く AI のアプリに、MCP サーバーを登録する手順。**
+`npm install` は要らない。登録しておくと、アプリが `npx` でサーバーを取ってきて起こす。
+
+| アプリ | OS | 手順 |
+| --- | --- | --- |
+| Claude Code (ターミナル・VS Code) | Linux・WSL | 下の 1 |
+| Claude Code (ターミナル・VS Code) | Windows 11 | 下の 2 |
+| Claude Desktop | Windows 11 | 下の 3 (ファイル 1 つで入る[デスクトップ拡張](packages/fence-mcp/README.ja.md#デスクトップ拡張-mcpb)のほうが手軽) |
+
+- **要る物:** Node.js 20 以上 (アプリを動かす側の OS に入れる。WSL で使うなら WSL の中)
+- **使えない所:** ブラウザやスマートフォンの claude.ai。自分の PC のサーバーを起こせないため
+- **確かめた範囲:** サーバーが起きることを Linux で確かめた。Windows 11 の `npx` はまだ確かめていない。macOS は当分サポートの対象外
+- ほかの MCP クライアントでも、`npx -y tommie-fence-mcp` を起こすように登録すれば使える見込み
+
+**1. Claude Code (Linux・WSL、予定)** — ターミナルで打つ。
+
+```bash
+# 予定 (npm に公開した後に使える)
+claude mcp add tommie-fence -- npx -y tommie-fence-mcp
+```
+
+**2. Claude Code (Windows 11、予定)** — PowerShell かコマンドプロンプトで打つ。`npx` は `cmd /c` を通して起こす。
+
+```bat
+claude mcp add tommie-fence -- cmd /c npx -y tommie-fence-mcp
+```
+
+**3. Claude Desktop (Windows 11、予定)** — 設定ファイル `claude_desktop_config.json` に次を足し、アプリを起動し直す。
+
+```json
+{
+  "mcpServers": {
+    "tommie-fence": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "tommie-fence-mcp"]
+    }
+  }
+}
+```
+
+### VS Code 拡張を入れる
+
+Marketplace にはまだ出していない。
+[Releases](https://github.com/tommie-jp/tommie-fence/releases) の `tommie-fence-v…` から `.vsix` を落として入れる。
+
+```bash
+code --install-extension tommie-fence-<版>.vsix
+```
+
+`.md` を開いて `Ctrl+Shift+V` を押すと、プレビューでフェンスが図になる。
+`.md` のタブを、図のエディタに切り替えることもできる。
+
+### Codespaces
 
 [![Codespaces で開く](https://github.com/codespaces/badge.svg)](https://codespaces.new/tommie-jp/tommie-fence?quickstart=1)
 
-**9 つとも本物で動かすなら Codespaces。** ブラウザの中に VS Code が立ち上がり、
-拡張が入った状態で [examples/try-me.md](examples/try-me.ja.md) が開く。
-プレビュー (`Ctrl+Shift+V`) でフェンスが図になり、`.md` のタブそのものを
-図のエディタにもできる。GitHub のアカウントが要る (無料枠は月 120 コア時間)。
+ブラウザの中に VS Code が立ち上がり、拡張が入った状態で [examples/try-me.ja.md](examples/try-me.ja.md) を試せる。
+入るのは公開した版で、main の途中の物ではない。無料枠は月 120 コア時間。
 
-フェンスの中身は YAML。書き方の要点は [YAML の書き方](examples/yaml.ja.md)。
+### 長い綴り
 
-拡張 (`tommie-fence` の 1 つ) は Releases の `.vsix` から入る。
-**この場でソースからは組まない** —
-デモで見せるのは公開した版で、main の途中ではない。
+` ```bread ` と ` ```perf ` は、` ```breadboard ` と ` ```perfboard ` と書いても同じ図になる。
 
-## 状況
+### 動く環境
 
-**ここが circuit-fence と breadboard-fence の新しい家。** 元の 2 つの
-リポジトリ ([circuit-fence](https://github.com/tommie-jp/circuit-fence) /
-[breadboard-fence](https://github.com/tommie-jp/breadboard-fence)) は
-2026-09-01 に archive した。履歴は全コミットがこちらにあり、
-`git log packages/circuit-fence` で最初のコミットまで遡れる。
+対象の OS は Windows 11 と Linux。macOS は当分サポートの対象外。
+どこまで確かめたかと、日本語の字の対応は [テスト済みの環境](docs/tested-environments.ja.md) にある。
 
-**リリースはここから出る。** 版タグはパッケージ名を接頭辞にする
-(`breadboard-fence-v0.4.0` / `circuit-fence-v0.3.1`)。archive したリポジトリに
-残るのは `v0.3.0` までで、それ以降は
-[Releases](https://github.com/tommie-jp/tommie-fence/releases) にある。
-**拡張には `.vsix`、9 つのライブラリには `npm pack` の tarball** が
-`SHA256SUMS` つきで付く。npm レジストリには出していないので、
-別のアプリから使うときはこの tarball を落として `file:` で指す。
+## リリース
 
-パッケージは npm workspaces でリポジトリ直下からビルド・テスト・
-パッケージできる。
+[Releases](https://github.com/tommie-jp/tommie-fence/releases) から、パッケージごとに出している。
+版のタグは `circuit-fence-v0.3.1` のように、パッケージ名で始まる。
+
+- 拡張は `.vsix`、9 つのライブラリは `npm pack` の tarball。どちらも `SHA256SUMS` つき
+- npm レジストリには出していない (MCP サーバーだけは `tommie-fence-mcp` の名前で出す予定)。
+  ライブラリを別のアプリから使うときは、tarball を落として `file:` で指す
+- 元の [circuit-fence](https://github.com/tommie-jp/circuit-fence) と
+  [breadboard-fence](https://github.com/tommie-jp/breadboard-fence) のリポジトリは、2026-09-01 に archive した。
+  履歴は全コミットがこちらにある。向こうに残るリリースは `v0.3.0` まで
+
+## 開発
+
+しくみ (パッケージの構成・1 枚の図ができるまで・拡張への組み込み) は
+[docs/architecture.ja.md](docs/architecture.ja.md) に図つきでまとめてある。
+
+### パッケージの構成
 
 ```text
 tommie-fence
@@ -97,43 +227,7 @@ tommie-fence
 外へ配るのは、図を掴んで動かすエディタを VS Code の外で動かす出口 2 つだけ
 ([packages/fence-kit](packages/fence-kit/README.ja.md))。
 
-表に無い部品は、コードを書かずに**部品カード** (`*.part.yaml`) を置けば足せる
-([packages/part-card](packages/part-card/README.ja.md))。
-
-## ドキュメント
-
-文法リファレンスと作例は、パッケージごとに持っている。
-**[examples/](examples/README.ja.md) が入口** —
-どのフェンスにも、そのフェンスを描いた図が並べてある。
-描ける部品を全部見るなら **[部品ギャラリー](examples/parts-gallery.ja.md)** (ブレッドボード・ユニバーサル基板・回路図)。
-
-[![RC ローパス](packages/circuit-fence/examples/out/01-rc-lowpass.png)](examples/README.ja.md)
-
-[![ブレッドボードの LED と抵抗](packages/breadboard-fence/examples/out/01-led.png)](examples/README.ja.md)
-
-| パッケージ | 文法 | 早見表 | 例 |
-| --- | --- | --- | --- |
-| circuit-fence | [docs/01-syntax.md](packages/circuit-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/circuit-fence/docs/02-cheatsheet.md) | [examples/](packages/circuit-fence/examples/) — 回路 15 本、エラー例 5 本 |
-| breadboard-fence | [docs/01-syntax.md](packages/breadboard-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/breadboard-fence/docs/02-cheatsheet.md) | [examples/](packages/breadboard-fence/examples/) — 回路 13 本、エラー例 2 本 |
-| perfboard-fence | [docs/01-syntax.md](packages/perfboard-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/perfboard-fence/docs/02-cheatsheet.md) | [examples/](packages/perfboard-fence/examples/) — 例 17 本、エラー例 1 本 |
-| copper-fence | [docs/01-syntax.md](packages/copper-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/copper-fence/docs/02-cheatsheet.md) | [examples/](packages/copper-fence/examples/) — 治具 9 本、エラー例 1 本 |
-| vna-fence | [docs/01-syntax.md](packages/vna-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/vna-fence/docs/02-cheatsheet.md) | [examples/](packages/vna-fence/examples/) — 測る物 5 本、エラー例 1 本 |
-| scope-fence | [docs/01-syntax.md](packages/scope-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/scope-fence/docs/02-cheatsheet.md) | [examples/](packages/scope-fence/examples/) — 画面 5 本、エラー例 1 本 |
-| spectrum-fence | [docs/01-syntax.md](packages/spectrum-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/spectrum-fence/docs/02-cheatsheet.md) | [examples/](packages/spectrum-fence/examples/) — 画面 6 本、エラー例 1 本 |
-| graph-fence | [docs/01-syntax.md](packages/graph-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/graph-fence/docs/02-cheatsheet.md) | [examples/](packages/graph-fence/examples/) — グラフ 7 本、エラー例 1 本 |
-| logic-fence | [docs/01-syntax.md](packages/logic-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/logic-fence/docs/02-cheatsheet.md) | [examples/](packages/logic-fence/examples/) — 画面 5 本、エラー例 1 本 |
-
-例はどのフェンスの直後にも**そのフェンスを描いた図** (`examples/out/`) を貼って
-あるので、Markdown プレビューで開くとそのまま読み物になる。作り直しは
-`npm run examples --workspace=<パッケージ>`。
-
-どの OS と使い方 (CLI・VS Code 拡張・playground・MCP サーバー) で確かめてあるか、日本語の字の対応は
-[docs/tested-environments.ja.md](docs/tested-environments.ja.md) にまとめてある。
-
-## 開発
-
-しくみ (パッケージの構成・1 枚の図ができるまで・拡張への組み込み) は
-[docs/architecture.ja.md](docs/architecture.ja.md) に PlantUML の図つきでまとめてある。
+### ビルドとテスト
 
 `npm install` はリポジトリ直下で 1 回。lock も 1 本だけ。
 

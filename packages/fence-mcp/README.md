@@ -561,6 +561,14 @@ To look without an AI in between, use MCP Inspector. `npm run inspector` runs th
 (16 checks) through the Inspector CLI (`-- --url <address>` for the public version). The same document has the
 commands for single calls and for starting the web UI. It is not part of CI.
 
+## Scoring what AIs draw (benchmark)
+
+The same tasks are given to AI command-line tools (Claude Code, GitHub Copilot, Codex and others), and the figures
+they return are scored by a program. The tasks, scoring rules and results are in
+[benchmark/](benchmark/README.ja.md) (Japanese); the figures are in the
+[list of results](benchmark/reports/README.md) (Japanese). The aim is not to rank AIs but to find and fix
+the places where they stumble (the guide, the examples, the error messages).
+
 ## Measuring speed
 
 ```sh

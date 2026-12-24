@@ -148,6 +148,10 @@ files read as documentation in the Markdown preview. Rebuild them with
 Which OSes and hosts (CLI, VS Code extension, playground, MCP server) have been tested, and how
 Japanese text is supported, is listed in [docs/tested-environments.ja.md](docs/tested-environments.ja.md) (Japanese).
 
+How well AIs draw with the MCP server, scored figure by figure, is in the
+**[MCP benchmark](packages/fence-mcp/benchmark/README.ja.md)** (Japanese); the figures they drew are in the
+[list of results](packages/fence-mcp/benchmark/reports/README.md) (Japanese).
+
 ## Development
 
 How it works (package layout, how one drawing is made, how the extension wires

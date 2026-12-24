@@ -502,6 +502,12 @@ AI に貼って使うプロンプトは [docs/testing.ja.md](docs/testing.ja.md)
 AI を通さずに見るなら MCP Inspector。`npm run inspector` が、Inspector の CLI で道具の一覧と主な呼び出し (16 個) を
 順に通す (`-- --url <アドレス>` で公開版)。1 つずつ呼ぶコマンドと画面の起こし方も同じ文書にある。CI には入れていない。
 
+## AI の出来を測る (ベンチマーク)
+
+AI の CLI (Claude Code・GitHub Copilot・Codex など) に同じお題を流し、できた図を機械で採点している。
+題・採点の決まり・結果は [benchmark/](benchmark/README.ja.md)、描かれた図は [結果の一覧](benchmark/reports/README.md)。
+目的は AI の順位付けではなく、AI がつまずく所 (手引き・例・エラー文) を見つけて直すこと。
+
 ## 速さを測る
 
 ```sh
