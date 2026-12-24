@@ -515,35 +515,38 @@ AI の CLI (Claude Code・GitHub Copilot・Codex など) に同じお題を流�
 
 ## 速さを測る
 
+計測の入口は、リポジトリの直下の `npm run bench` 1 つ。引数なしで種類の一覧が出て、
+`npm run bench -- all` で AI の利用枠を使わない計測を続けて回す (描く速さ・メモリ・束の大きさ・KiCad の記号の全数)。
+
 ```sh
-npm run bench                                   # 手元版 (束ね直して、起こして測る)
-npm run bench -- --public                       # 公開版 (約 2 分)
-npm run bench -- --url http://127.0.0.1:8787/mcp   # 自分で動かしている公開版
-npm run bench -- --size large --runs 1          # 大規模だけを 1 回
+npm run bench -- speed                          # 手元版 (束ね直して、起こして測る)
+npm run bench -- speed --public                 # 公開版 (約 2 分)
+npm run bench -- speed --url http://127.0.0.1:8787/mcp # 自分で動かしている公開版
+npm run bench -- speed --size large --runs 1    # 大規模だけを 1 回
 ```
 
 同梱の例から選んだ 9 種類 × 3 規模の 27 枚を `fence_render` に 1 枚ずつ渡し、返事を全部受け取るまでの時間を出す。
 AI は通さない。`--json` で JSON になる。1 枚でも描けなければ、終了コードが 1 になる。
 
-- **回路図は 2 つの時間を出す。** 「初めて」と「2 回目」の 2 回の時間
 - **公開版の数には通信の時間が入る。** 何もしない往復の時間を、表の下に別に出す
 - 公開版は回数の上限があるので、1 分に 90 回までに抑えて呼ぶ
 
-2026-12-17 の実測 (fence-mcp 0.2.0、ms、3 回の中央値)。手元版は開発に使っている PC の WSL2、公開版は往復 10 ms の所から測った。
-機械で大きく変わるので、比べるときは同じ機械で測り直す。
+2026-12-25 の手元版の実測 (fence-mcp 0.23.1、ms、3 回の中央値)。開発に使っている PC の WSL2 で、ほかの作業も動いている中で測った。
+機械と混み具合で倍ほど変わるので、比べるときは同じ機械で測り直す。公開版は、回路図から TeX を外したあとは測っていない。
 
-| 種類 | 手元版 簡単 | 中規模 | 大規模 | 公開版 簡単 | 中規模 | 大規模 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| circuit (初めて) | 487 | 897 | 1255 | 1951 | 3621 | 5363 |
-| circuit (2 回目) | 22 | 71 | 66 | 57 | 195 | 212 |
-| ほかの 8 種類 | 38〜83 | 43〜184 | 48〜211 | 110〜262 | 126〜543 | 136〜724 |
+| 種類 | 簡単 | 中規模 | 大規模 |
+| --- | ---: | ---: | ---: |
+| circuit | 21 | 101 | 193 |
+| breadboard | 104 | 282 | 548 |
+| perfboard | 36 | 71 | 1029 |
+| ほかの 6 種類 | 35〜49 | 39〜77 | 46〜138 |
 
 ## 負荷を測る
 
 ```sh
-FENCE_MCP_RATE_PER_MINUTE=100000 FENCE_MCP_PORT=8788 node dist/http.cjs   # 試験だけに使うサーバー
-npm run load -- --url http://127.0.0.1:8788/mcp                         # 1 → 2 → 4 → 8 → 16 → 32 人を 3 分ずつ
-npm run load -- --url http://127.0.0.1:8788/mcp --users 1,4 --duration 30 --think 0
+FENCE_MCP_RATE_PER_MINUTE=100000 FENCE_MCP_PORT=8788 node packages/fence-mcp/dist/http.cjs   # 試験だけに使うサーバー
+npm run bench -- load --url http://127.0.0.1:8788/mcp                         # 1 → 2 → 4 → 8 → 16 → 32 人を 3 分ずつ
+npm run bench -- load --url http://127.0.0.1:8788/mcp --users 1,4 --duration 30 --think 0
 ```
 
 公開版を同時に何人まで使えるかを測る。1 人は 1 つの MCP の会話を持ち、AI が図を 1 枚描くときの呼び出し

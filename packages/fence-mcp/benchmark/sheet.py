@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 import votes
 from caption import FONT
 from graph import draw_graphs
-from rank import SETS, countable, load, mean
+from rank import GROUPS, SETS, countable, load, mean
 from run import AIS, HERE, PLANS, PRODUCTS, TIMEOUT_SEC, YEN_PER_USD, yen_text
 
 NAMES = {"claude": "Claude Code (Sonnet)", "claude-opus": "Claude Code (Opus)",
@@ -39,7 +39,7 @@ NEW_NOTE = ("題 41 はオシロスコープ、42 はスペクトラムアナラ
             "46 は KiCad の記号の 555。")
 BOARD_NOTE = ("題 11・15 はブレッドボード、12・16 はユニバーサル基板、22 は回路図とブレッドボードをそろえる題。15・16 は 555 の点滅。"
               "回路図だけの題 (1〜5) の点とは、見る物が違うので比べられない。")
-PAGES = {**{name: numbers for name, numbers in SETS.items() if name != "simulate"}, "boards": (11, 12, 15, 16, 22)}  # ページにできる組。基板図の題は、ほかの 2 つの組にまたがる
+PAGES = {name: numbers for name, numbers in GROUPS.items() if name not in ("simulate", "all")}  # ページにできる組
 LABELS = {"figures": " (ほかの図)", "hard": " (難しい題)", "new": " (新しい図)", "boards": " (基板図)"}  # 一覧に書く組の名前
 REPORTS = HERE / "reports"
 WIDTH, HEIGHT, BAND, GAP = 900, 700, 140, 24

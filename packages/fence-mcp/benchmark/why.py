@@ -11,7 +11,7 @@
 import argparse
 import sys
 
-from rank import load
+from rank import GROUPS, load
 
 GOAL = 72
 
@@ -42,11 +42,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("version", help="fence-mcp の版か、snapshot.py の札")
     parser.add_argument("--ai", help="カンマ区切り")
-    parser.add_argument("--prompts", help="題 (カンマ区切り)")
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument("--prompts", help="題 (カンマ区切り)")
+    which.add_argument("--set", choices=GROUPS, help="題の組 (--prompts の代わり)")
     parser.add_argument("--goal", type=int, default=GOAL, help=f"目標の点 (既定 {GOAL})")
     parser.add_argument("--below", action="store_true", help="目標に届かない回だけを出す")
     args = parser.parse_args()
-    ais, numbers = set((args.ai or "").split(",")) - {""}, {int(n) for n in (args.prompts or "").split(",") if n}
+    ais, numbers = set((args.ai or "").split(",")) - {""}, {int(n) for n in (args.prompts or "").split(",") if n} | set(GROUPS[args.set] if args.set else ())
     rows = sorted(load(keep=wanted(args.version, ais, numbers)), key=lambda row: (row["number"], row["ai"], row["stem"].parent.name))
     if not rows:
         sys.exit(f"版 {args.version} の結果がありません")

@@ -2,7 +2,7 @@
 """図を 1 枚ずつ見て、「良い・惜しい・だめ」をボタンで付ける。評価は votes.json に残る。
 
 使い方: ./vote.py               ブラウザが開く。終わりは Ctrl+C
-        ./vote.py --set hard    題の組を選ぶ (circuit・figures・hard。既定は全部)
+        ./vote.py --set hard    題の組を選ぶ (circuit・boards・hard など。既定は全部)
 
 AI の名前と機械の点は、押すまで見せない。つなげるのはこの PC の中だけ。
 """
@@ -23,7 +23,7 @@ from PIL import Image
 
 import votes
 from caption import BAND
-from rank import SETS
+from rank import GROUPS, SETS
 from run import FENCES, PROMPTS
 from scoring import load_prompts
 from sheet import NAMES, latest
@@ -121,12 +121,12 @@ def show(url):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--set", choices=SETS, help="題の組。書かなければ全部")
+    parser.add_argument("--set", choices=GROUPS, help="題の組。書かなければ全部")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--no-open", action="store_true", help="ブラウザを開かず、番地だけ出す")
     args = parser.parse_args()
     print("図を集めています…", flush=True)
-    numbers = SETS[args.set] if args.set else [n for one in SETS.values() for n in one]
+    numbers = GROUPS[args.set] if args.set else [n for one in SETS.values() for n in one]
     deck = cards(latest(numbers=numbers), PROMPTS.read_text())
     if not deck:
         parser.error("見る図がありません (先に ./run.py)")

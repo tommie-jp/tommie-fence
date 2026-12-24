@@ -15,6 +15,7 @@ import sys
 import threading
 import time
 
+from rank import GROUPS
 from run import AIS, SERVER as BUILT
 from snapshot import SERVER, SNAPSHOTS, tag_problem
 
@@ -70,14 +71,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--server", metavar="札", help="snapshot.py で付けた札。省くと dist/ の今の組み立て")
     parser.add_argument("--ai", default="copilot,codex", help="|".join(AIS))
-    parser.add_argument("--prompts", default="1,2,3", help="題 (カンマ区切り)")
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument("--prompts", default="1,2,3", help="題 (カンマ区切り)")
+    which.add_argument("--set", choices=GROUPS, help="題の組 (--prompts の代わり)")
     parser.add_argument("--sets", type=int, default=2, help="何組流すか (既定 2)")
     args = parser.parse_args()
     ais = args.ai.split(",")
     if set(ais) - set(AIS) or args.sets < 1:
         parser.error(f"AI は {', '.join(AIS)} から選び、組は 1 以上にします")
     server = server_of_tag(args.server) if args.server else BUILT
-    failed = run_all(commands(ais, args.prompts, args.sets), {**os.environ, "FENCE_MCP_SERVER": str(server)})
+    prompts = ",".join(map(str, GROUPS[args.set])) if args.set else args.prompts
+    count = len(prompts.split(","))
+    print(f"題 {prompts} を流します。AI を呼ぶのは {count} 題 × {len(ais)} AI × {args.sets} 組 = {count * len(ais) * args.sets} 回", flush=True)
+    failed = run_all(commands(ais, prompts, args.sets), {**os.environ, "FENCE_MCP_SERVER": str(server)})
     if failed:
         sys.exit(f"動かなかった物: {'、'.join(failed)}")
     if args.server:

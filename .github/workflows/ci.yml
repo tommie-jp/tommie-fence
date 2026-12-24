@@ -33,6 +33,8 @@ jobs:
       # 1 ファイル 800 行まで。越えたまま残るファイルは、それ以上大きくしない (scripts/file-size.mjs)。
       - run: node --test scripts/file-size.test.mjs
       - run: node scripts/file-size.mjs
+      # ベンチマークの入口 (scripts/bench/)。測りはしない。引数から決まるコマンドだけを見る。
+      - run: node --test scripts/bench/bench.test.mjs
       # PNG を焼くときの字形 (scripts/png-fonts.mjs)。フォントを入れたので、無ければ飛ばさず落とす。
       - run: node --test scripts/png-fonts.test.mjs
         env:

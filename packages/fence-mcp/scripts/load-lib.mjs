@@ -19,7 +19,7 @@ export function titleOf(value) {
 }
 
 export const USAGE = [
-  '使い方: npm run load -- --url <MCP のアドレス> [--users 1,2,4,8,16,32] [--duration 180] [--think 2-10]',
+  '使い方: npm run bench -- load --url <MCP のアドレス> [--users 1,2,4,8,16,32] [--duration 180] [--think 2-10]',
   '                        [--p95 3000] [--error-rate 1] [--keep-going] [--json]',
   '',
   '人が AI と図を描く使い方 (手引き → 例 → 確かめ → 描く) をまねた呼び出しを、同時の人数を増やしながら続ける。',

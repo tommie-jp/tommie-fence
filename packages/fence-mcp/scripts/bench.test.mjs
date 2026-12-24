@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { KINDS, PUBLIC_URL, SIZES, casesOf, fenceOf, looksCached, median, optionsOf, retitled, tableOf, waitFor } from './bench-lib.mjs';
+import { KINDS, PUBLIC_URL, SIZES, casesOf, fenceOf, median, optionsOf, tableOf, waitFor } from './bench-lib.mjs';
 
 const packages = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -21,16 +21,6 @@ test('フェンスを種類と番目で取り出し、無ければ断る', () =>
   const markdown = '```bread\na: 1\n```\n\n```perf\nb: 2\n```\n\n```bread\nc: 3\n```\n';
   assert.equal(fenceOf(markdown, 'breadboard', 2), 'c: 3\n');
   assert.throws(() => fenceOf(markdown, 'perfboard', 2), /1 枚で、2 番目がありません/);
-});
-
-test('題の長さを変え、題の無い図には足す', () => {
-  assert.equal(retitled('# 注\ntitle: 図\nparts:\n', 3), '# 注\ntitle: xxx\nparts:\n');
-  assert.equal(retitled('parts:\n', 2), 'title: xx\nparts:\n');
-});
-
-test('初めて描いた時間が 2 回目と変わらなければ、覚えた図と見る', () => {
-  assert.equal(looksCached(500, 20), false);
-  assert.equal(looksCached(21, 20), true);
 });
 
 test('中央値', () => {
@@ -57,11 +47,10 @@ test('読めない引数は断る', () => {
   }
 });
 
-test('表は回路図だけ 2 行で、測れなかった図は失敗と書く', () => {
-  const rows = KINDS.map((kind) => ({ kind, size: 'small', first: kind === 'logic' ? [] : [10, 30, 20], again: [1] }));
+test('表は 1 種類 1 行で、測れなかった図は失敗と書く', () => {
+  const rows = KINDS.map((kind) => ({ kind, size: 'small', times: kind === 'logic' ? [] : [10, 30, 20] }));
   const lines = tableOf(rows, ['small']).split('\n');
-  assert.equal(lines.length, 2 + KINDS.length + 1);
-  assert.equal(lines[2], '| circuit (初めて) | 20 (10–30) |');
-  assert.equal(lines[3], '| circuit (2 回目) | 1 (1–1) |');
+  assert.equal(lines.length, 2 + KINDS.length);
+  assert.equal(lines[2], '| circuit | 20 (10–30) |');
   assert.equal(lines.at(-1), '| logic | 失敗 |');
 });

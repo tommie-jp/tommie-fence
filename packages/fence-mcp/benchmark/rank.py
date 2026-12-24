@@ -13,6 +13,9 @@ LEVELS = {"入門": (1, 2, 3), "初級": (4, 5), "ほかの図": (11, 12, 13, 14
 # 表とページを分ける組。題の数も減点の決まりも違うので、点を混ぜない
 SETS = {"circuit": range(1, 6), "figures": range(11, 15), "hard": LEVELS["難しい題"], "simulate": LEVELS["回路図を回す題"],
         "new": LEVELS["新しい図"]}
+# 流す・ページにする組。基板図の題は、上の 2 つの組にまたがる
+GROUPS = {**SETS, "boards": (11, 12, 15, 16, 22)}
+GROUPS = {**GROUPS, "all": sorted({number for one in GROUPS.values() for number in one})}
 
 
 def load(results=HERE / "results", keep=lambda row: True):
@@ -72,10 +75,10 @@ def table(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--detail", action="store_true", help="1 回ずつの内訳も出す")
-    parser.add_argument("--set", choices=SETS, default="circuit", help="題の組。回路図 (既定)・ほかの図・難しい題・回路図を回す題・新しい図")
+    parser.add_argument("--set", choices=GROUPS, default="circuit", help="題の組。既定は回路図")
     parser.add_argument("--nosim", action="store_true", help="fence_simulate を渡さずに流した結果を見る")
     args = parser.parse_args()
-    rows = countable([r for r in load(HERE / "results" / "nosim" if args.nosim else HERE / "results") if r["number"] in SETS[args.set]])
+    rows = countable([r for r in load(HERE / "results" / "nosim" if args.nosim else HERE / "results") if r["number"] in GROUPS[args.set]])
     if args.detail:
         for r in rows:
             if r["worked"]:

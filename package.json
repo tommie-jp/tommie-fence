@@ -41,12 +41,13 @@
     "profile:cli": "node scripts/profile/cli.mjs",
     "profile:render": "node --experimental-transform-types --expose-gc --disable-warning=ExperimentalWarning scripts/profile/render.mjs",
     "profile:memory": "node --experimental-transform-types --expose-gc --disable-warning=ExperimentalWarning scripts/profile/memory.mjs",
-    "bench": "npm run bench --silent --workspace=fence-mcp --",
+    "bench": "node scripts/bench/main.mjs",
+    "bench:check": "node --test scripts/bench/bench.test.mjs",
     "inspector": "npm run inspector --silent --workspace=fence-mcp --",
     "cards": "node packages/part-card/scripts/bake.mjs",
     "rows": "node packages/part-card/scripts/rows.mjs",
     "cards:check": "node packages/part-card/scripts/bake.mjs --check && node packages/part-card/scripts/rows.mjs --check",
-    "check": "npm run labels:check && npm run gallery:check && npm run images:check && npm run size:check && npm run fonts:check && npm run cards:check && npm run kicad:check && npm run typecheck && npm run lint && npm run test"
+    "check": "npm run labels:check && npm run gallery:check && npm run images:check && npm run size:check && npm run fonts:check && npm run cards:check && npm run kicad:check && npm run bench:check && npm run typecheck && npm run lint && npm run test"
   },
   "devDependencies": {
     "eslint": "10.16.0",

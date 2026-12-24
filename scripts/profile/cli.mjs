@@ -12,11 +12,11 @@ import { fileURLToPath } from 'node:url';
 import { ROOT, round, save, table, timed } from './lib.mjs';
 
 const args = process.argv.slice(2);
-const target = args.find((arg) => !arg.startsWith('--'));
+const targets = args.filter((arg) => !arg.startsWith('--'));
 const withRender = args.includes('--render');
 const only = args.find((arg) => arg.startsWith('--only='))?.slice(7).split(',') ?? null;
-if (target === undefined) {
-  console.error('使い方: node scripts/profile/cli.mjs <ディレクトリ> [--render] [--only=bread,perf]');
+if (targets.length === 0) {
+  console.error('使い方: node scripts/profile/cli.mjs <ディレクトリ…> [--render] [--only=bread,perf]');
   process.exit(2);
 }
 // CLI はディレクトリの直下しか読まないので、下の章まで降りて .md を集めて渡す (教科書の検査と同じ渡し方)。
@@ -27,7 +27,7 @@ const markdown = (dir) => (statSync(dir).isDirectory()
     return entry.name.endsWith('.md') ? [join(dir, entry.name)] : [];
   })
   : [dir]);
-const inputs = markdown(resolve(target));
+const inputs = targets.flatMap((target) => markdown(resolve(target)));
 console.error(`.md ${inputs.length} 個`);
 
 const NAMES = { bread: 'breadboard', perf: 'perfboard', circuit: 'circuit', copper: 'copper', vna: 'vna', scope: 'scope', spectrum: 'spectrum', graph: 'graph', logic: 'logic' };
@@ -52,4 +52,4 @@ for (const [short, name] of Object.entries(NAMES)) {
 }
 console.log(table(['フェンス', '命令', '時間 (s)', '最大のメモリ (MB)'], rows.map((row) => [row.fence, row.verb, round(row.seconds, 1), row.megabytes])));
 console.log(`\n合計 ${round(rows.reduce((sum, row) => sum + (row.seconds ?? 0), 0), 1)} s`);
-console.error(`→ ${save('cli', { when: new Date().toISOString(), target, rows })}`);
+console.error(`→ ${save('cli', { when: new Date().toISOString(), targets, rows })}`);

@@ -159,6 +159,7 @@ npm run images                               # 例の PNG の追跡を、本文�
 npm run check --workspace=circuit-fence      # 1 つだけ
 npm run examples --workspace=circuit-fence   # 図を作り直す
 npm run build --workspace=playground         # 試す頁 (playground) を組む
+npm run bench                                # ベンチマークと計測の種類の一覧 (入口は 1 つ。`-- all` で AI を使わない物を全部)
 npm run kicad:sweep                          # KiCad の公式の記号を全部描いて崩れを探す (約 23,000 個)
 npm run kicad:nets                           # 同じ記号の全部のピンに線を引いて、ネットリストと線の端を確かめる
 npm run kicad:pads                           # ピンの番号を、KiCad のフットプリントのパッドと突き合わせる

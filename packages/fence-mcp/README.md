@@ -577,37 +577,40 @@ the places where they stumble (the guide, the examples, the error messages).
 
 ## Measuring speed
 
+All measurements start from one command, `npm run bench` in the repository root. Without arguments it lists the
+kinds; `npm run bench -- all` runs every one that uses no AI quota (drawing speed, memory, bundle size, all KiCad symbols).
+
 ```sh
-npm run bench                                   # local version (rebuilds, starts and measures it)
-npm run bench -- --public                       # public version (about 2 minutes)
-npm run bench -- --url http://127.0.0.1:8787/mcp   # a public version you run yourself
-npm run bench -- --size large --runs 1          # the large figures only, once
+npm run bench -- speed                          # local version (rebuilds, starts and measures it)
+npm run bench -- speed --public                 # public version (about 2 minutes)
+npm run bench -- speed --url http://127.0.0.1:8787/mcp # a public version you run yourself
+npm run bench -- speed --size large --runs 1    # the large figures only, once
 ```
 
 It passes 27 bundled examples (9 kinds × 3 sizes) to `fence_render` one at a time and reports the time
 until the whole reply has arrived. No AI is involved. `--json` prints JSON. If any figure fails to
 draw, the exit code is 1.
 
-- **Schematics get two times.** "First" and "second" are two successive runs of the same figure
 - **Times for the public version include the network.** The time of an empty round trip is printed below the table
 - The public version has a rate limit, so the calls are kept to 90 per minute
 
-Measured on 2026-12-17 (fence-mcp 0.2.0, ms, median of 3). The local version ran in WSL2 on the development
-PC; the public version was measured from a place with a 10 ms round trip. The numbers depend heavily on the
-machine, so measure again on the same machine when comparing.
+Local version, measured on 2026-12-25 (fence-mcp 0.23.1, ms, median of 3) in WSL2 on the development PC while
+other work was running. The numbers can double with the machine and its load, so measure again on the same machine
+when comparing. The public version has not been measured since TeX was removed from schematics.
 
-| Kind | Local, small | medium | large | Public, small | medium | large |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| circuit (first) | 487 | 897 | 1255 | 1951 | 3621 | 5363 |
-| circuit (second) | 22 | 71 | 66 | 57 | 195 | 212 |
-| the other 8 kinds | 38–83 | 43–184 | 48–211 | 110–262 | 126–543 | 136–724 |
+| Kind | small | medium | large |
+| --- | ---: | ---: | ---: |
+| circuit | 21 | 101 | 193 |
+| breadboard | 104 | 282 | 548 |
+| perfboard | 36 | 71 | 1029 |
+| the other 6 kinds | 35–49 | 39–77 | 46–138 |
 
 ## Load testing
 
 ```sh
-FENCE_MCP_RATE_PER_MINUTE=100000 FENCE_MCP_PORT=8788 node dist/http.cjs   # a server just for the test
-npm run load -- --url http://127.0.0.1:8788/mcp                         # 1 → 2 → 4 → 8 → 16 → 32 users, 3 minutes each
-npm run load -- --url http://127.0.0.1:8788/mcp --users 1,4 --duration 30 --think 0
+FENCE_MCP_RATE_PER_MINUTE=100000 FENCE_MCP_PORT=8788 node packages/fence-mcp/dist/http.cjs   # a server just for the test
+npm run bench -- load --url http://127.0.0.1:8788/mcp                         # 1 → 2 → 4 → 8 → 16 → 32 users, 3 minutes each
+npm run bench -- load --url http://127.0.0.1:8788/mcp --users 1,4 --duration 30 --think 0
 ```
 
 Finds how many people can use a public version at the same time. Each simulated user holds its own MCP

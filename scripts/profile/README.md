@@ -4,6 +4,8 @@
 外から入口の関数や CLI を呼んで測るだけなので、束も太らない。結果は `.build/profile/*.json` (追跡しない) に置き、
 標準出力には Markdown の表を出す。
 
+ほかの計測とまとめた入口は `npm run bench` (`npm run bench -- render` が `npm run profile:render` と同じで、場所を省くと例の図で測る)。
+
 | 命令 | 測る物 |
 | --- | --- |
 | `npm run profile:build` | ビルドの段 (`build` `typecheck` `test` `types`) の時間と最大のメモリを、パッケージごとに |

@@ -6,7 +6,9 @@ import tempfile
 import unittest
 
 from many import commands, server_of_tag
-from rank import load
+from rank import GROUPS, load
+from run import FENCES, PROMPTS
+from scoring import load_prompts
 from snapshot import copy_with_tag, tag_problem
 from why import lines_of, wanted
 
@@ -50,6 +52,11 @@ class ManyTest(unittest.TestCase):
         self.assertEqual([(name, command[-4:]) for name, command in found], [
             ("codex 1 組目", ["--ai", "codex", "--prompts", "11,15"]), ("copilot 1 組目", ["--ai", "copilot", "--prompts", "11,15"]),
             ("codex 2 組目", ["--ai", "codex", "--prompts", "11,15"]), ("copilot 2 組目", ["--ai", "copilot", "--prompts", "11,15"])])
+
+    def test_the_set_of_all_covers_every_prompt_once(self):
+        # ここから漏れた題は、--set では流せない
+        prompts = load_prompts(PROMPTS.read_text(), FENCES)
+        self.assertEqual(list(GROUPS["all"]), sorted(prompts))
 
     def test_unknown_tag_stops_before_calling_any_ai(self):
         with tempfile.TemporaryDirectory() as folder, self.assertRaises(SystemExit):

@@ -47,18 +47,6 @@ export function casesOf(packages, sizes) {
   }));
 }
 
-/**
- * 回路図の題を、指定の長さの字に替える。サーバーは同じ TeX の図を覚えておいて返すので、初めて描く時間は、
- * TeX が変わらないと測れない。**題は字の幅だけが TeX に入る** — 中身ではなく長さを変える。
- */
-export function retitled(source, length) {
-  const title = `title: ${'x'.repeat(length)}`;
-  return /^title:.*$/m.test(source) ? source.replace(/^title:.*$/m, title) : `${title}\n${source}`;
-}
-
-/** 初めて描いたはずの時間が、覚えた図を返す時間と変わらない = 前の誰かが描いた図が返った。 */
-export const looksCached = (first, again) => first < again * 2;
-
 export function median(values) {
   if (values.length === 0) throw new Error('数がありません');
   const sorted = [...values].sort((a, b) => a - b);
@@ -76,7 +64,7 @@ export function waitFor(sent, now, perMinute) {
 }
 
 export const USAGE = [
-  '使い方: npm run bench -- [--public | --url <MCP のアドレス>] [--size small,medium,large] [--runs 3] [--json]',
+  '使い方: npm run bench -- speed [--public | --url <MCP のアドレス>] [--size small,medium,large] [--runs 3] [--json]',
   '',
   '  (なし)     手元版 (dist/server.cjs) を起こして測る',
   `  --public   公開版 (${PUBLIC_URL}) を測る`,
@@ -114,15 +102,11 @@ const cellOf = (times) => (times.length === 0
   ? '失敗'
   : `${Math.round(median(times))} (${Math.round(Math.min(...times))}–${Math.round(Math.max(...times))})`);
 
-/** 結果の表 (Markdown)。`rows` は 1 枚 1 件で、`first` が描いた時間、`again` が回路図の 2 回目の時間。 */
+/** 結果の表 (Markdown)。`rows` は 1 枚 1 件で、`times` が描いた時間。 */
 export function tableOf(rows, sizes) {
-  const line = (name, kind, key) =>
-    `| ${[name, ...sizes.map((size) => cellOf(rows.find((row) => row.kind === kind && row.size === size)[key]))].join(' | ')} |`;
   return [
     `| 種類 | ${sizes.map((size) => SIZE_NAMES[size]).join(' | ')} |`,
     `| --- |${' ---: |'.repeat(sizes.length)}`,
-    ...KINDS.flatMap((kind) => (kind === 'circuit'
-      ? [line('circuit (初めて)', kind, 'first'), line('circuit (2 回目)', kind, 'again')]
-      : [line(kind, kind, 'first')])),
+    ...KINDS.map((kind) => `| ${[kind, ...sizes.map((size) => cellOf(rows.find((row) => row.kind === kind && row.size === size).times))].join(' | ')} |`),
   ].join('\n');
 }

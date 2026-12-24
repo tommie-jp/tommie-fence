@@ -46,7 +46,29 @@ AI が描いた図は [結果の一覧](reports/README.md)、いちばん新し�
 
 ## 動かし方
 
+**入口は 1 つ。** リポジトリの直下で `npm run bench` と打つと、種類の一覧が出る。AI に流すときは次の 1 行で、
+MCP の組み立てから採点と減点の理由までが続けて動く。
+
+```bash
+npm run bench -- ai --ai copilot,codex --set boards        # 基板図の題を、2 つの AI に 2 組ずつ流す
+npm run bench -- ai --ai claude --set new --sets 1 --page  # 新しい図の題を 1 組だけ流し、図のページも作る
+npm run bench -- --dry-run ai --ai codex --set hard        # 動かすコマンドを見るだけ
+```
+
+`--set` に書ける組は次のとおり。流す前に、AI を呼ぶ回数 (題 × AI × 組) が出る。
+
+| 組 | 題 | 中身 |
+| --- | --- | --- |
+| `circuit` | 1〜5 | 回路図 |
+| `boards` | 11・12・15・16・22 | 基板図 (`figures` と `hard` にまたがる) |
+| `figures` | 11〜14 | ほかの図 |
+| `new` | 41〜46 | 新しい図 |
+| `hard` | 6・7・8・15・16・21・22・23 | 難しい題。枠を多く使う |
+| `simulate` | 31・33・35・36・38・47 | 回路図を回す題。LTspice が要る |
+| `all` | 全部 | 上の題を 1 回ずつ |
+
 Python 3 と、テストする AI の CLI (ログイン済み) が要る。図に名前を入れ、グラフも描くので、Pillow・matplotlib・Noto Sans CJK も使う。
+中の道具を 1 つずつ動かすときは、次のように打つ。
 
 ```bash
 npm run build --workspace=fence-mcp      # 手元版のサーバーを作る (リポジトリの直下で)
@@ -81,7 +103,8 @@ python3 -m unittest                      # 採点の決まりの試験
 
 ### MCP を直しながら測る
 
-直しては測るのをくり返すときは、次の 3 つを使う。手引き・例・エラー文を直したときの流れ:
+直しては測るのをくり返すときは、次の 3 つを使う (`npm run bench -- ai` は、この 1〜3 を続けて動かす。
+札は `--tag` で付ける)。手引き・例・エラー文を直したときの流れ:
 
 ```bash
 ./snapshot.py 0.18.2-r1                                              # 1. 今のソースを組み立て、札を付けて残す
