@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-12-25
+
 ### Added
 
 - `kicadPinNumbers` — KiCad 10 の束ねたピン番号 (`[1,3-5]`) を 1 つずつに開く

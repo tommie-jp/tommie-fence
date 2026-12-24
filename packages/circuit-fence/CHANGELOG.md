@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.82.0] - 2026-12-25
+
 ### Added
 
 - **`spice:` の `analysis:` に、`fft` `noise` `pz` `tf` `sens` `disto` `sp` を足した。** `dc` は 2 つめの電源と、温度 (`dc temp -40 85 5`) も振れる

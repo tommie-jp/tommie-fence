@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+## [0.152.0] - 2026-12-25
+
+### Changed
+
+- **束ねるフェンスを上げた** (circuit-fence 0.82.0 / fence-kit 0.69.0 / fence-mcp 0.22.0 / graph-fence 0.13.0)。詳しくは各パッケージの CHANGELOG。
+
 ## [0.151.0] - 2026-12-24
 
 ### Changed
