@@ -79,7 +79,7 @@ describe('見直しで直した物', () => {
     const rows = Array.from({ length: 5000 }, (_, index) => `${index + 1},1`).join('\n');
     const result = renderGraph('x: t s\ndata: m.csv', { data: () => `t (s),a (V)\n${rows}\n` });
     expect((result.svg.match(/<circle/g) ?? []).length).toBeLessThanOrEqual(1001 + 1);
-    expect(result.notices.map((one) => one.message).join('\n')).toContain('1001 点に間引いて');
+    expect(result.notices.map((one) => one.message).join('\n')).toMatch(/5000 点あるので、山と谷を残して \d+ 点に間引いて/);
   });
 
   test('drops bidi and zero-width characters from what it prints (security review)', () => {

@@ -56,6 +56,26 @@ describe('data:', () => {
   });
 });
 
+/** 点の多い列。**描く点だけを間引き、読み値は元の点から読む**。 */
+describe('data: — more points than the figure draws', () => {
+  const csv = (y: (x: number) => number): string => `x (s),a (V)\n${Array.from({ length: 20_001 }, (_, x) => `${x},${y(x)}`).join('\n')}\n`;
+  const run = (y: (x: number) => number, note: string) => renderGraph(`x: t s 0..20000\ny: a V 0..10\ndata: m.csv\nnotes:\n  - ${note}`, { data: () => csv(y) });
+
+  test('draws and reads a peak of one point', () => {
+    const result = run((x) => (x === 12_345 ? 9 : 1), 'peak');
+    expect(result.readingLines.join('\n')).toContain('9.00 V');
+    expect(result.readingLines.join('\n')).toContain('12.3 ks');
+    expect(result.svg).toContain('cy="82"');
+  });
+
+  test('reads the mark at the nearest point of the file, not of the figure', () => {
+    // 1 点おきに 2 と 8。間引いた山と谷だけから読むと、隣の値になる。
+    for (const at of [5001, 5002, 5003, 5004]) {
+      expect(run((x) => (x === at ? 5 : x % 2 === 0 ? 2 : 8), `mark ${at}`).readingLines.join('\n')).toContain('5.00 V');
+    }
+  });
+});
+
 /** `data:` のファイル名の後に凡例の名前を書ける (vna と同じ)。書かなければ実測。 */
 describe('renderGraph — the name of the overlay', () => {
   const named = (name: string): string => SOURCE.replace('data: 9-1.csv', `data: 9-1.csv ${name}`);

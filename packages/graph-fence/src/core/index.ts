@@ -8,10 +8,11 @@ import { labelsOf } from './labels.ts';
 import { LIMITS, MEASURED_LABEL } from './limits.ts';
 import { parseCsv } from './model/csv.ts';
 import { matchColumns } from './model/data.ts';
-import { isMeasured, peakOf, sampleLine, strokeOf } from './model/lines.ts';
+import { isJoined, isMeasured, peakOf, sampleLine, strokeOf } from './model/lines.ts';
 import type { LineSpec, Point } from './model/lines.ts';
 import { PREFIXES, formatReading } from './model/quantity.ts';
 import { readingsOf } from './model/readings.ts';
+import { thinPoints } from './model/thin.ts';
 import type { Readings } from './model/readings.ts';
 import { DEFAULT_X, parseFence } from './parser/parseFence.ts';
 import { axisLabel, renderAxisName, renderFrame, renderXTicks, renderYTicks } from './render/axes.ts';
@@ -78,13 +79,14 @@ function readData(doc: FenceDocument, xUnit: string, source: DataSource | undefi
   if (text === null) return { lines: [], said: [notice(`${name} が見つかりません (.md と同じ場所に置きます)`, line, name)] };
   const read = parseCsv(text, xUnit);
   if (!read.ok) return { lines: [], said: [notice(`${name} を読めません: ${read.reason}`, line, name)] };
-  // **1 列の点は pointsPerLine まで** — 1 MB の CSV で ○ を 10 万個描かせない。等間隔に間引いて言う。
+  // **描く点は 1 列に pointsPerLine まで** — 1 MB の CSV で ○ を 10 万個描かせない。山と谷を残して間引き、言う。
+  // 読み値は間引く前の点 (`all`) から読む。
   const thinned: string[] = [];
   const columns = read.columns.map((column) => {
     if (column.points.length <= LIMITS.pointsPerLine) return column;
-    const step = column.points.length / LIMITS.pointsPerLine;
-    thinned.push(`${column.name} の列は ${column.points.length} 点あるので、${LIMITS.pointsPerLine} 点に間引いて描いています`);
-    return { ...column, points: Array.from({ length: LIMITS.pointsPerLine }, (_, index) => column.points[Math.floor(index * step)]).filter((point) => point !== undefined) };
+    const points = thinPoints(column.points, LIMITS.pointsPerLine);
+    thinned.push(`${column.name} の列は ${column.points.length} 点あるので、山と谷を残して ${points.length} 点に間引いて描いています`);
+    return { ...column, points, all: column.points };
   });
   const matched = matchColumns(columns, doc.lines, doc.y[0]?.unit ?? '', doc.colors);
   return {
@@ -284,7 +286,7 @@ export function renderGraph(input: string, options: RenderOptions = {}): RenderR
     const lines = panel.lines.map((line) => {
       const points = sampled.get(line) ?? [];
       const color = colorOf(line);
-      return isMeasured(line) ? renderMeasured(points, xAxis, yAxis, rect, color) : renderIdeal(strokeOf(line, points), xAxis, yAxis, rect, color);
+      return isMeasured(line) ? renderMeasured(points, xAxis, yAxis, rect, color) : renderIdeal(strokeOf(line, points), xAxis, yAxis, rect, color, isJoined(line));
     }).join('');
     const levels = panel.notes.map((note) => (note.kind === 'level'
       ? renderLevel(note.y, formatReading(note.y, panel.unit), yAxis, rect, theme, xAxis, marks)
@@ -304,7 +306,7 @@ export function renderGraph(input: string, options: RenderOptions = {}): RenderR
       ideal.flatMap((line) => (sampled.get(line) ?? []).flatMap((point) => (point.label === undefined
         ? []
         : [{ ...point, label: point.label, color: colorOf(line) }]))),
-      ideal.map((line) => strokeOf(line, sampled.get(line) ?? [])), xAxis, yAxis, rect, theme,
+      ideal.map((line) => ({ points: strokeOf(line, sampled.get(line) ?? []), joined: isJoined(line) })), xAxis, yAxis, rect, theme,
     );
     for (const label of pointLabels.clashed) {
       said.push(notice(`名札「${safeToken(label)}」を置く空きが無く、重ねて描いています (名札を減らすか、範囲を広げます)`, panel.lines[0]?.line ?? null));

@@ -17,7 +17,8 @@ export type LineSource =
   | { readonly kind: 'points'; readonly points: readonly Point[] }
   /** 書いた順につなぐ点。**同じ x を何度通ってもよい** (x の関数ではない)。 */
   | { readonly kind: 'path'; readonly points: readonly Point[] }
-  | { readonly kind: 'data'; readonly points: readonly Point[]; readonly column: string };
+  /** `points` は描く点。点が多くて間引いた列は、間引く前の点を `all` に持つ (読み値はそこから)。 */
+  | { readonly kind: 'data'; readonly points: readonly Point[]; readonly column: string; readonly all?: readonly Point[] };
 
 export type LineSpec = {
   readonly name: string;
@@ -34,6 +35,9 @@ export type XRange = { readonly min: number; readonly max: number; readonly log:
 
 /** 理想 (式・点列・道) か実測か。 */
 export const isMeasured = (line: LineSpec): boolean => line.source.kind === 'data';
+
+/** 書いた点の間を直線で結ぶ線か (点列・道)。**点の間の値が決まっている**ので、枠の縁で切って縁まで描ける。 */
+export const isJoined = (line: LineSpec): boolean => line.source.kind === 'points' || line.source.kind === 'path';
 
 /** 描いてよい値か (有限で、上限の内)。 */
 export const drawable = (value: number): boolean => Number.isFinite(value) && Math.abs(value) <= LIMITS.valueMax;
@@ -105,7 +109,8 @@ export function valueAt(spec: LineSpec, x: number, log: boolean): number | null 
   }
   if (source.kind === 'path') return crossingsOf(source.points, x, log)[0] ?? null;
   // 対数の軸では x ≤ 0 の点は置けない (log が決まらない)。抜いて読む。
-  const points = source.points.filter((point) => drawable(point.x) && drawable(point.y) && (!log || point.x > 0));
+  const written = source.kind === 'data' ? source.all ?? source.points : source.points;
+  const points = written.filter((point) => drawable(point.x) && drawable(point.y) && (!log || point.x > 0));
   const first = points[0];
   const last = points[points.length - 1];
   if (first === undefined || last === undefined || x < first.x || x > last.x) return null;

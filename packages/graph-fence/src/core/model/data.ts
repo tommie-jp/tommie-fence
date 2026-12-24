@@ -34,7 +34,7 @@ export function matchColumns(
     const target = sameUnit.find((line) => same(line.name, column.name))
       ?? (ideal.filter((line) => line.unit === unit).length === 1 ? sameUnit[0] : undefined);
     if (target !== undefined) used.add(target);
-    const source = { kind: 'data', points: column.points, column: column.name } as const;
+    const source = { kind: 'data', points: column.points, column: column.name, ...(column.all === undefined ? {} : { all: column.all }) } as const;
     if (target !== undefined) return { name: target.name, unit, source, index: target.index, line: null };
     const meant = chosen.some((one) => one.name === column.name && one.unit === unit);
     if (ideal.length > 0 && !meant) said.push(`${column.name} の列は当たる線が無いので、新しい線として打ちました (線の名前か単位を列の見出しに合わせると重なります)`);

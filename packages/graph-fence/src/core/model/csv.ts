@@ -15,7 +15,13 @@ import { PREFIXES } from './quantity.ts';
  * - x は増える順に並べる。**空の欄はその点を抜く** (手で打った表の測り損ね)
  * - 小数点はピリオドだけ。**列の数は配列を確保する前に断る** (scope の CRITICAL と同じ守り)
  */
-export type CsvColumn = { readonly name: string; readonly unit: string | null; readonly points: readonly Point[] };
+export type CsvColumn = {
+  readonly name: string;
+  readonly unit: string | null;
+  readonly points: readonly Point[];
+  /** 間引いたときの、間引く前の点 (読み値はこちらから読む)。間引いていなければ無い。 */
+  readonly all?: readonly Point[];
+};
 
 export type CsvRead =
   | { readonly ok: true; readonly columns: readonly CsvColumn[]; readonly notes: readonly string[] }

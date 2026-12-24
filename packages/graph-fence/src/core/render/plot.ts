@@ -10,7 +10,7 @@ import type { Theme } from './theme.ts';
  * 枠の中身。重ねる順は **band → 理想 (実線) → 実測 (○) → level → mark → peak → text**
  * (指した印が線の下に隠れないように。vna と同じ)。
  *
- * **枠の外の点は縁に寄せず、線を切る** — 縁を這う線は、無い値を在るように見せる。
+ * **枠の外の点は縁に寄せず、線を縁で切る** — 縁を這う線は、無い値を在るように見せる。
  */
 
 const STROKE = 1.5;
@@ -20,25 +20,79 @@ const inside = (axis: Axis, value: number): boolean =>
   Number.isFinite(value) && value >= axis.min - (axis.max - axis.min) * 1e-9 && value <= axis.max + (axis.max - axis.min) * 1e-9
   && (!axis.log || value > 0);
 
-/** 枠の内の点だけを、続いている所ごとの列に分ける。 */
-function segments(points: readonly Point[], xAxis: Axis, yAxis: Axis): readonly (readonly Point[])[] {
+const placeable = (axis: Axis, value: number): boolean => Number.isFinite(value) && (!axis.log || value > 0);
+
+/** 軸の上の位置 (枠の内は 0〜1)。{@link fraction} と違い、**外の値を縁に寄せない**。 */
+const place = (axis: Axis, value: number): number => (axis.log
+  ? (Math.log10(value) - Math.log10(axis.min)) / (Math.log10(axis.max) - Math.log10(axis.min))
+  : (value - axis.min) / (axis.max - axis.min));
+
+const between = (axis: Axis, from: number, to: number, t: number): number => (axis.log
+  ? 10 ** (Math.log10(from) + t * (Math.log10(to) - Math.log10(from)))
+  : from + t * (to - from));
+
+/** 2 点を結ぶ直線のうち枠の内にある所 (始めを 0、終わりを 1 とした位置)。枠を通らなければ null。 */
+function visible(from: Point, to: Point, xAxis: Axis, yAxis: Axis): readonly [number, number] | null {
+  let [enter, leave] = [0, 1];
+  for (const [start, end] of [[place(xAxis, from.x), place(xAxis, to.x)], [place(yAxis, from.y), place(yAxis, to.y)]] as const) {
+    if (start === end) {
+      if (start < 0 || start > 1) return null;
+      continue;
+    }
+    const [one, other] = [(0 - start) / (end - start), (1 - start) / (end - start)];
+    enter = Math.max(enter, Math.min(one, other));
+    leave = Math.min(leave, Math.max(one, other));
+  }
+  return enter < leave ? [enter, leave] : null;
+}
+
+/**
+ * 枠の内の点を、続いている所ごとの列に分ける。
+ *
+ * `joined` (点列・道) は、枠の外の点につながる区間を**縁で切って縁まで描く**。点の間は直線と決まっているので、
+ * 縁の値もその直線の上の値で、無い値は作らない。**式は切らずに止める** — 標本の間は直線ではなく、
+ * 極 (`1/x` の 0) をまたぐ 2 点を結ぶと、在りもしない縦の線になる。
+ */
+function segments(points: readonly Point[], xAxis: Axis, yAxis: Axis, joined: boolean): readonly (readonly Point[])[] {
   const out: Point[][] = [];
   let current: Point[] = [];
+  const close = (): void => {
+    if (current.length > 0) out.push(current);
+    current = [];
+  };
+  const within = (point: Point): boolean => inside(xAxis, point.x) && inside(yAxis, point.y);
+  let before: Point | null = null;
   for (const point of points) {
-    if (inside(xAxis, point.x) && inside(yAxis, point.y)) {
+    if (!placeable(xAxis, point.x) || !placeable(yAxis, point.y)) {
+      close();
+      before = null;
+      continue;
+    }
+    const from: Point | null = before;
+    before = point;
+    if (within(point) && (from === null || within(from))) {
       current.push(point);
       continue;
     }
-    if (current.length > 0) out.push(current);
-    current = [];
+    const cut = joined && from !== null ? visible(from, point, xAxis, yAxis) : null;
+    const at = (t: number): Point => ({ x: between(xAxis, from?.x ?? point.x, point.x, t), y: between(yAxis, from?.y ?? point.y, point.y, t) });
+    if (from !== null && !within(from)) {
+      close();
+      if (cut !== null) current.push(at(cut[0]));
+    }
+    if (within(point)) current.push(point);
+    else {
+      if (cut !== null) current.push(at(cut[1]));
+      close();
+    }
   }
-  if (current.length > 0) out.push(current);
+  close();
   return out;
 }
 
 /** 理想の線 (式・点列)。**実線** — 実測は ○ なので線種で分けなくてよい (52 の docs/92 の決め 7)。 */
-export function renderIdeal(points: readonly Point[], xAxis: Axis, yAxis: Axis, rect: Rect, color: string): string {
-  return segments(points, xAxis, yAxis).map((run) => (run.length < 2
+export function renderIdeal(points: readonly Point[], xAxis: Axis, yAxis: Axis, rect: Rect, color: string, joined: boolean): string {
+  return segments(points, xAxis, yAxis, joined).map((run) => (run.length < 2
     ? element('circle', { cx: num(xAt(xAxis, rect, run[0]?.x ?? 0)), cy: num(yAt(yAxis, rect, run[0]?.y ?? 0)), r: 1.5, fill: color })
     : element('polyline', {
       points: run.map((point) => `${num(xAt(xAxis, rect, point.x))},${num(yAt(yAxis, rect, point.y))}`).join(' '),
@@ -168,14 +222,14 @@ export type LabelledPoint = Point & { readonly label: string; readonly color: st
  * 理想の線 (字を線に掛けない)。`clashed` は空いた所が無く、重なったまま置いた名札。
  */
 export function renderPointLabels(
-  points: readonly LabelledPoint[], lines: readonly (readonly Point[])[], xAxis: Axis, yAxis: Axis, rect: Rect, theme: Theme,
+  points: readonly LabelledPoint[], lines: readonly { readonly points: readonly Point[]; readonly joined: boolean }[], xAxis: Axis, yAxis: Axis, rect: Rect, theme: Theme,
 ): { readonly svg: string; readonly clashed: readonly string[] } {
   const shown = points.filter((point) => inside(xAxis, point.x) && inside(yAxis, point.y));
   if (shown.length === 0) return { svg: '', clashed: [] };
   const size = theme.metrics.smallSize;
   const toPixel = (point: Point): Pixel => ({ x: xAt(xAxis, rect, point.x), y: yAt(yAxis, rect, point.y) });
   const pixels = shown.map(toPixel);
-  const avoid = lines.flatMap((line) => segments(line, xAxis, yAxis)).map((run) => run.map(toPixel));
+  const avoid = lines.flatMap((line) => segments(line.points, xAxis, yAxis, line.joined)).map((run) => run.map(toPixel));
   const placed = placeLabels(
     shown.map((point, index) => ({ ...(pixels[index] as Pixel), width: textWidth(point.label) * size + 2, height: size + 2 })), rect, avoid,
   );
