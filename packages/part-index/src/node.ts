@@ -99,36 +99,42 @@ export type FetchOptions = {
   readonly digest?: string;
 };
 
-/** 公式ライブラリを取って来て索引を作る。**版は固定**で、もう取ってあれば取り直さない (索引だけ作り直す)。 */
-export async function fetchKicad(options: FetchOptions = {}): Promise<Built & { readonly downloaded: boolean }> {
-  sqlite(); // 使えない Node なら、12 MB を取る前に言う。
+/** 公式ライブラリの圧縮ファイル。`libraries` は中身を開いた物。 */
+export type KicadArchive = { readonly path: string; readonly bytes: Uint8Array; readonly libraries: readonly Library[]; readonly downloaded: boolean };
+
+/** 公式ライブラリを、控えから読むか取って来る。**版は固定**で、もう取ってあれば取り直さない。索引には触らない。 */
+export async function loadArchive(options: FetchOptions = {}): Promise<KicadArchive> {
   const { cache = cacheDir(), said = () => undefined, get = download, digest = KICAD_PIN.digest } = options;
   const path = archivePath(cache);
-  const have = existsSync(path) ? readFileSync(path) : null;
-  let kept: readonly Library[] | null = null;
-  try {
-    kept = have === null ? null : verified(have, digest);
-  } catch {
-    said('控えが壊れているので取り直します');
-  }
-  let bytes: Uint8Array = have ?? new Uint8Array();
-  if (kept === null) {
-    said(`KiCad の公式ライブラリを取ります: ${KICAD_ARCHIVE_URL}`);
-    bytes = await get(KICAD_ARCHIVE_URL, said);
-  }
-  const libraries = kept ?? verified(bytes, digest);
-  if (kept === null) {
-    mkdirSync(dirname(path), { recursive: true });
-    const working = `${path}.${randomUUID()}.tmp`;
+  if (existsSync(path)) {
+    const bytes = readFileSync(path);
     try {
-      writeFileSync(working, bytes);
-      renameSync(working, path);
-    } finally {
-      rmSync(working, { force: true });
+      return { path, bytes, libraries: verified(bytes, digest), downloaded: false };
+    } catch {
+      said('控えが壊れているので取り直します');
     }
   }
+  said(`KiCad の公式ライブラリを取ります: ${KICAD_ARCHIVE_URL}`);
+  const bytes = await get(KICAD_ARCHIVE_URL, said);
+  const libraries = verified(bytes, digest);
+  mkdirSync(dirname(path), { recursive: true });
+  const working = `${path}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(working, bytes);
+    renameSync(working, path);
+  } finally {
+    rmSync(working, { force: true });
+  }
+  return { path, bytes, libraries, downloaded: true };
+}
+
+/** 公式ライブラリを取って来て索引を作る。取ってあれば取り直さず、索引だけ作り直す。 */
+export async function fetchKicad(options: FetchOptions = {}): Promise<Built & { readonly downloaded: boolean }> {
+  sqlite(); // 使えない Node なら、12 MB を取る前に言う。
+  const { cache = cacheDir(), said = () => undefined } = options;
+  const { path, bytes, libraries, downloaded } = await loadArchive(options);
   said('索引を作っています…');
-  return { ...buildIndex(indexPath(cache), { kind: 'archive', path, sha256: sha256(bytes), commit: KICAD_PIN.commit }, libraries), downloaded: kept === null };
+  return { ...buildIndex(indexPath(cache), { kind: 'archive', path, sha256: sha256(bytes), commit: KICAD_PIN.commit }, libraries), downloaded };
 }
 
 /** 入れてある KiCad の symbols のディレクトリから索引を作る。記号を写すときも、そこから読む。 */

@@ -1,0 +1,126 @@
+// KiCad の記号の全数試験 (kicad-sweep) の、検査そのものの試験。記号は手で書いた物だけを使う
+// (KiCad 由来の字は入れない)。わざと崩した記号を、それぞれの検査が見つけるかを見る。
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { CHECKS, expandNumber, inspect } from './checks.mjs';
+import { compare, parseArgs, totals } from './report.mjs';
+
+const pin = (number, { name = '', x = -7.62, y = 0, shape = 'line', angle = 0 } = {}) =>
+  `(pin input ${shape} (at ${x} ${y} ${angle}) (length 2.54) (name "${name}") (number "${number}"))`;
+const BODY = '(rectangle (start -5.08 7.62) (end 5.08 -7.62) (stroke (width 0.254) (type default)) (fill (type background)))';
+const file = (...rows) => `(kicad_symbol_lib ${rows.join(' ')})`;
+const symbol = (name, ...rows) => `(symbol "${name}" (symbol "${name}_1_1" ${rows.join(' ')}))`;
+const look = (name, texts, options) => inspect(`My/${name}`, new Map(Object.entries(texts)), options);
+const found = (result) => Object.fromEntries(result.findings.map(({ check, count }) => [check, count]));
+
+describe('検査', () => {
+  test('ふつうの記号では何も見つからない (8 通りの向きを全部描く)', () => {
+    const result = look('X1', { X1: file(symbol('X1', BODY, pin('1', { name: '~{RST}', y: 5.08 }), pin('2', { name: 'IN', y: -5.08 }))) });
+
+    assert.deepEqual(found(result), {});
+    assert.equal(result.figures, 8);
+  });
+
+  test('向きを回さない速い回し方は、ユニットごとに 1 枚だけ描く', () => {
+    const result = look('X1', { X1: file(symbol('X1', BODY, pin('1'))) }, { turns: false });
+
+    assert.equal(result.figures, 1);
+  });
+
+  test('読めない記号は refused', () => {
+    assert.deepEqual(found(look('X1', { X1: file(symbol('X1', BODY)) })), { refused: 1 });
+  });
+
+  test('同じ所に刷る字は overlap', () => {
+    const result = look('X1', { X1: file(symbol('X1', BODY, pin('1', { name: 'LONG', y: 0 }), pin('2', { name: 'LONG', y: 0.1 }))) }, { turns: false });
+
+    assert.ok(found(result).overlap > 0);
+  });
+
+  test('番号で指せないピンは pin-number (束ねた番号は 1 つずつ数える)', () => {
+    const result = look('X1', { X1: file(symbol('X1', BODY, pin('[1,3-4]', { name: 'GND' }))) }, { turns: false });
+
+    assert.equal(found(result)['pin-number'], 3);
+  });
+
+  test('同じ番号が離れて 2 つあるピンも pin-number', () => {
+    const result = look('X1', { X1: file(symbol('X1', BODY, pin('1', { y: 5.08 }), pin('1', { y: -5.08 }))) }, { turns: false });
+
+    assert.equal(found(result)['pin-number'], 1);
+  });
+
+  test('読み手の知らない図形・線の種類・ピンの形・名前の形は unread', () => {
+    const dashed = '(polyline (pts (xy 0 0) (xy 1 1)) (stroke (width 0) (type dash)) (fill (type none)))';
+    const text = file(`(symbol "X1" (symbol "X1_1_1" ${BODY} (text_box "A" (at 0 0 0)) ${dashed} ${pin('1', { shape: 'input_low' })}) (symbol "X1_odd"))`);
+
+    assert.equal(found(look('X1', { X1: text }, { turns: false })).unread, 4);
+  });
+
+  test('派生の記号が持つ自前の図形は unread (親の物しか読まない)', () => {
+    const texts = { P: file(symbol('P', BODY, pin('1'))), X1: file('(symbol "X1" (extends "P") (symbol "X1_1_1" (circle (center 0 0) (radius 1))))') };
+
+    assert.equal(found(look('X1', texts, { turns: false })).unread, 1);
+  });
+
+  test('ID の末尾の大文字 (A〜Z) で選べないユニットは unit', () => {
+    const units = Array.from({ length: 28 }, (_, index) => `(symbol "X1_${index + 1}_1" ${BODY} ${pin(String(index + 1))})`);
+
+    assert.equal(found(look('X1', { X1: file(`(symbol "X1" ${units.join(' ')})`) }, { turns: false })).unit, 2);
+  });
+
+  test('束ねた番号を開く', () => {
+    assert.deepEqual(expandNumber('7'), ['7']);
+    assert.deepEqual(expandNumber('[1,3-5]'), ['1', '3', '4', '5']);
+    assert.deepEqual(expandNumber('[A1-A3,B2]'), ['A1', 'A2', 'A3', 'B2']);
+    // 開けない書き方は、書かれたままの 1 つとして扱う (黙って落とさない)。
+    assert.deepEqual(expandNumber('[A1-B3]'), ['A1-B3']);
+  });
+});
+
+describe('既知の不合格との突き合わせ', () => {
+  const results = [
+    { ref: 'A/new', findings: [{ check: 'overlap', count: 1, detail: 'x' }] },
+    { ref: 'A/same', findings: [{ check: 'overlap', count: 2, detail: 'x' }] },
+    { ref: 'A/worse', findings: [{ check: 'overlap', count: 3, detail: 'x' }] },
+    { ref: 'A/better', findings: [{ check: 'overlap', count: 1, detail: 'x' }] },
+    { ref: 'A/fixed', findings: [] },
+  ];
+  const known = { overlap: { 'A/same': 2, 'A/worse': 2, 'A/better': 2, 'A/fixed': 1, 'A/gone': 1 } };
+
+  test('増えた物と、直ったのに表に残っている物を分けて言う', () => {
+    const { worse, stale } = compare(results, known);
+
+    assert.deepEqual(worse.map(({ ref, was, count }) => [ref, was, count]), [['A/new', 0, 1], ['A/worse', 2, 3]]);
+    assert.deepEqual(stale.map(({ ref, was, count }) => [ref, was, count]), [['A/better', 2, 1], ['A/fixed', 1, 0], ['A/gone', 1, 0]]);
+  });
+
+  test('一部だけを回したときは、回していない記号を「直った」と言わない', () => {
+    assert.deepEqual(compare(results, known, { isPartial: true }).stale.map(({ ref }) => ref), ['A/better', 'A/fixed']);
+  });
+
+  test('検査ごとの数は、全部の検査を並べる', () => {
+    const rows = totals(results);
+
+    assert.deepEqual(rows.map(({ check }) => check), Object.keys(CHECKS));
+    assert.deepEqual(rows.find(({ check }) => check === 'overlap'), { check: 'overlap', symbols: 4, count: 7, example: 'A/new: x' });
+  });
+});
+
+describe('引数', () => {
+  test('知らない引数と、値の要る引数の抜けは断る', () => {
+    assert.throws(() => parseArgs(['--nope']), /知らない引数/);
+    assert.throws(() => parseArgs(['--sample=x']), /--sample/);
+    assert.throws(() => parseArgs(['--jobs=0']), /--jobs/);
+  });
+
+  test('一部だけを回して表を書き換えることはできない', () => {
+    assert.throws(() => parseArgs(['--update', 'Timer']), /--update/);
+    assert.throws(() => parseArgs(['--update', '--no-turns']), /--update/);
+  });
+
+  test('名指しと指定を読む', () => {
+    const options = parseArgs(['Timer', 'Device/R', '--no-turns', '--html=out.html', '--sample=300', '--jobs=4']);
+
+    assert.deepEqual(options, { only: ['Timer', 'Device/R'], turns: false, update: false, html: 'out.html', sample: 300, seed: 1, jobs: 4 });
+  });
+});

@@ -8,6 +8,7 @@ import { NO_TURN, lookupPin, pinPlaces } from './parts.ts';
 import type { Turn } from './parts.ts';
 import type { MultiTerminalPart } from './types.ts';
 import { svgTextRows } from './testing/svgText.ts';
+import { overlaps } from './testing/textBoxes.ts';
 
 /**
  * KiCad の記号で描く部品 (`kicad`。52 の docs/197)。値が記号の参照 (`ライブラリ/記号`) で、
@@ -80,30 +81,6 @@ describe('読み手', () => {
     expect(kicadPinLine('U1', 'Timer/NE555P', 'pin 8', { row: 4, col: 5 }, 2)).toEqual({ axis: 'v', value: 5.25 });
   });
 });
-
-type Box = { readonly text: string; readonly left: number; readonly right: number; readonly top: number; readonly bottom: number };
-
-/** 図の字の箱 (SVG の座標)。幅は 1 字 0.6 em、高さは大文字の高さで見積もる。版の字 (灰色) は除く。 */
-function textBoxes(svg: string): Box[] {
-  return [...svg.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/g)].filter(([, look = '']) => !look.includes('fill="gray"')).map(([whole, look = '']) => {
-    const read = (name: string): number => Number(new RegExp(` ${name}="([-\\d.]+)"`).exec(look)?.[1]);
-    const [x, y, size] = [read('x'), read('y'), read('font-size')];
-    const text = svgTextRows(whole)[0] ?? '';
-    const [width, height] = [[...text].length * size * 0.6, size * 0.7];
-    const before = look.includes('text-anchor="middle"') ? width / 2 : look.includes('text-anchor="end"') ? width : 0;
-    if (!look.includes('rotate(270')) return { text, left: x - before, right: x - before + width, top: y - height, bottom: y };
-    const right = look.includes('dy=') ? x + height / 2 : x;
-    return { text, left: right - height, right, top: y + before - width, bottom: y + before };
-  });
-}
-
-/** 重なっている字の組 (`GAIN × BYPASS`)。 */
-function overlaps(svg: string): string[] {
-  const boxes = textBoxes(svg);
-  return boxes.flatMap((a, index) => boxes.slice(index + 1)
-    .filter((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0)
-    .map((b) => `${a.text} × ${b.text}`));
-}
 
 describe('図', () => {
   test('形・ピンの名前・番号・名札・記号の名前を描く', () => {
