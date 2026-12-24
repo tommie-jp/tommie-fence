@@ -14,9 +14,9 @@ LEVELS = {"入門": (1, 2, 3), "初級": (4, 5), "ほかの図": (11, 12, 13, 14
 SETS = {"circuit": range(1, 6), "figures": range(11, 15), "hard": LEVELS["難しい題"], "simulate": LEVELS["回路図を回す題"]}
 
 
-def load(results=HERE / "results"):
-    """たまった結果の並び。動いた回は今の決まりで採点し直す。"""
-    found = [(path, row) for path in sorted(results.glob("*/summary.json")) for row in json.loads(path.read_text())]
+def load(results=HERE / "results", keep=lambda row: True):
+    """たまった結果の並び。動いた回は今の決まりで採点し直す。keep で、採点する前に記録の行をふるい分ける。"""
+    found = [(path, row) for path in sorted(results.glob("*/summary.json")) for row in json.loads(path.read_text()) if keep(row)]
     with ThreadPoolExecutor(WORKERS) as pool:
         return list(pool.map(lambda one: _scored(*one), found))
 
