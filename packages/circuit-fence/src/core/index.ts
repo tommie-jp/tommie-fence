@@ -5,6 +5,7 @@ import { buildCircuit } from './model/circuit.ts';
 import { unjoinedPinTouches } from './model/pinTouch.ts';
 import { computeNets } from './model/nets.ts';
 import { checkErc } from './model/erc.ts';
+import { missingPowerUnits } from './model/powerUnits.ts';
 import type { Net } from './model/nets.ts';
 import { normalizeNewlines } from './newlines.ts';
 import { parseFence } from './parser/parseFence.ts';
@@ -133,7 +134,9 @@ function compile(fence: string, options: CompileOptions): CompileResult {
   const netlist = computeNets(circuit);
   // **`check: off` は ERC にも効く。** 書いた人が検査を外したのだから、
   // 別の名前の検査だけ生き残るのは筋が通らない。
-  const erc = options.erc === true && doc.style.check !== false ? checkErc(circuit, netlist) : [];
+  const erc = options.erc === true && doc.style.check !== false && circuit.wires.length > 0
+    ? [...checkErc(circuit, netlist), ...missingPowerUnits(circuit, (id) => doc.spice?.parts.get(id)?.numbers.vp !== undefined)]
+    : [];
   const wanted = options.analysis === undefined ? null : readAnalysis(options.analysis);
   const analysisErrors = wanted === null || wanted.ok ? [] : [fenceError(`analysis: ${wanted.message}`, null)];
   const spec = wanted === null || !wanted.ok
