@@ -8,6 +8,7 @@ matplotlib.use("Agg")
 import numpy  # noqa: E402
 from matplotlib import font_manager, pyplot  # noqa: E402  (画面の無い所でも描けるよう、先に Agg を選ぶ)
 from matplotlib.colors import to_rgb  # noqa: E402
+from matplotlib.text import Text  # noqa: E402
 from matplotlib.ticker import MultipleLocator  # noqa: E402
 from matplotlib.transforms import Bbox  # noqa: E402
 
@@ -52,20 +53,27 @@ def averages(found, ais, names, plans):
     return stats
 
 
+# 名前を置く所の候補 (点からのずれ、横のそろえ、縦のそろえ)。まず点のすぐ隣、だめなら上下に離して細い線で結ぶ
+BESIDE = (((0, 11), "center", "bottom"), ((0, -11), "center", "top"), ((13, 0), "left", "center"), ((-13, 0), "right", "center"))
+APART = tuple(((0, side * far), "center", "bottom" if side > 0 else "top") for far in (28, 45, 62, 79, 96) for side in (1, -1))
+
+
 def write_names(figure, axes, stats, places):
-    """点の上・下・右・左の順に、ほかの点と名前に重ならない所を探して名前と値を書く。"""
+    """点の上・下・右・左、離れた上下の順に、ほかの点と名前に重ならない所を探して名前と値を書く。"""
     figure.canvas.draw()
     renderer = figure.canvas.get_renderer()
     dots = [axes.transData.transform(place) for place in places]
     reach = 9 * figure.dpi / 72  # 点の半径と余白 (画面の点)
     taken = [Bbox.from_extents(x - reach, y - reach, x + reach, y + reach) for x, y in dots]
     for stat, (x, y) in zip(stats, places):
-        for offset, across, up in (((0, 11), "center", "bottom"), ((0, -11), "center", "top"),
-                                   ((13, 0), "left", "center"), ((-13, 0), "right", "center")):
+        for offset, across, up in BESIDE + APART:
+            line = {"arrowstyle": "-", "color": SOFT, "linewidth": 0.8, "shrinkB": 7} if (offset, across, up) in APART else None
             name = axes.annotate(f"{stat['name']} {y:.1f}".removesuffix(".0"), (x, y), xytext=offset, textcoords="offset points",
-                                 ha=across, va=up, fontsize=12, color=INK)
-            box = name.get_window_extent(renderer)
-            if axes.bbox.x0 < box.x0 and box.x1 < axes.bbox.x1 and not any(box.overlaps(other) for other in taken):
+                                 ha=across, va=up, fontsize=12, color=INK, arrowprops=line)
+            name.get_window_extent(renderer)  # 字の置き場を決めさせる
+            box = Text.get_window_extent(name, renderer)  # 線を含めず、字の枠だけを見る
+            inside = axes.bbox.x0 < box.x0 and box.x1 < axes.bbox.x1 and axes.bbox.y0 < box.y0 and box.y1 < figure.bbox.y1
+            if inside and not any(box.overlaps(other) for other in taken):
                 break
             name.remove()
         else:
