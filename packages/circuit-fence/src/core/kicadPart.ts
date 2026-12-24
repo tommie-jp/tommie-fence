@@ -163,6 +163,10 @@ function twinCautions(pins: readonly KicadPlacedPin[], owners: Owners): readonly
   }));
 }
 
+/** 大きさの無い四角。胴から離れた所に紛れている記号があり (`Amplifier_Audio/MAX98396EWB+`)、点が出て、名札もそこまで離れる。 */
+const isDot = (graphic: KicadGraphic): boolean =>
+  graphic.kind === 'rectangle' && graphic.from[0] === graphic.to[0] && graphic.from[1] === graphic.to[1];
+
 /** 回していないユニット。 */
 function plainUnitOf(id: string, value: string | null): KicadUnit | null {
   const chosen = choose(id, value);
@@ -199,7 +203,7 @@ function plainUnitOf(id: string, value: string | null): KicadUnit | null {
     ref: value, symbol: chosen.symbol, unit: chosen.unit, card: cardNames === null ? null : kicadCardOf(value),
     given: own.filter((pin) => givenName(pin) !== undefined).length, local: chosen.found.local,
     cautions: [...own.filter((pin) => givenNames(pin).length > 1).map((pin) => `${pin.number} は 1 本のピンなので、名前は ${givenNames(pin)[0]} だけを使います (${givenNames(pin).slice(1).join('・')} は使いません)`), ...twinCautions(pins, owners)],
-    graphics: inKicadUnit(chosen.symbol.graphics, chosen.unit),
+    graphics: inKicadUnit(chosen.symbol.graphics, chosen.unit).filter((graphic) => !isDot(graphic)),
     pins,
   };
   reads.set(chosen.unit, unit);

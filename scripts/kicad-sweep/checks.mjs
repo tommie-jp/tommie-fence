@@ -141,10 +141,17 @@ function pinTroubles(id, ref) {
 /** 刷るはずの字のうち、図に無い物 (同じ字は数も見る)。 */
 function missingTexts(unit, svg) {
   const left = new Map();
-  for (const row of svgTextRows(svg)) left.set(row, (left.get(row) ?? 0) + 1);
+  // 同じ場所に重ねたピンの番号は `2,3` と 1 つにまとめて刷る (名前も 1 度)。
+  const rows = svgTextRows(svg).flatMap((row) => (/^[^[\],]+(,[^[\],]+)+$/.test(row) ? [row, ...row.split(',')] : [row]));
+  for (const row of rows) left.set(row, (left.get(row) ?? 0) + 1);
+  const stacked = new Set();
+  const isFirst = ({ pin, label }) => {
+    const key = JSON.stringify([pin.x, pin.y, pin.angle, label]);
+    return !stacked.has(key) && stacked.add(key) !== null;
+  };
   const wanted = unit.pins.filter(({ pin }) => !pin.hidden).flatMap(({ pin, label, fromCard }) => [
     ...(unit.symbol.showPinNumbers ? [pin.number] : []),
-    ...(unit.symbol.showPinNames ? [fromCard ? label : kicadPlainName(label)] : []),
+    ...(unit.symbol.showPinNames && isFirst({ pin, label }) ? [fromCard ? label : kicadPlainName(label)] : []),
   ]).filter((text) => text !== '');
   return wanted.filter((text) => {
     const count = left.get(text) ?? 0;

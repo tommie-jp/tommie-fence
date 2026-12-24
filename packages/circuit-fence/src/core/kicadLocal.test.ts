@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { compileCircuit } from './index.ts';
 import { pinCellsOf } from './model/pinCells.ts';
 import { svgTextRows } from './testing/svgText.ts';
+import { overlaps, textBoxes } from './testing/textBoxes.ts';
 
 /** 手元へ写した KiCad の記号を描く (52 の docs/197 の期 B)。記号は手で書いた物。 */
 
@@ -16,6 +17,42 @@ const compile = (kicad: Record<string, KicadSymbolText>, ...rows: string[]) =>
   compileCircuit([...rows, ''].join('\n'), { cards: { ...EMPTY_CARD_TABLE, kicad } });
 const said = (result: ReturnType<typeof compile>): string => [...result.errors, ...result.notices].map((one) => one.message).join('\n');
 const ROWS = ['parts:', '  U1: kicad 5,4 My/X1', '  R1: resistor 1,4 3,4 1k', '  R2: resistor 1,6 3,6 1k', 'wires:'];
+
+describe('字の置き場', () => {
+  const body = (...more: string[]): string => `(kicad_symbol_lib (symbol "X1" (symbol "X1_1_1" (rectangle (start -5.08 7.62) (end 5.08 -7.62)) ${more.join(' ')})))`;
+  const up = (number: string, name: string, x: number, length = 2.54): string => `(pin input line (at ${x} ${-7.62 - length} 90) (length ${length}) (name "${name}") (number "${number}"))`;
+  const svgOf = (text: string, name = 'X1', words = ''): string => compile({ [`My/${name}`]: { text: text.replaceAll('X1', name) } }, 'parts:', `  U1: kicad 5,4 ${words}My/${name}`).svg ?? '';
+
+  test.each(['', 'r90 ', 'r180 ', 'r270 ', 'mirror '])('長い型番を、角に立つピンの番号と線から離す (向き: %s)', (words) => {
+    const svg = svgOf(body(up('15', 'A', -5.08), up('16', 'B', -7.62), up('17', 'C', 0)), 'LONG_PART_NAME', words);
+    expect(svgTextRows(svg)).toContain('LONG_PART_NAME');
+    expect(overlaps(svg)).toEqual([]);
+  });
+
+  test('線より長い束ねた番号は、胴の中の名前に掛からない', () => {
+    const svg = svgOf(body(up('[1,3,9,12,17]', 'GND', 0)));
+    expect(svgTextRows(svg)).toEqual(expect.arrayContaining(['GND', '[1,3,9,12,17]']));
+    expect(overlaps(svg)).toEqual([]);
+  });
+
+  test('同じ場所に同じ名前で重ねたピンは、番号を並べて 1 度だけ刷る', () => {
+    const rows = svgTextRows(svgOf(body(up('2', 'GND', 0), up('3', 'GND', 0))));
+    expect(rows).toContain('2,3');
+    expect(rows.filter((row) => row === 'GND')).toHaveLength(1);
+  });
+
+  test('改行のある字は、行ごとに上から下へ描く', () => {
+    const svg = svgOf(body('(text "AB\\n\\nCD" (at 0 0 0) (effects (font (size 1.27 1.27))))', up('1', '', 0)));
+    const y = (text: string): number => textBoxes(svg).find((box) => box.text === text)?.top ?? Number.NaN;
+    expect(y('CD')).toBeGreaterThan(y('AB') + 5);
+  });
+
+  test('胴から離れた、大きさの無い四角は描かず、名札の置き場にも数えない', () => {
+    const plain = svgOf(body(up('1', '', 0)));
+    expect(svgTextRows(plain)).toContain('X1');
+    expect(svgOf(body('(rectangle (start 7.62 -38.1) (end 7.62 -38.1))', up('1', '', 0)))).toBe(plain);
+  });
+});
 
 describe('手元の KiCad の記号', () => {
   test('規則で直した呼び名と番号で指せ、読み替えをお知らせで言う', () => {
