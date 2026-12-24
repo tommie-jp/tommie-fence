@@ -366,7 +366,8 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
     same: z.array(z.string().max(LIMITS.sameChars)).max(LIMITS.same).optional().describe(words.compare.same),
   };
 
-  // 回せるのは回路図だけなので、種類は聞かない。部品カードで足した IC は SPICE のモデルを持たないので、受けても使い道が無い。
+  // 回せるのは回路図だけなので、種類は聞かない。引数の部品カードはピンの名前だけで SPICE のモデルを持たないので、受けても使い道が無い
+  // (KiCad の記号は、図を描くときと同じくホストが探して渡す)。
   const { kind: _simKind, files: _simFiles, cards: _simCards, lang: _simLang, ...simulateDoc } = shape;
   const simulateShape = { ...simulateDoc, ...simulateShapeOf(words) };
   const { simulator } = host;
@@ -456,8 +457,8 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
       inputSchema: simulateShape,
       outputSchema: simulateOutput,
       run: guard(simulateShape, async (args) => {
-        const { doc } = documentOf(args.source === undefined ? args : { ...args, kind: 'circuit' }, host, lang);
-        const { text: said, report } = await simulateDocument(doc, args, simulator);
+        const { doc, context } = documentOf(args.source === undefined ? args : { ...args, kind: 'circuit' }, host, lang);
+        const { text: said, report } = await simulateDocument(doc, args, simulator, context);
         return { content: [{ type: 'text', text: said }], structuredContent: report };
       }),
     }]),

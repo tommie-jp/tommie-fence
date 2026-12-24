@@ -1,5 +1,7 @@
 import { compileCircuit, messageLine, replaceValues, shiftErrors } from 'circuit-fence/src/core';
 import type { FenceError, SpiceAnalysis, SpiceResult } from 'circuit-fence/src/core';
+import { withCards } from 'fence-kit';
+import type { CardTable } from 'fence-kit';
 import { CURRENT, linesFigure, responseFigure } from './core/figure/graph.ts';
 import type { Line } from './core/figure/graph.ts';
 import { tooHeavy } from './core/budget.ts';
@@ -38,6 +40,8 @@ export type SimRequest = {
   readonly sweep?: Sweep;
   /** 部品のモデル。型番 → `.model` の 1 文。 */
   readonly models?: Readonly<Record<string, string>>;
+  /** 手元の部品カードと KiCad の記号の表。図を描くときと同じ物を渡す。 */
+  readonly cards?: CardTable | undefined;
 };
 
 export type SimRow = { readonly values: Readonly<Record<string, string>>; readonly measured: readonly Measured[] };
@@ -161,9 +165,9 @@ function tranOutcome(vectors: readonly Vector[], spice: SpiceResult & { readonly
 }
 
 /** フェンスをネットリストにする。回せなければ理由を返す。 */
-function write(source: string, { analysis, models }: Pick<SimRequest, 'analysis' | 'models'>, say: (errors: readonly FenceError[]) => readonly string[], limits: SimLimits):
+function write(source: string, { analysis, models, cards }: Pick<SimRequest, 'analysis' | 'models' | 'cards'>, say: (errors: readonly FenceError[]) => readonly string[], limits: SimLimits):
 { readonly ok: true; readonly written: Written; readonly notes: readonly string[] } | { readonly ok: false; readonly problems: readonly string[]; readonly notes: readonly string[] } {
-  const options = { spice: true, ...(models === undefined ? {} : { models }) };
+  const options = { spice: true, ...(cards === undefined ? {} : { cards }), ...(models === undefined ? {} : { models }) };
   const compiled = compileCircuit(source, { ...options, ...(analysis === undefined ? {} : { analysis }) });
   const { spice } = compiled;
   // 読めなかった行がある図は回さない (欠けた回路の数を答えにしない)。
@@ -241,7 +245,8 @@ export async function simulate(request: SimRequest, engine: Engine, limits: SimL
   const { sweep = {} } = request;
   const swept = Object.keys(sweep);
 
-  const replaced = request.values === undefined ? null : replaceValues(request.source, request.values);
+  const replace = (source: string, values: Readonly<Record<string, string>>) => withCards(request.cards, () => replaceValues(source, values));
+  const replaced = request.values === undefined ? null : replace(request.source, request.values);
   if (replaced !== null && replaced.errors.length > 0) return { ...NOTHING, problems: say(replaced.errors) };
   const base = replaced?.source ?? request.source;
   const given = { source: replaced === null ? null : base };
@@ -256,7 +261,7 @@ export async function simulate(request: SimRequest, engine: Engine, limits: SimL
   const rows: SimRow[] = [];
   let result: SimResult = { ...NOTHING, ...given };
   for (const combo of combos) {
-    const chosen = swept.length === 0 ? { source: base, errors: [] } : replaceValues(base, combo);
+    const chosen = swept.length === 0 ? { source: base, errors: [] } : replace(base, combo);
     if (chosen.errors.length > 0) return { ...result, problems: say(chosen.errors), rows };
     const read = write(chosen.source, request, say, limits);
     if (!read.ok) return { ...result, problems: read.problems, notes: read.notes, rows };

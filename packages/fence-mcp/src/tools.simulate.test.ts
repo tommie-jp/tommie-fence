@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { CardTable } from 'fence-kit';
 import type { SimRequest, SimResult } from 'fence-sim';
 import { BUSY_MESSAGE } from './core/simulate.ts';
 import type { Simulator } from './core/simulate.ts';
@@ -49,6 +50,19 @@ describe('fence_simulate', () => {
     expect(said(result)).toMatch(/版: fence-mcp \S+ \/ circuit-fence \S+ \/ ngspice 45$/m);
     expect(said(result)).toContain('fence_render');
     expect(result.structuredContent?.['notes']).toContainEqual(expect.stringContaining('「- text below: tommie-fence の ngspice 45 で計算」は、消さずに'));
+  });
+
+  it('ホストが探した KiCad の記号の表は計算へ渡し、探したときの知らせは返事に添える', async () => {
+    const asked: SimRequest[] = [];
+    const cards = { kicad: { 'Device/R': { text: '' } } } as unknown as CardTable;
+    const host = {
+      library: {}, drawers: {}, kicad: { fill: () => ({ cards, notes: ['記号を探した知らせ'] }) },
+      simulator: (request: SimRequest) => { asked.push(request); return Promise.resolve(RESULT); },
+    } as unknown as Host;
+    const tool = toolsOf(host).find(({ name }) => name === 'fence_simulate');
+    const result = await tool?.run({ source: RC, analysis: 'op' });
+    expect(asked[0]?.cards).toBe(cards);
+    expect(result?.structuredContent?.['notes']).toContain('記号を探した知らせ');
   });
 
   it('models はそのまま計算の側へ渡し、多すぎる・長すぎる分は回す前に断る', async () => {

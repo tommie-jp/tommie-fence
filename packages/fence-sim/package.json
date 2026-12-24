@@ -34,6 +34,7 @@
     "esbuild": "^0.28.2",
     "fence-kit": "*",
     "graph-fence": "*",
+    "part-card": "*",
     "typescript": "^5.9.3",
     "vitest": "^4.1.11"
   }

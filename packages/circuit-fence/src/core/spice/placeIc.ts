@@ -90,7 +90,18 @@ function chipOf(part: MultiTerminalPart, units: readonly MultiTerminalPart[], pi
 }
 
 /** 三端子レギュレーターの足 (`regulator` の記号は IN・GND・OUT。LM317 では GND の足が ADJ)。 */
-const REGULATOR_ANCHORS = ['pin 1', 'pin 2', 'pin 3'] as const;
+const REGULATOR_ANCHORS: readonly string[] = ['pin 1', 'pin 2', 'pin 3'];
+
+/**
+ * KiCad の三端子レギュレーター。型番は部品カードから、カードが無ければ記号の名前から (`LM7805_TO220` → `LM7805`)。
+ * **ピンは KiCad の名前で結ぶ** — 同じ 78xx でもパッケージで番号の並びが違う。3 本でないか、名前が揃わなければ null。
+ */
+function kicadRegulatorOf(part: MultiTerminalPart): { readonly model: string; readonly anchors: readonly string[] } | null {
+  const unit = part.type === KICAD && part.value?.startsWith('Regulator_Linear/') ? kicadUnitOf(part.id, part.value) : null;
+  if (unit === null) return null;
+  const anchors = [['IN', 'VI'], ['GND', 'ADJ'], ['OUT', 'VO']].flatMap((names) => unit.pins.filter(({ pin }) => names.includes(pin.name)).slice(0, 1).map(({ anchor }) => anchor));
+  return anchors.length === 3 ? { model: unit.card ?? (unit.ref.split('/')[1] ?? '').replace(/_.*$/, ''), anchors } : null;
+}
 
 /** モデルに無い足に線がつながっていれば、その名前。`NC` は数えない。 */
 const strayPins = (chip: Chip, known: readonly string[]): readonly string[] =>
@@ -226,11 +237,9 @@ function placeRegulator(deck: IcDeck, part: MultiTerminalPart, model: string, pi
 export function placeIc(deck: IcDeck, part: MultiTerminalPart, parts: readonly PartSpec[], pinNode: PinNode, settingOf: SettingOf): void {
   const units = unitsOf(part, parts, settingOf);
   if (units[0]?.id !== part.id) return;
-  if (part.type === 'regulator' || part.value?.startsWith('Regulator_Linear/')) {
-    const card = part.type === KICAD ? kicadUnitOf(part.id, part.value)?.card ?? null : part.value;
-    if (part.type === 'regulator' && card === null) return deck.refuse(part, `型番が要ります (7805 や LM317)。${leaveOutHint(part.id)}`);
-    if (card !== null && placeRegulator(deck, part, card, REGULATOR_ANCHORS.map((anchor) => pinNode(part.id, anchor)))) return;
-  }
+  if (part.type === 'regulator' && part.value === null) return deck.refuse(part, `型番が要ります (7805 や LM317)。${leaveOutHint(part.id)}`);
+  const linear = part.type === 'regulator' ? { model: part.value ?? '', anchors: REGULATOR_ANCHORS } : kicadRegulatorOf(part);
+  if (linear !== null && placeRegulator(deck, part, linear.model, linear.anchors.map((anchor) => pinNode(part.id, anchor)))) return;
   const chip = /^dip\d+$/.test(part.type) || part.type === IC || part.type === KICAD ? chipOf(part, units, pinNode) : null;
   const known = chip === null ? null
     : Object.hasOwn(TIMERS, chip.model) ? [...TIMER_PINS, TIMERS[chip.model]?.power ?? '']
@@ -256,6 +265,6 @@ export function icKeys(part: PartSpec): readonly string[] {
   return ['state', ...(part.type === 'opamp' ? ['gbw', 'vp', 'vn'] : Object.hasOwn(AMPS, card) ? ['vp', 'vn'] : [])];
 }
 
-/** `state=on` を IC に書いたときの直し方。 */
+/** `state=on` を、開閉する物でない部品に書いたときの直し方。 */
 export const stateProblem = (type: string, { state }: SpiceSetting): string | null =>
-  (state === 'on' && canLeaveOut(type) ? 'IC に書けるのは state=off (外して計算する) だけです' : null);
+  (state === 'on' && canLeaveOut(type) ? 'この部品に書けるのは state=off (外して計算する) だけです' : null);

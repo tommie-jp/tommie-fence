@@ -1,4 +1,5 @@
 import { fenceError, safeToken } from '../errors.ts';
+import { KICAD } from '../kicadPart.ts';
 import { normalizeNewlines } from '../newlines.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import type { FenceError } from '../types.ts';
@@ -24,7 +25,8 @@ export function replaceValues(
   for (const [id, value] of Object.entries(values)) {
     const part = parseFence(source).doc.parts.find((candidate) => candidate.id === id);
     if (part === undefined || part.kind !== 'two-terminal') {
-      errors.push(fenceError(`${safeToken(id)}: 値を差し替えられる 2 端子の部品ではありません`, part?.line ?? null, null, id));
+      const hint = part?.type === KICAD ? ' (KiCad の記号には値の欄が無いので、spice: の r= などを書き替えます)' : '';
+      errors.push(fenceError(`${safeToken(id)}: 値を差し替えられる 2 端子の部品ではありません${hint}`, part?.line ?? null, null, id));
       continue;
     }
     const key = valueKeyOf(part.type);

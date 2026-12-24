@@ -6,13 +6,15 @@ import { lookupPartType } from '../parts.ts';
 import { readScaled } from '../values.ts';
 import { modelNameOf } from './chooseModel.ts';
 import type { GivenModel } from './givenModel.ts';
+import { isSwitch, isTwoEnded, kicadDeviceOf } from './kicadDevice.ts';
+import type { KicadDevice } from './kicadDevice.ts';
 import { KIND_OF } from './models.ts';
-import type { SpiceModel } from './models.ts';
+import { Deck } from './deckLines.ts';
+import type { Tie } from './deckLines.ts';
 import { analysisLine, isTimed, needsInput, needsOutput, sweepsTemperature, sweptSources } from './analysis.ts';
 import { TEMPERATURE, scaled } from './spec.ts';
 import type { NumberKey, SpiceAnalysis, SpiceSetting, SpiceSpec } from './spec.ts';
 import { MAX_CORNERS, waveText } from './wave.ts';
-import type { Subcircuit } from './ics.ts';
 import { icKeys, placeIc, placeOpampSymbol, stateProblem, supplyProblem } from './placeIc.ts';
 import type { PinNode, SettingOf } from './placeIc.ts';
 
@@ -63,22 +65,32 @@ const DC_SOURCES = ['vsource', 'battery', 'solar'];
 
 /** 種類ごとに書ける鍵。ここに無い鍵は断る (効かない鍵を黙って読み飛ばさない)。 */
 function allowedKeys(part: PartSpec): readonly string[] {
-  const { type } = part;
+  const device = kicadDeviceOf(part);
+  if (device === null) return keysOfType(part.type) ?? icKeys(part);
+  // KiCad の部品は、どれも `state=off` で外せる (スイッチだけは、開くの意味)。
+  return [...new Set([...keysOfType(device.type) ?? ['r'], 'state'])];
+}
+
+/** 種類で決まる鍵。IC と知らない種類は null。 */
+function keysOfType(type: string): readonly string[] | null {
   if (AC_SOURCES.includes(type)) return ['v', 'ac', 'z0', 'freq', 'offset', 'phase', ...(type === 'square' ? ['duty'] : [])];
   if (DC_SOURCES.includes(type)) return ['v', 'ac', 'z0'];
   if (type === 'isource') return ['i', 'ac'];
   if (type === 'potentiometer') return ['r', 'pos'];
   if (type === 'transformer') return ['lp', 'ls', 'k'];
   if (KIND_OF[type] !== undefined) return ['model'];
-  if (/^(switch|button)/.test(type) || type === 'reed') return ['state'];
+  if (isSwitch(type)) return ['state'];
   if (isCapacitor(type)) return ['c', 'ic'];
   if (type === 'inductor') return ['l', 'ic'];
   if (type === 'ammeter' || type === 'voltmeter' || type === 'short') return [];
-  return lookupPartType(type)?.kind === 'two-terminal' ? ['r'] : icKeys(part);
+  return lookupPartType(type)?.kind === 'two-terminal' ? ['r'] : null;
 }
 
 const isCapacitor = (type: string): boolean => lookupPartType(type)?.unitSi === lookupPartType('capacitor')?.unitSi;
 const isResistor = (type: string): boolean => lookupPartType(type)?.unitSi === lookupPartType('resistor')?.unitSi && type !== 'tline';
+
+/** 計算での種類。KiCad の部品は、読み替えた種類。 */
+const typeOf = (part: PartSpec): string => kicadDeviceOf(part)?.type ?? part.type;
 
 const usedKeys = (setting: SpiceSetting): readonly string[] =>
   [...Object.keys(setting.numbers), ...(setting.ic === undefined ? [] : ['ic']), ...(setting.model === undefined ? [] : ['model']), ...(setting.state === undefined ? [] : ['state'])];
@@ -97,13 +109,14 @@ export function checkSpice(circuit: Circuit, spec: SpiceSpec): readonly FenceErr
     for (const key of usedKeys(setting)) {
       if (allowed.includes(key)) continue;
       const hint = allowed.length === 0 ? '書ける鍵はありません' : `書けるのは ${allowed.map((name) => `${name}=`).join(' / ')}`;
-      errors.push(fenceError(`spice の ${safeToken(id)}: ${part.type} に ${key}= は効きません (${hint})`, setting.line, part.line, key));
+      errors.push(fenceError(`spice の ${safeToken(id)}: ${typeOf(part)} に ${key}= は効きません (${hint})`, setting.line, part.line, key));
     }
-    for (const problem of [supplyProblem(id, setting), stateProblem(part.type, setting)]) if (problem !== null) errors.push(fenceError(`spice の ${safeToken(id)}: ${problem}`, setting.line, part.line, id));
+    for (const problem of [supplyProblem(id, setting), stateProblem(isSwitch(typeOf(part)) ? typeOf(part) : part.type, setting)]) if (problem !== null) errors.push(fenceError(`spice の ${safeToken(id)}: ${problem}`, setting.line, part.line, id));
   }
   const sourceOf = (id: string, what: string): void => {
     const part = byId.get(id);
-    if (part !== undefined && [...AC_SOURCES, ...DC_SOURCES, 'isource'].includes(part.type)) return;
+    // KiCad の電池は、振れるが、利得の入口にはできない (入口は 2 端子の部品から決める)。
+    if (part !== undefined && [...AC_SOURCES, ...DC_SOURCES, 'isource'].includes(what === 'in' ? part.type : typeOf(part))) return;
     errors.push(fenceError(`spice の ${what}: ${safeToken(id)} は電源の部品 ID ではありません`, spec.line, null, id));
   };
   if (spec.input !== null) sourceOf(spec.input, 'in');
@@ -118,131 +131,6 @@ export function checkSpice(circuit: Circuit, spec: SpiceSpec): readonly FenceErr
     }
   }
   return errors;
-}
-
-/** 節点 `a` と `b` の電圧の差 (a − b)。null は開いたスイッチ。 */
-type Tie = { readonly a: string; readonly b: string; readonly drop: number | null };
-
-/** 書き出しの途中の入れ物。関数の外へは出さない。 */
-class Deck {
-  readonly lines: string[] = [];
-  readonly tail: string[] = [];
-  readonly elements: Omit<SpiceElement, 'type'>[] = [];
-  readonly refused: FenceError[] = [];
-  readonly assumed: FenceError[] = [];
-  /** 直流で導通する枝 (浮いた節点を見つけるため)。 */
-  readonly conducts: (readonly [string, string])[] = [];
-  /** 電圧の差が決まっている枝 (直流の電源・電流計・スイッチ)。 */
-  readonly ties: Tie[] = [];
-  /** 電圧源になる枝と、コイル (コイルと電圧源だけの輪を見つけるため)。 */
-  readonly stiff: (readonly [string, string])[] = [];
-  readonly coils: { readonly name: string; readonly part: string; readonly from: string; readonly to: string }[] = [];
-  /** 雑音を数えるとき、こちらが足した抵抗を黙らせる字。 */
-  quiet = '';
-  /** `ic=` があるので、動作点を求めずに始めるか。 */
-  starts = false;
-  ports: { readonly first: string; readonly second: string; readonly ohms: number } | null = null;
-  /** 内蔵のモデル (`ics.ts`) で書いた部品。 */
-  readonly ics = new Set<string>();
-  readonly #names = new Set<string>();
-  readonly #nodes = new Set<string>();
-  readonly #models = new Map<string, string>();
-  /** 渡されたモデル (`givenModel.ts`)。使った物と、ピン 3 本の形で書く物 (`VDMOS`) の名前。 */
-  readonly #given: readonly GivenModel[];
-  readonly usedGiven = new Set<GivenModel>();
-  readonly power = new Set<string>();
-
-  constructor(given: readonly GivenModel[] = []) {
-    this.#given = given;
-  }
-
-  refuse(part: PartSpec, message: string): void {
-    this.refused.push(fenceError(`${safeToken(part.id)} (${part.type}): ${message}`, part.line, null, part.id));
-  }
-
-  assume(message: string, line: number | null = null): void {
-    this.assumed.push(fenceError(message, line));
-  }
-
-  /** 回路図の節点の名前。`node` が同じ名前を作らないように、先に覚える。 */
-  reserve(names: Iterable<string>): void {
-    for (const name of names) this.#nodes.add(name.toLowerCase());
-  }
-
-  /** こちらで足す節点の名前 (`port1` など)。 */
-  node(base: string): string {
-    let count = 1;
-    while (this.#nodes.has(`${base}${count}`)) count += 1;
-    this.#nodes.add(`${base}${count}`);
-    return `${base}${count}`;
-  }
-
-  /** 素子の名前。**頭の字が素子の種類になる**ので、合わなければ付ける (`VR1` の抵抗 → `R_VR1`)。 */
-  name(letter: string, id: string): string {
-    const plain = id.replace(/[^A-Za-z0-9_]/g, '_');
-    const base = plain.toUpperCase().startsWith(letter) ? plain : `${letter}_${plain}`;
-    let name = base;
-    for (let count = 2; this.#names.has(name.toUpperCase()); count += 1) name = `${base}_${count}`;
-    this.#names.add(name.toUpperCase());
-    return name;
-  }
-
-  add(letter: string, part: string, rest: string, listed = true): string {
-    const name = this.name(letter, part);
-    this.lines.push(`${name} ${rest}`);
-    if (listed) this.elements.push({ part, element: name });
-    return name;
-  }
-
-  model(name: string, model: SpiceModel): string {
-    const spelled = `M_${name.replace(/[^A-Za-z0-9]/g, '_')}`;
-    if (!this.#models.has(spelled)) {
-      this.#models.set(spelled, model.params);
-      this.tail.push(`.model ${spelled} ${model.kind} (${model.params})`);
-    }
-    return spelled;
-  }
-
-  given(name: string): GivenModel | null {
-    return this.#given.find((one) => one.name.toUpperCase() === name.toUpperCase()) ?? null;
-  }
-
-  /** 渡されたモデルの行。名前の頭の `G_` は、返すネットリストで中身を伏せる目印にもなる。 */
-  givenName(model: GivenModel): string {
-    const spelled = `G_${this.#given.indexOf(model) + 1}_${model.name.replace(/[^A-Za-z0-9]/g, '_').slice(0, 40)}`;
-    if (!this.usedGiven.has(model)) this.tail.push(`.model ${spelled} ${model.kind} (${model.params})`);
-    this.usedGiven.add(model);
-    if (model.kind === 'VDMOS') this.power.add(spelled);
-    return spelled;
-  }
-
-  /** 内蔵の IC。同じ物は 1 度だけ書く。 */
-  icModel(part: string, { name, pins, body }: Subcircuit): string {
-    this.ics.add(part);
-    if (!this.#models.has(name)) {
-      this.#models.set(name, name);
-      this.tail.push(`.subckt ${name} ${pins.join(' ')}`, ...body, '.ends');
-    }
-    return name;
-  }
-
-  option(text: string): void {
-    if (!this.tail.includes(`.options ${text}`)) this.tail.push(`.options ${text}`);
-  }
-
-  opamp(gbw: number): string {
-    const name = `OPAMP_${String(gbw).replace(/[^A-Za-z0-9]/g, '_')}`;
-    if (!this.#models.has(name)) {
-      this.#models.set(name, name);
-      // 利得 100 dB の 1 次のポール。電源の端子は無いので、出力は振り切れない。
-      this.tail.push(
-        `.subckt ${name} inp inn out`,
-        'G1 0 p inp inn 1e-3', `R1 p 0 1e8${this.quiet}`, `C1 p 0 ${(1e-3 / (2 * Math.PI * gbw)).toPrecision(6)}`, 'E1 out 0 p 0 1',
-        '.ends',
-      );
-    }
-    return name;
-  }
 }
 
 /** ネットの名前 → SPICE の節点名。大文字と小文字を区別しないので、ぶつかる名前は振り直す。 */
@@ -430,7 +318,7 @@ function addTwoTerminal(deck: Deck, part: TwoTerminalPart, ends: Ends, wiper: st
     if (model !== null) branch('D', model);
     return;
   }
-  if (/^(switch|button)/.test(type) || type === 'reed') {
+  if (isSwitch(type)) {
     if (setting.state === undefined) deck.refuse(part, `開いているか閉じているか分かりません (spice: に ${id}: state=on か state=off と書きます)`);
     else {
       deck.ties.push({ a: from, b: to, drop: setting.state === 'on' ? 0 : null });
@@ -482,9 +370,34 @@ const PIN_ORDER: Readonly<Record<string, readonly string[]>> = {
   opamp: ['+', '-', 'out'], transformer: ['A1', 'A2', 'B1', 'B2'],
 };
 
+function leaveOut(deck: Deck, part: MultiTerminalPart): void {
+  deck.assume(`${part.id}${part.value === null ? '' : ` (${safeToken(part.value)})`} は外して計算しました (足は開いたまま。${part.id} が出す電圧と電流は入っていません)`, part.line);
+}
+
+/** KiCad の部品を、読み替えた種類として書き出す。 */
+function addKicadDevice(deck: Deck, part: MultiTerminalPart, device: KicadDevice, parts: readonly PartSpec[], pinNode: PinNode, settingOf: SettingOf, context: SourceContext): void {
+  const setting = settingOf(part);
+  if (setting.state === 'off' && !isSwitch(device.type)) return leaveOut(deck, part);
+  const { type, value } = device;
+  const nodes = new Map([...device.pins].map(([end, { name, anchors }]) => {
+    const found = [...new Set(anchors.map((anchor) => pinNode(part.id, anchor)).filter((node) => node !== null))];
+    if (found.length > 1) deck.refuse(part, `${name} のピンが、別々のネットにつながっています (${found.join(' / ')})`);
+    return [end, found[0] ?? null] as const;
+  }));
+  const loose = [...device.pins].filter(([end]) => nodes.get(end) === null).map(([, { name }]) => name);
+  if (loose.length > 0) return deck.refuse(part, `つながっていないピンがあります: ${loose.join(' / ')}`);
+  if (!isTwoEnded(device)) return addMultiTerminal(deck, { ...part, type, value }, parts, (_, anchor) => nodes.get(anchor) ?? null, settingOf);
+  const { id, line, at, spelling, written } = part;
+  const plain: TwoTerminalPart = {
+    kind: 'two-terminal', id, type, value, line, from: at, to: at, label: null, spelling, written,
+    current: null, currentReversed: false, voltage: null, voltageReversed: false,
+  };
+  addTwoTerminal(deck, plain, { from: nodes.get('from') ?? '0', to: nodes.get('to') ?? '0' }, nodes.get('wiper') ?? null, setting, context);
+}
+
 function addMultiTerminal(deck: Deck, part: MultiTerminalPart, parts: readonly PartSpec[], pinNode: PinNode, settingOf: SettingOf): void {
   const setting = settingOf(part);
-  if (setting.state === 'off') return deck.assume(`${part.id}${part.value === null ? '' : ` (${safeToken(part.value)})`} は外して計算しました (足は開いたまま。${part.id} が出す電圧と電流は入っていません)`, part.line);
+  if (setting.state === 'off') return leaveOut(deck, part);
   const kind = KIND_OF[part.type];
   const order = PIN_ORDER[kind ?? part.type];
   if (order === undefined) return placeIc(deck, part, parts, pinNode, settingOf);
@@ -714,10 +627,13 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null, given: read
       const wiper = lookup.ofPin(part.id, 'wiper');
       addTwoTerminal(deck, part, { from: node(cell(part.from)), to: node(cell(part.to)) }, wiper === null ? null : node(wiper), settingOf(part), { analysis, input: inputId });
     } else if (part.kind === 'multi-terminal') {
-      addMultiTerminal(deck, part, circuit.parts, (id, anchor) => {
+      const pinNode: PinNode = (id, anchor) => {
         const net = lookup.ofPin(id, anchor);
         return net === null ? null : node(net);
-      }, settingOf);
+      };
+      const device = kicadDeviceOf(part);
+      if (device === null) addMultiTerminal(deck, part, circuit.parts, pinNode, settingOf);
+      else addKicadDevice(deck, part, device, circuit.parts, pinNode, settingOf, { analysis, input: inputId });
     }
   }
   if (deck.ics.size > 0) {
@@ -756,7 +672,10 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null, given: read
     ? { element: elementOf(inputPart.id) ?? '', from: node(cell(inputPart.from)), to: node(cell(inputPart.to)), current: inputPart.type === 'isource' }
     : null;
   const line = analysis === null ? null : analysisLine(analysis, { elementOf: (id) => elementOf(id) ?? '', input: measured, output: outNet === null ? '' : node(outNet) });
-  const elements = deck.elements.map((row) => ({ ...row, type: circuit.parts.find(({ id }) => id === row.part)?.type ?? '' }));
+  const elements = deck.elements.map((row) => {
+    const part = circuit.parts.find(({ id }) => id === row.part);
+    return { ...row, type: part === undefined ? '' : typeOf(part) };
+  });
   const wavesOf = waves.map((part) => settingOf(part).numbers.freq ?? 0).filter((hertz) => hertz > 0);
   return {
     deck: [

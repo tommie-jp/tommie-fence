@@ -2,6 +2,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { extractCircuitFences } from 'circuit-fence/src/core';
+import { cliCards } from 'part-card/cli';
 import { engineOf } from '../engines/auto.ts';
 import { simulate } from '../simulate.ts';
 import { USAGE, parseArgs } from './args.ts';
@@ -22,11 +23,14 @@ async function main(): Promise<number> {
     console.error(`circuit フェンスがありません (このファイルには ${fences.length} 枚)`);
     return 1;
   }
+  // 図を描く CLI と同じく、ファイルから上へ辿った `.tommie-fence/` の部品カードと KiCad の記号を読む。
+  const local = cliCards({ flags: new Set() }, (line) => console.error(line));
+  const cards = typeof local === 'string' ? undefined : local.tableFor(args.file);
   const engine = await engineOf(args.engine, { worker: join(here, 'sim-worker.mjs') });
   let failed = 0;
   for (const { source, line } of chosen) {
     const result = await simulate({
-      source, offset: line, values: Object.keys(args.values).length === 0 ? undefined : args.values, sweep: args.sweep,
+      cards, source, offset: line, values: Object.keys(args.values).length === 0 ? undefined : args.values, sweep: args.sweep,
       ...(args.analysis === undefined ? {} : { analysis: args.analysis }),
     }, engine);
     console.log(`${reportOf(`${basename(args.file)} (${line} 行目)`, result, args.deck)}\n`);

@@ -38,11 +38,11 @@ FFT・雑音・温度・pz / tf / sens・disto / sp・2 電源の dc 掃引・�
 
 - 受け取るのは、フェンス・解析の語・部品の値だけ。ネットリストは `circuit-fence` が数・識別子・表のモデルから組む
   ([deck.ts](../../circuit-fence/src/core/spice/deck.ts))。**相手の字が、そのまま ngspice に届く所は無い**
-- モデルの表は、型番 13 個と LED の色 7 つ。「メーカーの SPICE モデルの写しではない」と決めてある
+- モデルの表は、型番 16 個と LED の色 7 つ。「メーカーの SPICE モデルの写しではない」と決めてある
   ([models.ts](../../circuit-fence/src/core/spice/models.ts))
 - 表に無い型番は、値に書いただけなら標準のモデルで代用してそう言い、`model=` で名指ししたら断る。
   **回した:** `D1: model=BAS16` は「model=BAS16 のモデルがありません」
-- 書き出せない部品が 1 つでもあれば、図ごと断る。**回した:** `ic`・`kicad`・`nand`・`spdt`・`phototransistor`・`transformer-ct` は、
+- 書き出せない部品が 1 つでもあれば、図ごと断る。**回した:** `ic`・`nand`・`spdt`・`phototransistor`・`transformer-ct` は、
   どれも「この種類は書き出せません (SPICE のモデルがありません)」
 - 部品カードを渡す引数 `cards` は、`fence_simulate` だけに無い。
   「部品カードで足した IC は SPICE のモデルを持たないので、受けても使い道が無い」とコメントにある ([tools.ts](../src/tools.ts))

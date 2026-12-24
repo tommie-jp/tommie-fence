@@ -27,7 +27,7 @@ export type CliCards = {
 };
 
 /** 引数から読み方を決める。`--cards` と `--no-cards` を両方書いたら理由の文。 */
-export function cliCards(command: CliCommand, report: (line: string) => void): CliCards | string {
+export function cliCards(command: Pick<CliCommand, 'flags' | 'values'>, report: (line: string) => void): CliCards | string {
   const dir = command.values?.get('--cards') ?? null;
   const off = command.flags.has('--no-cards');
   if (dir !== null && off) return '--cards と --no-cards は一緒に書けません';

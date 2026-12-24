@@ -25,10 +25,13 @@ const LED_RED = d('IS=1.7e-18 N=2.14 RS=0 CJO=30p EG=2.53');
 const LED_GREEN = d('IS=4e-19 N=2.14 RS=0 CJO=30p EG=2.61');
 const LED_BLUE = d('IS=5e-27 N=2.14 RS=2 CJO=30p EG=3.62');
 const Q1815 = npn('IS=2e-14 BF=250 VAF=100 IKF=0.15 RB=30 RE=1 RC=5 CJE=8p CJC=2p TF=2n TR=50n');
+const Q2222 = npn('IS=2e-14 BF=200 VAF=75 IKF=0.4 RB=5 RC=0.5 CJE=30p CJC=19p TF=0.46n TR=100n');
 const Q1015 = pnp('IS=2e-14 BF=200 VAF=50 IKF=0.15 RB=30 RE=1 RC=5 CJE=8p CJC=4p TF=2n TR=50n');
 
 export const MODELS: Readonly<Record<string, SpiceModel>> = {
   '1N4148': SILICON,
+  '1N4148W': SILICON,
+  '1N4148WS': SILICON,
   '1S2076A': SILICON,
   '1N4001': RECTIFIER(50),
   '1N4007': RECTIFIER(1000),
@@ -39,7 +42,8 @@ export const MODELS: Readonly<Record<string, SpiceModel>> = {
   '2SA1015': Q1015,
   '2N3904': npn('IS=1e-14 BF=200 VAF=75 IKF=0.1 RB=10 RC=1 CJE=9p CJC=5p TF=0.45n TR=200n'),
   '2N3906': pnp('IS=1e-14 BF=200 VAF=50 IKF=0.1 RB=10 RC=1 CJE=10p CJC=7p TF=0.55n TR=200n'),
-  '2N2222': npn('IS=2e-14 BF=200 VAF=75 IKF=0.4 RB=5 RC=0.5 CJE=30p CJC=19p TF=0.46n TR=100n'),
+  '2N2222': Q2222,
+  PN2222: Q2222,
   '2N7000': { kind: 'NMOS', params: 'LEVEL=1 VTO=2.1 KP=0.1 LAMBDA=0.01 CBD=10p' },
 };
 
@@ -78,7 +82,7 @@ export function modelOf(name: string): { readonly name: string; readonly model: 
   const found = Object.keys(MODELS).find((key) => {
     if (!upper.startsWith(key)) return false;
     const rest = upper.slice(key.length);
-    return rest === '' || (/^\d?S[AC]/.test(key) && /^-?\(?(O|Y|GR|BL|L)\)?$/.test(rest)) || (/^(1N|2N)/.test(key) && /^A$/.test(rest));
+    return rest === '' || (/^\d?S[AC]/.test(key) && /^-?\(?(O|Y|GR|BL|L)\)?$/.test(rest)) || (/^(1N|2N|PN)/.test(key) && /^A$/.test(rest));
   });
   return found === undefined ? null : { name: found, model: MODELS[found] as SpiceModel };
 }

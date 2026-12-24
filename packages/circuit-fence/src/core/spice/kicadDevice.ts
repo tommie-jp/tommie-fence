@@ -1,0 +1,131 @@
+import { KICAD, kicadUnitOf } from '../kicadPart.ts';
+import type { KicadUnit } from '../kicadPart.ts';
+import type { PartSpec } from '../types.ts';
+
+/**
+ * KiCad の記号で描いた部品を、**計算では今まである種類 (`resistor` `npn` …) として扱う**ための読み替え。
+ *
+ * - 汎用の記号 (`Device/R` など) は名前の表で決める。値は記号に無いので、`spice:` に書いてもらう
+ * - 型番の記号 (`Diode/` `Transistor_BJT/` `Transistor_FET/`) は、**ピンの名前と説明の字**で決める。型番は値として渡すので、
+ *   モデルの選び方 (渡されたモデル → 表 → 標準) は今までの記号と同じになる
+ * - **決めきれない物は null** (ダーリントン・抵抗入り・JFET・双方向など)。呼ぶ側が「モデルがありません」と断る。
+ *   ピンは番号ではなく名前で結ぶ — 結び違えると、エラーにならずに違う数が出る
+ */
+export type KicadDevice = {
+  /** 今まである種類の名前。抵抗で代用する物は、記号の名前 (`Device/Fuse`)。 */
+  readonly type: string;
+  /** モデルを引く型番。汎用の記号は null。 */
+  readonly value: string | null;
+  /** 計算での端 (`from` `collector` …) → KiCad のピン。同じ名前のピンが何本もあれば全部。 */
+  readonly pins: ReadonlyMap<string, { readonly name: string; readonly anchors: readonly string[] }>;
+};
+
+/** 2 端子の部品として扱うか。 */
+export const isTwoEnded = ({ pins }: KicadDevice): boolean => pins.has('from');
+/** 開閉する物。`state=off` は「外す」ではなく「開く」。 */
+export const isSwitch = (type: string): boolean => /^(switch|button)/.test(type) || type === 'reed';
+
+/** 端の名前 → KiCad のピンの名前か番号。 */
+type Ends = Readonly<Record<string, string>>;
+const IN_ORDER: Ends = { from: '1', to: '2' };
+const DIODE: Ends = { from: 'A', to: 'K' };
+const POT: Ends = { from: '1', to: '3', wiper: '2' };
+
+/** 汎用の記号。`_Small` と `_US` は同じ物の別の絵。 */
+const GENERIC: Readonly<Record<string, readonly [type: string, ends: Ends]>> = {
+  'Device/R': ['resistor', IN_ORDER],
+  'Device/C': ['capacitor', IN_ORDER],
+  'Device/C_Polarized': ['ecap', IN_ORDER],
+  'Device/L': ['inductor', IN_ORDER],
+  'Device/D': ['diode', DIODE],
+  'Device/D_Schottky': ['schottky', DIODE],
+  'Device/D_Zener': ['zener', DIODE],
+  'Device/LED': ['led', DIODE],
+  'Device/Battery': ['battery', IN_ORDER],
+  'Device/Battery_Cell': ['battery', IN_ORDER],
+  'Device/R_Potentiometer': ['potentiometer', POT],
+  'Device/Thermistor_NTC': ['thermistor-ntc', IN_ORDER],
+  'Switch/SW_Push': ['button', IN_ORDER],
+  'Switch/SW_SPST': ['switch', IN_ORDER],
+  'Jumper/Jumper_2_Open': ['switch', IN_ORDER],
+  'Jumper/SolderJumper_2_Open': ['switch', IN_ORDER],
+};
+/** `r=` を書けば、抵抗で代用できる記号。 */
+const RESISTIVE: readonly string[] = ['Device/Fuse', 'Device/Polyfuse', 'Device/FerriteBead', 'Device/Buzzer', 'Device/Speaker', 'Motor/Motor_DC'];
+
+const plainRef = (ref: string): string => ref.replace(/(_Small|_US)+$/, '');
+
+const BJT: Ends = { collector: 'C', base: 'B', emitter: 'E' };
+const FET: Ends = { drain: 'D', gate: 'G', source: 'S' };
+
+const NOT_A_DIODE = /TVS|transient|suppress|varicap|varactor|photo|bidirectional|tunnel|array|dual|bridge|LED|current.?limit|thyristor/i;
+const NOT_A_BJT = /darlington|bias|digital|resistor|dual|pair|array|IGBT|photo/i;
+const NOT_A_MOSFET = /dual|depletion|JFET|IGBT|array|pair/i;
+
+function diodeType(words: string): string | null {
+  if (NOT_A_DIODE.test(words)) return null;
+  if (/zener/i.test(words)) return 'zener';
+  return /schottky/i.test(words) ? 'schottky' : 'diode';
+}
+
+function bjtType(words: string): string | null {
+  if (NOT_A_BJT.test(words)) return null;
+  const [isNpn, isPnp] = [/\bNPN\b/i.test(words), /\bPNP\b/i.test(words)];
+  return isNpn === isPnp ? null : isNpn ? 'npn' : 'pnp';
+}
+
+function fetType(words: string): string | null {
+  if (NOT_A_MOSFET.test(words) || !/MOS/i.test(words)) return null;
+  const [isN, isP] = [/\bN[- ]?(channel|MOS)/i.test(words), /\bP[- ]?(channel|MOS)/i.test(words)];
+  return isN === isP ? null : isN ? 'nmos' : 'pmos';
+}
+
+/** 型番の記号のライブラリ → 種類の決め方と、ピンの名前。 */
+const BY_LIBRARY: Readonly<Record<string, readonly [typeOf: (words: string) => string | null, ends: Ends]>> = {
+  Diode: [diodeType, DIODE],
+  Transistor_BJT: [bjtType, BJT],
+  Transistor_FET: [fetType, FET],
+};
+
+/** ピンを当てる。**余ったピンや足りないピンがあれば null** (知らない形の部品)。 */
+function pinsOf(unit: KicadUnit, ends: Ends): KicadDevice['pins'] | null {
+  const wanted = Object.values(ends);
+  const byNumber = wanted.every((one) => /^\d$/.test(one));
+  const keysOf = ({ pin, numbers }: KicadUnit['pins'][number]): readonly string[] => (byNumber ? numbers : [pin.name]);
+  if (unit.pins.some((placed) => !keysOf(placed).some((key) => wanted.includes(key)))) return null;
+  const pins = new Map(Object.entries(ends).map(([end, name]) =>
+    [end, { name, anchors: unit.pins.filter((placed) => keysOf(placed).includes(name)).map(({ anchor }) => anchor) }] as const));
+  return [...pins.values()].some(({ anchors }) => anchors.length === 0) ? null : pins;
+}
+
+const known = new WeakMap<KicadUnit, KicadDevice | null>();
+
+/** 計算での姿。KiCad の部品でないか、決めきれなければ null。 */
+export function kicadDeviceOf(part: PartSpec): KicadDevice | null {
+  if (part.kind !== 'multi-terminal' || part.type !== KICAD) return null;
+  const unit = kicadUnitOf(part.id, part.value);
+  if (unit === null || unit.symbol.units !== 1) return null;
+  const read = known.get(unit);
+  if (read !== undefined) return read;
+  const device = readDevice(unit);
+  known.set(unit, device);
+  return device;
+}
+
+function readDevice(unit: KicadUnit): KicadDevice | null {
+  const [library = '', name = ''] = unit.ref.split('/');
+  const plain = plainRef(unit.ref);
+  const generic = GENERIC[plain] ?? (RESISTIVE.includes(plain) ? [plain, IN_ORDER] as const : undefined);
+  const chosen = generic ?? byLibrary(library, unit);
+  if (chosen === null) return null;
+  const [type, ends] = chosen;
+  const pins = pinsOf(unit, ends);
+  return pins === null ? null : { type, value: generic === undefined ? name : null, pins };
+}
+
+function byLibrary(library: string, { symbol }: KicadUnit): readonly [string, Ends] | null {
+  if (!Object.hasOwn(BY_LIBRARY, library)) return null;
+  const [typeOf, ends] = BY_LIBRARY[library] as (typeof BY_LIBRARY)[string];
+  const type = typeOf(`${symbol.properties.Description ?? ''} ${symbol.properties['Sim.Device'] ?? ''}`);
+  return type === null ? null : [type, ends];
+}

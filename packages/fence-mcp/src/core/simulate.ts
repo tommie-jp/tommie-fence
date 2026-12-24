@@ -4,6 +4,7 @@ import { jobsOf } from './document.ts';
 import type { Doc, Job } from './document.ts';
 import { InputError } from './input.ts';
 import { capped, clipText, versionsLine, versionsOf } from './check.ts';
+import type { Context } from './check.ts';
 import { LIMITS } from './limits.ts';
 
 /**
@@ -85,7 +86,10 @@ function checkIds(name: 'values' | 'sweep' | 'models', record: Readonly<Record<s
   if (ids.some((id) => id.length > ID_CHARS)) throw new InputError(`${name} の部品の名前が長すぎます (${ID_CHARS} 字まで)`);
 }
 
-export async function simulateDocument(doc: Doc, args: SimulateArgs, run: Simulator): Promise<{ readonly text: string; readonly report: Record<string, unknown> }> {
+/** 図を読む側で分かったことのうち、計算に渡す分 (手元の記号の表) と、返事に添える分。 */
+export type SimulateContext = Pick<Context, 'cards' | 'notes'>;
+
+export async function simulateDocument(doc: Doc, args: SimulateArgs, run: Simulator, { cards, notes = [] }: SimulateContext = {}): Promise<{ readonly text: string; readonly report: Record<string, unknown> }> {
   checkIds('values', args.values);
   checkIds('sweep', args.sweep);
   checkIds('models', args.models, GIVEN_LIMITS.models);
@@ -97,9 +101,10 @@ export async function simulateDocument(doc: Doc, args: SimulateArgs, run: Simula
     ...(args.values === undefined ? {} : { values: args.values }),
     ...(args.sweep === undefined ? {} : { sweep: args.sweep }),
     ...(args.models === undefined ? {} : { models: args.models }),
+    ...(cards === undefined ? {} : { cards }),
   });
   if (answer === 'busy') throw new InputError(BUSY_MESSAGE);
-  const result = { ...answer, problems: capped(answer.problems), notes: [...capped(answer.notes), ...(answer.figure === null || answer.engine === null ? [] : [KEEP_MARK(answer.engine.version)])] };
+  const result = { ...answer, problems: capped(answer.problems), notes: [...capped([...notes, ...answer.notes]), ...(answer.figure === null || answer.engine === null ? [] : [KEEP_MARK(answer.engine.version)])] };
   const next = result.figure !== null ? ['', '結果の図は、上の graph フェンスを fence_render に渡すと描けます。']
     : result.rows.length > 0 && result.ok ? ['', '選んだ値を values に書いてもう一度呼ぶと、その値の回路図と結果の図が返ります。'] : [];
   const said = clipText(reportOf(job.label, result, true), LIMITS.resultChars, (length) => `…結果が長いので、ここで切りました (${length} 字のうち、先頭の約 ${LIMITS.resultChars} 字)`);
