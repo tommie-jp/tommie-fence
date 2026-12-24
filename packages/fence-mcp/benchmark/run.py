@@ -29,6 +29,7 @@ from hard import big_nets, check_big, check_board_blinker, check_fixed, check_pa
 from radio import check_crystal_set, check_speaker_radio, with_notes
 from caption import captioned
 from scoring import check_spec, extract_fence, load_prompts, parts_of, points
+from simulation import REPORTS, given_fence, grade, marks, tool_gap
 from tracing import bread_tracing, circuit_tracing, perf_tracing
 from wiring import check_wiring
 
@@ -36,7 +37,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 SERVER = pathlib.Path(os.environ.get("FENCE_MCP_SERVER", HERE.parent / "dist/server.cjs"))
 PROMPTS = HERE / "README.ja.md"
 NAME = "tommie-fence"
-MCP = {"mcpServers": {NAME: {"command": "node", "args": [str(SERVER)]}}}
+SIM = os.environ.get("FENCE_MCP_SIM")  # off なら、AI に fence_simulate を渡さない
+MCP = {"mcpServers": {NAME: {"command": "node", "args": [str(SERVER)], **({"env": {"FENCE_MCP_SIM": SIM}} if SIM else {})}}}
 TIMEOUT_SEC = 600
 LONG_SEC = {8: 1200, 23: 1800}  # 部品の多い題は、打ち切るまでを長くする
 FLAWS = {"wire-part": "線が部品を横切る", "crossing": "線の十字", "diagonal": "斜めの線", "wire-overlap": "線の重なり",
@@ -157,7 +159,8 @@ AIS = {
     # ChatGPT につないだコネクタ (apps) も切る。公開版の MCP をつないだ人の手元では、測りたい版でなくそちらを使うことがある
     "codex": (lambda p: ["codex", "exec", "--json", "--disable", "apps", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check",
                          "-s", "read-only", "-m", CODEX_MODEL, "-c", f'mcp_servers.{NAME}.command="node"',
-                         "-c", f"mcp_servers.{NAME}.args={json.dumps([str(SERVER)])}", p], codex_answer, {}),
+                         "-c", f"mcp_servers.{NAME}.args={json.dumps([str(SERVER)])}",
+                         *(["-c", f'mcp_servers.{NAME}.env.FENCE_MCP_SIM="{SIM}"'] if SIM else []), p], codex_answer, {}),
     "gemini": (lambda p: ["gemini", "-p", p, "-m", os.environ.get("GEMINI_TEST_MODEL", "flash"), "--skip-trust",
                           "--allowed-mcp-server-names", NAME, "--allowed-tools", f"mcp_{NAME}_*",
                           "-o", "stream-json"], gemini_answer, {".gemini/settings.json": json.dumps(MCP)}),
@@ -200,7 +203,7 @@ def ask(ai, prompt, limit=TIMEOUT_SEC):
 def call_tool(tool, arguments):
     """手元版の fence-mcp の道具を 1 回呼ぶ。"""
     with subprocess.Popen(["node", str(SERVER)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL, text=True) as server:
+                          stderr=subprocess.DEVNULL, text=True, env={**os.environ, "FENCE_MCP_SIM": "auto"}) as server:
         def send(message):
             server.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
             server.stdin.flush()
@@ -251,6 +254,34 @@ def check_drawn(number, fence, figures):
     return spec, wiring, drawing_flaws(fence, parts) + circuit_tracing(fence, parts, figures[0])
 
 
+def score_simulated(number, run, fence):
+    """題 31・33・38。回路図を回し直して点を付ける。"""
+    circuit, graph = (extract_fence(run["answer"], kind) for kind in ("circuit", "graph"))
+    given = "```circuit\n" + given_fence(PROMPTS.read_text(), number) + "\n```"
+    if circuit is None:
+        return {"verdict": "不合格", "problems": ["返事に回路図のフェンスが無い"], "fence": fence, "points": marks(False, [], 0, [], 0, False)}
+    checked, original, drawn = (call_tool("fence_check", {"markdown": one, "layout": one == circuit}).get("structuredContent", {}) if one else {}
+                                for one in (circuit, given, graph))
+    figure, versions = checked["figures"][0], checked.get("versions")
+    if not checked.get("ok"):
+        return {"verdict": "不合格", "problems": figure.get("errors", []), "fence": fence, "versions": versions, "points": marks(False, [], 0, [], 0, False)}
+    parts = parts_of(circuit)
+    flaws = [f"図の崩れ {FLAWS.get(w['kind'], w['kind'])}: {w['a']} と {w['b']}" for w in checked.get("layout", {}).get("findings", [])]
+    flaws += drawing_flaws(circuit, parts) + circuit_tracing(circuit, parts, figure)
+    readable, spec, (power, short), wrong, found = grade(number, run["answer"], circuit, given,
+                                                         (original["figures"][0].get("netlist", []), figure.get("netlist", [])))
+    problems = [*spec, *short, *wrong]
+    notes = flaws + ([] if drawn.get("ok") else ["結果のグラフが無いか、読めない"])
+    if not readable:
+        return {"verdict": "不合格", "problems": problems, "warnings": notes, "fence": fence, "versions": versions, "points": marks(False, [], 0, [], 0, False)}
+    simulated = call_tool("fence_simulate", {"markdown": circuit, "analysis": "ac dec 50 10 10M"}).get("structuredContent", {})
+    gap = tool_gap(number, found, simulated)
+    if gap:
+        return {"verdict": "道具の疑い", "problems": [gap], "warnings": notes, "fence": fence, "versions": versions, "points": {"total": None}}
+    return {"verdict": "不合格" if problems else "合格", "problems": problems, "warnings": notes, "fence": fence, "versions": versions,
+            "found": found, "points": marks(True, spec, power, wrong, len(flaws), bool(drawn.get("ok")))}
+
+
 def score(number, run):
     fence = extract_fence(run["answer"], FENCES.get(number, "circuit"))
     if run["code"] != 0:
@@ -258,6 +289,8 @@ def score(number, run):
     if fence is None:
         return {"verdict": "不合格", "problems": ["返事にフェンスが無い"], "fence": None,
                 "points": points(False, [], [], 0)}
+    if number in REPORTS:
+        return score_simulated(number, run, fence)
     checked = call_tool("fence_check", {"markdown": fence, "layout": True}).get("structuredContent", {})
     figures = checked.get("figures", [])
     errors = [e for f in figures for e in f.get("errors", [])]
@@ -339,7 +372,7 @@ def main():
         parser.error(f"手元版の MCP がありません (先に npm run build --workspace=fence-mcp): {SERVER}")
     if args.redraw:
         return redraw()
-    out = new_folder(HERE / "results")
+    out = new_folder(HERE / "results" / "nosim" if SIM == "off" else HERE / "results")
     rows = []
     for number in numbers:
         for ai in ais:

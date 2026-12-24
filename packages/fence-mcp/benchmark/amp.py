@@ -37,7 +37,7 @@ def _quantity(rest, unit):
     return None
 
 
-def deck(parts, nets):
+def deck(parts, nets, model=MODEL, volts=5):
     """部品ごとの行。計算に入れられない部品があれば ValueError。"""
     plus, ground = supply_and_ground(parts, nets)
     numbers = {net: 0 if net in ground else i for i, net in enumerate(sorted(set(nets.values())), 1)}
@@ -59,9 +59,9 @@ def deck(parts, nets):
             lines.append(f"L{name} {ends} {_quantity(rest, 'H')} Rser=1")
         elif not kind.startswith(QUIET):
             raise ValueError(f"{name} ({kind} {rest}) を計算に入れられない")
-    supplies = [f"V{i} {numbers[net]} 0 5" for i, net in enumerate(sorted(plus - ground))]
+    supplies = [f"V{i} {numbers[net]} 0 {volts}" for i, net in enumerate(sorted(plus - ground))]
     ports = {name.partition(".")[0].upper(): numbers[net] for name, net in nets.items() if name.partition(".")[2] in ("", "1")}
-    return [*lines, *supplies, MODEL], ports.get("IN"), ports.get("OUT")
+    return [*lines, *supplies, model], ports.get("IN"), ports.get("OUT")
 
 
 def read_raw(path):

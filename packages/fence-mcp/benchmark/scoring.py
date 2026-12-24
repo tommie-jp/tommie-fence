@@ -17,7 +17,9 @@ def _for_auto(body, kind):
     head, mark, _ = body.partition("4. fence_render")
     if not mark:
         raise ValueError("手順 4 (fence_render) が見つかりません")
-    return head + AUTO_STEPS % " と ```".join(kind.split("+"))
+    steps = AUTO_STEPS % " と ```".join(kind.split("+"))
+    # 数を JSON で答えさせる題では、「1 つだけ」がフェンスのことだと分かるようにする
+    return head + (steps.replace("SVG は出力しない", "その後に json のコードブロックを付ける。SVG は出力しない") if "json のコードブロック" in head else steps)
 
 
 def extract_fence(answer, kind="circuit"):
