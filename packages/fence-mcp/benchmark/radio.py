@@ -38,6 +38,13 @@ def reach(start, edges, walls):
     return seen
 
 
+def with_notes(parts, fence):
+    """コイルの名前を挙げた注記 (`text 1,1 "L1 バーアンテナ"`) を、そのコイルの字に足す。"""
+    texts = re.findall(r"^\s+- text .*$", fence, re.M)
+    return [(name, kind, " ".join([rest, *(t for t in texts if re.search(rf"(?<![A-Za-z0-9]){re.escape(name)}(?![0-9])", t))])
+             if kind.startswith(("inductor", "transformer")) else rest) for name, kind, rest in parts]
+
+
 def antennas(parts):
     """アンテナの部品の名前。記号のほか、ANT などの名前の端子と、バーアンテナと書いたコイルも認める。"""
     return {name for name, kind, rest in parts if kind == "antenna"

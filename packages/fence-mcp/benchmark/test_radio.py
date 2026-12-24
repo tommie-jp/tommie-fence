@@ -1,7 +1,7 @@
 import unittest
 
 from amp import check_amp, simulator
-from radio import check_crystal_set, check_speaker_radio
+from radio import check_crystal_set, check_speaker_radio, with_notes
 
 
 def nets(*groups):
@@ -56,6 +56,12 @@ class SpeakerRadioTest(unittest.TestCase):
     def test_accepts_bar_antenna(self):
         bar = [("L1", "inductor", "2,1 2,3 330u l=バーアンテナ") if p[0] == "L1" else p for p in LOUD if p[0] != "ANT"]
         self.assertEqual(check_speaker_radio(bar, nets("L1.1 VC1.1 D1.1", *LOUD_NETS[1:])), ([], []))
+
+    def test_reads_bar_antenna_from_note(self):
+        bar = [p for p in LOUD if p[0] != "ANT"]
+        groups = nets("L1.1 VC1.1 D1.1", *LOUD_NETS[1:])
+        self.assertEqual(check_speaker_radio(with_notes(bar, 'notes:\n  - text 1,1 blue: "L1 バーアンテナ"\n'), groups), ([], []))
+        self.assertEqual(check_speaker_radio(with_notes(bar, 'notes:\n  - text 1,1: "L10 バーアンテナ"\n'), groups)[0], ["アンテナが無い"])
 
     def test_finds_reversed_output_capacitor_and_unpowered_chip(self):
         groups = [g.replace("C2.1", "C2.x").replace("C2.2", "C2.1").replace("C2.x", "C2.2").replace(" U1.VS", "") for g in LOUD_NETS]

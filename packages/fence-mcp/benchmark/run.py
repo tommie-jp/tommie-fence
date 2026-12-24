@@ -26,7 +26,7 @@ from amp import check_amp
 from drawing import drawing_flaws
 from figures import CHECKS, FENCES, check_figure, figure_flaws
 from hard import big_nets, check_big, check_board_blinker, check_fixed, check_pair
-from radio import check_crystal_set, check_speaker_radio
+from radio import check_crystal_set, check_speaker_radio, with_notes
 from caption import captioned
 from scoring import check_spec, extract_fence, load_prompts, parts_of, points
 from wiring import check_wiring
@@ -234,6 +234,8 @@ def check_drawn(number, fence, figures):
     if number in CHECKS:
         return *check_figure(number, fence, figures[0]), figure_flaws(number, fence, figures[0])
     parts, netlist = parts_of(fence), figures[0].get("netlist", [])
+    if number in (6, 8):
+        parts = with_notes(parts, fence)
     spec, wiring = (CIRCUITS[number](parts, netlist) if number in CIRCUITS else
                     (check_spec(number, fence), check_wiring(number, parts, netlist)))
     return spec, wiring, drawing_flaws(fence, parts)
