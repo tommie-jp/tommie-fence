@@ -98,6 +98,15 @@ function pinsOf(unit: KicadUnit, ends: Ends): KicadDevice['pins'] | null {
   return [...pins.values()].some(({ anchors }) => anchors.length === 0) ? null : pins;
 }
 
+/**
+ * 1 ピンのテストポイント。測る所の印で、電流が流れない (外しても数は変わらない) ので、断らずに読み飛ばす。
+ * ほかのコネクタは断る — 電源をつなぐ口かもしれず、黙って開くと 0 V を答えにしてしまう。
+ */
+export function isTestPoint(part: PartSpec): boolean {
+  if (part.kind !== 'multi-terminal' || part.type !== KICAD || !part.value?.startsWith('Connector/TestPoint')) return false;
+  return kicadUnitOf(part.id, part.value)?.pins.length === 1;
+}
+
 const known = new WeakMap<KicadUnit, KicadDevice | null>();
 
 /** 計算での姿。KiCad の部品でないか、決めきれなければ null。 */

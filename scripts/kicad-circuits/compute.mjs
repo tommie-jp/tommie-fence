@@ -39,6 +39,8 @@ function placeNative(id, type, value, netOf) {
 
 /** 部品を今までの記号に置き換えた塊と、その `spice:` の欄。 */
 function twinOf({ kind, native, model = '' }, { ends }, spice) {
+  // テストポイントは印なので、双子の図には何も置かない。
+  if (native === 'none') return { blocks: [], spice: [] };
   if (kind === 'opamp') {
     const count = Object.keys(ends).filter((role) => /OUT/.test(role)).length;
     const nets = (index) => ({ '+': 'IN', '-': `FB${index + 1}`, out: `OUT${index + 1}` });

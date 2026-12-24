@@ -6,7 +6,7 @@ import { simulate } from './simulate.ts';
 
 /**
  * 内蔵の IC のモデル (circuit-fence の `spice/ics.ts`) を回し、**データシートの式と標準値**に照らす。
- * NE555 は TI SLFS022K、TLC555 は SLFS043K、LM358 は SLOS068AB、TL072 は SLOS080W、78xx は SLVS056P、78Lxx は SLVS010X、LM317 は SLVS044Z。
+ * NE555 は TI SLFS022K、TLC555 は SLFS043K、LM358 は SLOS068AB、TL072 は SLOS080W、LM741 は SNOSC25D、NE5532 は SLOS075K、NJM4556A は日清紡の 2025-03-06 版、78xx は SLVS056P、78Lxx は SLVS010X、LM317 は SLVS044Z。
  * 合わないと分かっている所は `docs/01-syntax.md` の「内蔵の IC」に書いてある。
  *
  * WebAssembly 版では常に、ネイティブ版は ngspice のある機械でだけ回す (版が違うと、式の素子とスイッチの解き方が変わりうる)。
@@ -151,20 +151,41 @@ describe.each(ENGINES)('%s', (_, engine) => {
       expect(value('out.clipped')).toBe(1);
     });
 
-    test.each([['LM358', 0.7e6], ['TL072', 5.25e6]])('%s の 101 倍の増幅の −3 dB は、GBW / 101 の 2 %% 以内', async (model, gbw) => {
+    test.each([['LM358', 0.7e6], ['TL072', 5.25e6], ['NE5532', 12e6], ['NJM4556A', 8e6]])('%s の 101 倍の増幅の −3 dB は、GBW / 101 の 2 %% 以内', async (model, gbw) => {
       const [parts, wires] = amp(model, 'sine 3,3 3,9 10m', '100k', '1k', undefined, 15);
       const value = await run(15, parts, wires, 'ac dec 40 10 10M');
       expect(value('peakDb')).toBeCloseTo(20 * Math.log10(101), 1);
       near(value('highHz'), gbw / 101, 0.02);
     });
 
-    test.each([['LM358', 0.3e6], ['TL072', 20e6]])('%s の利得 1 の回路は、スルーレート %d V/s でしか動かない', async (model, slew) => {
+    test.each([['LM358', 0.3e6], ['TL072', 20e6], ['NE5532', 5e6], ['NJM4556A', 3e6]])('%s の利得 1 の回路は、スルーレート %d V/s でしか動かない', async (model, slew) => {
       // ±10 V の方形波を、半周期に 10 V しか動けない速さで入れる。出口は p-p 10 V の三角波になる。
       const hertz = slew / 20;
       const [parts, wires] = amp(model, 'square 3,3 3,9 10', '1', '', undefined, 15);
       const micro = (seconds: number): string => `${(seconds * 1e6).toPrecision(3)}u`;
       const value = await run(15, parts, wires, `tran ${micro(1 / hertz / 100)} ${micro(8 / hertz)}`, [`V1: freq=${hertz}`]);
       near(value('out.pp'), 10, 0.05);
+    });
+
+    test('±15 V の NJM4556A は、150 Ω の負荷で標準の ±11 V、2 kΩ で ±13.5 V', async () => {
+      const top = async (load: string): Promise<number> => {
+        const [parts, wires] = amp('NJM4556A', 'vsource 3,3 3,9 1', '100k', '1k', `RL: resistor 12,3 12,9 ${load}`, 15);
+        return (await run(15, parts, wires, 'op'))('v.out');
+      };
+      expect(Math.abs((await top('150')) - 11)).toBeLessThan(0.3);
+      expect(Math.abs((await top('2k')) - 13.5)).toBeLessThan(0.2);
+    });
+
+    test('LM741 は 1 回路。±15 V・10 kΩ で ±14 V まで、出力の短絡は 25 mA を越えない', async () => {
+      const wires = ['U1.7 -- 1,1', 'U1.4 -- 5,12', 'U1.3 -- 3,3', 'U1.2 -- 8,3', 'U1.6 -- 12,3'];
+      const top = async (load: string): Promise<number> => {
+        const [parts] = amp('LM741', 'vsource 3,3 3,9 1', '100k', '1k', `RL: resistor 12,3 12,9 ${load}`, 15);
+        return (await run(15, parts, wires, 'op'))('v.out');
+      };
+      expect(Math.abs((await top('10k')) - 14)).toBeLessThan(0.2);
+      const shorted = await top('1');
+      expect(shorted).toBeGreaterThan(0.018);
+      expect(shorted).toBeLessThan(0.026);
     });
 
     test('無負荷の消費電流は、LM358 の 2 回路で 0.7 mA', async () => {

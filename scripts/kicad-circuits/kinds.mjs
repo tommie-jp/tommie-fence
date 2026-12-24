@@ -154,7 +154,7 @@ export const KINDS = {
   pmos: transistor({ top: 'D', control: 'G', bottom: 'S', isHigh: true }),
   clamp: ({ first, last }) => ({ nets: { [first]: 'LINE', [last]: 'GND' }, around: [['R1', 'resistor', '1k', 'IN', 'LINE']] }),
   selector: () => ({ nets: { COM: 'OUT', NO: V5, NC: 'GND' }, around: [['R1', 'resistor', '1k', 'OUT', 'GND']] }),
-  point: () => ({ nets: { T: 'MID' }, around: [['R1', 'resistor', '1k', V5, 'MID'], ['R2', 'resistor', '1k', 'MID', 'GND']] }),
+  point: () => ({ nets: { T: 'MID' }, around: [['R1', 'resistor', '1k', V5, 'MID'], ['R2', 'resistor', '1k', 'MID', 'GND']], sim: [{ analysis: 'op', spice: '', see: [['v.MID', 2.5, 0.001]] }] }),
 };
 
 /** ネットの名前 → 電圧。電源でなければ null。 */

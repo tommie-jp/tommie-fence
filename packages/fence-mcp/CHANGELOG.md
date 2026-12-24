@@ -7,6 +7,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- `fence_check` が、KiCad の記号で描き忘れた電源のユニットを言う (束ねる circuit-fence を上げた)
+- `fence_simulate` で `LM741` `NE5532` `NJM4556A` を計算できる。KiCad の記号の `Connector/TestPoint` は断らずに読み飛ばす
+
 ## [0.24.0] - 2026-12-25
 
 ### Added

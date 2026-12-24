@@ -49,6 +49,19 @@ const LM324: AmpModel = { gain: 1e5, gbw: 1.2e6, slew: 0.5e6, high: 1.5, low: 5e
 /** TI SLOS080W (TL07xC) の 5.8・5.9 節。±15 V で ±13.5 V。出力の電流の上限は TL07xC の表に無いので、TL07xH の 26 mA を使う (仮)。 */
 const TL07X: AmpModel = { gain: 2e5, gbw: 5.25e6, slew: 20e6, high: 1.5, low: 1.5, source: 26e-3, sink: 26e-3, quiescent: 1.4e-3 };
 
+/**
+ * TI SNOSC25D (LM741) の 6.5 節。±15 V で 200 V/mV・±14 V (10 kΩ)・0.5 V/µs・25 mA・1.7 mA。
+ * 帯域は LM741A にしか無いので、同じ表の注の式 (0.35 / 立ち上がり 0.3 µs) で出した (仮)。
+ */
+const LM741: AmpModel = { gain: 2e5, gbw: 1.17e6, slew: 0.5e6, high: 1, low: 1, source: 25e-3, sink: 25e-3, quiescent: 1.7e-3 };
+/** TI SLOS075K (NE5532) の 5.5・5.6 節。12 MHz・5 V/µs・38 mA、消費電流は 2 回路で 6 mA。出力の振れ幅は表に無いので 2 V とした (仮)。 */
+const NE5532: AmpModel = { gain: 1e5, gbw: 12e6, slew: 5e6, high: 2, low: 2, source: 38e-3, sink: 38e-3, quiescent: 3e-3 };
+/**
+ * 日清紡マイクロデバイス NJM4556A (2025-03-06) の ±15 V の表。100 dB・8 MHz・3 V/µs・±13.5 V (2 kΩ)、消費電流は 2 回路で 9 mA。
+ * 電流の上限は表に無いので、150 Ω の負荷で表の ±11 V になる 0.1 A とした (仮)。
+ */
+const NJM4556A: AmpModel = { gain: 1e5, gbw: 8e6, slew: 3e6, high: 1.5, low: 1.5, source: 0.1, sink: 0.1, quiescent: 4.5e-3 };
+
 /** 型番の分からない `opamp`。出力は電源いっぱいまで振れ、スルーレートと電流の上限は無いのと同じ。 */
 export const PLAIN_AMP: AmpModel = { gain: 1e5, gbw: 1e6, slew: 1e9, high: 0, low: 0, source: 1, sink: 1, quiescent: 0 };
 
@@ -63,6 +76,9 @@ export const AMPS: Readonly<Record<string, AmpChip>> = {
   },
   TL071: { amp: TL07X, plus: 'VCC+', minus: 'VCC-', channels: [pair('OUT', 'IN-', 'IN+')] },
   TL072: { amp: TL07X, plus: 'VCC+', minus: 'VCC-', channels: ['1', '2'].map((at) => pair(`${at}OUT`, `${at}IN-`, `${at}IN+`)) },
+  LM741: { amp: LM741, plus: 'V+', minus: 'V-', channels: [pair('OUT', 'IN-', 'IN+')] },
+  NE5532: { amp: NE5532, plus: 'VCC+', minus: 'VCC-', channels: ['1', '2'].map((at) => pair(`${at}OUT`, `${at}IN-`, `${at}IN+`)) },
+  NJM4556A: { amp: NJM4556A, plus: 'V+', minus: 'V-', channels: ['A', 'B'].map((at) => pair(`${at}OUT`, `${at}IN-`, `${at}IN+`)) },
 };
 
 /** オペアンプの出力の抵抗 (仮。帰還を掛けると見えなくなる)。 */

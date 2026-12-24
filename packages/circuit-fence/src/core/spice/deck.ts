@@ -6,7 +6,7 @@ import { lookupPartType } from '../parts.ts';
 import { readScaled } from '../values.ts';
 import { modelNameOf } from './chooseModel.ts';
 import type { GivenModel } from './givenModel.ts';
-import { isSwitch, isTwoEnded, kicadDeviceOf } from './kicadDevice.ts';
+import { isSwitch, isTestPoint, isTwoEnded, kicadDeviceOf } from './kicadDevice.ts';
 import type { KicadDevice } from './kicadDevice.ts';
 import { KIND_OF } from './models.ts';
 import { Deck } from './deckLines.ts';
@@ -626,7 +626,7 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null, given: read
     if (part.kind === 'two-terminal') {
       const wiper = lookup.ofPin(part.id, 'wiper');
       addTwoTerminal(deck, part, { from: node(cell(part.from)), to: node(cell(part.to)) }, wiper === null ? null : node(wiper), settingOf(part), { analysis, input: inputId });
-    } else if (part.kind === 'multi-terminal') {
+    } else if (part.kind === 'multi-terminal' && !isTestPoint(part)) {
       const pinNode: PinNode = (id, anchor) => {
         const net = lookup.ofPin(id, anchor);
         return net === null ? null : node(net);

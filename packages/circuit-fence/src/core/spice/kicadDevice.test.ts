@@ -18,6 +18,7 @@ const DRAWN: Record<string, KicadSymbolText> = {
   'Device/LED': symbol(DIODE), 'Device/D_Zener': symbol(DIODE), 'Device/D_TVS': symbol([['1', 'A1'], ['2', 'A2']]),
   'Device/Battery': symbol([['1', '+'], ['2', '-']]), 'Device/R_Potentiometer': symbol([['1', '1'], ['2', '2'], ['3', '3']]),
   'Switch/SW_Push': symbol([['1', '1'], ['2', '2']]),
+  'Connector/TestPoint': symbol([['1', '1']]), 'Connector/Conn_01x01': symbol([['1', 'Pin_1']]),
   'Diode/1N4148W': symbol(DIODE, { Description: '75V 0.15A Fast Switching Diode, SOD-123' }),
   'Diode/1N5819': symbol(DIODE, { Description: '40V 1A Schottky Barrier Rectifier Diode' }),
   'Diode/BZX84C5V1': symbol(DIODE, { Description: '5.1V Zener diode' }),
@@ -101,6 +102,18 @@ describe('2 端子の KiCad の部品', () => {
 
   test('片方のピンがつながっていなければ、言う', () => {
     expect(spiceOf('Device/R', { 1: 'A' }, 'r=1k').refused).toMatch(/つながっていないピンがあります: 2/);
+  });
+});
+
+describe('コネクタ', () => {
+  test('1 ピンのテストポイントは、断らずに読み飛ばす', () => {
+    const { refused, lines } = spiceOf('Connector/TestPoint', { 1: 'A' });
+    expect(refused).toBe('');
+    expect(lines.join('\n')).not.toContain('U1');
+  });
+
+  test('コネクタは、電源の口かもしれないので断り、外し方を言う', () => {
+    expect(spiceOf('Connector/Conn_01x01', { 1: 'A' }).refused).toContain('state=off');
   });
 });
 

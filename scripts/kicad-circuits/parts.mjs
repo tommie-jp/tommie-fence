@@ -26,7 +26,8 @@ const GATE_LS = (gate, source) => ({ kind: 'box', pins: gate, source });
 const TYPE_C = 'A1:GND A4:VBUS A5:CC1 A6:Dp1 A7:Dn1 A9:VBUS A12:GND B1:GND B4:VBUS B5:CC2 B6:Dp2 B7:Dn2 B9:VBUS B12:GND SH:SHIELD';
 const TYPE_C_KICAD = { Dp1: 'D+', Dn1: 'D-', Dp2: 'D+', Dn2: 'D-' };
 const USB_C = 'USB Type-C Cable and Connector Specification 表 3-4';
-const UNCONFIRMED = null;
+/** 資料で確かめられなかった部品の `source` (今は 0 個)。 */
+export const UNCONFIRMED = null;
 
 /** 名前の綴りの流儀 (TI の `1A1`、Nexperia の `1A0` など) の読み替え。左が部品カード、右が KiCad。 */
 const letters = (from, to) => Object.fromEntries(from.split(' ').map((one, index) => [one, to.split(' ')[index]]));
@@ -40,7 +41,7 @@ export const TOP = {
   'Device/LED': { kind: 'led', native: 'led', ...DIODE },
   'Device/C_Small': { kind: 'lowpass', native: 'capacitor', ...EITHER },
   'Switch/SW_Push': { kind: 'contact', native: 'button', ...EITHER },
-  'Connector/TestPoint': { kind: 'point', pins: '1:T', source: '1 ピン', kicad: { T: '1' } },
+  'Connector/TestPoint': { kind: 'point', native: 'none', pins: '1:T', source: '1 ピン', kicad: { T: '1' } },
   'Device/R_Small': { kind: 'divider', native: 'resistor', ...EITHER },
   'Connector_Generic/Conn_01x02': header(2),
   'Device/L': { kind: 'resonance', native: 'inductor', ...EITHER },
@@ -98,8 +99,8 @@ export const TOP = {
   'Device/Battery': { kind: 'battery', native: 'battery', ...SUPPLY },
   'Connector/Barrel_Jack_Switch': { ...BOX, pins: '1:VCC 2:GND 3:DET', source: GENERIC, kicad: { VCC: '', GND: '', DET: '' } },
   'Device/R_Pack04': { ...BOX, pins: '1:R1_1 2:R2_1 3:R3_1 4:R4_1 5:R4_2 6:R3_2 7:R2_2 8:R1_2', source: GENERIC, kicad: Object.fromEntries(count(4).flatMap((n) => [[`R${n}_1`, `R${n}.1`], [`R${n}_2`, `R${n}.2`]])) },
-  'Connector/USB_A': { ...BOX, pins: '1:VBUS 2:D- 3:D+ 4:GND SH:SHIELD', source: UNCONFIRMED, kicad: { SHIELD: 'Shield' } },
-  'Connector/USB_B_Micro': { ...BOX, pins: '1:VBUS 2:D- 3:D+ 4:ID 5:GND SH:SHIELD', source: UNCONFIRMED, kicad: { SHIELD: 'Shield' } },
+  'Connector/USB_A': { ...BOX, pins: '1:VBUS 2:D- 3:D+ 4:GND SH:SHIELD', source: 'USB 2.0 Specification 表 6-1', kicad: { SHIELD: 'Shield' } },
+  'Connector/USB_B_Micro': { ...BOX, pins: '1:VBUS 2:D- 3:D+ 4:ID 5:GND SH:SHIELD', source: 'Micro-USB Cables and Connectors Specification 1.01 表 4-2', kicad: { SHIELD: 'Shield' } },
   'Diode/1N4148W': { kind: 'rectifier', native: 'diode', model: '1N4148', ...DIODE },
   'Transistor_FET/BSS138': { kind: 'nmos', native: 'nmos', pins: '1:G 2:S 3:D', source: 'onsemi BSS138 (SOT-23)' },
   'Transistor_BJT/2N3904': { kind: 'npn', native: 'npn', model: '2N3904' },
@@ -108,8 +109,8 @@ export const TOP = {
   '74xx/74LS32': GATE_LS('1:1A 2:1B 3:1Y 4:2A 5:2B 6:2Y 7:GND 8:3Y 9:3A 10:3B 11:4Y 12:4A 13:4B 14:VCC', 'TI SDLS100 1 頁の図'),
   'Device/C_Polarized_Small_US': { kind: 'lowpass', native: 'ecap', ...POLAR },
   'Device/D_Schottky_Small': { kind: 'rectifier', native: 'schottky', ...DIODE },
-  'Regulator_Linear/XC6206PxxxMR': { kind: 'ldo', pins: '1:GND 2:OUT 3:IN', source: UNCONFIRMED, kicad: { OUT: 'VO', IN: 'VI' } },
-  'Connector/TestPoint_Small': { kind: 'point', pins: '1:T', source: '1 ピン', kicad: { T: '1' } },
+  'Regulator_Linear/XC6206PxxxMR': { kind: 'ldo', pins: '1:GND 2:OUT 3:IN', source: 'Torex XC6206 ETR0305 PIN ASSIGNMENT (SOT-23)', kicad: { OUT: 'VO', IN: 'VI' } },
+  'Connector/TestPoint_Small': { kind: 'point', native: 'none', pins: '1:T', source: '1 ピン', kicad: { T: '1' } },
   'Regulator_Linear/L7805': { kind: 'regulator', native: 'regulator', model: '7805' },
   '74xx/74LS00': BOX,
   'Regulator_Linear/LM7805_TO220': { kind: 'regulator', native: 'regulator', model: '7805', pins: '1:IN 2:GND 3:OUT', source: 'TI LM340/LM7805 (TO-220)', kicad: { IN: 'VI', OUT: 'VO' } },
@@ -136,8 +137,8 @@ export const TOP = {
     ...BOX, source: 'Arduino Nano のデータシート 5.1・5.2 節 (並び) と手引き Rev. 2.3 (番号)',
     pins: '1:D1/TX 2:D0/RX 3:/RESET 4:GND 5:D2 6:D3 7:D4 8:D5 9:D6 10:D7 11:D8 12:D9 13:D10 14:D11 15:D12 16:D13 17:3V3 18:AREF 19:A0 20:A1 21:A2 22:A3 23:A4 24:A5 25:A6 26:A7 27:+5V 28:/RESET 29:GND 30:VIN',
   },
-  'Connector/Micro_SD_Card': { ...BOX, pins: '1:DAT2 2:DAT3/CD 3:CMD 4:VDD 5:CLK 6:VSS 7:DAT0 8:DAT1 SH:SHIELD', source: UNCONFIRMED },
-  'Connector/TestPoint_Probe': { kind: 'point', pins: '1:T', source: '1 ピン', kicad: { T: '1' } },
+  'Connector/Micro_SD_Card': { ...BOX, pins: '1:DAT2 2:DAT3/CD 3:CMD 4:VDD 5:CLK 6:VSS 7:DAT0 8:DAT1 SH:SHIELD', source: 'Transcend microSDHC10 Card Ver 1.2 Pin Definition' },
+  'Connector/TestPoint_Probe': { kind: 'point', native: 'none', pins: '1:T', source: '1 ピン', kicad: { T: '1' } },
   'Device/Fuse_Small': { kind: 'series', native: 'fuse', ...EITHER },
   '74xx/74LS74': {
     ...BOX, source: 'TI SDLS119 1 頁の図', kicad: FLOP,
@@ -173,9 +174,9 @@ export const BUNDLED = {
   'Regulator_Linear/L7905': { kind: 'negative', kicad: { IN: 'VI', OUT: 'VO' } },
   'Timer/NE555P': { kind: 'timer', native: 'ic', model: 'NE555', kicad: { RESET: '/RST' } },
   'Amplifier_Operational/LM324': { kind: 'opamp', native: 'opamp', model: 'LM324' },
-  'Amplifier_Operational/LM741': { kind: 'opamp', kicad: { OFFSET1: 'NULL', OFFSET2: 'NULL' } },
-  'Amplifier_Operational/NE5532': { kind: 'opamp' },
-  'Amplifier_Operational/NJM4556A': { kind: 'opamp' },
+  'Amplifier_Operational/LM741': { kind: 'opamp', native: 'opamp', model: 'LM741', kicad: { OFFSET1: 'NULL', OFFSET2: 'NULL' } },
+  'Amplifier_Operational/NE5532': { kind: 'opamp', native: 'opamp', model: 'NE5532' },
+  'Amplifier_Operational/NJM4556A': { kind: 'opamp', native: 'opamp', model: 'NJM4556A' },
   'Amplifier_Operational/TL071': { kind: 'opamp', native: 'opamp', model: 'TL071', kicad: { NC: 'NULL' } },
   'Amplifier_Audio/LM386': { ...BOX, isAmp: true, kicad: { GAIN1: 'GAIN', GAIN8: 'GAIN' } },
   'Comparator/LM393': { ...BOX, isAmp: true },

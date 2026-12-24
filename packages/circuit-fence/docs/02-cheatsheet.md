@@ -119,7 +119,7 @@ parts:
   `Device/R` `Device/C` `Device/C_Polarized` `Device/L` `Device/D` `Device/D_Zener` `Device/D_Schottky` `Device/LED` `Diode/1N4148` `Transistor_BJT/2N3904` `Transistor_BJT/2N3906` `Transistor_BJT/PN2222A` `Transistor_BJT/2SC1815` `Transistor_BJT/2SA1015` `Transistor_FET/2N7000` `Transistor_FET/2N7002` `Transistor_FET/BS170` `Transistor_FET/BSS84` `Transistor_FET/IRF540N` `Transistor_FET/IRF9540N` `Regulator_Linear/L7805` `Regulator_Linear/L7905` `Timer/NE555P` `Amplifier_Operational/LM358` `Amplifier_Operational/LM324` `Amplifier_Operational/LM741` `Amplifier_Operational/NE5532` `Amplifier_Operational/NJM4556A` `Amplifier_Operational/TL071` `Amplifier_Operational/TL072` `Amplifier_Audio/LM386` `Comparator/LM393` `74xx/74HC00` `74xx/74HC02` `74xx/74HC04` `74xx/74HC14` `74xx/74HC74` `74xx/74HC85` `74xx/74HC86` `74xx/74HC123` `74xx/74HC138` `74xx/74HC164` `74xx/74HC165` `74xx/74HC193` `74xx/74HC240` `74xx/74HC244` `74xx/74HC245` `74xx/74HC273` `74xx/74HC595` `74xx/74HC4051` `74xx/74HC4060` `74xx/74LS00` `MCU_Microchip_ATmega/ATmega328P-P` `Analog_ADC/MCP3008` `Driver_Motor/L293D` `Transistor_Array/ULN2003A` `Isolator/ISO7721D` `Sensor/DHT11`。
   形は KiCad のまま、線と字は自前。**KiCad の 2.54 mm が番地の 0.25** (既定の `pitch`) なので、ピンは 0.25 刻みの番地に乗る。
   ピンは番号 (`U1.3` `U1.A1`。束ねた `[1,15]` はどの番号でも) か名前 (`U1.OUT`。対応する部品カードがあればその名前、無ければ KiCad の名前)。
-  **ユニットに分かれた記号は ID の末尾の大文字で選ぶ** (`U2A: kicad 9,7 Amplifier_Operational/LM358` が 1 つ目、`U2C` が電源)。
+  **ユニットに分かれた記号は ID の末尾の大文字で選ぶ** (`U2A: kicad 9,7 Amplifier_Operational/LM358` が 1 つ目、`U2C` が電源。電源を描き忘れると `check` が言う)。
   向きは多端子と同じ `r90` / `r180` / `r270` / `mirror` (`U1A: kicad 5,3 r180 mirror …` で `-` 入力が上、出力は右のまま)。基板には無い。記号は KiCad の公式ライブラリの写し (CC-BY-SA 4.0))
 - 3 ピンの IC `ic3` (同じ箱。ピンは `1` `2` `3`、マップ形式の `pins:` で名前を付けられる)
 - セラミックフィルタ `ceramic-filter` (同じ箱。ピンは `in` `gnd` `out`。番号でも可。基板では `sip3` + `SFU455B`)
@@ -464,7 +464,7 @@ spice:
 - メーカーなどの `.model` は、`fence_simulate` の `models` で渡す (`BAS16` → `.model BAS16 D(IS=2.52n …)`。数は SPICE の読み方)
 - 波の電源の図の値は振幅 (0-p)。`tran` と `fft` では `freq=` が必須
 - `ground` が要る
-- **計算できる IC** (代表値の簡単なモデル): `LM358` `LM324` `TL071` `TL072` `NE555` `TLC555` (`dip8` `dip14` `ic` `kicad` で描く。電源の足もつなぐ)、
+- **計算できる IC** (代表値の簡単なモデル): `LM358` `LM324` `TL071` `TL072` `LM741` `NE5532` `NJM4556A` `NE555` `TLC555` (`dip8` `dip14` `ic` `kicad` で描く。電源の足もつなぐ)、
   `regulator` の `7805` `7812` `78L05` など 78xx・78Lxx と `LM317` (`gnd` の足が ADJ)
 - KiCad の記号 (`kicad`) も、抵抗・容量・ダイオード・トランジスタ・MOSFET・スイッチなどは計算できる。値は記号に書けないので `spice:` に書く (`R1: r=1k`、`SW1: state=on`)
 - ほかの IC・ロジック・マイコン・機器が 1 つでもあれば断る。**外して周りだけを計算するなら `U1: state=off`** (足は開いたまま)。マイコンの出力の代わりは、電源か `square` を描いてつなぐ
