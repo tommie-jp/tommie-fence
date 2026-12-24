@@ -2,7 +2,7 @@ import pathlib
 import tempfile
 import unittest
 
-from run import AIS, CODEX_MODEL, PLANS, PRODUCTS, YEN_PER_USD, cost_of, model_of, signature, with_server
+from run import AIS, CODEX_MODEL, PLANS, PRODUCTS, YEN_PER_USD, cost_of, model_of, signature, why_stopped, with_server
 
 
 class ModelTest(unittest.TestCase):
@@ -16,6 +16,14 @@ class ModelTest(unittest.TestCase):
     def test_every_ai_has_plan(self):
         self.assertEqual(set(AIS), set(PLANS))
         self.assertEqual(set(AIS), set(PRODUCTS))
+
+
+class StoppedTest(unittest.TestCase):
+    def test_tells_the_reason_written_in_the_log(self):
+        log = '{"type":"error","message":"usage limit"}\n{"type":"turn.failed","error":{"message":"usage limit"}}'
+        self.assertEqual(why_stopped({"log": log, "stderr": "WARNING: approval"}), "usage limit")
+        self.assertEqual(why_stopped({"log": "", "stderr": "402"}), "402")
+        self.assertEqual(why_stopped({"stderr": ""}), "CLI が失敗")
 
 
 class CostTest(unittest.TestCase):

@@ -290,10 +290,16 @@ def score_simulated(number, run, fence):
             "found": found, "points": marks(True, spec, power, wrong, len(flaws), bool(drawn.get("ok")))}
 
 
+def why_stopped(run):
+    """CLI が動かなかった理由。Codex は枠切れを標準出力の JSON に書き、標準エラーには関係の無い警告だけを出す。"""
+    said = [r["message"] for r in json_lines(run.get("log", "")) if r.get("type") == "error" and isinstance(r.get("message"), str)]
+    return said[-1] if said else run["stderr"][-400:] or "CLI が失敗"
+
+
 def score(number, run):
     fence = extract_fence(run["answer"], FENCES.get(number, "circuit"))
     if run["code"] != 0:
-        return {"verdict": "動かず", "problems": [run["stderr"][-400:] or "CLI が失敗"], "fence": fence, "points": {"total": None}}
+        return {"verdict": "動かず", "problems": [why_stopped(run)], "fence": fence, "points": {"total": None}}
     if fence is None:
         return {"verdict": "不合格", "problems": ["返事にフェンスが無い"], "fence": None,
                 "points": points(False, [], [], 0)}
