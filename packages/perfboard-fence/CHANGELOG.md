@@ -9,6 +9,7 @@
 
 - はじめの 1 枚 (`docs/00-quickstart.md`)。AI がふつうの図を書くのに足りる量にまとめた手引き
 - `partsOfPerfboard` — 部品のピンの名前と穴を返す。描き方を助言する側が使う
+- `wiringOfPerfboard` — 部品の行と列・基板の広さ・基板の外の機器の線の入る穴を返す
 
 ### Changed
 

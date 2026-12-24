@@ -225,6 +225,49 @@ export function partsOfPerfboard(input: string, options: { readonly cards?: Card
   });
 }
 
+/** 図 1 枚の置き方。番地は綴りではなく**行と列の番号** (1 から) で持つ。 */
+export type PerfWiring = {
+  readonly cols: number;
+  readonly rows: number;
+  readonly parts: readonly {
+    readonly id: string;
+    readonly type: string;
+    readonly pins: readonly { readonly name: string; readonly hole: string; readonly row: number; readonly col: number }[];
+  }[];
+  /** 基板の外の機器のピンと、線の入る穴。`line` は書かれた行 (1 から)。 */
+  readonly feeds: readonly { readonly ref: string; readonly row: number; readonly col: number; readonly line: number | null }[];
+  readonly spell: (row: number, col: number) => string;
+};
+
+/** 部品の置き場と、機器の線の入る穴。`sheets:` の図は null。 */
+export function wiringOfPerfboard(input: string, options: { readonly cards?: CardTable } = {}): PerfWiring | null {
+  return withCards(options.cards, () => {
+    const source = normalizeNewlines(input);
+    if (hasSheets(source)) return null;
+    const { doc } = parseFence(source);
+    const { board } = doc;
+    const points = new Map(doc.points.flatMap(({ name, written }) => {
+      const address = parseAddress(written, board);
+      return address === null ? [] : [[name, address] as const];
+    }));
+    const { deviceWires } = resolveWires(doc.wires, points, board, new Map(doc.devices.map(({ id, pins }) => [id, new Set(pins)])));
+    return {
+      cols: board.cols,
+      rows: board.rows,
+      parts: placeParts(doc.parts, board).parts.map((part) => ({
+        id: part.id,
+        type: part.type,
+        pins: membersOf([part]).map(({ ref }, index) => {
+          const { address } = part.pins[index]!;
+          return { name: ref.slice(part.id.length + 1), hole: formatAddress(address, board), row: address.row, col: address.col };
+        }),
+      })),
+      feeds: deviceWires.map(({ device, pin, hole, line }) => ({ ref: `${device}.${pin}`, row: hole.row, col: hole.col, line })),
+      spell: (row, col) => formatAddress({ row, col }, board),
+    };
+  });
+}
+
 function scenesOf(input: string): readonly Scene[] {
   const source = normalizeNewlines(input);
   if (!hasSheets(source)) return [renderOneSheet(source, { stamp: false }).scene];

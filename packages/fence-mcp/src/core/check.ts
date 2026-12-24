@@ -15,6 +15,7 @@ import { perfDoubtsOf } from './perfDoubts.ts';
 import { PERFBOARD_HOLES, holeLines, holeRowsOf, perfHoleRowsOf, pinLines, pinRowsOf } from './pins.ts';
 import type { PinRow } from './pins.ts';
 import type { DataSource, NetRow, Ran } from './ran.ts';
+import { tidiedPerfOf } from './tidy/perf.ts';
 import { tidiedLines, tidiedNote, tidiedOf } from './tidy/tidy.ts';
 import type { Tidied } from './tidy/tidy.ts';
 import { tipLines, tipsOf } from './tips.ts';
@@ -49,7 +50,7 @@ export type Figure = Job & {
   readonly doubts: readonly string[];
   /** 回路図とブレッドボード図の、見た目の助言 (`tips.ts` `boardTips.ts`)。ほかの図と、読めなかった所のある図は空。 */
   readonly tips: readonly string[];
-  /** 崩れの多いブレッドボード図の、置き方の案 (`tidy/tidy.ts`)。`fence_check` だけが付ける。 */
+  /** 崩れの多い基板図の、置き方の案 (`tidy/tidy.ts`)。`fence_check` だけが付ける。 */
   readonly tidied?: Tidied;
 };
 
@@ -153,7 +154,7 @@ function capped(entries: readonly string[]): string[] {
 export const figureText = (figure: Pick<Figure, 'kind' | 'ran' | 'labels' | 'pins' | 'doubts' | 'tips' | 'tidied'>): string =>
   clipText(
     [...figure.ran.stdout, ...figure.ran.stderr, ...loneLines(lonePinsOf(figure)), ...labelLines(figure.labels), ...pinTextOf(figure),
-      ...doubtLines(figure.doubts), ...tipLines(figure.tips), ...tidiedLines(figure.tidied ?? null)].join('\n'),
+      ...doubtLines(figure.doubts), ...tipLines(figure.tips), ...tidiedLines(figure.kind, figure.tidied ?? null)].join('\n'),
     LIMITS.figureChars,
     (length) => `  …この図の結果は長いので、ここで切りました (${length} 字のうち、先頭の約 ${LIMITS.figureChars} 字)。`
       + `${figure.ran.failed > 0 ? `読めなかった所は全部で ${figure.ran.failed} 件あります。先頭から直して、もう一度確かめてください` : '残りは省いています'}`,
@@ -182,7 +183,7 @@ export type FigureReport = {
   readonly doubts: readonly string[];
   /** 回路図とブレッドボード図の、見た目の助言 (`tips.ts` `boardTips.ts`)。ほかの図は空。 */
   readonly tips: readonly string[];
-  /** 崩れの多いブレッドボード図の、置き方の案。案が無ければ付けない。 */
+  /** 崩れの多い基板図の、置き方の案。案が無ければ付けない。 */
   readonly tidied?: Tidied;
 };
 
@@ -281,12 +282,16 @@ export function doneLines(figures: readonly Figure[], layoutTotal: number, next:
   // ブレッドボード図の空いたピンは、IC の使わないピンなら構わない。2 本足の部品の空きは、つなぎ忘れ。
   const pinsOf = ({ ran }: Figure, part: string): number => ran.netlist.flatMap(({ refs }) => refs).filter((ref) => ref.startsWith(`${part}.`)).length;
   const hasLoose = (figure: Figure): boolean => lonePinsOf(figure).some((ref) => pinsOf(figure, ref.slice(0, ref.indexOf('.'))) <= 2);
-  const isClean = layoutTotal === 0 && figures.length > 0 && figures.every((figure) => {
+  const isSound = figures.length > 0 && figures.every((figure) => {
     const { kind, ran, labels, doubts, tips } = figure;
     return DRAWN.has(kind) && ran.failed === 0 && !hasLoose(figure)
       && ran.notices.length + ran.erc.length + labels.length + doubts.length + tips.length === 0;
   });
-  return isClean ? [`直す所はありません。${next}`] : [];
+  if (!isSound) return [];
+  if (layoutTotal === 0) return [`直す所はありません。${next}`];
+  // 基板図の十字は、IC のまわりで 2〜3 か所残るのが普通。言わないと、AI は通った図を置き直し続ける。
+  const isGoodEnough = figures.every(({ kind, tidied }) => BOARDS.has(kind) && tidied === undefined);
+  return isGoodEnough ? [`つなぎ方に直す所はありません。残った崩れ ${layoutTotal} 件は、この部品の数なら普通に残る量です。置き直しは要りません。${next}`] : [];
 }
 
 /** 動かない所のあるブレッドボード図では、崩れを 1 件ずつ言わない (直すと置き場が変わるので、件数だけ)。 */
@@ -298,14 +303,16 @@ function laterLayout(laid: ReturnType<typeof layoutOf>): ReturnType<typeof layou
   return { lines: [LAYOUT_HEADING, ...notes.map((line) => `  ${line}`)], report: { ...laid.report, findings: [], notes } };
 }
 
-/** 置き方の案を探す図の枚数。1 枚に 0.3 秒ほど掛かる。 */
-const TIDIED_FIGURES = 4;
+/** 置き方の案を探す図の枚数。ブレッドボードは 1 枚に 0.3 秒、ユニバーサル基板は 1〜2 秒掛かる。 */
+const TIDIED_FIGURES = { breadboard: 4, perfboard: 1 } as const;
 
-/** 動かない所の無いブレッドボード図に、置き方の案を付ける。 */
+/** 動かない所の無い基板図に、置き方の案を付ける。 */
 function withTidied(figures: readonly Figure[], cards: CardTable | undefined): readonly Figure[] {
-  const targets = figures.filter(({ kind, ran, doubts }) => kind === 'breadboard' && ran.failed === 0 && doubts.length === 0).slice(0, TIDIED_FIGURES);
+  const sound = figures.filter(({ ran, doubts }) => ran.failed === 0 && doubts.length === 0);
+  const boards = sound.filter(({ kind }) => kind === 'breadboard').slice(0, TIDIED_FIGURES.breadboard);
+  const perfs = sound.filter(({ kind }) => kind === 'perfboard').slice(0, TIDIED_FIGURES.perfboard);
   return figures.map((figure) => {
-    const tidied = targets.includes(figure) ? tidiedOf(figure.source, cards) : null;
+    const tidied = boards.includes(figure) ? tidiedOf(figure.source, cards) : perfs.includes(figure) ? tidiedPerfOf(figure.source, cards) : null;
     return tidied === null ? figure : { ...figure, tidied };
   });
 }

@@ -147,9 +147,9 @@ export function flawsOf(source: string, cards: CardTable | undefined): number {
 }
 
 /** 案を図に添える行。 */
-export const tidiedLines = (tidied: Tidied | null): string[] => (tidied === null ? [] : [
+export const tidiedLines = (kind: string, tidied: Tidied | null): string[] => (tidied === null ? [] : [
   `  置き方の案 (つなぎ方はそのままで、崩れ ${tidied.before} → ${tidied.after} 件):`,
-  ...['```bread', ...tidied.source.split('\n'), '```'].map((line) => `    ${line}`),
+  ...[`\`\`\`${kind === 'perfboard' ? 'perf' : 'bread'}`, ...tidied.source.split('\n'), '```'].map((line) => `    ${line}`),
 ]);
 
 /** 案があることと、使い方の 1 行。 */
