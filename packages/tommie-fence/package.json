@@ -44,7 +44,7 @@
     "@types/node": "^24.10.1",
     "@types/vscode": "^1.75.0",
     "@vscode/test-electron": "^3.1.0",
-    "@vscode/vsce": "^3.9.2",
+    "@vscode/vsce": "^4.1.1",
     "breadboard-fence": "*",
     "circuit-fence": "*",
     "copper-fence": "*",
