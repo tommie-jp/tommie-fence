@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-25
+
 ### Added
 
 - **`fence_simulate` で、KiCad の記号の抵抗・容量・ダイオード・トランジスタ・MOSFET などを計算できる** (束ねる circuit-fence を上げた)。
