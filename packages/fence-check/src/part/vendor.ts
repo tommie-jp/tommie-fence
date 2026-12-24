@@ -54,7 +54,7 @@ export function describeKicadSymbol(ref: string, symbol: KicadSymbol): readonly 
     const pins = symbol.pins.filter((pin) => pin.unit === unit || (pin.unit === 0 && unit === 1));
     const ids = kicadPinIds(pins);
     for (const pin of pins) {
-      const id = ids.get(pin.number);
+      const id = ids.get(pin);
       if (id !== undefined) named.push(`${pin.number}=${id}`);
       else unnamed.push(pin.name === '' ? pin.number : `${pin.number} (${kicadPlainName(pin.name)})`);
     }

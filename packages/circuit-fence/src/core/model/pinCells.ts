@@ -51,7 +51,8 @@ const rounded = (value: number): number => Math.round(value * 100) / 100;
 const isExact = (value: number): boolean => Math.abs(value - rounded(value)) < 1e-6;
 
 const SIDES: readonly PinSide[] = ['left', 'right', 'top', 'bottom'];
-const BOX_PIN = /^pin (.+)$/;
+/** `pin 6 #2` は、同じ番号が離れて 2 本ある KiCad の記号の 2 本目 (`kicadPart.ts`)。番号は 6。 */
+const BOX_PIN = /^pin (.+?)(?: #\d+)?$/;
 
 /** フェンスの多端子部品ごとの、ピンの番地。読めない部品は出さない。 */
 export function pinCellsOf(input: string, cards?: CardTable): readonly PartPinCells[] {

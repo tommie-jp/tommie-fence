@@ -44,16 +44,17 @@ describe('検査', () => {
     assert.equal(found(result)['pin-name'], undefined);
   });
 
-  test('番号が別のピンを指すのは pin-number (束ねた番号は 1 つずつ見る)', () => {
-    const result = look('X1', { X1: file(symbol('X1', BODY, pin('[1,3-4]', { y: 5.08 }), pin('3', { y: -5.08 }))) }, { turns: false });
+  test('同じ番号が離れて 2 つあっても、名前で分けて指せれば通す', () => {
+    const result = look('X1', { X1: file(symbol('X1', BODY, pin('1', { name: 'A', y: 5.08 }), pin('1', { name: 'B', y: -5.08 }))) }, { turns: false });
 
-    assert.equal(found(result)['pin-number'], 1);
+    assert.equal(found(result)['pin-number'], undefined);
+    assert.equal(found(result)['pin-name'], undefined);
   });
 
-  test('同じ番号が離れて 2 つあるピンも pin-number', () => {
-    const result = look('X1', { X1: file(symbol('X1', BODY, pin('1', { y: 5.08 }), pin('1', { y: -5.08 }))) }, { turns: false });
+  test('同じ番号の 2 つ目が名前でも指せなければ pin-name (束ねた番号は 1 つずつ見る)', () => {
+    const result = look('X1', { X1: file(symbol('X1', BODY, pin('[1,3-4]', { y: 5.08 }), pin('3', { y: -5.08 }))) }, { turns: false });
 
-    assert.equal(found(result)['pin-number'], 1);
+    assert.equal(found(result)['pin-name'], 1);
   });
 
   test('読み手の知らない図形・線の種類・ピンの形・名前の形は unread', () => {

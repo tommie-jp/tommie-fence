@@ -19,9 +19,9 @@ export const KICAD = 'kicad';
 
 export type KicadPlacedPin = {
   readonly pin: KicadPin;
-  /** このピンを指せる番号。ふつうは 1 つ、束ねたピン (`[1,15]`) は全部。先頭が代表。 */
-  readonly numbers: readonly [string, ...string[]];
-  /** 描き手とネットリストが使うアンカー名 (`pin 3`)。 */
+  /** このピンを指せる番号の綴り。束ねたピン (`[1,15]`) は全部と書かれたまま。同じ番号の 2 本目には無い。 */
+  readonly numbers: readonly string[];
+  /** 描き手とネットリストが使うアンカー名 (`pin 3`。同じ番号の 2 本目は `pin 3 #2`)。 */
   readonly anchor: string;
   /** 図に刷る名前。カードの名前か、KiCad の書かれたままの名前 (`~{RST}`)。刷らないピンは空。 */
   readonly label: string;
@@ -29,6 +29,8 @@ export type KicadPlacedPin = {
   readonly fromCard: boolean;
   /** ネットリストでの呼び名。名前で呼べなければ番号 (束ねたピンは先頭の番号)。 */
   readonly id: string;
+  /** `id` が名前か (番号でないか)。 */
+  readonly isNamed: boolean;
 };
 
 export type KicadUnit = {
@@ -41,8 +43,8 @@ export type KicadUnit = {
   readonly card: string | null;
   /** 手元の `*.pins.yaml` で名前を決めたピンの数。 */
   readonly given: number;
-  /** 束ねた 1 本のピンに、`*.pins.yaml` が違う名前を付けている所 (先頭の名前だけを使う)。 */
-  readonly split: readonly string[];
+  /** 番号と名前の食い違い: 束ねた 1 本に `*.pins.yaml` が違う名前を付けている・同じ番号のピンが離れて 2 本ある。 */
+  readonly cautions: readonly string[];
   /** 手元の写しから描いたか (内蔵でない)。 */
   readonly local: boolean;
 };
@@ -121,6 +123,46 @@ export function kicadUnitOf(id: string, value: string | null, turn?: Turn): Kica
   return turned;
 }
 
+type Owners = ReadonlyMap<string, KicadPin>;
+
+/**
+ * 番号の綴り → その番号で指すピン。KiCad の記号には、**同じ番号のピンが離れて 2 本ある**物がある (`74xx_IEEE/74278` の 6 番)。
+ * 番号は見えているピンのうち先に並ぶほうに決め、もう一方は名前で指す。
+ */
+function ownersOf(pins: readonly KicadPin[]): Owners {
+  const owners = new Map<string, KicadPin>();
+  for (const pin of [...pins.filter((one) => !one.hidden), ...pins.filter((one) => one.hidden)]) {
+    for (const number of [...kicadPinNumbers(pin.number), pin.number]) if (!owners.has(number)) owners.set(number, pin);
+  }
+  return owners;
+}
+
+const isSamePlace = (one: KicadPin, other: KicadPin): boolean => one.x === other.x && one.y === other.y;
+
+/**
+ * ピン → アンカー。同じ番号で離れたピンは、2 本目から ` #2` を付けて分ける (同じだと、名前で書いた線も 1 本目に付く)。
+ * 同じ場所に重なるピンは分けない (分けると、同じ点に来る 2 本の線が別のネットになる)。
+ */
+function anchorsOf(pins: readonly KicadPin[], owners: Owners): ReadonlyMap<KicadPin, string> {
+  const seen = new Map<string, number>();
+  return new Map(pins.map((pin) => {
+    const owner = owners.get(pin.number);
+    if (owner === undefined || isSamePlace(owner, pin)) return [pin, `pin ${pin.number}`];
+    const nth = (seen.get(pin.number) ?? 1) + 1;
+    seen.set(pin.number, nth);
+    return [pin, `pin ${pin.number} #${nth}`];
+  }));
+}
+
+/** 番号を先のピンに取られたピンのお知らせ。隠れたピンと、同じ場所に重ねたピンのことは言わない (どちらに引いても図は同じ)。 */
+function twinCautions(pins: readonly KicadPlacedPin[], owners: Owners): readonly string[] {
+  return pins.filter(({ pin }) => !pin.hidden).flatMap((placed) => kicadPinNumbers(placed.pin.number).flatMap((number) => {
+    const owner = pins.find(({ pin }) => pin === owners.get(number));
+    if (owner === undefined || owner === placed || isSamePlace(owner.pin, placed.pin)) return [];
+    return [`${number} 番のピンが離れて 2 本あります (KiCad の記号のまま)。番号で書くと${owner.isNamed ? ` ${owner.id} ` : '先に並ぶほう'}に引きます。もう一方は${placed.isNamed ? `名前 (${placed.id}) で書きます` : '指せません'}`];
+  }));
+}
+
 /** 回していないユニット。 */
 function plainUnitOf(id: string, value: string | null): KicadUnit | null {
   const chosen = choose(id, value);
@@ -133,11 +175,14 @@ function plainUnitOf(id: string, value: string | null): KicadUnit | null {
   const cardNames = kicadCardPinNames(value);
   const own = inKicadUnit(chosen.symbol.pins, chosen.unit);
   const given = chosen.found.pins;
-  /** 確かめてある名前: 部品カードか、手元の `*.pins.yaml`。 */
+  const owners = ownersOf(own);
+  const anchors = anchorsOf(own, owners);
+  const numbersOf = (pin: KicadPin): readonly string[] => [...new Set([...kicadPinNumbers(pin.number), pin.number])].filter((number) => owners.get(number) === pin);
+  /** 確かめてある名前: 部品カードか、手元の `*.pins.yaml`。番号に付いた名前なので、その番号で指すピンだけに当てる。 */
   const givenNames = (pin: KicadPin): readonly string[] =>
-    [...new Set([pin.number, ...kicadPinNumbers(pin.number)].flatMap((number) => (given !== null && Object.hasOwn(given, number) ? [given[number] ?? ''] : [])))];
+    [...new Set([pin.number, ...kicadPinNumbers(pin.number)].flatMap((number) => (given !== null && owners.get(number) === pin && Object.hasOwn(given, number) ? [given[number] ?? ''] : [])))];
   const givenName = (pin: KicadPin): string | undefined => givenNames(pin)[0];
-  const cardName = (pin: KicadPin): string | undefined => givenName(pin) ?? cardNames?.[Number(pin.number) - 1];
+  const cardName = (pin: KicadPin): string | undefined => givenName(pin) ?? (owners.get(pin.number) === pin ? cardNames?.[Number(pin.number) - 1] : undefined);
   // **KiCad が名前を刷らないピン (オペアンプの出力など) には、図でも刷らない** — 記号に字の場所が無い。呼び名にはカードの名前を使う。
   // 字を縮めた名前も刷らない (図の大きさでは読めず、元の大きさでは隣に重なる)。番号は刷るので、どのピンかは分かる。
   const labelOf = (pin: KicadPin): string => {
@@ -146,15 +191,16 @@ function plainUnitOf(id: string, value: string | null): KicadUnit | null {
     return cardName(pin) ?? pin.name;
   };
   const ids = kicadPinIds(own, cardName);
+  const pins = own.map((pin): KicadPlacedPin => {
+    const [name, numbers, anchor] = [ids.get(pin), numbersOf(pin), anchors.get(pin) ?? `pin ${pin.number}`];
+    return { pin, numbers, anchor, label: labelOf(pin), fromCard: cardName(pin) !== undefined, id: name ?? numbers[0] ?? anchor.slice('pin '.length), isNamed: name !== undefined };
+  });
   const unit: KicadUnit = {
     ref: value, symbol: chosen.symbol, unit: chosen.unit, card: cardNames === null ? null : kicadCardOf(value),
     given: own.filter((pin) => givenName(pin) !== undefined).length, local: chosen.found.local,
-    split: own.filter((pin) => givenNames(pin).length > 1).map((pin) => `${pin.number} は 1 本のピンなので、名前は ${givenNames(pin)[0]} だけを使います (${givenNames(pin).slice(1).join('・')} は使いません)`),
+    cautions: [...own.filter((pin) => givenNames(pin).length > 1).map((pin) => `${pin.number} は 1 本のピンなので、名前は ${givenNames(pin)[0]} だけを使います (${givenNames(pin).slice(1).join('・')} は使いません)`), ...twinCautions(pins, owners)],
     graphics: inKicadUnit(chosen.symbol.graphics, chosen.unit),
-    pins: own.map((pin) => {
-      const numbers = kicadPinNumbers(pin.number);
-      return { pin, numbers, anchor: `pin ${pin.number}`, label: labelOf(pin), fromCard: cardName(pin) !== undefined, id: ids.get(pin.number) ?? numbers[0] };
-    }),
+    pins,
   };
   reads.set(chosen.unit, unit);
   return unit;
@@ -163,9 +209,6 @@ function plainUnitOf(id: string, value: string | null): KicadUnit | null {
 /** 結ぶ端から胴へ向かう向き → ピンの出ている辺。 */
 export const kicadSideOf = (angle: number): PinSide =>
   (angle === 0 ? 'left' : angle === 180 ? 'right' : angle === 90 ? 'bottom' : 'top');
-
-/** 名前で呼ぶピンか (番号で呼ぶピンの `id` は先頭の番号)。 */
-const isNamed = (placed: KicadPlacedPin): boolean => placed.id !== placed.numbers[0];
 
 /** 書ける綴り → アンカー。引く側 (`lookupPin`) は小文字にして引くので、小文字の別名も置く。 */
 const spellings = (written: string, anchor: string): (readonly [string, string])[] => [[written, anchor], [written.toLowerCase(), anchor]];
@@ -182,10 +225,11 @@ export function kicadChipOf(id: string, value: string | null): PartType | null {
     unitSi: null,
     pins: Object.fromEntries([
       // **名前を先に置く** — 先に書いたほうが代表の名前になる (名前付きの DIP と同じ)。
-      ...unit.pins.filter(isNamed).flatMap((placed) => spellings(placed.id, placed.anchor)),
-      ...unit.pins.flatMap((placed) => [...placed.numbers, placed.pin.number].flatMap((number) => spellings(number, placed.anchor))),
+      ...unit.pins.filter((placed) => placed.isNamed).flatMap((placed) => spellings(placed.id, placed.anchor)),
+      ...unit.pins.flatMap((placed) => placed.numbers.flatMap((number) => spellings(number, placed.anchor))),
     ]),
-    pinNames: Object.fromEntries(unit.pins.map((placed) => [placed.anchor, placed.id])),
+    // 同じアンカーに重なるピンでは、番号を持つほうの名前を出す (後に書いたほうが残る)。
+    pinNames: Object.fromEntries([...unit.pins.filter((placed) => placed.numbers.length === 0), ...unit.pins.filter((placed) => placed.numbers.length > 0)].map((placed) => [placed.anchor, placed.id])),
     pinRow: Object.fromEntries(unit.pins.map((placed) => [placed.anchor, kicadSideOf(placed.pin.angle)])),
   };
 }
@@ -194,7 +238,7 @@ const MAX_RENAMED = 6;
 
 /** KiCad の名前から読み替えた呼び名 (番号を付けた・`/` を付けた・`,` を落とした)。飾りを落としただけの物は言わない。 */
 function renamedOf(unit: KicadUnit): string {
-  const renamed = unit.pins.filter((placed) => !placed.fromCard && isNamed(placed) && placed.id !== kicadPlainName(placed.pin.name));
+  const renamed = unit.pins.filter((placed) => !placed.fromCard && placed.isNamed && placed.id !== kicadPlainName(placed.pin.name));
   if (renamed.length === 0) return '';
   const shown = renamed.slice(0, MAX_RENAMED).map((placed) => `${placed.pin.number} 番の ${kicadPlainName(placed.pin.name)} → ${placed.id}`).join('・');
   return `、呼び名の読み替え: ${shown}${renamed.length > MAX_RENAMED ? ` ほか ${renamed.length - MAX_RENAMED} 本` : ''}`;
@@ -225,7 +269,7 @@ export function kicadNotices(parts: readonly { readonly id: string; readonly val
     const key = `${unit.local ? ' (手元の写し)' : ''} で描きました (ピンの名前は${sourceOf(unit).key}`;
     groups.set(key, [...(groups.get(key) ?? []), { id, unit }]);
   }
-  const detail = (unit: KicadUnit): string => `${unit.symbol.units > 1 ? `、ユニット ${unit.unit}/${unit.symbol.units}` : ''}${renamedOf(unit)}${unit.split.map((one) => `、${one}`).join('')}`;
+  const detail = (unit: KicadUnit): string => `${unit.symbol.units > 1 ? `、ユニット ${unit.unit}/${unit.symbol.units}` : ''}${renamedOf(unit)}${unit.cautions.map((one) => `、${one}`).join('')}`;
   return [...groups].flatMap(([key, group]): KicadNotice[] => {
     const [first] = group;
     if (first === undefined) return [];

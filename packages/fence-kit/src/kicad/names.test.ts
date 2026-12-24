@@ -7,7 +7,8 @@ import type { KicadPin } from './symbol.ts';
 const pin = (number: string, name: string, more: Partial<KicadPin> = {}): KicadPin => ({
   number, name, nameSize: 1.27, electrical: 'passive', shape: 'line', x: 0, y: Number.parseInt(number, 36), angle: 0, length: 2.54, hidden: false, unit: 1, ...more,
 });
-const ids = (...pins: KicadPin[]): Record<string, string> => Object.fromEntries(kicadPinIds(pins));
+const byNumber = (named: ReadonlyMap<KicadPin, string>): Record<string, string> => Object.fromEntries([...named].map(([one, name]) => [one.number, name]));
+const ids = (...pins: KicadPin[]): Record<string, string> => byNumber(kicadPinIds(pins));
 
 describe('kicadPinNumbers', () => {
   test.each([
@@ -50,7 +51,22 @@ describe('kicadPinIds', () => {
     expect(ids(pin('[A1,B2]', 'IN'), pin('C1', 'IN', { y: 99 }), pin('C2', 'B2'))).toEqual({ '[A1,B2]': 'INA1', C1: 'INC1' });
   });
 
+  test('同じ番号が離れて 2 本あるピンは、それぞれの名前を持つ', () => {
+    const [first, second] = [pin('6', 'Y4'), pin('6', '~{P1}', { y: 99 })];
+    expect(kicadPinIds([first, second])).toEqual(new Map([[first, 'Y4'], [second, 'P1']]));
+  });
+
+  test('同じ番号で同じ名前の 2 本は、番号を付けても分かれないので先の 1 本だけが名前を持つ', () => {
+    const [first, second] = [pin('6', 'IN'), pin('6', 'IN', { y: 99 })];
+    expect(kicadPinIds([first, second])).toEqual(new Map([[first, 'IN6']]));
+  });
+
+  test('同じ番号・同じ名前の 2 本では、隠れたピンが先に並んでいても、見えているほうが名前を持つ', () => {
+    const [hidden, shown] = [pin('6', 'IN', { hidden: true }), pin('6', 'IN', { y: 99 })];
+    expect(kicadPinIds([hidden, shown])).toEqual(new Map([[shown, 'IN6']]));
+  });
+
   test('確かめてある名前を先に使う', () => {
-    expect(Object.fromEntries(kicadPinIds([pin('1', ''), pin('2', '~{Q}')], (one) => (one.number === '1' ? 'OUT' : undefined)))).toEqual({ 1: 'OUT', 2: 'Q' });
+    expect(byNumber(kicadPinIds([pin('1', ''), pin('2', '~{Q}')], (one) => (one.number === '1' ? 'OUT' : undefined)))).toEqual({ 1: 'OUT', 2: 'Q' });
   });
 });

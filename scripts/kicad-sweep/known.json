@@ -146,19 +146,6 @@
   "Relay/COTO_3660_Split": 1,
   "Simulation_SPICE/SWITCH": 1
  },
- "pin-number": {
-  "74xx_IEEE/74278": 1,
-  "74xx_IEEE/74LS290": 1,
-  "74xx_IEEE/74LS49": 1,
-  "MCU_Microchip_PIC16/PIC16F15375-xML": 1,
-  "MCU_Microchip_PIC16/PIC16F15376-xML": 1,
-  "MCU_Microchip_PIC16/PIC16F871-IPT": 4,
-  "MCU_Microchip_PIC16/PIC16LF15375-xML": 1,
-  "MCU_Microchip_PIC16/PIC16LF15376-xML": 1,
-  "MCU_Texas/TMS320LF2406": 1,
-  "Video/TDA1950": 1,
-  "Video/TDA1950F": 1
- },
  "overlap": {
   "74xx/74LS133": 3,
   "74xx/74LS30": 3,

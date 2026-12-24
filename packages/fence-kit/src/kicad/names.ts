@@ -53,14 +53,15 @@ function foldNames(pins: readonly KicadPin[], given: (pin: KicadPin) => string |
 }
 
 /**
- * 1 つのユニットのピンの呼び名 (番号 → 名前)。名前で指せないピンは入らない。
+ * 1 つのユニットのピンの呼び名 (ピン → 名前)。名前で指せないピンは入らない。
+ * **番号でなくピンで引く** — 同じ番号のピンが離れて 2 本ある記号があり、番号で引くと片方の名前がもう片方に付く。
  *
  * - 同じ場所に重ねたピン (KiCad は電源をよく重ねる) は、見えている 1 本が名前を持つ
  * - 同じ名前が離れて並ぶときは番号を付ける (`IN` の 1 番と 4 番 → `IN1` `IN4`)。電源・GND・NC は付けない (番号で指す)
  * - 束ねた番号のピンに番号を付けるときは先頭の番号 (`[1,2]` の `IN` → `IN1`)
  * - `given` は確かめてある名前 (部品カードや `*.pins.yaml`)。KiCad の名前より先に使う
  */
-export function kicadPinIds(pins: readonly KicadPin[], given: (pin: KicadPin) => string | undefined = () => undefined): ReadonlyMap<string, string> {
+export function kicadPinIds(pins: readonly KicadPin[], given: (pin: KicadPin) => string | undefined = () => undefined): ReadonlyMap<KicadPin, string> {
   const named = foldNames(pins, given);
   const numbers = new Set(pins.flatMap((pin) => kicadPinNumbers(pin.number)).map((number) => number.toLowerCase()));
   const groups = new Map<string, KicadPin[]>();
@@ -76,17 +77,22 @@ export function kicadPinIds(pins: readonly KicadPin[], given: (pin: KicadPin) =>
   }]));
   const isUsable = (name: string): boolean => TYPEABLE.test(name) && !/^\d+$/.test(name) && !numbers.has(name.toLowerCase());
 
-  const ids = new Map<string, string>();
-  for (const { pin, name } of named) {
+  const ids = new Map<KicadPin, string>();
+  const taken = new Set<string>();
+  // 番号を付けた名前は見えているピンから配る (番号で指すピンの決め方と同じ)。
+  for (const { pin, name } of [...named.filter((one) => !one.pin.hidden), ...named.filter((one) => one.pin.hidden)]) {
     if (!isUsable(name)) continue;
     const stack = stacks.get(name.toLowerCase());
     if (stack?.isStacked === true) {
-      if (stack.front === pin) ids.set(pin.number, name);
+      if (stack.front === pin) ids.set(pin, name);
       continue;
     }
     if (SHARED.test(name)) continue;
     const numbered = `${name}${kicadPinNumbers(pin.number)[0]}`;
-    if (isUsable(numbered) && !groups.has(numbered.toLowerCase())) ids.set(pin.number, numbered);
+    const key = numbered.toLowerCase();
+    if (!isUsable(numbered) || groups.has(key) || taken.has(key)) continue;
+    taken.add(key);
+    ids.set(pin, numbered);
   }
   return ids;
 }

@@ -4,7 +4,7 @@
 // わざとそうしている物 — 別の姿 (De Morgan) を読まない・縮めた名前を刷らない — は数えない。
 import { EMPTY_CARD_TABLE, inKicadUnit, kicadParentOf, kicadPlainName, parseSexpr, readKicadSymbol, withCards } from '../../packages/fence-kit/src/index.ts';
 import { compileCircuit } from '../../packages/circuit-fence/src/core/index.ts';
-import { kicadChipOf, kicadUnitOf } from '../../packages/circuit-fence/src/core/kicadPart.ts';
+import { kicadChipOf, kicadNotices, kicadUnitOf } from '../../packages/circuit-fence/src/core/kicadPart.ts';
 import { turnKicadGraphic, turnKicadPin } from '../../packages/circuit-fence/src/core/kicadTurn.ts';
 import { lookupPin, pinRefName } from '../../packages/circuit-fence/src/core/parts.ts';
 import { svgTextRows } from '../../packages/circuit-fence/src/core/testing/svgText.ts';
@@ -16,7 +16,7 @@ export const CHECKS = {
   unit: 'ID の末尾の大文字 (A〜Z) で選べないユニット',
   unread: '読み手が黙って読み飛ばす物 (図形・線の種類・ピンの形)',
   draw: '描けない (エラー・例外・NaN)',
-  'pin-number': '番号で指せないピン',
+  'pin-number': '番号で指せないピン・同じ番号が離れて 2 つあるのに言わない',
   'pin-name': '呼び名かネットリストの名前が、別のピンを指す・指せない',
   'pin-tip': '結ぶ端からピンの線が出ていない',
   text: '図に無い番号・名前',
@@ -117,13 +117,21 @@ function turnTroubles(symbol) {
 function pinTroubles(id, ref) {
   const unit = kicadUnitOf(id, ref);
   const type = kicadChipOf(id, ref);
-  const first = new Map();
+  const said = kicadNotices([{ id, value: ref }]).map(({ message }) => message).join('');
+  const [first, bearers] = [new Map(), new Map()];
+  for (const { pin, anchor } of unit.pins) {
+    for (const number of expandNumber(pin.number)) bearers.set(number, [...(bearers.get(number) ?? []), anchor]);
+  }
+  const numbersShared = (pin) => expandNumber(pin.number).every((number) => bearers.get(number).length > 1);
   const [numbers, names] = [[], []];
   for (const { pin, anchor, id: name } of unit.pins) {
     const same = first.get(pin.number);
-    if (same === undefined) first.set(pin.number, pin);
-    else if (same.x !== pin.x || same.y !== pin.y) numbers.push(`${pin.number} (離れて 2 つ)`);
-    numbers.push(...expandNumber(pin.number).filter((number) => lookupPin(type, number) !== anchor));
+    if (same === undefined || same.hidden) first.set(pin.number, pin);
+    else if (!pin.hidden && (same.x !== pin.x || same.y !== pin.y) && !said.includes(`${pin.number} 番のピンが離れて`)) numbers.push(`${pin.number} (離れて 2 つ)`);
+    // 同じ番号のピンが 2 つある記号では、番号はそのどちらかを指せばよい (もう一方は、下の呼び名で指せるのを見る)。
+    numbers.push(...expandNumber(pin.number).filter((number) => !bearers.get(number).includes(lookupPin(type, number))));
+    // 番号を見えているピンに譲った、隠れたピン (NC)。図に出ないので、指せなくてよい。
+    if (pin.hidden && numbersShared(pin)) continue;
     // 呼び名と、ネットリストに出る名前 (`U1.A1`)。どちらも、そのまま書いて同じピンに戻る。
     names.push(...[...new Set([name, pinRefName(type, anchor)])].filter((one) => lookupPin(type, one) !== anchor).map((one) => `${pin.number} の ${one}`));
   }

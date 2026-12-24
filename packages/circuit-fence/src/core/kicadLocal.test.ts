@@ -2,6 +2,7 @@ import { EMPTY_CARD_TABLE } from 'fence-kit';
 import type { KicadSymbolText } from 'fence-kit';
 import { describe, expect, test } from 'vitest';
 import { compileCircuit } from './index.ts';
+import { pinCellsOf } from './model/pinCells.ts';
 import { svgTextRows } from './testing/svgText.ts';
 
 /** 手元へ写した KiCad の記号を描く (52 の docs/197 の期 B)。記号は手で書いた物。 */
@@ -83,6 +84,49 @@ describe('手元の KiCad の記号', () => {
     const result = compile({ 'My/X1': { text, pins: { 1: 'A', 15: 'B' } } }, ...ROWS, '  - U1.A -- 3,4');
 
     expect(said(result)).toContain('[1,15] は 1 本のピンなので、名前は A だけを使います (B は使いません)');
+  });
+
+  test('同じ番号が離れて 2 本あれば、名前で別々に指せて、番号がどちらに引くかを言う', () => {
+    const text = symbol(pin('6', 'Y4', 2.54), pin('6', '~{P1}', -2.54), pin('2', 'EN', 0));
+    const rows = ['parts:', '  U1: kicad 5,4 My/X1', '  R1: resistor 1,3.75 3,3.75 1k', '  R2: resistor 1,4.25 3,4.25 1k', 'wires:'];
+    const result = compile({ 'My/X1': { text } }, ...rows, '  - U1.6 -- 3,3.75', '  - U1.P1 -- 3,4.25');
+
+    expect(result.errors).toEqual([]);
+    expect(result.notices.map((one) => one.message).filter((message) => message.includes('斜め'))).toEqual([]);
+    expect(result.netlist.find((net) => net.refs.includes('R1.2'))?.refs).toContain('U1.Y4');
+    expect(result.netlist.find((net) => net.refs.includes('R2.2'))?.refs).toContain('U1.P1');
+    expect(said(result)).toContain('6 番のピンが離れて 2 本あります (KiCad の記号のまま)。番号で書くと Y4 に引きます。もう一方は名前 (P1) で書きます');
+    expect(pinCellsOf([...rows.slice(0, 2), ''].join('\n'), { ...EMPTY_CARD_TABLE, kicad: { 'My/X1': { text } } })[0]?.pins.map(({ name, number }) => [name, number]))
+      .toEqual([['Y4', '6'], ['EN', '2'], ['P1', '6']]);
+  });
+
+  test('同じ番号の片方が隠れたピンなら、番号は見えているほうに引き、何も言わない', () => {
+    const hidden = pin('6', 'NC', 2.54).replace('(length 2.54)', '(length 2.54) (hide yes)');
+    const result = compile({ 'My/X1': { text: symbol(hidden, pin('6', 'RB3', 0)) } }, ...ROWS, '  - U1.6 -- 3,4');
+
+    expect(result.netlist.find((net) => net.refs.includes('R1.2'))?.refs).toContain('U1.RB3');
+    expect(said(result)).not.toContain('離れて');
+  });
+
+  test('同じ番号で同じ場所に重なる 2 本は、名前が違っても 1 つのピン', () => {
+    const text = symbol(pin('6', 'A', 2.54), pin('6', 'B', 2.54));
+    const result = compile({ 'My/X1': { text } }, ...ROWS, '  - U1.A |- 3,4', '  - U1.B |- 3,6');
+
+    expect(result.netlist.find((net) => net.refs.includes('R1.2'))?.refs).toEqual(expect.arrayContaining(['U1.A', 'R2.2']));
+    expect(said(result)).not.toContain('離れて');
+  });
+
+  test('同じ番号のもう一方に名前が無ければ、指せないと言う', () => {
+    const result = compile({ 'My/X1': { text: symbol(pin('6', '', 2.54), pin('6', '', 0)) } }, 'parts:', '  U1: kicad 5,4 My/X1');
+    expect(said(result)).toContain('番号で書くと先に並ぶほうに引きます。もう一方は指せません');
+  });
+
+  test('同じ番号の 2 本に pins.yaml の名前を付けると、番号で指すほうだけに当たる', () => {
+    const text = symbol(pin('6', 'Y4', 2.54), pin('6', 'P1', 0));
+    const result = compile({ 'My/X1': { text, pins: { 6: 'OUT' } } }, ...ROWS, '  - U1.P1 -- 3,4');
+
+    expect(result.errors).toEqual([]);
+    expect(svgTextRows(result.svg ?? '')).toEqual(expect.arrayContaining(['OUT', 'P1']));
   });
 
   test('番号の飛んだ記号の案内は、無い番号を範囲に入れない', () => {
