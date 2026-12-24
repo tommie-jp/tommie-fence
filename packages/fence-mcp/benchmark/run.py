@@ -290,6 +290,14 @@ def page(rows):
             "section{border:1px solid #bbb;padding:1em}img{max-width:100%}pre{overflow:auto}</style>" + "".join(cells))
 
 
+def with_server(row, server):
+    """返事にフェンスが無い回にも、使った MCP の版を残す。残さないと、0 点の回が版ごとの集計から抜ける。"""
+    if row.get("versions") or row["verdict"] == "動かず":
+        return row
+    package = json.loads((server.parent.parent / "package.json").read_text())
+    return {**row, "versions": {"fence-mcp": package["version"]}}
+
+
 def new_folder(results):
     """始めた時刻の名前の、新しいフォルダー。同じ秒に 2 つ始まっても、名前を取り合わない。"""
     while True:
@@ -339,6 +347,7 @@ def main():
             run = ask(ai, prompt, LONG_SEC.get(number, TIMEOUT_SEC))
             run = {**run, "yen": cost_of(ai, run["log"])}
             row = {"number": number, "title": title, "ai": ai, "seconds": run["seconds"], "yen": run["yen"], **score(number, run)}
+            row = with_server(row, SERVER)
             row = {**row, "png": draw(row["fence"], ai, model_of(ai, run["log"]), row.get("versions")) if row["fence"] else None}
             rows = [*rows, row]
             stem = out / f"{number}-{ai}"
