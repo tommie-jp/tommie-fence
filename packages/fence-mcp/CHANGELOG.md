@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-24
+
 ### Changed
 
 - **計算した図の ngspice の版を、題ではなくグラフの下の字で出す** (`notes:` の `- text below: tommie-fence の ngspice 44.2 で計算`)。
