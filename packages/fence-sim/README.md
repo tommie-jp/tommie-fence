@@ -23,7 +23,9 @@ again, so the schematic you get back and the circuit that was simulated cannot d
 | `wasm` | ngspice 45.2 compiled to WebAssembly ([eecircuit-engine](https://github.com/eelab-dev/EEcircuit-engine)), in a worker thread | nothing to install; about 200 MB while it runs, released after 30 s idle |
 
 `auto` (the default) takes `process` when `ngspice` is found and `wasm` otherwise. The result always names the engine and
-its version. The contract test in `src/engines/engines.test.ts` runs the same circuits through both.
+its version. The contract test in `src/engines/engines.test.ts` runs the same circuits through both, and
+`src/agree.test.ts` compares their answers. The other tests use `wasm`; `FENCE_SIM_TEST_NGSPICE=44 npm test` runs them on the
+installed `ngspice` instead, and fails when it is not that version. CI does this with 44, the version of the public server.
 
 No SPICE text is accepted from outside: the deck is built from numbers, identifiers and the built-in models only. The number
 of points, the size of the result, the number of value combinations and the total time are limited in `src/core/limits.ts`.
