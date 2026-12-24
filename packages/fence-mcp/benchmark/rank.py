@@ -9,7 +9,7 @@ from run import HERE, PLANS, cost_of, model_of, score, yen_text
 
 WORKERS = 8  # 同時に採点する数
 LEVELS = {"入門": (1, 2, 3), "初級": (4, 5), "ほかの図": (11, 12, 13, 14), "難しい題": (6, 7, 8, 15, 16, 21, 22, 23),
-          "回路図を回す題": (31, 33, 38)}
+          "回路図を回す題": (31, 33, 35, 36, 38)}
 # 表とページを分ける組。題の数も減点の決まりも違うので、点を混ぜない
 SETS = {"circuit": range(1, 6), "figures": range(11, 15), "hard": LEVELS["難しい題"], "simulate": LEVELS["回路図を回す題"]}
 

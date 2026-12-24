@@ -37,8 +37,8 @@ def _quantity(rest, unit):
     return None
 
 
-def deck(parts, nets, model=MODEL, volts=5):
-    """部品ごとの行。計算に入れられない部品があれば ValueError。"""
+def deck(parts, nets, model=MODEL, volts=5, others=None):
+    """部品ごとの行。計算に入れられない部品があれば ValueError。others は、ここに無い部品の行を返す決まり (無ければ None)。"""
     plus, ground = supply_and_ground(parts, nets)
     numbers = {net: 0 if net in ground else i for i, net in enumerate(sorted(set(nets.values())), 1)}
     lines, loose = [], iter(range(9000, 9999))
@@ -57,6 +57,8 @@ def deck(parts, nets, model=MODEL, volts=5):
             lines.append(f"C{name} {ends} {_quantity(rest, 'F')}")
         elif kind == "inductor" and _quantity(rest, "H") and ends:
             lines.append(f"L{name} {ends} {_quantity(rest, 'H')} Rser=1")
+        elif others and (found := others(name, kind, rest, node)):
+            lines += found
         elif not kind.startswith(QUIET):
             raise ValueError(f"{name} ({kind} {rest}) を計算に入れられない")
     supplies = [f"V{i} {numbers[net]} 0 {volts}" for i, net in enumerate(sorted(plus - ground))]
