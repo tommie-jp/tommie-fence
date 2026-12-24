@@ -64,7 +64,7 @@ function show() {
   $('back').disabled = at === 0;
   $('skip').disabled = !card;
   for (const button of $('marks').children) button.disabled = !card;
-  $('title').textContent = card ? card.title : left ? `終わりです。飛ばした図が ${left} 枚あります (開き直すと出ます)` : '全部見終わりました。ありがとうございました';
+  $('title').textContent = card ? card.title : left ? `終わりです。飛ばした図が ${left} 枚あります (このページに戻ると出ます)` : '全部見終わりました。ありがとうございました (保存済み)';
   $('look').textContent = card ? `見る所: ${card.look}` : './sheet.py を回すと、結果のページに載ります';
   $('figure').hidden = !card;
   $('figure').className = '';
@@ -134,5 +134,18 @@ fetch('/cards').then((reply) => reply.json()).then((data) => {
   });
   show();
 }).catch((error) => say(`図を読めませんでした: ${error.message}`, true));
+
+// 見終わったページに戻ってきたら、あとから足された図と、飛ばした図を読み直す
+addEventListener('focus', () => {
+  if (busy || !total || cards[at]) return;
+  fetch('/cards').then((reply) => reply.json()).then((data) => {
+    if (!data.waiting.length || cards[at]) return;
+    ({ waiting: cards, total } = data);
+    at = 0; last = null; voted.clear();
+    say(`まだ評価の無い図が ${cards.length} 枚あります`);
+    showReasons();
+    show();
+  }).catch((error) => say(`図を読めませんでした: ${error.message}。vote.py が動いているか確かめてください`, true));
+});
 </script>
 </html>
