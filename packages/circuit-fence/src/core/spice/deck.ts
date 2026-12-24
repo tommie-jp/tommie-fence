@@ -6,7 +6,8 @@ import { lookupPartType } from '../parts.ts';
 import { readScaled } from '../values.ts';
 import { KIND_OF, LED_COLORS, STANDARD, modelOf, zenerVolts } from './models.ts';
 import type { SpiceModel } from './models.ts';
-import { analysisLine, scaled } from './spec.ts';
+import { analysisLine, isTimed, needsInput, needsOutput, sweepsTemperature, sweptSources } from './analysis.ts';
+import { TEMPERATURE, scaled } from './spec.ts';
 import type { NumberKey, SpiceAnalysis, SpiceSetting, SpiceSpec } from './spec.ts';
 import { MAX_CORNERS, waveText } from './wave.ts';
 
@@ -29,8 +30,14 @@ export type SpiceResult = {
   /** 利得の分母 (入口の電源 `part` の + 側。`ref` は − 側の節点) と分子の節点。決まらなければ null。 */
   readonly input: (SpiceNode & { readonly ref: string; readonly part: string }) | null;
   readonly output: SpiceNode | null;
+  /** `out:` に電流計を書いたときの、その電流計 (`dc` だけ)。 */
+  readonly meter: SpiceElement | null;
   /** 入口の電源の周波数 (`freq=`)。書いていなければ null。 */
   readonly frequency: number | null;
+  /** 波の電源の周波数を全部 (同じ値は 1 つ)。 */
+  readonly frequencies: readonly number[];
+  /** `sp` で足した 2 つの口の電源と、基準の抵抗。 */
+  readonly ports: { readonly first: string; readonly second: string; readonly ohms: number } | null;
   /** 過渡解析の記録に入る、波の電源の周期の数 (電源が何個もあれば、その和)。 */
   readonly cycles: number;
   readonly refused: readonly FenceError[];
@@ -41,6 +48,9 @@ export type SpiceResult = {
 const ON_OHMS = 0.01;
 const LEAK_OHMS = 1e9;
 const DEFAULT_GBW = 1e6;
+/** `sp` の口の抵抗 (`z0=` で替えられる) と、2 つめの口の直流を切る容量。 */
+const DEFAULT_Z0 = 50;
+const BLOCK_FARADS = 1;
 const NO_SETTING: SpiceSetting = { line: null, numbers: {} };
 
 const AC_SOURCES = ['sine', 'square', 'triangle'];
@@ -48,16 +58,16 @@ const DC_SOURCES = ['vsource', 'battery', 'solar'];
 
 /** 種類ごとに書ける鍵。ここに無い鍵は断る (効かない鍵を黙って読み飛ばさない)。 */
 function allowedKeys(type: string): readonly string[] {
-  if (AC_SOURCES.includes(type)) return ['v', 'ac', 'freq', 'offset', 'phase', ...(type === 'square' ? ['duty'] : [])];
-  if (DC_SOURCES.includes(type)) return ['v', 'ac'];
+  if (AC_SOURCES.includes(type)) return ['v', 'ac', 'z0', 'freq', 'offset', 'phase', ...(type === 'square' ? ['duty'] : [])];
+  if (DC_SOURCES.includes(type)) return ['v', 'ac', 'z0'];
   if (type === 'isource') return ['i', 'ac'];
   if (type === 'potentiometer') return ['r', 'pos'];
   if (type === 'transformer') return ['lp', 'ls', 'k'];
   if (type === 'opamp') return ['gbw'];
   if (KIND_OF[type] !== undefined) return ['model'];
   if (/^(switch|button)/.test(type) || type === 'reed') return ['state'];
-  if (isCapacitor(type)) return ['c'];
-  if (type === 'inductor') return ['l'];
+  if (isCapacitor(type)) return ['c', 'ic'];
+  if (type === 'inductor') return ['l', 'ic'];
   if (type === 'ammeter' || type === 'voltmeter' || type === 'short') return [];
   return lookupPartType(type)?.kind === 'two-terminal' ? ['r'] : [];
 }
@@ -66,7 +76,7 @@ const isCapacitor = (type: string): boolean => lookupPartType(type)?.unitSi === 
 const isResistor = (type: string): boolean => lookupPartType(type)?.unitSi === lookupPartType('resistor')?.unitSi && type !== 'tline';
 
 const usedKeys = (setting: SpiceSetting): readonly string[] =>
-  [...Object.keys(setting.numbers), ...(setting.model === undefined ? [] : ['model']), ...(setting.state === undefined ? [] : ['state'])];
+  [...Object.keys(setting.numbers), ...(setting.ic === undefined ? [] : ['ic']), ...(setting.model === undefined ? [] : ['model']), ...(setting.state === undefined ? [] : ['state'])];
 
 /** `spice:` の指し先と鍵の誤り。**書き出しを頼まれなくても**言う (図を直したのに欄が古いまま、に気づける)。 */
 export function checkSpice(circuit: Circuit, spec: SpiceSpec): readonly FenceError[] {
@@ -91,8 +101,11 @@ export function checkSpice(circuit: Circuit, spec: SpiceSpec): readonly FenceErr
     errors.push(fenceError(`spice の ${what}: ${safeToken(id)} は電源の部品 ID ではありません`, spec.line, null, id));
   };
   if (spec.input !== null) sourceOf(spec.input, 'in');
-  if (spec.analysis?.kind === 'dc') sourceOf(spec.analysis.source, 'analysis');
-  if (spec.output !== null) {
+  for (const id of sweptSources(spec.analysis)) sourceOf(id, 'analysis');
+  if (sweepsTemperature(spec.analysis) && byId.has(TEMPERATURE)) {
+    errors.push(fenceError(`spice の analysis: ${TEMPERATURE} は温度の意味なので、同じ名前の部品は振れません (部品の名前を替えます)`, spec.line, null, TEMPERATURE));
+  }
+  if (spec.output !== null && byId.get(spec.output)?.type !== 'ammeter') {
     const nets = netLookupOf(circuit).nets.map((net) => net.name);
     if (!nets.includes(spec.output)) {
       errors.push(fenceError(`spice の out: ${safeToken(spec.output)} という名前のネットがありません (あるのは ${nets.join(' / ')})`, spec.line, null, spec.output));
@@ -118,7 +131,13 @@ class Deck {
   /** 電圧源になる枝と、コイル (コイルと電圧源だけの輪を見つけるため)。 */
   readonly stiff: (readonly [string, string])[] = [];
   readonly coils: { readonly name: string; readonly part: string; readonly from: string; readonly to: string }[] = [];
+  /** 雑音を数えるとき、こちらが足した抵抗を黙らせる字。 */
+  quiet = '';
+  /** `ic=` があるので、動作点を求めずに始めるか。 */
+  starts = false;
+  ports: { readonly first: string; readonly second: string; readonly ohms: number } | null = null;
   readonly #names = new Set<string>();
+  readonly #nodes = new Set<string>();
   readonly #models = new Map<string, string>();
 
   refuse(part: PartSpec, message: string): void {
@@ -127,6 +146,19 @@ class Deck {
 
   assume(message: string, line: number | null = null): void {
     this.assumed.push(fenceError(message, line));
+  }
+
+  /** 回路図の節点の名前。`node` が同じ名前を作らないように、先に覚える。 */
+  reserve(names: Iterable<string>): void {
+    for (const name of names) this.#nodes.add(name.toLowerCase());
+  }
+
+  /** こちらで足す節点の名前 (`port1` など)。 */
+  node(base: string): string {
+    let count = 1;
+    while (this.#nodes.has(`${base}${count}`)) count += 1;
+    this.#nodes.add(`${base}${count}`);
+    return `${base}${count}`;
   }
 
   /** 素子の名前。**頭の字が素子の種類になる**ので、合わなければ付ける (`VR1` の抵抗 → `R_VR1`)。 */
@@ -162,7 +194,7 @@ class Deck {
       // 利得 100 dB の 1 次のポール。電源の端子は無いので、出力は振り切れない。
       this.tail.push(
         `.subckt ${name} inp inn out`,
-        'G1 0 p inp inn 1e-3', 'R1 p 0 1e8', `C1 p 0 ${(1e-3 / (2 * Math.PI * gbw)).toPrecision(6)}`, 'E1 out 0 p 0 1',
+        'G1 0 p inp inn 1e-3', `R1 p 0 1e8${this.quiet}`, `C1 p 0 ${(1e-3 / (2 * Math.PI * gbw)).toPrecision(6)}`, 'E1 out 0 p 0 1',
         '.ends',
       );
     }
@@ -236,12 +268,12 @@ type SourceContext = { readonly analysis: SpiceAnalysis | null; readonly input: 
 /** 波の電源。図の値は**振幅** (0-p)。 */
 function waveOf(deck: Deck, part: TwoTerminalPart, setting: SpiceSetting, peak: number, { analysis }: SourceContext): string | null {
   const { freq, offset = 0, phase = 0, duty = 0.5 } = setting.numbers;
-  const timed = analysis?.kind === 'tran';
+  const timed = isTimed(analysis);
   // 時間を回さない解析では、波は真ん中の電圧で止まっている。
   if (analysis !== null && !timed) return `DC ${offset}`;
   if (freq === undefined) {
     if (!timed) return `DC ${offset}`;
-    deck.refuse(part, `tran には周波数が要ります (spice: に ${part.id}: freq=1k と書きます)`);
+    deck.refuse(part, `${analysis.kind} には周波数が要ります (spice: に ${part.id}: freq=1k と書きます)`);
     return null;
   }
   if (freq <= 0) {
@@ -273,19 +305,52 @@ function addSource(deck: Deck, part: TwoTerminalPart, { from, to }: Ends, settin
   const current = part.type === 'isource';
   const value = amount(deck, part, setting, current ? 'i' : 'v', false);
   if (value === null) return;
-  const ac = setting.numbers.ac ?? (context.input === part.id && context.analysis?.kind === 'ac' ? 1 : undefined);
-  if (ac === 0 && context.input === part.id) {
+  const kind = context.analysis?.kind;
+  const entry = context.input === part.id && needsInput(context.analysis);
+  // 入口を 1 つに決めて求める解析では、ほかの電源の ac= を入れない (入れると、極や雑音の答えが変わる)。
+  const ac = kind === undefined || kind === 'ac' || !needsInput(context.analysis) ? setting.numbers.ac ?? (entry ? 1 : undefined) : entry ? 1 : undefined;
+  if (setting.numbers.ac === 0 && context.input === part.id) {
     deck.refuse(part, '入口の ac= は 0 以外にします (利得の分母になります)');
     return;
   }
   const shape = AC_SOURCES.includes(part.type) ? waveOf(deck, part, setting, value, context) : `DC ${value}`;
   if (shape === null) return;
   // 電流源の矢は from → to (部品の中を + から − へ)。SPICE の決まりと同じ向き。
-  deck.add(current ? 'I' : 'V', part.id, `${from} ${to} ${shape}${ac === undefined ? '' : ` AC ${ac}`}`);
+  if (entry && kind === 'sp') return addFirstPort(deck, part, { from, to }, `${shape} AC 2`, setting);
+  if (entry && kind === 'disto') {
+    const peak = setting.numbers.ac ?? (AC_SOURCES.includes(part.type) ? value : 0);
+    if (peak <= 0) return deck.refuse(part, `disto の入口には振幅が要ります (sine の値に書くか、spice: に ${part.id}: ac=10m と書きます)`);
+    deck.assume(`${part.id} の振幅 ${peak} ${current ? 'A' : 'V'} (0-p) でひずみを見積もります`, part.line);
+    deck.add(current ? 'I' : 'V', part.id, `${from} ${to} ${shape} AC ${peak} DISTOF1 ${peak}`);
+  } else deck.add(current ? 'I' : 'V', part.id, `${from} ${to} ${shape}${ac === undefined ? '' : ` AC ${ac}`}`);
   if (current) return;
   deck.conducts.push([from, to]);
   deck.stiff.push([from, to]);
   if (DC_SOURCES.includes(part.type)) deck.ties.push({ a: from, b: to, drop: value });
+}
+
+/** `sp` の入口。電源と回路の間に、基準の抵抗を 1 本はさむ。 */
+function addFirstPort(deck: Deck, part: TwoTerminalPart, { from, to }: Ends, shape: string, setting: SpiceSetting): void {
+  const ohms = setting.numbers.z0 ?? DEFAULT_Z0;
+  if (part.type === 'isource') return deck.refuse(part, 'sp の入口は電圧の電源にします');
+  if (ohms <= 0) return deck.refuse(part, 'z0 は 0 より大きい値にします');
+  const middle = deck.node('port');
+  const first = deck.add('V', part.id, `${middle} ${to} ${shape}`);
+  deck.add('R', `port_${part.id}`, `${middle} ${from} ${ohms}`, false);
+  deck.conducts.push([from, to]);
+  deck.ports = { first, second: '', ohms };
+}
+
+/** `sp` の 2 つめの口を、見る節点と GND の間につなぐ。直流は切る (つないだだけで動作点が変わらないように)。 */
+function addSecondPort(deck: Deck, output: string): void {
+  if (deck.ports === null) return;
+  const { first, ohms } = deck.ports;
+  const [middle, source] = [deck.node('port'), deck.node('port')];
+  deck.add('C', 'port_out', `${output} ${middle} ${BLOCK_FARADS}`, false);
+  deck.add('R', 'port_out', `${source} ${middle} ${ohms}`, false);
+  const second = deck.add('V', 'port_out', `${source} 0 DC 0 AC 0`, false);
+  deck.ports = { first, second, ohms };
+  deck.assume(`入口と出口に ${ohms} Ω の口をつないで測ります (出口の口は直流を切ってあります。z0= で替えられます)`);
 }
 
 /** 半導体のモデルの名前。型番が表に無ければ標準のモデルで代用し、そう言う。違う種類の型番は断る。 */
@@ -316,6 +381,21 @@ function modelNameOf(deck: Deck, part: TwoTerminalPart | MultiTerminalPart, sett
   if (standard === undefined) return null;
   deck.assume(`${part.id}${written === null ? '' : ` (${safeToken(written)})`} は標準の ${part.type} のモデルで代用します (その型番のモデルはありません)`, part.line);
   return deck.model(`STD_${part.type}`, standard);
+}
+
+/** 始めの値 (`ic=`) の字。時間波形のときだけ効く。単位が部品と合わなければ断る。 */
+function initialOf(deck: Deck, part: TwoTerminalPart, { ic }: SpiceSetting, unit: 'V' | 'A', analysis: SpiceAnalysis | null): string | null {
+  if (ic === undefined) return '';
+  if (ic.unit !== unit) {
+    deck.refuse(part, unit === 'V' ? '容量の ic= は電圧で書きます (ic=5V)' : 'コイルの ic= は電流で書きます (ic=10mA)');
+    return null;
+  }
+  if (!isTimed(analysis)) {
+    if (analysis !== null) deck.assume(`${part.id} の ic= は、時間波形 (tran・fft) を回すときだけ効きます`, part.line);
+    return '';
+  }
+  deck.starts = true;
+  return ` IC=${ic.value}`;
 }
 
 function addTwoTerminal(deck: Deck, part: TwoTerminalPart, ends: Ends, wiper: string | null, setting: SpiceSetting, context: SourceContext): void {
@@ -364,10 +444,12 @@ function addTwoTerminal(deck: Deck, part: TwoTerminalPart, ends: Ends, wiper: st
     const letter = isCapacitor(type) ? 'C' : type === 'inductor' ? 'L' : 'R';
     const value = amount(deck, part, setting, letter.toLowerCase() as NumberKey);
     if (value === null) return;
+    const initial = letter === 'R' ? '' : initialOf(deck, part, setting, letter === 'L' ? 'A' : 'V', context.analysis);
+    if (initial === null) return;
     if (letter === 'L') {
-      deck.coils.push({ name: deck.add('L', id, `${from} ${to} ${value}`), part: id, from, to });
+      deck.coils.push({ name: deck.add('L', id, `${from} ${to} ${value}${initial}`), part: id, from, to });
       deck.conducts.push([from, to]);
-    } else branch(letter, value);
+    } else branch(letter, `${value}${initial}`);
     return;
   }
   // 残り (スピーカ・ランプなど) は、抵抗として書いたときだけ書き出す。
@@ -527,27 +609,23 @@ const COIL_OHMS = 0.001;
  * 電源とコイルだけの輪 (電源に直にかけたコイルやトランス) に、小さな抵抗を 1 本ずつ入れる。
  * 輪のままだと直流の式が解けず、ngspice は**途中の値を答えとして返す**ことがある。
  */
-function breakCoilLoops(deck: Deck, taken: readonly string[]): void {
+function breakCoilLoops(deck: Deck): void {
   const parent = new Map<string, string>();
   const find = (node: string): string => {
     const up = parent.get(node) ?? node;
     return up === node ? node : find(up);
   };
   for (const [a, b] of deck.stiff) parent.set(find(a), find(b));
-  const names = new Set(taken.map((name) => name.toLowerCase()));
   for (const { name, part, from, to } of deck.coils) {
     if (find(from) !== find(to)) {
       parent.set(find(from), find(to));
       continue;
     }
-    let count = 1;
-    while (names.has(`coil${count}`)) count += 1;
-    const middle = `coil${count}`;
-    names.add(middle);
+    const middle = deck.node('coil');
     const at = deck.lines.findIndex((line) => line.startsWith(`${name} `));
-    const value = (deck.lines[at] ?? '').split(' ')[3] ?? '';
+    const value = (deck.lines[at] ?? '').split(' ').slice(3).join(' ');
     deck.lines[at] = `${name} ${from} ${middle} ${value}`;
-    deck.add('R', `coil_${name}`, `${middle} ${to} ${COIL_OHMS}`, false);
+    deck.add('R', `coil_${name}`, `${middle} ${to} ${COIL_OHMS}${deck.quiet}`, false);
     deck.assume(`${part} は電源かほかのコイルと輪になっている (直流では短絡) ので、1 mΩ を直列に入れました`);
   }
 }
@@ -565,12 +643,12 @@ function addLeaks(deck: Deck, nodes: readonly string[]): void {
     const root = find(node);
     if (done.has(root)) continue;
     done.add(root);
-    deck.add('R', `leak_${node}`, `${node} 0 ${LEAK_OHMS}`, false);
+    deck.add('R', `leak_${node}`, `${node} 0 ${LEAK_OHMS}${deck.quiet}`, false);
     deck.assume(`${node} には直流の道が無いので、1 GΩ で GND につなぎました`);
   }
 }
 
-const EMPTY_SPEC: SpiceSpec = { line: null, analysis: null, input: null, output: null, parts: new Map() };
+const EMPTY_SPEC: SpiceSpec = { line: null, analysis: null, input: null, output: null, temp: null, parts: new Map() };
 
 export function toSpice(circuit: Circuit, written: SpiceSpec | null): SpiceResult {
   const spec = written ?? EMPTY_SPEC;
@@ -581,10 +659,13 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null): SpiceResul
   const joins = circuit.parts.flatMap((part): [string, string][] =>
     (part.kind === 'two-terminal' && part.type === 'short' ? [[cell(part.from), cell(part.to)]] : []));
   const names = nodeNamesOf(circuit, netNames, deck, joins);
-  const nothing = { deck: null, analysis: spec.analysis, nodes: [], elements: [], input: null, output: null, frequency: null, cycles: 0 };
+  const { analysis } = spec;
+  const nothing = { deck: null, analysis, nodes: [], elements: [], input: null, output: null, meter: null, frequency: null, frequencies: [], ports: null, cycles: 0 };
   if (names === null) {
     return { ...nothing, refused: [fenceError('ground がありません (0 V の基準が無いと回せません)', null)], assumed: [] };
   }
+  deck.reserve(names.values());
+  if (analysis?.kind === 'noise') deck.quiet = ' noisy=0';
   const node = (net: string): string => names.get(net) ?? '0';
   const settingOf = (part: PartSpec): SpiceSetting => spec.parts.get(part.id) ?? NO_SETTING;
 
@@ -592,17 +673,30 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null): SpiceResul
   const waves = circuit.parts.filter((part) => AC_SOURCES.includes(part.type));
   const inputId = spec.input ?? (waves.length === 1 ? (waves[0] as PartSpec).id : null);
   const inputPart = circuit.parts.find((part) => part.id === inputId);
-  if (spec.analysis?.kind === 'ac') {
-    if (inputPart === undefined) deck.refused.push(fenceError('ac の入口の電源が決まりません (spice: に in: V1 と書きます)', spec.line));
-    else if (settingOf(inputPart).numbers.ac === undefined) deck.assume(`${inputPart.id} を ac の入口にして、大きさ 1 で振ります`, inputPart.line);
-    const others = circuit.parts.filter((part) => part.id !== inputId && (settingOf(part).numbers.ac ?? 0) !== 0).map(({ id }) => id);
-    if (inputPart !== undefined && others.length > 0) deck.assume(`${others.join('・')} にも ac= があるので、出口は ${inputPart.id} と両方の分です (利得の分母は ${inputPart.id} だけ)`);
+  if (analysis !== null && needsInput(analysis)) {
+    if (inputPart === undefined) deck.refused.push(fenceError(`${analysis.kind} の入口の電源が決まりません (spice: に in: V1 と書きます)`, spec.line));
+    else if (analysis.kind === 'ac') {
+      if (settingOf(inputPart).numbers.ac === undefined) deck.assume(`${inputPart.id} を ac の入口にして、大きさ 1 で振ります`, inputPart.line);
+      const others = circuit.parts.filter((part) => part.id !== inputId && (settingOf(part).numbers.ac ?? 0) !== 0).map(({ id }) => id);
+      if (others.length > 0) deck.assume(`${others.join('・')} にも ac= があるので、出口は ${inputPart.id} と両方の分です (利得の分母は ${inputPart.id} だけ)`);
+    }
+  }
+  // `out:` が無ければ、`out` という名前の端子を見る (向きを `out` と書いた端子が 1 つならそれ)。
+  const ports = circuit.parts.filter((part): part is OneTerminalPart => part.kind === 'one-terminal' && part.type === 'port');
+  const outs = ports.filter((part) => part.direction === 'out');
+  const named = ports.find((part) => part.id.toLowerCase() === 'out') ?? (outs.length === 1 ? outs[0] : undefined);
+  const wantsMeter = spec.output !== null && !netNames.includes(spec.output);
+  const outNet = wantsMeter ? null : spec.output ?? (named === undefined ? null : cell(named.at));
+  if (wantsMeter && analysis !== null && analysis.kind !== 'dc' && analysis.kind !== 'op') {
+    deck.refused.push(fenceError(`out: に電流計 (${safeToken(spec.output ?? '')}) を書けるのは dc だけです (ほかの解析ではネットの名前を書きます)`, spec.line));
+  } else if (needsOutput(analysis) && (outNet === null || node(outNet) === '0')) {
+    deck.refused.push(fenceError(`${analysis?.kind ?? ''} の見る場所が決まりません (端子に out と名付けるか、spice: に out: ネットの名前 と書きます。GND は見られません)`, spec.line));
   }
 
   for (const part of circuit.parts) {
     if (part.kind === 'two-terminal') {
       const wiper = lookup.ofPin(part.id, 'wiper');
-      addTwoTerminal(deck, part, { from: node(cell(part.from)), to: node(cell(part.to)) }, wiper === null ? null : node(wiper), settingOf(part), { analysis: spec.analysis, input: inputId });
+      addTwoTerminal(deck, part, { from: node(cell(part.from)), to: node(cell(part.to)) }, wiper === null ? null : node(wiper), settingOf(part), { analysis, input: inputId });
     } else if (part.kind === 'multi-terminal') {
       addMultiTerminal(deck, part, (anchor) => {
         const net = lookup.ofPin(part.id, anchor);
@@ -611,45 +705,52 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null): SpiceResul
     }
   }
   addRails(deck, circuit, (part) => node(cell(part.at)));
-  breakCoilLoops(deck, [...names.values()]);
+  if (analysis?.kind === 'sp' && outNet !== null && node(outNet) !== '0') addSecondPort(deck, node(outNet));
+  breakCoilLoops(deck);
   if (deck.elements.length === 0 && deck.refused.length === 0) deck.refused.push(fenceError('回す部品がありません', null));
 
   // 素子がつながっている節点だけを見る (名札だけのネットは SPICE に現れない)。
   const used = [...new Set(names.values())].filter((name) => name === '0' || deck.lines.some((line) => line.split(' ').slice(1, 6).includes(name)));
   addLeaks(deck, used);
 
-  const { analysis } = spec;
-  const source = analysis?.kind === 'dc' ? deck.elements.find(({ part }) => part === analysis.source)?.element : '';
-  if (analysis?.kind === 'dc' && source === undefined && deck.refused.length === 0) {
-    deck.refused.push(fenceError(`dc で振る電源 ${safeToken(analysis.source)} がありません`, spec.line));
+  const elementOf = (id: string): string | undefined => deck.elements.find(({ part }) => part === id)?.element;
+  for (const id of sweptSources(analysis)) {
+    if (elementOf(id) === undefined && deck.refused.length === 0) deck.refused.push(fenceError(`dc で振る電源 ${safeToken(id)} がありません`, spec.line));
   }
+  if (deck.starts) deck.assume('ic= があるので、動作点を求めずに始めます (ic= の無い容量は 0 V、コイルは 0 A から)。動作点の欄は、ic= を使わない直流の値です');
+  if (spec.temp !== null && sweepsTemperature(analysis)) deck.assume('温度を振るので、spice: の temp: は使いません', spec.line);
   const nodes = netNames.map((net) => ({ net, node: node(net) })).filter((row) => used.includes(row.node));
   if (deck.refused.length > 0) return { ...nothing, nodes, refused: deck.refused, assumed: deck.assumed };
 
   const at = (net: string | null): SpiceNode | null => (net === null ? null : nodes.find((row) => row.net === net) ?? null);
-  // `out:` が無ければ、`out` という名前の端子を見る (向きを `out` と書いた端子が 1 つならそれ)。
-  const ports = circuit.parts.filter((part): part is OneTerminalPart => part.kind === 'one-terminal' && part.type === 'port');
-  const outs = ports.filter((part) => part.direction === 'out');
-  const named = ports.find((part) => part.id.toLowerCase() === 'out') ?? (outs.length === 1 ? outs[0] : undefined);
-  const outNet = spec.output ?? (named === undefined ? null : cell(named.at));
   const voltage = inputPart?.kind === 'two-terminal' && inputPart.type !== 'isource' ? inputPart : null;
   const input = at(voltage === null ? null : cell(voltage.from));
+  const measured = inputPart?.kind === 'two-terminal'
+    ? { element: elementOf(inputPart.id) ?? '', from: node(cell(inputPart.from)), to: node(cell(inputPart.to)), current: inputPart.type === 'isource' }
+    : null;
+  const line = analysis === null ? null : analysisLine(analysis, { elementOf: (id) => elementOf(id) ?? '', input: measured, output: outNet === null ? '' : node(outNet) });
+  const elements = deck.elements.map((row) => ({ ...row, type: circuit.parts.find(({ id }) => id === row.part)?.type ?? '' }));
+  const wavesOf = waves.map((part) => settingOf(part).numbers.freq ?? 0).filter((hertz) => hertz > 0);
   return {
     deck: [
       '* tommie-fence circuit',
       ...deck.lines,
       ...deck.tail,
-      ...(analysis === null ? [] : [analysisLine(analysis, source ?? '')]),
+      ...(spec.temp === null || sweepsTemperature(analysis) ? [] : [`.temp ${spec.temp}`]),
+      ...(line === null ? [] : [`${line}${deck.starts ? ' uic' : ''}`]),
       '.end',
       '',
     ].join('\n'),
     analysis,
     nodes,
-    elements: deck.elements.map((row) => ({ ...row, type: circuit.parts.find(({ id }) => id === row.part)?.type ?? '' })),
+    elements,
     input: input === null || voltage === null ? null : { ...input, ref: node(cell(voltage.to)), part: voltage.id },
     output: at(outNet),
+    meter: wantsMeter ? elements.find(({ part }) => part === spec.output) ?? null : null,
     frequency: inputPart === undefined ? null : settingOf(inputPart).numbers.freq ?? null,
-    cycles: analysis?.kind === 'tran' ? waves.reduce((sum, part) => sum + (analysis.stop - analysis.start) * (settingOf(part).numbers.freq ?? 0), 0) : 0,
+    frequencies: [...new Set(wavesOf)],
+    ports: deck.ports,
+    cycles: isTimed(analysis) ? wavesOf.reduce((sum, hertz) => sum + (analysis.stop - analysis.start) * hertz, 0) : 0,
     refused: [],
     assumed: deck.assumed,
   };

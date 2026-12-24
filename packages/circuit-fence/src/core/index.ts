@@ -134,7 +134,7 @@ function compile(fence: string, options: CompileOptions): CompileResult {
   const analysisErrors = wanted === null || wanted.ok ? [] : [fenceError(`analysis: ${wanted.message}`, null)];
   const spec = wanted === null || !wanted.ok
     ? doc.spice
-    : { line: null, input: null, output: null, parts: new Map(), ...doc.spice, analysis: wanted.value };
+    : { line: null, input: null, output: null, temp: null, parts: new Map(), ...doc.spice, analysis: wanted.value };
   const spiceErrors = spec === null ? [] : checkSpice(circuit, spec);
   const spice = options.spice === true ? toSpice(circuit, spec) : null;
   const svg = drawCircuit(circuit, { style: doc.style, source: doc.source });
@@ -170,7 +170,7 @@ function compile(fence: string, options: CompileOptions): CompileResult {
 export { replaceValues } from './spice/replaceValues.ts';
 export type { SpiceElement, SpiceNode, SpiceResult } from './spice/deck.ts';
 export { pointsOf } from './spice/spec.ts';
-export type { SpiceAnalysis } from './spice/spec.ts';
+export type { DcSweep, FrequencySweep, SpiceAnalysis } from './spice/spec.ts';
 
 export { recolorSvg, resizeSvg, scaleSvgToText, DEFAULT_THEME, LIGHT_THEME } from './render/theme.ts';
 export { applyNotes } from './render/noteText.ts';
