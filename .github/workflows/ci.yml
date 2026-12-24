@@ -220,7 +220,7 @@ jobs:
 
   # **KiCad の公式の記号を全部 (約 23,000 個) 描いて調べる** (scripts/kicad-sweep/)。既に分かっている不合格の表
   # (known.json) より増えても減っても落ちる。続けて、ピンの番号とフットプリントの突き合わせ (kicad:pads) と、全部のピンに
-  # 線を引いたネットリスト (kicad:nets) を見る。よく使う部品は、回路の中で使った結線と計算の数も見る (kicad:circuits)。書庫 2 つ (12 MB ずつ。版は固定で、読むときに SHA-256 を確かめる) は控えておく。
+  # 線を引いたネットリスト (kicad:nets) を見る。資料で確かめた部品は、回路の中で使った結線と計算の数も見る (kicad:circuits)。書庫 2 つ (12 MB ずつ。版は固定で、読むときに SHA-256 を確かめる) は控えておく。
   kicad:
     runs-on: ubuntu-latest
     timeout-minutes: 15

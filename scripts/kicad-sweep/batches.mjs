@@ -17,12 +17,22 @@ function textsFor(names, symbols) {
   return texts;
 }
 
+/** 名前の並びを、`BATCH` 個か、字の長さの合計が `heavy` を越えない所で切る。 */
+const cut = (names, symbols, heavy) => names.reduce(({ parts, size }, name) => {
+  const text = symbols.get(name);
+  const length = (symbols.get(kicadParentOf(text)) ?? text).length;
+  const last = parts.at(-1);
+  return last === undefined || last.length === BATCH || size + length > heavy
+    ? { parts: [...parts, [name]], size: length }
+    : { parts: [...parts.slice(0, -1), [...last, name]], size: size + length };
+}, { parts: [], size: 0 }).parts;
+
 /** `only` (冊か `冊/記号`) の束。空なら全部。書庫に無い名前は断る。 */
-export function batchesOf(libraries, only) {
+export function batchesOf(libraries, only, heavy = Infinity) {
   const wanted = new Set(only);
   const batches = libraries.flatMap(({ library, symbols }) => {
     const names = [...symbols.keys()].filter((name) => only.length === 0 || wanted.has(library) || wanted.has(`${library}/${name}`)).sort();
-    return Array.from({ length: Math.ceil(names.length / BATCH) }, (_, index) => names.slice(index * BATCH, (index + 1) * BATCH))
+    return cut(names, symbols, heavy)
       .map((part) => ({ library, names: part, symbols: textsFor(part, symbols) }));
   });
   const known = new Set(libraries.flatMap(({ library, symbols }) => [library, ...[...symbols.keys()].map((name) => `${library}/${name}`)]));

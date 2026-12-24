@@ -20,9 +20,12 @@ const SUPPLIES = { 'V+': ['VCC+', 'V+', 'VCC', 'VS', 'VDD'], 'V-': ['VCC-', 'V-'
 
 /** 名前の無いピンの、役割の形と KiCad の種類。アナログスイッチ (4066) の両端だけは向きが無い。 */
 const NAMELESS = [
-  [/^\d?([A-H]|OE)$|^\dE$|^OE\d$/, ['input']],
+  [/^\d?([A-J]|OE)$|^\dE$|^OE\d$/, ['input']],
   [/^\d?Y$/, ['output', 'tri_state', 'open_collector']],
-  [/^\d[YZ]$/, ['passive', 'bidirectional']],
+  [/^\d([YZA]|B\d)$/, ['passive', 'bidirectional']],
+  [/^[A-F]IN$/, ['input']],
+  [/^[A-F]OUT$/, ['output']],
+  [/^NC$/, ['no_connect']],
 ];
 
 /** 役割と名前が同じ物を指すか。**綴りの違いは、わけの言える物だけ通す** (残りは表の `kicad` に書く)。 */

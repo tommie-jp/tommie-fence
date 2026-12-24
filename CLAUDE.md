@@ -163,7 +163,8 @@ npm run bench                                # ベンチマークと計測の種
 npm run kicad:sweep                          # KiCad の公式の記号を全部描いて崩れを探す (約 23,000 個)
 npm run kicad:nets                           # 同じ記号の全部のピンに線を引いて、ネットリストと線の端を確かめる
 npm run kicad:pads                           # ピンの番号を、KiCad のフットプリントのパッドと突き合わせる
-npm run kicad:circuits                       # よく使う部品と、その系列を回路の中で使い、つながり・計算した数・KiCad のネットリストを確かめる
+npm run kicad:circuits                       # 資料で確かめた部品 (約 1,900 個) を回路の中で使い、つながり・計算した数・KiCad のネットリストを確かめる
+npm run kicad:every                          # 全部の記号を回路に入れて、全部のピンがつながるかを確かめる (約 6 分。`-- --no-kicad` なら 2 分半)
 npm run kicad:compare                        # 同じ記号を KiCad 自身に描かせて、線と字の置き場を比べる (Docker が要る)
 npm run kicad:all                            # 上の KiCad の試験を全部、順に (使い方は scripts/kicad-sweep/README.md)
 ./doBuild.sh                                 # .vsix を作って入れ直す (拡張は 1 つ)
@@ -206,8 +207,9 @@ make help             # 目標の一覧
   図形やピンの描き方を直したら、こちらも回す。既知の違いは `known-kicad.json`)
 - ピンの番号・名前・ネットリスト (`model/nets.ts` も) を直したら `npm run kicad:nets` と `npm run kicad:pads` も回す
   (1 分あまりと数秒。Docker は要らず、CI でも回る)。`known-pads.json` は KiCad のデータの側の食い違いの控えで、直さない
-- 計算 (`circuit-fence/src/core/spice/`・`fence-sim`) か結線を直したら `npm run kicad:circuits` (`scripts/kicad-circuits/`。15 秒ほど。
-  Docker が動いていれば KiCad にも渡して比べる。CI では `--no-kicad`)
+- 計算 (`circuit-fence/src/core/spice/`・`fence-sim`) か結線を直したら `npm run kicad:circuits` (`scripts/kicad-circuits/`。40 秒ほど。
+  Docker が動いていれば KiCad にも渡して比べる。CI では `--no-kicad`)。
+  KiCad の記号の読み方・ピンの呼び方・ユニットを直したら `npm run kicad:every` も回す (CI には入れていない)
 - **記号のデータは KiCad のまま使い、直さない。** 元から字が重なる記号は `noted.mjs` に、わけと字の組を控える (数えない)
 - 分かっている不合格は `known.json` に数で載せてある。**増えたら落ち、減っても落ちる** — 直したら `-- --update` で書き直す
 - `-- --html=<ファイル> --sample=300` で、落ちた図と無作為の図を 1 頁に並べる。頁には KiCad の図が入るのでコミットしない

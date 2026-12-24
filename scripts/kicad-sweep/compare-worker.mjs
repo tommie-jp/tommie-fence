@@ -3,9 +3,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
-import { readKicadSymbol } from '../../packages/fence-kit/src/index.ts';
+import { kicadUnitId, readKicadSymbol } from '../../packages/fence-kit/src/index.ts';
 import { against, drawnOf } from './against.mjs';
-import { LETTERS, pictureOf, TURNS } from './checks.mjs';
+import { pictureOf, TURNS } from './checks.mjs';
 import { kicadCli } from './container.mjs';
 import { reachOf, sheetOf, shelve, split } from './sheet.mjs';
 
@@ -46,7 +46,7 @@ const plain = ({ library, names, symbols }) => inOut((out) => {
     });
     if (!withPictures || result.findings.length === 0) return result;
     const { at } = result.findings[0];
-    const unit = /\d([A-Z])$/.exec(at.id)?.[1].charCodeAt(0) - 64 || 1;
+    const unit = kicadUnitId(at.id)?.unit ?? 1;
     return { ...result, pictures: { theirs: svgOf(name, unit), own: pictureOf(ref, symbols, at).svg } };
   });
 });
@@ -58,7 +58,7 @@ const turned = ({ library, names, symbols }) => inOut((out) => {
     const read = readKicadSymbol(name, (wanted) => symbols.get(wanted) ?? null);
     if (!read.ok) return [];
     const reach = reachOf(read.value);
-    return Array.from({ length: Math.min(read.value.units, LETTERS) }, (_, index) => turns.map((turn) => ({ name, unit: index + 1, turn, reach }))).flat();
+    return Array.from({ length: read.value.units }, (_, index) => turns.map((turn) => ({ name, unit: index + 1, turn, reach }))).flat();
   }));
   if (cells.length === 0) return [];
   writeFileSync(join(out, 'sheet.kicad_sch'), sheetOf(library, cells, symbols));

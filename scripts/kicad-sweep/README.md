@@ -20,10 +20,11 @@ npm run kicad:all -- --no-compare    # Docker の要る突き合わせ (KiCad �
 | `npm run kicad:pads` | ピンの番号に合うパッドがあるか | KiCad のフットプリント | 数秒 | 初回に 12 MB を取る |
 | `npm run kicad:nets` | 全部のピンに線を引いたネットリストと、図の線の端 | 記号に書かれたピンの場所 | 1〜2 分 | 初回に 12 MB を取る |
 | `npm run kicad:sweep` | 8 つの向きで描けるか、字が重ならないか | 決まり (`checks.mjs` の `CHECKS`) | 1 分 | 同上 |
-| `npm run kicad:circuits` | よく使う 142 個と、レギュレーター・トランジスタ・ロジックの系列 629 個を回路の中で使い、つながり・計算した数・KiCad のネットリストが合うか | 資料のピン配置、手計算、今までの記号の図、KiCad 自身 | 15 秒 | Docker (`-- --no-kicad` なら要らない) |
+| `npm run kicad:circuits` | 資料で確かめた約 1,900 個 (よく使う 142 個と、レギュレーター・トランジスタ・ロジック・オペアンプ・ダイオードの系列) を回路の中で使い、つながり・計算した数・KiCad のネットリストが合うか | 資料のピン配置、手計算、今までの記号の図、KiCad 自身 | 40 秒 | Docker (`-- --no-kicad` なら要らない) |
+| `npm run kicad:every` | **全部の記号**を回路に入れ、全部のピンが正しくつながるか | 記号に書かれたピン、KiCad 自身 | 6 分 (`-- --no-kicad` なら 2 分半) | Docker (`-- --no-kicad` なら要らない) |
 | `npm run kicad:compare` | 図の線と字が KiCad の図と同じか | KiCad 自身が描いた図 | 4 分 | Docker と、初回に約 800 MB |
 
-`kicad:compare` のほかは CI でも毎回回る (`kicad:circuits` は `--no-kicad` で)。取った物は `~/.cache/tommie-fence/kicad/` に置き、次からは取り直さない。
+`kicad:compare` と `kicad:every` のほかは CI でも毎回回る (`kicad:circuits` は `--no-kicad` で)。取った物は `~/.cache/tommie-fence/kicad/` に置き、次からは取り直さない。
 
 ## 名指しと一覧
 
@@ -50,7 +51,8 @@ npm run kicad:sweep -- Timer --html=out.html  # 落ちた図を並べた頁 (com
 | `known.json` | `kicad:sweep`。わざと断る記号 (ピンの無い物など) も入る |
 | `known-kicad.json` | `kicad:compare` |
 | `known-nets.json` | `kicad:nets` (今は 0 件) |
-| `../kicad-circuits/known-circuits.json` | `kicad:circuits` (今は 0 件) |
+| `../kicad-circuits/known-circuits.json` | `kicad:circuits`。**資料と KiCad の記号が違うピン** (番号の抜け、別のピンの名前、出力なのに入力の種類) |
+| `../kicad-circuits/known-every.json` | `kicad:every`。KiCad の検査 (ERC) が、KiCad の記号そのものに言う誤り (同じ番号のピンが 2 本ある、など) |
 | `known-pads.json` | `kicad:pads`。**KiCad のデータの側の食い違い** (放熱用のパッドにピンが無い、指すフットプリントが無い、など) |
 | `noted.mjs` | 元から字が重なる記号の控え (わけつき) |
 
@@ -64,6 +66,8 @@ npm run kicad:sweep -- Timer --html=out.html  # 落ちた図を並べた頁 (com
 | --- | --- |
 | `parts.mjs` | 部品の表。よく使う上位 100 個と、それに無い内蔵の記号 42 個。**ピンの役割は資料で確かめて書く** (KiCad の記号から写さない) |
 | `families.mjs` | 同じ回路で試せる系列 (レギュレーター・トランジスタ・ロジック)。1 つの資料が扱う型番を 1 行にまとめる |
+| `logic.mjs` `opamps.mjs` `diodes.mjs` | 系列の続き。`logic.mjs` は資料の並びの図を 1 番のピンから順に書き写す |
+| `ieee.mjs` | IEEE 形の記号の冊。74xx・4xxx の同じ品の並びを当てる |
 | `kinds.mjs` | 回路の型 (分圧・整流・スイッチ・11 倍の増幅など) と、手計算の値 |
 | `layout.mjs` | 型の回路を、線を交差させずに置く |
 | `judge.mjs` | 描いて、つながりと図の崩れを見る |
@@ -76,6 +80,12 @@ npm run kicad:sweep -- Timer --html=out.html  # 落ちた図を並べた頁 (com
   資料の名前を回路ごとの番号に直すなら `as`、KiCad の綴りとの違いは `kicad` に書く
 - 回した部品が KiCad の公式の記号の何 % に当たるかは、結果の 1 行めに出る
 - 図を見るなら `npm run kicad:circuits -- Timer --html=out.html`
+
+### 全部の記号を回路に入れる (`kicad:every`)
+
+同じ道具で、公式の記号の**全部**を回路に入れる (`every.mjs`)。ピンの役割は記号から取る (`autoPart.mjs`): 電源の入力は電源か GND へ、
+残りのピンは 1 本ずつ別の端子へ。ピンの多い部品は何枚かの図に分け、全部のピンをつなぐ。見るのは描けるか・つながり・図の崩れと、
+KiCad に渡したときのネットリストと ERC。**役割を KiCad の記号から取るので、資料と合うかは分からない** — それは `kicad:circuits` が見る。
 
 ## KiCad の版を上げるとき
 

@@ -6,6 +6,7 @@
 //
 // 100 個は、公開されている KiCad の回路図 3,546 枚で使っている人の多い順 (2026-12-25 に数えた)。
 import { FAMILIES } from './families.mjs';
+import { ieeeOf } from './ieee.mjs';
 import { letters } from './letters.mjs';
 
 /** 向きの無い 2 ピン。役割の取り違えが無い。 */
@@ -194,4 +195,7 @@ export const BUNDLED = {
   'Sensor/DHT11': { ...BOX, kicad: letters('VCC', 'VDD') },
 };
 
-export const PARTS = { ...TOP, ...BUNDLED, ...FAMILIES };
+const CONFIRMED = { ...TOP, ...BUNDLED, ...FAMILIES };
+/** 同じ品の、IEEE 形の記号。 */
+export const IEEE = ieeeOf(CONFIRMED);
+export const PARTS = { ...CONFIRMED, ...IEEE };

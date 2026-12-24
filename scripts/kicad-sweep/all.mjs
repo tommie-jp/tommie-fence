@@ -14,10 +14,14 @@ const TESTS = [
   ['kicad:check', '検査そのものの試験'],
   ['kicad:pads', 'ピンの番号とフットプリントの突き合わせ'],
   ['kicad:nets', '全部のピンに線を引いたネットリスト'],
-  ['kicad:circuits', 'よく使う部品を回路の中で使った結線と計算'],
+  ['kicad:circuits', '資料で確かめた部品を回路の中で使った結線と計算'],
+  ['kicad:every', '全部の記号を回路に入れた結線'],
   ['kicad:sweep', '全部の記号を 8 つの向きで描いた崩れ'],
   ['kicad:compare', 'KiCad 自身が描いた図との突き合わせ'],
 ];
+
+/** Docker が無くても、KiCad に渡さずに回せる命令。 */
+const CAN_SKIP_KICAD = ['kicad:circuits', 'kicad:every'];
 
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
@@ -25,7 +29,7 @@ function runOne([script, what], skipped) {
   if (skipped !== null && script === 'kicad:compare') return { script, what, said: `飛ばした (${skipped})`, ok: true, took: '' };
   console.log(`\n━━ ${script}: ${what}\n`);
   const started = performance.now();
-  const args = skipped !== null && script === 'kicad:circuits' ? ['--', '--no-kicad'] : [];
+  const args = skipped !== null && CAN_SKIP_KICAD.includes(script) ? ['--', '--no-kicad'] : [];
   const { status, error } = spawnSync(NPM, ['run', '--silent', script, ...args], { stdio: 'inherit', shell: process.platform === 'win32' });
   if (error !== undefined) throw error;
   return { script, what, said: status === 0 ? '合格' : '不合格', ok: status === 0, took: ` ${((performance.now() - started) / 1000).toFixed(0)} 秒` };

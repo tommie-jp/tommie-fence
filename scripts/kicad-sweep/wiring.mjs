@@ -6,7 +6,7 @@
 import { inKicadUnit, readKicadSymbol, withCards } from '../../packages/fence-kit/src/index.ts';
 import { compileCircuit } from '../../packages/circuit-fence/src/core/index.ts';
 import { kicadChipOf, kicadUnitOf } from '../../packages/circuit-fence/src/core/kicadPart.ts';
-import { cardsOf, expandNumber, idOf, LETTERS, TURNS } from './checks.mjs';
+import { cardsOf, expandNumber, idOf, TURNS } from './checks.mjs';
 import { linesOf } from './svgShapes.mjs';
 
 export const WIRING = {
@@ -103,7 +103,7 @@ export function wireUp(ref, symbols) {
   let [figures, wires, left] = [0, 0, 0];
   /** 最初の向き。1 枚だけの記号も 8 通りに散るよう、名前から決める。 */
   const first = [...ref].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
-  for (let index = 0; index < Math.min(read.value.units, LETTERS); index += 1) {
+  for (let index = 0; index < read.value.units; index += 1) {
     const id = idOf(read.value, index);
     const all = withCards(cards, () => pinsOf(id, ref, read.value, index));
     left += inKicadUnit(read.value.pins, index + 1).length - all.length;

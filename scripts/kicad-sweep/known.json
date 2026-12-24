@@ -67,8 +67,5 @@
   "Mechanical/MouseBite": 1,
   "Valve/ECH81": 1,
   "Valve/EM84": 1
- },
- "unit": {
-  "FPGA_Xilinx_Virtex5/XC5VTX240T-FF1759": 1
  }
 }

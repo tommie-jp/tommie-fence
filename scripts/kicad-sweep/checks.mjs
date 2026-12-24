@@ -2,7 +2,7 @@
 //
 // **見るのは「決まりに反していないか」だけ。** 形が KiCad の図と同じかは見ない (正解が要る)。
 // わざとそうしている物 — 別の姿 (De Morgan) を読まない・縮めた名前を刷らない — は数えない。
-import { EMPTY_CARD_TABLE, inKicadUnit, kicadParentOf, kicadPlainName, parseSexpr, readKicadSymbol, withCards } from '../../packages/fence-kit/src/index.ts';
+import { EMPTY_CARD_TABLE, inKicadUnit, kicadParentOf, kicadPlainName, kicadUnitLetters, parseSexpr, readKicadSymbol, withCards } from '../../packages/fence-kit/src/index.ts';
 import { compileCircuit } from '../../packages/circuit-fence/src/core/index.ts';
 import { kicadChipOf, kicadNotices, kicadUnitOf } from '../../packages/circuit-fence/src/core/kicadPart.ts';
 import { turnKicadGraphic, turnKicadPin } from '../../packages/circuit-fence/src/core/kicadTurn.ts';
@@ -14,7 +14,6 @@ import { NOTED_OVERLAPS } from './noted.mjs';
 /** 検査の名前と、1 件が何を言うか。 */
 export const CHECKS = {
   refused: '記号を読めずに断った',
-  unit: 'ID の末尾の大文字 (A〜Z) で選べないユニット',
   unread: '読み手が黙って読み飛ばす物 (図形・線の種類・ピンの形)',
   draw: '描けない (エラー・例外・NaN)',
   'pin-number': '番号で指せないピン・同じ番号が離れて 2 つあるのに言わない',
@@ -32,7 +31,6 @@ export const TURNS = [0, 90, 180, 270].flatMap((rotate) => [false, true].map((mi
   rotate, mirror, words: [rotate === 0 ? '' : `r${rotate}`, mirror ? 'mirror' : ''].filter((word) => word !== '').join(' '),
 })));
 
-export const LETTERS = 26;
 /** 図の置き場 (`5,5`) と、KiCad の 1 mm (pt)。**描き手の関数を借りずに**、結ぶ端の来る所を数える。 */
 const PT_PER_CM = 72.27 / 2.54;
 const ORIGIN = (5 - 1) * 2 * PT_PER_CM;
@@ -185,7 +183,7 @@ export function drawUnit(id, words, ref, cards) {
   }
 }
 
-export const idOf = (symbol, unit) => (symbol.units === 1 ? 'U1' : `U1${String.fromCharCode(65 + unit)}`);
+export const idOf = (symbol, unit) => (symbol.units === 1 ? 'U1' : `U1${kicadUnitLetters(unit + 1)}`);
 
 /**
  * 記号 1 つを調べる。`symbols` は同じライブラリの記号の名前 → 字 (親を引くため)。
@@ -209,11 +207,10 @@ export function inspect(ref, symbols, { turns = true, noted = NOTED_OVERLAPS } =
   }
   const symbol = read.value;
   add('turn', turnTroubles(symbol));
-  add('unit', Array.from({ length: Math.max(0, symbol.units - LETTERS) }, (_, index) => `${LETTERS + index + 1} 個目`));
 
   const cards = cardsOf(library, name, symbols);
   const used = turns ? TURNS : TURNS.slice(0, 1);
-  const units = Math.min(symbol.units, LETTERS);
+  const { units } = symbol;
   const [meant, met] = [new Set(noted[ref]?.pairs), new Set()];
   for (let index = 0; index < units; index += 1) {
     const id = idOf(symbol, index);

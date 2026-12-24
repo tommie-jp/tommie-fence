@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// よく使う KiCad の部品 (上位 100 個と、内蔵の残り) と、同じ回路で試せる系列を**回路の中で使って**確かめる (52 の docs/207)。
+// **ピンの役割を資料で確かめた部品**を、回路の中で使って確かめる (よく使う上位 100 個・内蔵の残り・同じ回路で試せる系列)。
+// 記号の全部を回路に入れて結線だけを見るのは `every.mjs` (kicad:every)。
 //
 //   npm run kicad:circuits                      全部
 //   npm run kicad:circuits -- Device/R Timer    名指しした物だけ (冊か 冊/記号)
@@ -63,7 +64,7 @@ await runMain(async () => {
   const wanting = results.filter(({ isComputed, circuit }) => !isComputed && circuit.sim.length > 0);
   const unconfirmed = results.filter(({ isConfirmed }) => !isConfirmed);
   const all = [...libraries.values()].reduce((sum, symbols) => sum + symbols.size, 0);
-  console.log(`部品 ${results.length} 個 (KiCad の公式の記号 ${all.toLocaleString('en-US')} 個の ${(results.length / all * 100).toFixed(1)}%) を、それぞれ回路に入れて調べました (${((performance.now() - started) / 1000).toFixed(1)} 秒)`);
+  console.log(`資料と突き合わせた部品 ${results.length} 個 (KiCad の公式の記号 ${all.toLocaleString('en-US')} 個の ${(results.length / all * 100).toFixed(1)}%) を、それぞれ回路に入れて調べました (${((performance.now() - started) / 1000).toFixed(1)} 秒)`);
   console.log(`  計算した部品 ${computed.length} 個 (比べた数 ${computed.reduce((sum, { numbers }) => sum + numbers, 0)} 個)。残りはモデルが無いので、断ることだけを見た`);
   if (wanting.length > 0) console.log(`  計算の回路はあるが、モデルが無い部品 ${wanting.length} 個: ${namesOf(wanting)}`);
   if (unconfirmed.length > 0) console.log(`  ピンの役割を資料で確かめていない部品 ${unconfirmed.length} 個 (つながりは見た): ${namesOf(unconfirmed)}`);

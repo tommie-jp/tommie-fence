@@ -151,6 +151,7 @@ const box = ({ roles }) => {
 };
 
 export const KINDS = {
+  through: ({ roles }) => throughPart(undefined)({ first: [...roles.keys()][0], last: [...roles.keys()][1] }),
   divider, lowpass, resonance, led, rectifier, zener, regulator, adjustable, negative, timer, opamp, crystal, box,
   ldo: supply,
   contact: throughPart([

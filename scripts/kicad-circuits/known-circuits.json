@@ -1,1 +1,26 @@
-{}
+{
+ "role": {
+  "4xxx_IEEE/4002": 1,
+  "4xxx_IEEE/4012": 1,
+  "4xxx_IEEE/4040": 11,
+  "4xxx_IEEE/4053": 1,
+  "4xxx_IEEE/4072": 1,
+  "4xxx_IEEE/4528": 6,
+  "4xxx_IEEE/4538": 6,
+  "74xx/7454": 2,
+  "74xx/74LS293": 2,
+  "74xx_IEEE/7404": 6,
+  "74xx_IEEE/7408": 3,
+  "74xx_IEEE/7451": 3,
+  "74xx_IEEE/74LS169": 1,
+  "74xx_IEEE/74LS49": 2
+ },
+ "netlist": {
+  "4xxx_IEEE/4002": 1,
+  "4xxx_IEEE/4012": 1,
+  "4xxx_IEEE/4072": 1,
+  "74xx/7454": 1,
+  "74xx_IEEE/7451": 3,
+  "74xx_IEEE/74LS49": 1
+ }
+}

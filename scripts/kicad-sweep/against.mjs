@@ -7,7 +7,7 @@
 // 上下の寄せを裏返さないので、字が基準点の反対側へ移る (左右の寄せと `r180 mirror` では裏返す)。こちらは字を元の側に付けたまま回す。
 import { kicadPlainName, readKicadSymbol, withCards } from '../../packages/fence-kit/src/index.ts';
 import { kicadUnitOf } from '../../packages/circuit-fence/src/core/kicadPart.ts';
-import { cardsOf, drawUnit, idOf, LETTERS, TURNS } from './checks.mjs';
+import { cardsOf, drawUnit, idOf, TURNS } from './checks.mjs';
 import { linesOf, offsetsOf, strayPoints, textsOf } from './svgShapes.mjs';
 
 export const AGAINST = {
@@ -159,7 +159,7 @@ export function against(ref, symbols, theirsOf, turns = TURNS.slice(0, 1)) {
   const read = readKicadSymbol(name, (wanted) => symbols.get(wanted) ?? null);
   if (!read.ok) return { ref, units: 0, figures: 0, findings: [] };
   const cards = cardsOf(library, name, symbols);
-  const units = Math.min(read.value.units, LETTERS);
+  const { units } = read.value;
   const all = Array.from({ length: units }, (_, index) => {
     const id = idOf(read.value, index);
     return turns.flatMap((turn) => {

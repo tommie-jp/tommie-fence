@@ -22,15 +22,16 @@ export const CIRCUIT_CHECKS = {
 /** 名前の付いた端子を必ず出すネット。計算で見る所。 */
 const isWatched = (net, sim) => net === 'OUT' || sim.some(({ see }) => see.some(([key]) => key === `v.${net}`));
 
-/** 型の回路を、記号のピンに当てて塊にする。 */
-function blocksOf(ref, symbol, { nets, around, sim }) {
+/** 型の回路を、記号のピンに当てて塊にする。`isPartial` なら、線を引くピンの無いユニットは描かない。 */
+function blocksOf(ref, symbol, { nets, around, sim }, isPartial) {
   const parts = around.map(([id, type, value, ...ends]) => ({ id, type, value, nets: ends.slice(0, 2), spice: ends[2] }));
   const wanted = new Map();
   const add = (net, one) => wanted.set(net, [...(wanted.get(net) ?? []), one]);
   const units = Array.from({ length: symbol.units }, (_, index) => {
     const id = idOf(symbol, index);
-    const placed = kicadUnitOf(id, ref).pins;
     const chip = kicadChipOf(id, ref);
+    if (chip === null) return { id, ref, pins: [], body: [] };
+    const placed = kicadUnitOf(id, ref).pins;
     const shown = Object.values(chip.pinNames);
     const taken = new Set();
     const pins = inKicadUnit(symbol.pins, index + 1).flatMap((pin, at) => {
@@ -38,17 +39,22 @@ function blocksOf(ref, symbol, { nets, around, sim }) {
       const spot = `${pin.x},${pin.y}`;
       // 同じ場所に重なったピンは、つながっている。線は 1 本だけ引く。
       if (net === null || taken.has(spot)) return [];
-      taken.add(spot);
       const name = chip.pinNames[placed[at].anchor];
+      const isOnly = shown.filter((one) => one === name).length === 1;
+      // 同じ番号で離れた 2 本目のピンは、番号では指せない。名前でも指せなければ線を引かない (1 本目がつながっている)。
+      const isSecond = placed[at].numbers.length === 0;
+      if (isSecond && (!isOnly || name.includes('#'))) return [];
+      taken.add(spot);
       add(net, `${id}.${name}`);
-      return [{ write: pin.number, ...(shown.filter((one) => one === name).length === 1 ? { name } : {}), x: pin.x, y: pin.y, angle: pin.angle, net }];
+      return [{ write: isSecond ? name : pin.number, ...(isOnly ? { name } : {}), x: pin.x, y: pin.y, angle: pin.angle, net }];
     });
-    return { id, ref, pins };
+    return { id, ref, pins, body: inKicadUnit(symbol.pins, index + 1) };
   });
   for (const { id, nets: ends } of parts) ends.forEach((net, index) => add(net, `${id}.${index + 1}`));
-  const isPlain = (net) => net !== 'GND' && voltsOf(net) === null && !isWatched(net, sim) && wanted.get(net).length === 2;
+  // 自動で付けた回路 (kicad:every) では直につながない。下を向いたピンの先の抵抗の値が、型番の字に重なる。
+  const isPlain = (net) => !isPartial && net !== 'GND' && voltsOf(net) === null && !isWatched(net, sim) && wanted.get(net).length === 2;
   const used = new Set();
-  const drawn = units.map((unit) => placeUnit({
+  const drawn = units.filter(({ pins }) => !isPartial || pins.length > 0).map((unit) => placeUnit({
     ...unit,
     pins: unit.pins.map((pin) => {
       const part = isPlain(pin.net) ? parts.find((one) => one.nets.includes(pin.net) && !used.has(one.id)) : undefined;
@@ -82,10 +88,10 @@ export function figureOf(ref, part, symbols, { change = (nets) => nets } = {}) {
   const cards = cardsOf(library, name, symbols);
   const circuit = circuitOf(part, roles);
   return withCards(cards, () => {
-    const { wanted } = blocksOf(ref, read.value, circuit);
-    const { blocks, parts } = blocksOf(ref, read.value, { ...circuit, nets: change(circuit.nets) });
+    const { wanted } = blocksOf(ref, read.value, circuit, part.isPartial);
+    const { blocks, parts } = blocksOf(ref, read.value, { ...circuit, nets: change(circuit.nets) }, part.isPartial);
     const items = shelve(blocks);
-    return { ref, symbol: read.value, roles, from, cards, circuit, parts, wanted, items, source: sourceOf(items, { title: titleOf(ref) }) };
+    return { ref, isPartial: part.isPartial === true, symbol: read.value, roles, from, cards, circuit, parts, wanted, items, source: sourceOf(items, { title: titleOf(ref) }) };
   });
 }
 
@@ -94,7 +100,7 @@ export function judge(ref, part, symbols, options) {
   const figure = figureOf(ref, part, symbols, options);
   const findings = [];
   const add = (check, troubles) => troubles.length > 0 && findings.push({ check, count: troubles.length, detail: troubles[0], all: troubles });
-  add('role', roleTroubles(figure.roles, figure.symbol, part));
+  if (part.isPartial !== true) add('role', roleTroubles(figure.roles, figure.symbol, part));
   const { errors, notices, netlist, svg } = compileCircuit(figure.source, { cards: figure.cards });
   add('error', errors.map(({ message }) => message));
   add('net', netTroubles(figure.wanted, netlist));

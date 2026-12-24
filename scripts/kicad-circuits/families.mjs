@@ -2,12 +2,11 @@
 //
 // 1 つの資料が扱う型番を 1 行にまとめる。ピンの役割の決まりは `parts.mjs` と同じで、KiCad の記号からは書かない。
 // 資料が型番を挙げていない物 (並びが同じはずの別のメーカーの品など) は、表に入れない。
+import { DIODES } from './diodes.mjs';
+import { each, family } from './family.mjs';
 import { letters } from './letters.mjs';
-
-/** 冊の名前と型番の並び → 参照ごとの行。`part` が関数なら、型番を渡して作る。 */
-const family = (library, names, part) => Object.fromEntries(names.trim().split(/\s+/).map((name) => [`${library}/${name}`, typeof part === 'function' ? part(name) : part]));
-/** 型番の頭と、電圧の並び → 型番の並び。 */
-const each = (head, tails, end = '') => tails.split(' ').map((tail) => `${head}${tail}${end}`).join(' ');
+import { MORE_LOGIC } from './logic.mjs';
+import { OPAMPS } from './opamps.mjs';
 
 // ---- レギュレーター ----
 const linear = (names, part) => family('Regulator_Linear', names, part);
@@ -284,4 +283,4 @@ export const LOGIC = {
   ...cmos('4066', like('74HC4066', letters('GND VCC', 'VSS VDD'))),
 };
 
-export const FAMILIES = { ...REGULATORS, ...TRANSISTORS, ...LOGIC };
+export const FAMILIES = { ...REGULATORS, ...TRANSISTORS, ...LOGIC, ...MORE_LOGIC, ...OPAMPS, ...DIODES };

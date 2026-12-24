@@ -59,15 +59,32 @@ export function fan(alongs) {
   return { rows, lanes, width: Math.max(0, ...lanes) };
 }
 
+/** 記号の中ほどから外を向き、線の行く手に向かい合うピンがあるピン (2 連の可変抵抗) の、相手までの間 (mm)。無ければ null。 */
+function gapOf(pin, body) {
+  const way = pin.angle === 180 ? 1 : pin.angle === 0 ? -1 : 0;
+  const gaps = body.filter((other) => way !== 0 && other.y === pin.y && Math.abs(other.angle - pin.angle) === 180).map((other) => (other.x - pin.x) * way).filter((gap) => gap > 0);
+  return gaps.length === 0 ? null : Math.min(...gaps);
+}
+
+/** 向かい合うピンの線は、間の 4 割の所で上へ折る。 */
+function dropped(id, pin, gap) {
+  const from = [pin.x * CELLS_PER_MM, -pin.y * CELLS_PER_MM];
+  const x = Number((from[0] + (pin.angle === 180 ? 0.4 : -0.4) * gap * CELLS_PER_MM).toFixed(2));
+  const end = [x, from[1] - (pin.angle === 180 ? 2 : 4)];
+  return [{ kind: 'wire', from: { id, write: pin.write, name: pin.name, spot: from, elbow: '-|' }, spots: [[x, from[1]], end] }, { kind: 'mark', net: pin.net, angle: 270, spots: [end] }];
+}
+
 /**
  * 部品 1 つ (ユニット 1 つ) を原点に置いた塊。`pins` は `{ write, name, x, y, angle, net, direct }` (mm、y は上向き。`write` は番号)。
+ * `body` は、線を引かない物も入れたユニットの全部のピン (隣の塊を、そこへ重ねないため)。
  * 返す `items` は `{ kind, … }` の列で、番地は塊の原点から。
  */
-export function placeUnit({ id, ref, type = 'kicad', pins }) {
-  const items = [{ kind: 'part', id, ref, type, spots: [[0, 0]] }];
+export function placeUnit({ id, ref, type = 'kicad', pins, body = [] }) {
+  const { inner = [], outer = [] } = Object.groupBy(pins, (pin) => (gapOf(pin, body) === null ? 'outer' : 'inner'));
+  const items = [{ kind: 'part', id, ref, type, spots: [[0, 0]], body: body.map(({ x, y }) => [x * CELLS_PER_MM, -y * CELLS_PER_MM]) }];
   const sides = Object.keys(SIDES).map(Number).map((angle) => {
     const isAcross = angle === 0 || angle === 180;
-    const some = pins.filter((pin) => pin.angle === angle)
+    const some = outer.filter((pin) => pin.angle === angle)
       .map((pin) => ({ ...pin, out: (isAcross ? Math.abs(pin.x) : Math.abs(pin.y)) * CELLS_PER_MM, along: (isAcross ? -pin.y : pin.x) * CELLS_PER_MM }))
       .sort((a, b) => a.along - b.along);
     return { angle, isAcross, some, ...fan(some.map(({ along }) => along)) };
@@ -96,7 +113,7 @@ export function placeUnit({ id, ref, type = 'kicad', pins }) {
       }
     });
   }
-  return items;
+  return [...items, ...inner.flatMap((pin) => dropped(id, pin, gapOf(pin, body)))];
 }
 
 /** 縦に置いた 2 端子の部品 1 つの塊。GND と − の電源を下にする。 */
@@ -118,7 +135,7 @@ export function placeTwo(part) {
 export function shelve(blocks) {
   let [x, y, tall] = [1, 1, 0];
   return blocks.flatMap((items) => {
-    const spots = items.flatMap((item) => [...item.spots, ...(item.kind === 'part' ? [[-1.5, -1.5], [1.5, 1.5]] : [])]);
+    const spots = items.flatMap((item) => [...item.spots, ...(item.kind === 'part' ? [[-1.5, -1.5], [1.5, 1.5], ...item.body] : [])]);
     const [left, right] = [Math.min(...spots.map(([a]) => a)), Math.max(...spots.map(([a]) => a))];
     const [top, bottom] = [Math.min(...spots.map(([, b]) => b)), Math.max(...spots.map(([, b]) => b))];
     if (x > 1 && x + right - left > RIGHT) [x, y, tall] = [1, y + tall + GAP, 0];

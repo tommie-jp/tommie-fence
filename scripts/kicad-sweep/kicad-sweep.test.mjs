@@ -70,10 +70,11 @@ describe('検査', () => {
     assert.equal(found(look('X1', texts, { turns: false })).unread, 1);
   });
 
-  test('ID の末尾の大文字 (A〜Z) で選べないユニットは unit', () => {
+  test('27 個目からのユニット (`U1AA`) も描く', () => {
     const units = Array.from({ length: 28 }, (_, index) => `(symbol "X1_${index + 1}_1" ${BODY} ${pin(String(index + 1))})`);
+    const result = look('X1', { X1: file(`(symbol "X1" ${units.join(' ')})`) }, { turns: false });
 
-    assert.equal(found(look('X1', { X1: file(`(symbol "X1" ${units.join(' ')})`) }, { turns: false })).unit, 2);
+    assert.deepEqual([result.figures, result.findings], [28, []]);
   });
 
   test('控えた重なりは数えず、別の重なりと、重ならなくなった控えは数える', () => {

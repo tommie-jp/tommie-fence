@@ -8,7 +8,7 @@ import { netlistTroubles, netsOf, sheetOf, sheetsOf } from './kicad.mjs';
 import { railOf, voltsOf } from './kinds.mjs';
 import { fan, titleOf } from './layout.mjs';
 import { FAMILIES } from './families.mjs';
-import { BUNDLED, PARTS, TOP } from './parts.mjs';
+import { BUNDLED, IEEE, PARTS, TOP } from './parts.mjs';
 import { roleTroubles, rolesOf } from './roles.mjs';
 
 const pin = (number, name, x, y, angle) => `(pin passive line (at ${x} ${y} ${angle}) (length 2.54) (name "${name}") (number "${number}"))`;
@@ -124,7 +124,7 @@ describe('役割の読み替え', () => {
 
 describe('置き方と表', () => {
   test('図面は、ピンの数で分ける。順は変えず、1 つも落とさない', () => {
-    const figures = [3, 3, 9, 2].map((count) => ({ symbol: { pins: Array(count).fill(null) }, parts: [] }));
+    const figures = [3, 3, 9, 2].map((count) => ({ circuit: { nets: new Map(Array.from({ length: count }, (_, at) => [String(at), 'A'])) }, parts: [] }));
     const sheets = sheetsOf(figures, 6);
     assert.deepEqual(sheets.map((some) => some.length), [2, 1, 1]);
     assert.deepEqual(sheets.flat(), figures);
@@ -147,8 +147,8 @@ describe('置き方と表', () => {
     assert.equal(voltsOf('OUT'), null);
   });
 
-  test('部品は、上位 100 個と、それに無い内蔵の記号と、系列。どれも重ならない', () => {
+  test('部品は、上位 100 個と、それに無い内蔵の記号と、系列と、IEEE 形の記号。どれも重ならない', () => {
     assert.equal(Object.keys(TOP).length, 100);
-    assert.equal(Object.keys(PARTS).length, [TOP, BUNDLED, FAMILIES].reduce((sum, some) => sum + Object.keys(some).length, 0));
+    assert.equal(Object.keys(PARTS).length, [TOP, BUNDLED, FAMILIES, IEEE].reduce((sum, some) => sum + Object.keys(some).length, 0));
   });
 });
