@@ -125,7 +125,9 @@ named `out`. The syntax is in [circuit-fence](../circuit-fence/docs/01-syntax.md
 - The `ngspice` installed on the machine does the work (tested with 44), or else the bundled WebAssembly build (45.2).
   `FENCE_MCP_SIM` selects one (see "Language and view settings"). The result says which one ran,
   and the text below the result graph names the ngspice version. To ask for the version without running anything, call `fence_guide` with no arguments
-- R, C, L, sources, diodes, transistors, FETs, op amps and transformers can be run. ICs and microcontrollers are refused.
+- R, C, L, sources, diodes, transistors, FETs, op amps and transformers can be run, and so can common ICs (`LM358` `LM324` `TL071` `TL072`
+  `NE555` `TLC555`, the 78xx and 78Lxx series and `LM317`). The IC models are simple ones written here from typical datasheet values,
+  not the manufacturers' models. Other ICs and microcontrollers are refused; write `U1: state=off` in `spice:` to leave one out and run the rest.
   A model number without a model falls back to a standard one, and the result says so. **Results are computed from models,
   not measured**
 - **No SPICE text is accepted**: only the fence, the analysis words and part values. When `ngspice` is started, the netlist
