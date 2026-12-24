@@ -5,6 +5,8 @@ import type { CardTable } from 'fence-kit';
 import { boardDoubtsOf, boardTipsOf } from '../boardTips.ts';
 import { runFigure } from '../cores.ts';
 import { anneal } from './solve.ts';
+import { intentOf, signatureOf, wireLinesOf, withoutWires } from './intent.ts';
+import type { Intent } from './intent.ts';
 import type { FixedPin, Half, Lead, NetId, Problem, Solution } from './solve.ts';
 
 /**
@@ -14,7 +16,13 @@ import type { FixedPin, Half, Lead, NetId, Problem, Solution } from './solve.ts'
  * 崩れが 25 件残った)。案は**本物のコアで読み直し**、ネットが元と同じで、崩れが減ったものだけを返す。
  * 扱えない形の図 (重ねた基板・レールの無い基板・信号の出る機器など) では、黙って null を返す — 案が無くても検査の結果は変わらない。
  */
-export type Tidied = { readonly source: string; readonly before: number; readonly after: number };
+export type Tidied = {
+  readonly source: string;
+  readonly before: number;
+  readonly after: number;
+  /** つなぎ方を何から読んだか。`pins` は、ピンの名前だけで書いた線 (`intent.ts`)。 */
+  readonly basis: 'drawing' | 'pins';
+};
 
 const ROWS = 'abcdefghij';
 const HOLE = /^([a-j])(\d+)$/;
@@ -44,10 +52,9 @@ function textOf(source: string): Text | null {
   const board = lines.flatMap((line) => /^board:\s*(\w+)\s*(?:#.*)?$/.exec(line)?.[1] ?? [])[0];
   const hasBoard = lines.some((line) => /^board:/.test(line));
   const cols = hasBoard ? COLUMNS[board ?? ''] : COLUMNS.half;
-  const start = lines.findIndex((line) => /^wires:\s*(?:#.*)?$/.test(line));
-  if (cols === undefined || start < 0) return null;
-  const after = lines.findIndex((line, index) => index > start && /^[A-Za-z]/.test(line));
-  const end = after < 0 ? lines.length : after;
+  const found = wireLinesOf(lines);
+  if (cols === undefined || found === null) return null;
+  const { start, end } = found;
   // 部品と線のほかに穴の番地を書いた図 (注釈など) は、動かすと指す先がずれる。
   const parts = lines.findIndex((line) => /^parts:/.test(line));
   const partsEnd = lines.findIndex((line, index) => index > parts && /^[A-Za-z]/.test(line));
@@ -138,7 +145,7 @@ const NAME = '図';
 function groupsOf(source: string, cards: CardTable | undefined): string | null {
   const ran = runFigure('breadboard', source, { label: NAME, offset: 0, ...(cards === undefined ? {} : { cards }) });
   if (ran.failed > 0) return null;
-  return ran.netlist.map(({ refs }) => refs.filter((ref) => ref.includes('.')).sort().join(' ')).filter((refs) => refs !== '').sort().join('\n');
+  return signatureOf(ran.netlist.map(({ refs }) => refs));
 }
 
 export function flawsOf(source: string, cards: CardTable | undefined): number {
@@ -148,31 +155,57 @@ export function flawsOf(source: string, cards: CardTable | undefined): number {
 
 /** 案を図に添える行。 */
 export const tidiedLines = (kind: string, tidied: Tidied | null): string[] => (tidied === null ? [] : [
-  `  置き方の案 (つなぎ方はそのままで、崩れ ${tidied.before} → ${tidied.after} 件):`,
+  tidied.basis === 'pins' ? '  置き方の案 (ピンの名前で書いたつなぎ方のとおり):' : `  置き方の案 (つなぎ方はそのままで、崩れ ${tidied.before} → ${tidied.after} 件):`,
   ...[`\`\`\`${kind === 'perfboard' ? 'perf' : 'bread'}`, ...tidied.source.split('\n'), '```'].map((line) => `    ${line}`),
 ]);
 
 /** 案があることと、使い方の 1 行。 */
 export const tidiedNote = (tidied: Tidied): string =>
-  `**つなぎ方はそのままで、崩れを ${tidied.before} → ${tidied.after} 件に減らした置き方の案を、図の tidied.source に付けました。** `
+  `**${tidied.basis === 'pins' ? 'ピンの名前で書いたつなぎ方のとおりに、部品の穴と線を全部決めた図を' : `つなぎ方はそのままで、崩れを ${tidied.before} → ${tidied.after} 件に減らした置き方の案を`}、図の tidied.source に付けました。** `
   + '自分で置き直さず、フェンスの中身をこの全文に差し替えて、もう一度 fence_check に渡します';
 
-export function tidiedOf(source: string, cards?: CardTable): Tidied | null {
-  const before = flawsOf(source, cards);
-  const text = before < WORTH ? null : textOf(source);
-  if (text === null) return null;
+type Plan = { readonly wiring: BoardWiring; readonly groups: string; readonly basis: Tidied['basis'] };
+
+/** ピンの名前だけで書いた図の、つなぎ方。読めない端があれば `unknown` に入る。ふつうの図は null。 */
+export function boardIntentOf(source: string, cards?: CardTable): (Intent & { readonly wiring: BoardWiring }) | null {
+  const [wiring, ...others] = wiringsOfBreadboard(withoutWires(source), cards === undefined ? {} : { cards });
+  if (wiring === undefined || others.length > 0) return null;
+  const intent = intentOf(source, wiring.parts.map(({ id, pins }) => ({ id, names: pins.map(({ name }) => name) })));
+  return intent === null ? null : { ...intent, wiring };
+}
+
+function planOf(source: string, cards: CardTable | undefined): Plan | null {
+  const intent = boardIntentOf(source, cards);
+  if (intent !== null) {
+    if (intent.unknown.length > 0) return null;
+    const nets = intent.groups.map((group, index) => ({
+      name: `N${index}`, refs: group.filter((ref) => !ref.startsWith('rail:')), strips: group.filter((ref) => ref.startsWith('rail:')),
+    }));
+    return { wiring: { ...intent.wiring, nets }, groups: signatureOf(intent.groups), basis: 'pins' };
+  }
   const wirings = wiringsOfBreadboard(source, cards === undefined ? {} : { cards });
-  const setup = wirings.length !== 1 ? null : setupOf(wirings[0]!, text.cols);
   const groups = groupsOf(source, cards);
-  if (setup === null || groups === null) return null;
+  return wirings.length !== 1 || groups === null ? null : { wiring: wirings[0]!, groups, basis: 'drawing' };
+}
+
+export function tidiedOf(source: string, cards?: CardTable): Tidied | null {
+  const text = textOf(source);
+  const plan = text === null ? null : planOf(source, cards);
+  if (text === null || plan === null) return null;
+  const before = flawsOf(source, cards);
+  const { groups, basis } = plan;
+  if (before < WORTH && groupsOf(source, cards) === groups) return null;
+  const setup = setupOf(plan.wiring, text.cols);
+  if (setup === null) return null;
   const solutions = Array.from({ length: SEEDS }, (_, seed) => anneal(setup.problem, seed + 1, STEPS)).sort((a, b) => a.cost - b.cost);
   let best: Tidied | null = null;
   for (const solution of solutions.slice(0, 4)) {
     const next = written(text, setup, solution);
     if (next === null) return null;
-    if (groupsOf(next, cards) !== groups || boardDoubtsOf(next, cards).length > 0) continue;
+    // ピンの名前から作った図の動かない所 (つなぎ方の間違い) は、案を確かめ直すときに言う。
+    if (groupsOf(next, cards) !== groups || (basis === 'drawing' && boardDoubtsOf(next, cards).length > 0)) continue;
     const after = flawsOf(next, cards) + boardTipsOf(next, cards).length;
-    if (after < (best?.after ?? before)) best = { source: next, before, after };
+    if (after < (best?.after ?? (basis === 'pins' ? Infinity : before))) best = { source: next, before, after, basis };
     if (after === 0) break;
   }
   return best;

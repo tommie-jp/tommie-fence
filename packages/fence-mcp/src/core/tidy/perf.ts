@@ -6,6 +6,8 @@ import { runFigure } from '../cores.ts';
 import { perfDoubtsOf } from '../perfDoubts.ts';
 import { route, runsOf } from './route.ts';
 import type { Body, Routed, Terminal } from './route.ts';
+import { intentOf, signatureOf, wireLinesOf, withoutWires } from './intent.ts';
+import type { Intent } from './intent.ts';
 import { randomOf } from './solve.ts';
 import type { NetId } from './solve.ts';
 import type { Tidied } from './tidy.ts';
@@ -43,6 +45,8 @@ type Setup = {
   readonly signs: ReadonlyMap<NetId, '+' | '-'>;
   readonly rows: number;
   readonly cols: number;
+  /** 電源の線を新しく書くときの行。元の線を残すときは null。 */
+  readonly feedLines: readonly string[] | null;
 };
 
 const spansOf = (type: string): readonly number[] => (
@@ -66,9 +70,8 @@ function solidShape(pins: PerfWiring['parts'][number]['pins']): Shape {
 const SEARCH = { rows: 24, cols: 26 } as const;
 const MAX_ITEMS = 14;
 
-function setupOf(source: string, netlist: readonly { readonly refs: readonly string[] }[], cards: CardTable | undefined): Setup | null {
-  const wiring = wiringOfPerfboard(source, cards === undefined ? {} : { cards });
-  if (wiring === null || wiring.feeds.length === 0 || wiring.parts.length === 0 || wiring.parts.length > MAX_ITEMS) return null;
+function setupOf(wiring: PerfWiring, netlist: readonly { readonly refs: readonly string[] }[], feedLines: readonly string[] | null): Setup | null {
+  if ( wiring.feeds.length === 0 || wiring.parts.length === 0 || wiring.parts.length > MAX_ITEMS) return null;
   const known = new Map(netlist.flatMap(({ refs }, index) => refs.map((ref) => [ref, index] as const)));
   let extra = netlist.length;
   // どこにもつながっていないピンも、穴は塞ぐ。
@@ -82,7 +85,7 @@ function setupOf(source: string, netlist: readonly { readonly refs: readonly str
     else if (/\.([-−]|OUT-|GND)$/.test(ref)) signs.set(netOf(ref), '-');
   }
   return {
-    wiring, items, signs, feeds: wiring.feeds.map(({ ref, row, col }) => ({ row, col, net: netOf(ref) })),
+    wiring, items, signs, feedLines, feeds: wiring.feeds.map(({ ref, row, col }) => ({ row, col, net: netOf(ref) })),
     rows: Math.min(wiring.rows, SEARCH.rows), cols: Math.min(wiring.cols, SEARCH.cols),
   };
 }
@@ -208,7 +211,7 @@ function written(source: string, setup: Setup, { state, routed }: ReturnType<typ
   // 名前を全部消したら、見出しも消す (中身の無い points: は読めない)。
   const named = lines.slice(points[0] + 1, Math.max(0, points[1])).map((_, at) => points[0] + 1 + at);
   if (points[0] >= 0 && named.every((index) => next.get(index) === null || lines[index]!.trim() === '')) next.set(points[0], null);
-  const keep = wiring.feeds.flatMap(({ line }) => (line === null ? [] : [lines[line - 1]!]));
+  const keep = setup.feedLines ?? wiring.feeds.flatMap(({ line }) => (line === null ? [] : [lines[line - 1]!]));
   if (new Set(keep).size !== wiring.feeds.length || keep.some((line) => !/^\s*-/.test(line))) return null;
   const runs = runsOf(setup, terminalsOf(setup, state.places), routed);
   const signals = [...new Set(runs.map(({ net }) => net))].filter((net) => !setup.signs.has(net));
@@ -234,24 +237,49 @@ export function perfFlawsOf(source: string, cards: CardTable | undefined): numbe
   return rowsOf(checkFence(NAME, { fence: 'perfboard', source, line: 0 }, makers as Parameters<typeof checkFence>[2])).length;
 }
 
-const groupsOf = (netlist: readonly { readonly refs: readonly string[] }[]): string =>
-  netlist.map(({ refs }) => refs.filter((ref) => ref.includes('.')).sort().join(' ')).filter((refs) => refs !== '').sort().join('\n');
+/** ピンの名前だけで書いた図の、つなぎ方。読めない端があれば `unknown` に入る。ふつうの図は null。 */
+export function perfIntentOf(source: string, cards?: CardTable): (Intent & { readonly wiring: PerfWiring }) | null {
+  const wiring = wiringOfPerfboard(withoutWires(source), cards === undefined ? {} : { cards });
+  if (wiring === null) return null;
+  const intent = intentOf(source, [
+    ...wiring.parts.map(({ id, pins }) => ({ id, names: pins.map(({ name }) => name) })),
+    ...wiring.devices.map(({ id, pins }) => ({ id, names: pins })),
+  ]);
+  // レールはユニバーサル基板に無い。
+  return intent === null || intent.groups.some((group) => group.length > 1 && group.some((ref) => ref.startsWith('rail:'))) ? null : { ...intent, wiring };
+}
+
+/** ピンの名前から組むとき、電源の線は機器のピンの順に 1 行目の左から入れる。 */
+function pinSetupOf({ groups, wiring }: Intent & { readonly wiring: PerfWiring }): Setup | null {
+  const [device] = wiring.devices;
+  if (device === undefined || wiring.devices.length !== 1) return null;
+  const feeds = device.pins.map((pin, index) => ({ ref: `${device.id}.${pin}`, row: 1, col: index + 1, line: null }));
+  const colorOf = (ref: string): string => (ref.endsWith('+') ? 'red' : /([-−]|GND)$/.test(ref) ? 'black' : 'yellow');
+  return setupOf({ ...wiring, feeds }, groups.map((refs) => ({ refs })), feeds.map(({ ref, row, col }) => `  - ${ref} -- ${wiring.spell(row, col)} ${colorOf(ref)}`));
+}
 
 export function tidiedPerfOf(source: string, cards?: CardTable): Tidied | null {
-  const before = perfFlawsOf(source, cards);
-  if (before < WORTH) return null;
   const run = (text: string) => runFigure('perfboard', text, { label: NAME, offset: 0, ...(cards === undefined ? {} : { cards }) });
+  const intent = perfIntentOf(source, cards);
+  if (intent !== null && intent.unknown.length > 0) return null;
+  const before = perfFlawsOf(source, cards);
+  if (intent === null && before < WORTH) return null;
   const ran = run(source);
-  const setup = ran.failed > 0 ? null : setupOf(source, ran.netlist, cards);
-  if (setup === null) return null;
+  if (intent === null && ran.failed > 0) return null;
+  const wiring = intent === null ? wiringOfPerfboard(source, cards === undefined ? {} : { cards }) : null;
+  const setup = intent !== null ? pinSetupOf(intent) : wiring === null ? null : setupOf(wiring, ran.netlist, null);
+  if (setup === null || wireLinesOf(source.split('\n')) === null) return null;
+  const [groups, basis] = intent === null ? [signatureOf(ran.netlist.map(({ refs }) => refs)), 'drawing' as const] : [signatureOf(intent.groups), 'pins' as const];
   let best: Tidied | null = null;
   for (let seed = 1; seed <= SEEDS; seed += 1) {
     const next = written(source, setup, search(setup, seed));
     if (next === null) return null;
     const again = run(next);
-    if (again.failed > 0 || groupsOf(again.netlist) !== groupsOf(ran.netlist) || again.erc.length > ran.erc.length || perfDoubtsOf(next, again.netlist, cards).length > 0) continue;
-    const after = perfFlawsOf(next, cards) + Math.max(0, again.notices.length - ran.notices.length);
-    if (after < (best?.after ?? before)) best = { source: next, before, after };
+    if (again.failed > 0 || signatureOf(again.netlist.map(({ refs }) => refs)) !== groups) continue;
+    // ピンの名前から作った図の動かない所は、案を確かめ直すときに言う。
+    if (basis === 'drawing' && (again.erc.length > ran.erc.length || perfDoubtsOf(next, again.netlist, cards).length > 0)) continue;
+    const after = perfFlawsOf(next, cards) + (basis === 'pins' ? 0 : Math.max(0, again.notices.length - ran.notices.length));
+    if (after < (best?.after ?? (basis === 'pins' ? Infinity : before))) best = { source: next, before, after, basis };
     if (best !== null && best.after <= GOOD) break;
   }
   return best;

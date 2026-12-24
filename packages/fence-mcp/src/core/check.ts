@@ -15,9 +15,10 @@ import { perfDoubtsOf } from './perfDoubts.ts';
 import { PERFBOARD_HOLES, holeLines, holeRowsOf, perfHoleRowsOf, pinLines, pinRowsOf } from './pins.ts';
 import type { PinRow } from './pins.ts';
 import type { DataSource, NetRow, Ran } from './ran.ts';
-import { tidiedPerfOf } from './tidy/perf.ts';
-import { tidiedLines, tidiedNote, tidiedOf } from './tidy/tidy.ts';
+import { perfIntentOf, tidiedPerfOf } from './tidy/perf.ts';
+import { boardIntentOf, tidiedLines, tidiedNote, tidiedOf } from './tidy/tidy.ts';
 import type { Tidied } from './tidy/tidy.ts';
+import { timerNotes } from './timer.ts';
 import { tipLines, tipsOf } from './tips.ts';
 import { VERSION } from './version.ts';
 
@@ -268,6 +269,16 @@ const BOARD_ADVICE = '線は、つなぐピンと同じ列の空いた穴へ挿�
 const PERF_ADVICE = 'GND の幹線を左の端の列、+ の幹線をその隣の列に通し、IC のまわりを 4 行空け、上のピンの部品は上、下のピンの部品は下に置く。'
   + '線は IC の下を通さず、外側を回る線ほど外の列に引く';
 
+/** 穴を数え間違えた基板図に、数えなくてよい書き方をすすめる。 */
+const PIN_WIRES = '**穴を数え直すより、線を全部ピンの名前だけで書き直すほうが確実です。** wires: を - U1.OUT -- R1.1 や - V1.+ -- U1.VCC のように'
+  + '「部品.ピン -- 部品.ピン」だけにし (穴の番地は 1 つも書かない。部品の穴は重ならない仮の場所でよい)、fence_check に渡すと、部品の穴と線を全部決めた図を返します';
+
+/** ピンの名前だけで書いた線の、読めない端。 */
+function pinWireNotes(kind: Kind, source: string, cards: CardTable | undefined): string[] {
+  const intent = kind === 'breadboard' ? boardIntentOf(source, cards) : kind === 'perfboard' ? perfIntentOf(source, cards) : null;
+  return intent === null || intent.unknown.length === 0 ? [] : [`ピンの名前だけで書いた線のうち、読めない端があります: ${intent.unknown.join('、')}`];
+}
+
 /** 図 1 枚あたりの崩れがこれ以上なら、まだ完成と言わない。 */
 const MANY_FLAWS = 5;
 
@@ -308,12 +319,17 @@ const TIDIED_FIGURES = { breadboard: 4, perfboard: 1 } as const;
 
 /** 動かない所の無い基板図に、置き方の案を付ける。 */
 function withTidied(figures: readonly Figure[], cards: CardTable | undefined): readonly Figure[] {
-  const sound = figures.filter(({ ran, doubts }) => ran.failed === 0 && doubts.length === 0);
-  const boards = sound.filter(({ kind }) => kind === 'breadboard').slice(0, TIDIED_FIGURES.breadboard);
-  const perfs = sound.filter(({ kind }) => kind === 'perfboard').slice(0, TIDIED_FIGURES.perfboard);
+  // 線をピンの名前だけで書いた図は、穴の番地が合っていなくても (短絡して見えても) 案を作れる。
+  const isReady = ({ kind, source, ran, doubts }: Figure): boolean => (ran.failed === 0 && doubts.length === 0)
+    || (kind === 'breadboard' ? boardIntentOf(source, cards) : perfIntentOf(source, cards)) !== null;
+  const ready = (kind: keyof typeof TIDIED_FIGURES): readonly Figure[] =>
+    figures.filter((figure) => figure.kind === kind).filter(isReady).slice(0, TIDIED_FIGURES[kind]);
+  const [boards, perfs] = [ready('breadboard'), ready('perfboard')];
   return figures.map((figure) => {
     const tidied = boards.includes(figure) ? tidiedOf(figure.source, cards) : perfs.includes(figure) ? tidiedPerfOf(figure.source, cards) : null;
-    return tidied === null ? figure : { ...figure, tidied };
+    if (tidied === null) return figure;
+    // ピンの名前だけで書いた図の、仮の穴の短絡などは言わない (穴は案が決め直す)。
+    return tidied.basis === 'pins' ? { ...figure, tidied, doubts: [], tips: [] } : { ...figure, tidied };
   });
 }
 
@@ -334,9 +350,14 @@ export function checkDocument(doc: Doc, context: Context = {}, options: CheckOpt
   const layout = laid !== null && isBroken ? laterLayout(laid) : laid;
   const count = options.layout === true ? [] : layoutCountLines(figures, context.cards);
   // 結論は構造化した結果の `notes` にも載せる (文面を落として、構造化した結果だけを AI に見せる相手がある)。
+  const isPlanned = figures.some(({ tidied }) => tidied?.basis === 'pins');
+  const unknown = figures.flatMap(({ kind, source }) => pinWireNotes(kind, source, context.cards));
   const verdict = [
-    ...doneLines(figures, layout?.report.total ?? layoutTotalOf(figures, context.cards), 'fence_render で 1 回描けば完成です。'),
+    ...unknown,
+    ...(isPlanned || unknown.length > 0 ? ['**まだ完成ではありません。**'] : doneLines(figures, layout?.report.total ?? layoutTotalOf(figures, context.cards), 'fence_render で 1 回描けば完成です。')),
     ...figures.flatMap(({ tidied }) => (tidied === undefined ? [] : [tidiedNote(tidied)])),
+    ...(figures.some(({ kind, doubts }) => BOARDS.has(kind) && doubts.length > 0) ? [PIN_WIRES] : []),
+    ...figures.flatMap(({ source, ran, tidied }) => (tidied?.basis === 'pins' ? [] : timerNotes(source, ran.netlist))),
   ];
   // まとめの 1 行と版は、文面を切っても必ず最後に付ける。
   const said = clipText(

@@ -236,6 +236,7 @@ export type PerfWiring = {
   }[];
   /** 基板の外の機器のピンと、線の入る穴。`line` は書かれた行 (1 から)。 */
   readonly feeds: readonly { readonly ref: string; readonly row: number; readonly col: number; readonly line: number | null }[];
+  readonly devices: readonly { readonly id: string; readonly pins: readonly string[] }[];
   readonly spell: (row: number, col: number) => string;
 };
 
@@ -263,6 +264,7 @@ export function wiringOfPerfboard(input: string, options: { readonly cards?: Car
         }),
       })),
       feeds: deviceWires.map(({ device, pin, hole, line }) => ({ ref: `${device}.${pin}`, row: hole.row, col: hole.col, line })),
+      devices: doc.devices.map(({ id, pins }) => ({ id, pins: [...pins] })),
       spell: (row, col) => formatAddress({ row, col }, board),
     };
   });
