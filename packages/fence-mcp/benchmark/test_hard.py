@@ -31,6 +31,13 @@ class BigTest(unittest.TestCase):
         flipped = drawn({n: [{"R1.1": "R1.2", "R1.2": "R1.1"}.get(r, r) for r in refs] for n, refs in WANT.items()})
         self.assertEqual(check_big(PARTS, flipped, WANT), ([], []))
 
+    def test_joins_supply_symbols_of_same_voltage(self):
+        nets = [n for n in drawn(WANT) if n["name"] != "VCC"]
+        nets += [{"name": f"V{i}", "refs": [ref, f"V_{i}"]} for i, ref in enumerate(WANT["VCC"])]
+        symbols = [(f"V_{i}", "vcc", "1,1 9V") for i in range(len(WANT["VCC"]))]
+        self.assertEqual(check_big([*PARTS, *symbols], nets, WANT), ([], []))
+        self.assertEqual(len(check_big([*PARTS, *symbols[1:], ("V_0", "vcc", "1,1 5V")], nets, WANT)[1]), 1)
+
     def test_counts_each_wrong_net_and_groups_values(self):
         swapped = drawn({n: [{"C11.1": "C11.2", "C11.2": "C11.1"}.get(r, r) for r in refs] for n, refs in WANT.items()})
         parts = [(n, k, "1,1 1k" if n in ("R1", "R2") else r) for n, k, r in PARTS if n != "R3"]
@@ -61,6 +68,13 @@ class BoardTest(unittest.TestCase):
         for board in ("board: 5x7cm", "board:\n  size: 5x7cm\n  slots: on"):
             self.assertEqual(check_board_blinker(BOARD.replace("parts:", f"{board}\nparts:", 1), {"netlist": NETS}, 16), ([], []))
         self.assertEqual(len(check_board_blinker(BOARD, {"netlist": NETS}, 16)[0]), 1)
+
+    def test_accepts_reset_pulled_up_through_led_resistor(self):
+        groups = ("V1.+ RA.1 U1.VCC R3.1", "RA.2 RB.1 U1.DISCH", "RB.2 C1.+ U1.TRIG U1.THRES", "V1.- C1.- U1.GND", "U1.OUT D1.K", "R3.2 D1.A U1.RESET")
+        nets = [{"name": f"N{i}", "refs": g.split()} for i, g in enumerate(groups)]
+        self.assertEqual(check_board_blinker(BOARD.replace("200", "300"), {"netlist": nets}, 15), ([], []))
+        apart = [{**n, "refs": [r for r in n["refs"] if r != "U1.RESET"]} for n in nets]
+        self.assertEqual(check_board_blinker(BOARD.replace("200", "300"), {"netlist": apart}, 15)[1], ["RESET が 5V につながっていない"])
 
     def test_finds_unpowered_chip(self):
         nets = [{**n, "refs": [r for r in n["refs"] if r != "U1.VCC"]} for n in NETS]

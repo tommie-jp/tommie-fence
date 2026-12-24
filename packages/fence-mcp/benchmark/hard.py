@@ -43,7 +43,21 @@ def _has_value(rest, want):
     return any(got is not None and abs(got - _amount(want)) <= 1e-6 * _amount(want) for got in map(_amount, rest.split()))
 
 
+def _joined(parts, netlist):
+    """同じ電圧の電源の記号は、離して置いてもつながっている。その網を 1 つにまとめる。"""
+    volts = {name: rest.split()[-1].upper().removesuffix("V") for name, kind, rest in parts if kind == "vcc" and rest.split()}
+    groups, others = {}, []
+    for net in netlist:
+        volt = next((volts[ref] for ref in net["refs"] if ref in volts), None)
+        if volt is None:
+            others.append(net)
+        else:
+            groups[volt] = groups.get(volt, []) + net["refs"]
+    return others + [{"name": f"+{volt}V", "refs": refs} for volt, refs in groups.items()]
+
+
 def check_big(parts, netlist, want):
+    netlist = _joined(parts, netlist)
     known = {name: rest for name, _, rest in parts}
     lost = [name for name in BIG_VALUES if name not in known]
     bad = [name for name, value in BIG_VALUES.items() if name in known and value and not _has_value(known[name], value)]

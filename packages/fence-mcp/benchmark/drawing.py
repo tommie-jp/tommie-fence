@@ -22,12 +22,12 @@ def area_per_part(fence, parts):
     return width * height * cm * cm / len(parts)
 
 
-def drawing_flaws(fence, parts):
-    """手引きから外れた所の並び。"""
+def drawing_flaws(fence, parts, named_supply=False):
+    """手引きから外れた所の並び。named_supply は、電源に部品の名前が要る題 (2 枚で名前をそろえる題 22)。"""
     area = area_per_part(fence, parts)
     sources = [name for name, kind, rest in parts if kind.startswith(("battery", "vsource")) and "3.3" not in rest]
     return [message for bad, message in (
-        (sources, f"電源が記号 (+5V) でなく、線で引き回す部品 ({'・'.join(sources)})"),
+        (sources and not named_supply, f"電源が記号 (+5V) でなく、線で引き回す部品 ({'・'.join(sources)})"),
         (area >= WIDE_CM2, f"間が空きすぎ (部品 1 つに {area:.0f} cm2)"),
         (area >= SPARSE_CM2, "間が空きすぎて、部品と字が小さい"),
         (re.search(r"^\s*grid:\s*(on|true)\b", fence, re.M), "作業用の升目が残っている"),

@@ -91,7 +91,7 @@ FULL = 80
 # つなぎ方の誤り 1 つで引く点。書いていない題は 1 つでも誤りがあれば 0 点
 WIRING_STEP = {7: 9, 23: 5}
 # 見やすさの誤り 1 つで引く点。部品の多い題は、1 つの重みを軽くする
-FLAW_STEP = {8: 2, 23: 1}
+FLAW_STEP = {8: 2, 15: 2, 16: 2, 23: 1}
 
 
 def points(readable, spec, wiring, flaws, number=None):

@@ -32,6 +32,8 @@ COST_NOTE = (f"費用は、図 1 枚に使ったトークンの API 料金 (1 �
 ADVICE_NOTE = "全部の題で図ができた AI の、平均点の順。点は図の出来 (80 点満点) だけで、時間と費用は入れていない。1 回ずつの結果なので、数点の差は入れ替わりうる。"
 OTHER_NOTE = ("題 11 はブレッドボード、12 はユニバーサル基板、13 は銅張り基板、14 は VNA の画面。"
               "回路図の題 (1〜5) の点とは、見る物が違うので比べられない。")
+HARD_NOTE = ("題 6・8 はラジオ、7 は RF アンプ (LTspice で計算)、15・16 は 555 の基板、21 は誤りのある図の直し、"
+             "22 は回路図とブレッドボードをそろえる、23 は 46 部品の 6 石スーパー。引く点の重みは題ごとに違う (README の「点数の付け方」)。")
 REPORTS = HERE / "reports"
 WIDTH, HEIGHT, BAND, GAP = 900, 700, 140, 24
 HEAD, PODIUM = 340, 4  # 一番上のおすすめの欄の高さと、載せる順位の数
@@ -181,6 +183,7 @@ def summary(found, given):
 
 def markdown(found, comments, graphs, given):
     """画像と同じ中身の Markdown。図は画像で置き、フェンスの本文は畳んでおく。"""
+    first = min(n for n, _ in found)
     blocks = ["# tommie-fence MCP ベンチマークの結果", f"テストした日: {tested_days(found)} (各題 1 回ずつ)", f"版: {versions_of(found)}", "\n".join((
         f"- [問題と点数の付け方](../../README.ja.md)",
         "- テストのスクリプト: [run.py](../../run.py) (実行)・[rank.py](../../rank.py) (集計)・[sheet.py](../../sheet.py) (このページと画像を作る)",
@@ -191,7 +194,7 @@ def markdown(found, comments, graphs, given):
         *(block for plan in ("有料", "無料") for block in (f"### {plan}の AI{tested_only(found, plan)}", "\n".join(f"- {line}" for line in advice(found, plan)))),
         ADVICE_NOTE, *(f"{line}。順位とグラフの点には入れていない。" for line in outside(found)), COST_NOTE,
         "## グラフ", GRAPH_NOTE, *(f"![{title}]({name})" for name, title in graphs),
-        "## 点数", NOTE_TO_READERS, *([OTHER_NOTE] if min(n for n, _ in found) in SETS["figures"] else []), summary(found, given), *gap_lines(found, given)]
+        "## 点数", NOTE_TO_READERS, *([OTHER_NOTE] if first in SETS["figures"] else [HARD_NOTE] if first in SETS["hard"] else []), summary(found, given), *gap_lines(found, given)]
     for number in sorted({n for n, _ in found}):
         blocks.append(f"## 題 {number}")
         for ai in (a for a in AIS if (number, a) in found):

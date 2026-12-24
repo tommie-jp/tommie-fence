@@ -228,7 +228,7 @@ def check_drawn(number, fence, figures):
     if number == 22:
         fences = split_fences(fence)
         compared = call_tool("fence_compare", {"markdown": fence}).get("structuredContent", {})
-        return *check_pair(fences, figures, compared), drawing_flaws(fences[0], parts_of(fences[0])) + figure_flaws(number, fences[-1], figures[-1])
+        return *check_pair(fences, figures, compared), drawing_flaws(fences[0], parts_of(fences[0]), named_supply=True) + figure_flaws(number, fences[-1], figures[-1])
     if number in (15, 16):
         return *check_board_blinker(fence, figures[0], number), figure_flaws(number, fence, figures[0])
     if number in CHECKS:

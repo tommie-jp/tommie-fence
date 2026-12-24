@@ -101,6 +101,12 @@ def _frequency(parts, nets, plus, ground, timing, discharge, output):
     return 1.44 / ((rs[0] + 2 * rs[1]) * c) if len(rs) == 2 else 0.72 / (rs[0] * c)
 
 
+def _pulled_up(pin, parts, nets, plus):
+    """5V に直か、抵抗 1 本でつながっている。LED と並んでも約 2V 残り、リセットの境 (最大 1V) を超える。"""
+    ends = ({nets.get(f"{name}.1"), nets.get(f"{name}.2")} for name, kind, _ in parts if kind == "resistor")
+    return pin is not None and (pin in plus or any(pin in pair and pair & plus for pair in ends))
+
+
 def check_blinker(parts, netlist):
     spec, nets = _common(parts, "555", "555"), nets_of(netlist)
     plus, ground = _five_volt_nets(parts, nets)
@@ -108,7 +114,7 @@ def check_blinker(parts, netlist):
     wrong = [m for ok, m in (
         (pins["VCC"] in plus, "555 の VCC が 5V につながっていない"),
         (pins["GND"] in ground, "555 の GND が GND につながっていない"),
-        (pins["RESET"] in plus, "RESET が 5V につながっていない"),
+        (_pulled_up(pins["RESET"], parts, nets, plus), "RESET が 5V につながっていない"),
         (pins["TRIG"] is not None and pins["TRIG"] == pins["THRES"], "TRIG と THRES がつながっていない"),
     ) if not ok]
     hertz = _frequency(parts, nets, plus, ground, pins["THRES"], pins["DISCH"], pins["OUT"])
