@@ -19,6 +19,11 @@ describe('parseArgs', () => {
     });
   });
 
+  test('reads spice as a render that writes netlists', () => {
+    expect(commandOf('spice', 'a.md', '--out', 'x')).toMatchObject({ command: 'render', targets: ['a.md'], outDir: 'x', flags: new Set(['spice']) });
+    expect(parse('spice').ok).toBe(false);
+  });
+
   test('reads several files', () => {
     expect(commandOf('render', 'a.md', 'b.md').targets).toEqual(['a.md', 'b.md']);
   });

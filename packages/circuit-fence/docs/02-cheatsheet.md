@@ -18,6 +18,8 @@ notes:             # 任意。図に重ねる印と字
   - circle R1
 style:             # 任意。見た目
   pitch: 1.2       # 1 マスの長さ (cm)。既定は 2
+spice:             # 任意。計算のための値 (図には出ない)
+  analysis: op
 ```
 ````
 
@@ -429,6 +431,24 @@ circuit-fence --version
 `--version` は処理系の版を出す。
 
 図を書き出すのは `render` (`.svg` が出る。`.tex` の書き出しはなくなった)。
+
+## 計算のための値 (`spice:`)
+
+SPICE のネットリストに書き出すための欄 (任意。図には出ない)。回すのは fence-mcp の `fence_simulate` か、`circuit-fence spice` で出した `.cir`。
+
+```text
+spice:
+  analysis: ac dec 50 10 1M   # op / ac dec 点数 始 終 / tran 刻み 長さ / dc 電源のID 始 終 刻み
+  in: V1                      # 利得の分母の電源 (波の電源が 1 つなら省ける)
+  out: out                    # 見る節点 = port か points: の名前 (out という端子があれば省ける)
+  V1: freq=1k offset=2.5      # 部品の ID: 鍵=値 …
+```
+
+- **SPICE の行は書かない** (`.ac` も `1Meg` も断る)。`1M` は 1 メガ。時間は `1u` `5ms`
+- 鍵: 波の電源 `freq=` `offset=` `phase=` `ac=` (`square` は `duty=25%`)、`switch` `button` `state=on/off` (必須)、
+  `potentiometer` `pos=50%`、半導体 `model=2SC1815`、`opamp` `gbw=3M`、`transformer` `lp=2u ls=8u k=0.99` (必須)、`speaker` など `r=8`
+- 波の電源の図の値は振幅 (0-p)。`tran` では `freq=` が必須
+- `ground` が要る。IC・ロジック・機器は書き出せない (1 つでもあれば断る)
 
 ## 想定どおりのお知らせ (`expect:`)
 

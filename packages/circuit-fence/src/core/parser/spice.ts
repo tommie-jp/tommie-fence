@@ -1,0 +1,85 @@
+import { isMap, isScalar } from 'yaml';
+import type { Node, Pair } from 'yaml';
+import { fenceError, safeToken } from '../errors.ts';
+import { isReferenceable } from '../limits.ts';
+import { NUMBER_KEYS, SETTING_KEYS, readAnalysis, readSetting } from '../spice/spec.ts';
+import type { NumberKey, SpiceAnalysis, SpiceSetting, SpiceSpec } from '../spice/spec.ts';
+import type { FenceError } from '../types.ts';
+
+type LineOf = (node: Node | Pair | null | undefined) => number | null;
+type Say = (message: string, token?: string) => void;
+
+const textOf = (node: unknown): string | null => (isScalar(node) && typeof node.value === 'string' ? node.value : null);
+
+const isNumberKey = (key: string): key is NumberKey => Object.hasOwn(NUMBER_KEYS, key);
+
+/** 部品 1 つの `鍵=値` の並び。 */
+function readPart(text: string, line: number | null, say: Say): SpiceSetting {
+  const numbers: Partial<Record<NumberKey, number>> = {};
+  let model: string | undefined;
+  let state: 'on' | 'off' | undefined;
+  const seen = new Set<string>();
+  for (const word of text.trim().split(/\s+/)) {
+    const [, key = '', value = ''] = /^([^=]*)=(.*)$/.exec(word) ?? [];
+    if (key === '' || value === '') {
+      say(`${safeToken(word)} は「鍵=値」の形で書きます (freq=1k のように。= の前後に空白を入れません)`, word);
+    } else if (seen.has(key)) {
+      say(`${safeToken(key)}= が 2 度あります`, word);
+    } else if (isNumberKey(key)) {
+      const read = readSetting(key, value);
+      if (read.ok) numbers[key] = read.value;
+      else say(`${key}= の値 ${read.message}`, word);
+    } else if (key === 'model') {
+      if (/^[\w.+-]{1,32}$/.test(value)) model = value;
+      else say(`model= は型番で書きます (${safeToken(value)})`, word);
+    } else if (key === 'state') {
+      if (value === 'on' || value === 'off') state = value;
+      else say(`state= は on か off です (${safeToken(value)})`, word);
+    } else {
+      say(`知らない鍵です: ${safeToken(key)} (${SETTING_KEYS.join(' / ')} が使えます)`, word);
+    }
+    seen.add(key);
+  }
+  return { line, numbers, ...(model === undefined ? {} : { model }), ...(state === undefined ? {} : { state }) };
+}
+
+/** `spice:` の欄を読む。読めなかった行は断り、読めた所は返す。 */
+export function readSpice(node: unknown, line: number | null, errors: FenceError[], lineOf: LineOf): SpiceSpec | null {
+  if (!isMap(node)) {
+    errors.push(fenceError('spice は「analysis: ac dec 50 10 1M」や「V1: freq=1k」のマップで書きます', line));
+    return null;
+  }
+  let analysis: SpiceAnalysis | null = null;
+  let input: string | null = null;
+  let output: string | null = null;
+  const parts = new Map<string, SpiceSetting>();
+
+  const seen = new Set<string>();
+  for (const pair of node.items) {
+    const key = textOf(pair.key) ?? '';
+    const at = lineOf(pair.key as Node) ?? line;
+    const text = textOf(pair.value);
+    const say: Say = (message, token) => void errors.push(fenceError(`spice の ${safeToken(key)}: ${message}`, at, null, token));
+    if (seen.has(key)) {
+      say('2 度書かれています', key);
+      continue;
+    }
+    seen.add(key);
+    if (text === null || text.trim() === '') {
+      say('値は 1 行の字で書きます', key);
+    } else if (key === 'analysis') {
+      const read = readAnalysis(text);
+      if (read.ok) analysis = read.value;
+      else say(read.message);
+    } else if (key === 'in' || key === 'out') {
+      if (!isReferenceable(text)) say(key === 'in' ? '電源の部品 ID を書きます' : 'ネットの名前 (port か points: の名前) を書きます', text);
+      else if (key === 'in') input = text;
+      else output = text;
+    } else if (!isReferenceable(key)) {
+      say('部品 ID ではありません (書けるのは analysis / in / out / 部品 ID)', key);
+    } else {
+      parts.set(key, readPart(text, at, say));
+    }
+  }
+  return { line, analysis, input, output, parts };
+}

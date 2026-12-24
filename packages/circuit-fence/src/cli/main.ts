@@ -8,7 +8,7 @@ import type { CompileResult } from '../core/index.ts';
 import { collectFiles, reportNetlist } from 'fence-kit/cli';
 import { withCardsUsed } from 'fence-kit';
 import { cliCards, strictCardsMessage } from 'part-card/cli';
-import { USAGE, parseArgs } from './args.ts';
+import { SPICE, USAGE, parseArgs } from './args.ts';
 import { checkHeading, reportErrors, reportNotices, reportProblem } from './report.ts';
 
 type Job = {
@@ -97,6 +97,22 @@ function runJob(job: Job, compiled: CompileResult): number {
   return errors.length;
 }
 
+/** SPICE のネットリストを 1 本書き出す。書き出せなかった数を返す。 */
+function spiceJob(job: Job): number {
+  const { spice, errors: raw } = compileCircuit(job.source, { spice: true });
+  const errors = shiftErrors([...raw, ...(spice?.refused ?? [])], job.line);
+  if (spice === null || spice.deck === null || errors.length > 0) {
+    reportProblem(`${job.label}: ネットリストにできませんでした`);
+    reportErrors(errors);
+    return Math.max(errors.length, 1);
+  }
+  const path = join(job.directory, `${job.stem}.cir`);
+  writeFileSync(path, spice.deck);
+  console.log(`${job.label} → ${path}`);
+  reportNotices(shiftErrors(spice.assumed, job.line));
+  return 0;
+}
+
 function main(argv: readonly string[]): number {
   const parsed = parseArgs(argv);
   if (!parsed.ok) {
@@ -148,7 +164,7 @@ function main(argv: readonly string[]): number {
           continue;
         }
         written.set(path, job.label);
-        const { value, used } = withCardsUsed(table, () => runJob(job, compileCircuit(job.source)));
+        const { value, used } = withCardsUsed(table, () => (parsed.value.flags.has(SPICE) ? spiceJob(job) : runJob(job, compileCircuit(job.source))));
         failed += value + strictOf(job, used);
       }
     }

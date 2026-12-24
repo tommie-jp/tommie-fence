@@ -12,6 +12,8 @@ import { NO_POINTS, parseCompactPart, parseNoteLine, parseNoteText, parseWireLin
 import type { Points } from './compact.ts';
 import { parseDevicePart } from './device.ts';
 import { namesNet } from '../parts.ts';
+import { readSpice } from './spice.ts';
+import type { SpiceSpec } from '../spice/spec.ts';
 import { EMPTY_STYLE, validateStyle } from './style.ts';
 
 const MAX_YAML_MESSAGE = 120;
@@ -36,7 +38,7 @@ const YAML_HINTS: Readonly<Record<string, string>> = {
 const YAML_POSITION = /\s+at line \d+, column \d+:?\s*$/;
 
 /** フェンスの一番外側に書けるキー。読めなかったときの案内はここから作る。 */
-export const TOP_LEVEL_KEYS = ['title', 'points', 'parts', 'wires', 'notes', 'style', 'expect'] as const;
+export const TOP_LEVEL_KEYS = ['title', 'points', 'parts', 'wires', 'notes', 'style', 'spice', 'expect'] as const;
 
 export type FenceDocument = {
   /**
@@ -59,6 +61,8 @@ export type FenceDocument = {
   /** 図に重ねる注釈。回路の一員ではないので parts とは別に持つ。 */
   readonly notes: readonly NoteSpec[];
   readonly style: StyleSpec;
+  /** 計算のための値 (`spice:`)。図には出ない。書かなければ null。 */
+  readonly spice: SpiceSpec | null;
 };
 
 /**
@@ -148,14 +152,15 @@ function readFence(source: string): ParseResult {
   const notes: NoteSpec[] = [];
   let style: StyleSpec = EMPTY_STYLE;
   let title: string | null = null;
+  let spice: SpiceSpec | null = null;
 
   const contents = parsed.contents;
-  if (contents === null) return { doc: { source, title, points: NO_POINTS, parts, wires, notes, style }, errors };
+  if (contents === null) return { doc: { source, title, points: NO_POINTS, parts, wires, notes, style, spice }, errors };
   if (!isMap(contents)) {
     // **読める所が 1 つも無くても、空の中身を返す。** ここで止めると、
     // 打ちかけのフェンスに最初の 1 つを置けない (52 の docs/54 の決め 7)。
     errors.push(fenceError(`フェンスの中身は ${TOP_LEVEL_KEYS.join(' / ')} のマップで書きます`, 1));
-    return { doc: { source, title, points: NO_POINTS, parts, wires, notes, style }, errors };
+    return { doc: { source, title, points: NO_POINTS, parts, wires, notes, style, spice }, errors };
   }
 
   // 名前は**先に全部集める**。YAML のマップに順は無いので、`points:` を
@@ -202,6 +207,9 @@ function readFence(source: string): ParseResult {
           ),
         ),
       );
+    } else if (key === 'spice') {
+      if (spice !== null) errors.push(fenceError('spice が 2 度書かれています', line, null, key));
+      else spice = readSpice(pair.value, line, errors, lineOf);
     } else if (key === 'expect') {
       // 想定どおりのお知らせ。読むのは描いた後 (fence-kit の applyExpectations。52 の docs/145)。
     } else {
@@ -214,7 +222,7 @@ function readFence(source: string): ParseResult {
   // 名前と部品 ID が同じだと、注釈の指し先がどちらを指すのか決められない。
   errors.push(...collidingPoints(contents, parts, lineOf));
 
-  return { doc: { source, title, points, parts, wires, notes, style }, errors: explainPartNames(errors, parts) };
+  return { doc: { source, title, points, parts, wires, notes, style, spice }, errors: explainPartNames(errors, parts) };
 }
 
 /**

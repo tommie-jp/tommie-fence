@@ -11,6 +11,9 @@ import { resolveTheme } from './render/theme.ts';
 import type { Theme } from './render/theme.ts';
 import { drawCircuit } from './draw/drawCircuit.ts';
 import { gridNotices } from './draw/layout.ts';
+import { checkSpice, toSpice } from './spice/deck.ts';
+import type { SpiceResult } from './spice/deck.ts';
+import { readAnalysis } from './spice/spec.ts';
 import type { FenceError } from './types.ts';
 
 export type CompileResult = {
@@ -51,6 +54,8 @@ export type CompileResult = {
    * 読めなかった行 (`errors`) はこの切り替えの対象ではない。
    */
   readonly debug: boolean;
+  /** SPICE のネットリスト (`spice: true` で頼んだときだけ。図にできなかったときは null)。 */
+  readonly spice: SpiceResult | null;
 };
 
 /**
@@ -68,6 +73,10 @@ export type CompileOptions = {
    * `circuit-fence check` から渡す。
    */
   readonly erc?: boolean;
+  /** SPICE のネットリストも書き出すか (52 の docs/203)。ERC と同じく、頼まれたときだけ。 */
+  readonly spice?: boolean;
+  /** 解析の語 (`ac dec 50 10 1M`)。`spice:` の `analysis:` の代わりに使う。 */
+  readonly analysis?: string;
   /**
    * 手元の部品カードの表 (52 の docs/158)。**組んでいる間だけ**型番の表の次に引く。
    */
@@ -112,6 +121,7 @@ function compile(fence: string, options: CompileOptions): CompileResult {
       notices: [],
       erc: [],
       debug: doc.style.debug !== false,
+      spice: null,
     };
   }
 
@@ -120,6 +130,13 @@ function compile(fence: string, options: CompileOptions): CompileResult {
   // **`check: off` は ERC にも効く。** 書いた人が検査を外したのだから、
   // 別の名前の検査だけ生き残るのは筋が通らない。
   const erc = options.erc === true && doc.style.check !== false ? checkErc(circuit, netlist) : [];
+  const wanted = options.analysis === undefined ? null : readAnalysis(options.analysis);
+  const analysisErrors = wanted === null || wanted.ok ? [] : [fenceError(`analysis: ${wanted.message}`, null)];
+  const spec = wanted === null || !wanted.ok
+    ? doc.spice
+    : { line: null, input: null, output: null, parts: new Map(), ...doc.spice, analysis: wanted.value };
+  const spiceErrors = spec === null ? [] : checkSpice(circuit, spec);
+  const spice = options.spice === true ? toSpice(circuit, spec) : null;
   const svg = drawCircuit(circuit, { style: doc.style, source: doc.source });
   // 描けない物が 1 つでもある図は描かない (一部だけ描くと記号の形が混ざる)。どの呼ぶ側でも同じ文で言う。
   const drawErrors = svg === null ? [fenceError(UNDRAWABLE, null)] : [];
@@ -127,7 +144,7 @@ function compile(fence: string, options: CompileOptions): CompileResult {
   // `expect:` で承知したお知らせに理由を付ける (52 の docs/145)。ERC は check でしか走らないので、
   // 走らせていないときは当たらない承知を古びたと言わない。
   const said = applyExpectations(source, {
-    errors: withSource([...errors, ...modelErrors, ...themeErrors, ...drawErrors]),
+    errors: withSource([...errors, ...modelErrors, ...themeErrors, ...drawErrors, ...spiceErrors, ...analysisErrors]),
     // 図は組めたが指定が効かなかったところ。行は style の項目に付けられない
     // ので (どの項目かは文面で分かる) 行なしで出す。
     notices: withSource([
@@ -146,8 +163,14 @@ function compile(fence: string, options: CompileOptions): CompileResult {
     notices: said.notices,
     erc: said.erc,
     debug: doc.style.debug !== false,
+    spice: spice === null ? null : { ...spice, refused: withSource(spice.refused), assumed: withSource(spice.assumed) },
   };
 }
+
+export { replaceValues } from './spice/replaceValues.ts';
+export type { SpiceElement, SpiceNode, SpiceResult } from './spice/deck.ts';
+export { pointsOf } from './spice/spec.ts';
+export type { SpiceAnalysis } from './spice/spec.ts';
 
 export { recolorSvg, resizeSvg, scaleSvgToText, DEFAULT_THEME, LIGHT_THEME } from './render/theme.ts';
 export { applyNotes } from './render/noteText.ts';

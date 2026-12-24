@@ -189,6 +189,21 @@ export function wireNetsOf(circuit: Circuit): readonly string[] {
   });
 }
 
+/** 部品の端から、乗っているネットを引く口 (SPICE の書き出しが使う)。名前は `computeNets` と同じ。 */
+export type NetLookup = {
+  readonly nets: readonly Net[];
+  readonly ofCell: (address: Address) => string | null;
+  /** 多端子のピン。`anchor` は種類の表の正式名 (`base`)。配線から指されていなければ null。 */
+  readonly ofPin: (part: string, anchor: string) => string | null;
+};
+
+export function netLookupOf(circuit: Circuit): NetLookup {
+  const wiring = wiringOf(circuit);
+  const nets = netsByRoot(circuit, wiring);
+  const named = (cell: CellId): string | null => nets.get(wiring.rootOf(cell))?.name ?? null;
+  return { nets: [...nets.values()], ofCell: (address) => named(cellOf(address)), ofPin: (part, anchor) => named(`${part}.${anchor}`) };
+}
+
 /** まとまりの代表の節点 → ネット。 */
 function netsByRoot(circuit: Circuit, { rootOf: find, members }: Wiring): ReadonlyMap<CellId, Net> {
 

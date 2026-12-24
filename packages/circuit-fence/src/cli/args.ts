@@ -19,9 +19,13 @@ export const RETIRED_VALUES = ['--cache'] as const;
 /** TeX の原稿を書き出す旗。描き手から TeX を外したので断る。 */
 export const EMIT_TEX = '--emit-tex';
 
+/** SPICE のネットリストを書き出す動詞。読み方は render と同じで、立てる旗だけが違う。 */
+export const SPICE = 'spice';
+
 export const USAGE = `使い方:
   circuit-fence render <ファイルかディレクトリ...> [--out <出力先>]
   circuit-fence check  <ファイルかディレクトリ...>
+  circuit-fence spice  <ファイルかディレクトリ...> [--out <出力先>]
   circuit-fence --version
 
   .md からは \`\`\`circuit フェンスを取り出し、.yaml はそのまま 1 枚の図として描きます。
@@ -30,6 +34,9 @@ export const USAGE = `使い方:
 
   check は何も書き出さず、読めなかった行とネットリストと ERC を出します。
   書きながら回すときや CI で使えます。読めなかった行が 1 つでもあれば 0 以外で終わります。
+
+  spice は SPICE のネットリスト (.cir) を書き出します。解析と信号源は spice: の欄に書きます。
+  書き出せない部品が 1 つでもあれば、その図は書き出さずに理由を出します (0 以外で終わります)。
 
   --version は処理系の版を出します。図の右下にも既定で刻みます (消すなら style: stamp: off)
   (字は処理系が埋めるので、手で書いて古びることがありません)。
@@ -44,8 +51,10 @@ export function parseArgs(argv: readonly string[]): ArgsResult {
   if (argv.includes(EMIT_TEX)) {
     return invalid(`${EMIT_TEX} はなくなりました (回路図は TeX を使わずに描きます。図は render の .svg を使ってください)`);
   }
-  const parsed = parseCliArgs(argv, [...RETIRED_FLAGS, ...CARD_FLAGS], [...CARD_VALUES, ...RETIRED_VALUES]);
+  const isSpice = argv[0] === SPICE;
+  const parsed = parseCliArgs(isSpice ? ['render', ...argv.slice(1)] : argv, [...RETIRED_FLAGS, ...CARD_FLAGS], [...CARD_VALUES, ...RETIRED_VALUES]);
   if (!parsed.ok) return parsed;
+  if (isSpice) return { ok: true, value: { ...parsed.value, flags: new Set([...parsed.value.flags, SPICE]) } };
   // check は何も書き出さないので、書き出し先を受けると嘘になる (`--out` は共有の読み取りが断る)。
   if (parsed.value.command === 'check' && RETIRED_FLAGS.some((flag) => parsed.value.flags.has(flag))) {
     return invalid('check は何も書き出しません (--embed-fonts は render で使う旗でした)');
