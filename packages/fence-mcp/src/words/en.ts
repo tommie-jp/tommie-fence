@@ -12,7 +12,7 @@ export const EN: Words = {
     ' The syntax is its own, so before writing a fence read the guide with fence_guide and look at a similar example with fence_examples.',
     ' For an ordinary schematic, breadboard or perfboard diagram, the one-page quickstart that fence_guide returns for kind: circuit, breadboard or perfboard is enough; for the other kinds and for complicated figures also read doc: drawing (drawing conventions and a checklist).',
     ' After writing, verify with fence_check (netlist, unreadable lines, electrical rule check, readability tips, pin addresses); once it says nothing is left to fix, draw once with fence_render and you are done.',
-    ...(simulates ? [' A schematic can be simulated with fence_simulate (operating point, gain, waveforms, and part values swept to choose one).'] : []),
+    ...(simulates ? [' A schematic can be simulated with fence_simulate (operating point, gain, waveforms, distortion, noise, temperature and more, and part values swept to choose one).'] : []),
     ' Every tool is read-only and changes nothing.',
     JAPANESE,
   ].join(''),
@@ -102,7 +102,7 @@ export const EN: Words = {
   simulate: {
     title: 'Simulate a schematic (ngspice)',
     description: [
-      'Runs a schematic (circuit fence) through ngspice and returns the operating point (DC voltages and currents), the gain peak and −3 dB frequencies, waveform levels and distortion, a graph fence of the result and the netlist. Use it instead of working the circuit out in your head.',
+      'Runs a schematic (circuit fence) through ngspice and returns the operating point (DC voltages and currents), the gain peak and −3 dB frequencies, waveform levels and distortion, spectra, noise, temperature curves, poles and zeros, part sensitivities or S-parameters, a graph fence of the result and the netlist. Use it instead of working the circuit out in your head.',
       ' Run the simulation with this tool even if your own environment has ngspice or Python; otherwise the figure and the numbers come from different text. The ngspice version used is in the reply and in the text below the result graph.',
       ' Pass one schematic (source) or a whole Markdown document (markdown; pick one with figure when it holds several schematics).',
       ' Say what to run with analysis or in the spice: section of the fence; with neither, only the netlist is returned. The syntax is in fence_guide, kind: circuit, section: spice.',
@@ -112,7 +112,7 @@ export const EN: Words = {
       ' The result is a calculation on models, not a measurement of a real circuit.',
     ].join(''),
     figure: 'Which figure to simulate (1-based, the same number as index in fence_check). Can be omitted when there is only one schematic',
-    analysis: 'What to run: "op" (operating point), "ac dec 50 10 1M" (50 points per decade, 10 Hz to 1 MHz), "tran 1u 5m" (5 ms in 1 µs steps; the source needs a frequency), "dc V1 0 5 0.1" (V1 from 0 to 5 V). 1M means one mega. Omit it to use analysis: in the spice: section',
+    analysis: 'What to run: "op" (operating point), "ac dec 50 10 1M" (50 points per decade, 10 Hz to 1 MHz), "tran 1u 5m" (5 ms in 1 µs steps; the source needs a frequency), "dc V1 0 5 0.1" (V1 from 0 to 5 V; a second source may follow, and temp in place of a source sweeps temperature), "fft 1u 20m" (spectrum), "noise dec 10 10 100k" (noise), "disto dec 5 100 100k" (distortion), "sp dec 20 1M 1G" (S-parameters), "pz" (poles and zeros), "tf" (DC gain, input and output resistance), "sens" (part sensitivities). 1M means one mega. Omit it to use analysis: in the spice: section',
     values: 'Part values to replace: ID to value (R3 to "2.2k", C1 to "10u"). The schematic with the values replaced is returned too',
     sweep: `Values to sweep: ID to a list (R3 to ["1k","2.2k","4.7k"]). Up to ${SIM_LIMITS.sweepParts} parts and ${SIM_LIMITS.combos} combinations. Use values you can buy (E24, E12)`,
   },

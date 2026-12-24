@@ -10,7 +10,7 @@ export const JA: Words = {
     '文法は独自なので、書く前に fence_guide で手引きを読み、fence_examples で近い例を見ます。',
     'ふつうの回路図・ブレッドボード図・ユニバーサル基板の図は、fence_guide に kind: circuit / breadboard / perfboard を渡すと返る「はじめの 1 枚」だけで書けます。ほかの図と込み入った図は、doc: drawing の描き方の流儀と点検表も読みます。',
     '書いたら fence_check で確かめ (ネットリスト・読めなかった所・検査・見やすくする助言・ピンの番地)、「直す所はありません」と出たら fence_render で 1 回描いて完成です。',
-    ...(simulates ? ['回路図は fence_simulate で回せます (動作点・利得・時間波形。部品の値を振って選ぶこともできます)。'] : []),
+    ...(simulates ? ['回路図は fence_simulate で回せます (動作点・利得・時間波形・ひずみ・雑音・温度など。部品の値を振って選ぶこともできます)。'] : []),
     'どの道具も読むだけで、何も書き換えません。',
   ].join(''),
   guide: {
@@ -98,7 +98,7 @@ export const JA: Words = {
   simulate: {
     title: '回路図を回す (ngspice)',
     description: [
-      '回路図 (circuit) を ngspice で回して、動作点 (直流の電圧と電流)・利得の山と −3 dB の周波数・時間波形の大きさとひずみ率・結果の graph フェンス・ネットリストを返す。暗算の代わりに使う。',
+      '回路図 (circuit) を ngspice で回して、動作点 (直流の電圧と電流)・利得の山と −3 dB の周波数・時間波形の大きさとひずみ率・スペクトル・雑音・温度特性・極と零点・部品の感度・S パラメータと、結果の graph フェンス・ネットリストを返す。暗算の代わりに使う。',
       '計算はこの道具で回す。自分の実行環境に ngspice や Python があっても、そちらで代わりに計算しない (図と計算が別の本文になる)。使った ngspice の版は、返事と、結果の図の下の字に出る。',
       '回路図 1 枚 (source) か、Markdown 1 本 (markdown。回路図が何枚もあれば figure で選ぶ) を渡す。',
       '何を回すかは analysis か、フェンスの spice: の欄に書く。どちらも無ければネットリストだけを返す。書き方は fence_guide の kind: circuit、section: spice。',
@@ -108,7 +108,7 @@ export const JA: Words = {
       '結果はモデルの上の計算で、実物の測定ではない。',
     ].join(''),
     figure: '何枚目の図を回すか (1 始まり。fence_check の index と同じ番号)。回路図が 1 枚だけなら省ける',
-    analysis: '何を回すか。「op」(動作点)、「ac dec 50 10 1M」(1 桁 50 点で 10 Hz〜1 MHz)、「tran 1u 5m」(刻み 1 µs で 5 ms。電源に周波数が要る)、「dc V1 0 5 0.1」(V1 を 0〜5 V)。1M は 1 メガ。省くと spice: の analysis:',
+    analysis: '何を回すか。「op」(動作点)、「ac dec 50 10 1M」(1 桁 50 点で 10 Hz〜1 MHz)、「tran 1u 5m」(刻み 1 µs で 5 ms。電源に周波数が要る)、「dc V1 0 5 0.1」(V1 を 0〜5 V。続けて 2 つめの電源も書ける。temp と書けば温度)、「fft 1u 20m」(スペクトル)、「noise dec 10 10 100k」(雑音)、「disto dec 5 100 100k」(ひずみ)、「sp dec 20 1M 1G」(S パラメータ)、「pz」(極と零点)、「tf」(直流の利得と入出力抵抗)、「sens」(部品の感度)。1M は 1 メガ。省くと spice: の analysis:',
     values: '部品の値の差し替え。ID → 値 (R3 → "2.2k"、C1 → "10u")。差し替えた回路図も返す',
     sweep: `値を振る。ID → 値の並び (R3 → ["1k","2.2k","4.7k"])。部品は ${SIM_LIMITS.sweepParts} つ、組は ${SIM_LIMITS.combos} 組まで。店で買える値 (E24・E12) で並べる`,
   },

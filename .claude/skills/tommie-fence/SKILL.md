@@ -62,7 +62,7 @@ node <root>/packages/<x>-fence/dist/cli.cjs check <file.md> 2>&1
 ### 回路図の数を確かめる (ngspice)
 
 回路図は `spice:` の欄に解析を書くと回せる (書き方は `packages/circuit-fence/docs/01-syntax.md` の「計算のための値」)。
-利得・動作点・波形を本文に書くときは、暗算でなくこれで出す。モデルの上の計算なので「測った」とは書かない。
+ひずみ (`fft`)・雑音 (`noise`)・温度 (`dc temp`)・極 (`pz`)・感度 (`sens`) も出せる。利得・動作点・波形を本文に書くときは、暗算でなくこれで出す。モデルの上の計算なので「測った」とは書かない。
 
 ```bash
 node <root>/packages/circuit-fence/dist/cli.cjs spice <file.md> --out <tmp>            # .cir に書き出すだけ (LTspice でも読める)
