@@ -67,8 +67,8 @@ const NUDGES: Record<Kind, readonly Nudge[]> = {
     },
     {
       label: 'LED を青に',
-      find: 'b13(K) red',
-      replace: 'b13(K) blue',
+      find: 'c12(K) red',
+      replace: 'c12(K) blue',
       said: 'LED を青にした',
     },
   ],
