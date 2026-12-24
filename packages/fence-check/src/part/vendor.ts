@@ -1,5 +1,5 @@
 import { dirname, join, relative } from 'node:path';
-import { kicadPinIds, kicadPlainName, readKicadSymbol } from 'fence-kit';
+import { kicadPinIds, kicadPlainName, kicadUnitLetters, readKicadSymbol } from 'fence-kit';
 import type { KicadSymbol } from 'fence-kit';
 import { isBundledKicadRef } from 'kicad-symbols';
 import { findCardDir, installedKicadDirs, takeKicadSymbol, writeKicadSymbol } from 'part-card/node';
@@ -41,13 +41,11 @@ function parse(argv: readonly string[]): Args | string {
   return { refs, from: values['--from'], to: values['--to'], force };
 }
 
-const LETTERS = 26;
-
 /** 図に書く行 (ユニットに分かれた記号は 1 つ目の分) と、ピンの呼び名。 */
 export function describeKicadSymbol(ref: string, symbol: KicadSymbol): readonly string[] {
   const letter = symbol.units === 1 ? '' : 'A';
   const lines = [`  図に書く行: U1${letter}: kicad 5,4 ${ref}`];
-  if (symbol.units > 1) lines.push(`  ユニットは ${symbol.units} つ (ID の末尾の大文字 A〜${String.fromCharCode(64 + Math.min(symbol.units, LETTERS))} で選びます)`);
+  if (symbol.units > 1) lines.push(`  ユニットは ${symbol.units} つ (ID の末尾の大文字 A〜${kicadUnitLetters(symbol.units)} で選びます)`);
   const named: string[] = [];
   const unnamed: string[] = [];
   for (let unit = 1; unit <= symbol.units; unit += 1) {

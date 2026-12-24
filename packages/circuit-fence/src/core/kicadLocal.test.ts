@@ -37,6 +37,21 @@ describe('同じ場所に重なったピン', () => {
   });
 });
 
+describe('ユニットの多い記号', () => {
+  const units = Array.from({ length: 28 }, (_, index) => `(symbol "X1_${index + 1}_1" (rectangle (start -5.08 5.08) (end 5.08 -5.08)) ${pin(String(index + 1), `IO${index + 1}`, 0)})`);
+  const many = { 'My/X1': { text: `(kicad_symbol_lib (symbol "X1" ${units.join(' ')}))` } };
+
+  test('27 個目からのユニットは、2 文字で選ぶ (`U1AA`)', () => {
+    const result = compile(many, 'parts:', '  U1Z: kicad 5,4 My/X1', '  U1AA: kicad 12,4 My/X1', '  R1: resistor 7,8 9,8 1k', 'wires:', '  - U1Z.26 -- 7,8', '  - U1AA.27 -- 9,8');
+    expect(result.errors).toEqual([]);
+    expect(result.netlist.map(({ refs }) => [...refs].sort())).toEqual(expect.arrayContaining([['R1.1', 'U1Z.IO26'], ['R1.2', 'U1AA.IO27']]));
+  });
+
+  test('ユニットの数を越える字は、何個目かを添えて断る', () => {
+    expect(said(compile(many, 'parts:', '  U1AC: kicad 5,4 My/X1'))).toContain('ユニットは 28 つです (U1AC の AC は 29 つ目)');
+  });
+});
+
 describe('字の置き場', () => {
   const body = (...more: string[]): string => `(kicad_symbol_lib (symbol "X1" (symbol "X1_1_1" (rectangle (start -5.08 7.62) (end 5.08 -7.62)) ${more.join(' ')})))`;
   const up = (number: string, name: string, x: number, length = 2.54): string => `(pin input line (at ${x} ${-7.62 - length} 90) (length ${length}) (name "${name}") (number "${number}"))`;

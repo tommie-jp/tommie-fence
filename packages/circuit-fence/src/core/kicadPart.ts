@@ -1,4 +1,4 @@
-import { cardKicad, cardKicadRefs, inKicadUnit, kicadPinIds, kicadPinNumbers, kicadPlainName } from 'fence-kit';
+import { cardKicad, cardKicadRefs, inKicadUnit, kicadPinIds, kicadPinNumbers, kicadPlainName, kicadUnitId, kicadUnitLetters } from 'fence-kit';
 import type { KicadGraphic, KicadPin, KicadResult, KicadSymbol } from 'fence-kit';
 import { bundledKicadRefs, bundledKicadSymbol, isBundledKicadRef, kicadCardOf, kicadCardPinNames } from 'kicad-symbols';
 import { turnKicadGraphic, turnKicadPin } from './kicadTurn.ts';
@@ -10,7 +10,7 @@ import type { Address } from './model/address.ts';
  * KiCad の記号で描く部品 (`U1: kicad 3,3 Timer/NE555P`。52 の docs/197)。
  *
  * - **値が記号の参照** (`ライブラリ/記号`)。内蔵の記号 (`kicad-symbols`) → 手元の写し (`.tommie-fence/kicad/`) の順に探す
- * - **ユニットは ID の末尾の大文字** (`U1A` = 1 つ目。ゲートの `U1A: nand` と同じ決め)
+ * - **ユニットは ID の末尾の大文字** (`U1A` = 1 つ目、`U1AA` = 27 個目。ゲートの `U1A: nand` と同じ決め)
  * - ピンは**番号でいつでも指せる** (`U1.3`、BGA の `U1.A1`。束ねた番号 `[1,15]` はどの番号でも、書かれたままでも)。名前は、対応する同梱カードがあればその名前
  *   (データシートで確かめてある)、無ければ KiCad の名前から飾りを落とした物
  * - 向き (`r90` `mirror`) は、ピンと図形を先に回してから描く (`kicadTurn.ts`)
@@ -49,15 +49,12 @@ export type KicadUnit = {
   readonly local: boolean;
 };
 
-/** ID の末尾の回路の字 (`U1A` の `A`)。直前が数字のときだけ (`gateNumbers.ts` と同じ)。 */
-const UNIT_LETTER = /^.*\d([A-Z])$/;
-
 /** 名前の字がこれより小さい (mm) ピンは、名前が胴に入らないので KiCad が縮めた物 (LM386 の `GAIN` は 0.508、既定は 1.27)。 */
 const SMALLEST_NAME = 0.8;
 /** オペアンプの入力の名前。三角の中では、カードの `IN+` より KiCad の符号が読みやすく、電源の名前にも重ならない。 */
 const SIGN = /^[+-]$/;
 
-const letters = (count: number): string => Array.from({ length: Math.min(count, 4) }, (_, index) => String.fromCharCode(65 + index)).join('・');
+const letters = (count: number): string => Array.from({ length: Math.min(count, 4) }, (_, index) => kicadUnitLetters(index + 1)).join('・');
 
 type Found = { readonly result: KicadResult; readonly pins: Readonly<Record<string, string>> | null; readonly local: boolean };
 
@@ -84,12 +81,12 @@ function choose(id: string, value: string | null): Chosen {
   }
   if (!found.result.ok) return { problem: `${KICAD} の記号 ${value} を読めません: ${found.result.error}` };
   const symbol = found.result.value;
-  const letter = UNIT_LETTER.exec(id)?.[1];
+  const chosen = kicadUnitId(id);
   if (symbol.units === 1) return { symbol, unit: 1, found };
-  if (letter === undefined) {
+  if (chosen === null) {
     return { problem: `${value} は ${symbol.units} つのユニットに分かれた記号です。ID の末尾の大文字でユニットを選びます (${id}A・${id}B … ${letters(symbol.units)})` };
   }
-  const unit = letter.charCodeAt(0) - 64;
+  const { letters: letter, unit } = chosen;
   if (unit > symbol.units) return { problem: `${value} のユニットは ${symbol.units} つです (${id} の ${letter} は ${unit} つ目)` };
   return { symbol, unit, found };
 }

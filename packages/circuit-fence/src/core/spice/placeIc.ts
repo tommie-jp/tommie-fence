@@ -1,4 +1,4 @@
-import { lookupPinout } from 'fence-kit';
+import { kicadUnitId, lookupPinout } from 'fence-kit';
 import { safeToken } from '../errors.ts';
 import { lookupIcPinout } from '../icLayouts.ts';
 import { KICAD, kicadUnitOf } from '../kicadPart.ts';
@@ -51,16 +51,16 @@ type Chip = {
   readonly nodeOf: (name: string) => string | null | undefined;
 };
 
-const letterOf = (id: string): string => id.slice(-1);
+const letterOf = (id: string): string => kicadUnitId(id)?.letters ?? '';
 
 /** 同じ箱に入っている KiCad のユニット (`U2A` `U2B` `U2C`)。ユニットの無い部品は自分だけ。 */
 function unitsOf(part: MultiTerminalPart, parts: readonly PartSpec[], settingOf: SettingOf): readonly MultiTerminalPart[] {
   const unit = part.type === KICAD ? kicadUnitOf(part.id, part.value) : null;
   if (unit === null || unit.symbol.units === 1) return [part];
-  const base = part.id.slice(0, -1);
+  const base = kicadUnitId(part.id)?.base;
   return parts.filter((other): other is MultiTerminalPart =>
     other.kind === 'multi-terminal' && other.type === KICAD && other.value === part.value
-    && other.id.slice(0, -1) === base && settingOf(other).state !== 'off');
+    && kicadUnitId(other.id)?.base === base && settingOf(other).state !== 'off');
 }
 
 /** 部品カードにある IC なら、足の引き方を作る。カードの無い型番は null。 */

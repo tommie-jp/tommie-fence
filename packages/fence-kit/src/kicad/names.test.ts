@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { kicadPinIds, kicadPinNumbers } from './names.ts';
+import { kicadPinIds, kicadPinNumbers, kicadUnitId, kicadUnitLetters } from './names.ts';
 import type { KicadPin } from './symbol.ts';
 
 /** KiCad のピンの名前 → 図に書ける呼び名 (52 の docs/197 の段 B2)。 */
@@ -68,5 +68,16 @@ describe('kicadPinIds', () => {
 
   test('確かめてある名前を先に使う', () => {
     expect(byNumber(kicadPinIds([pin('1', ''), pin('2', '~{Q}')], (one) => (one.number === '1' ? 'OUT' : undefined)))).toEqual({ 1: 'OUT', 2: 'Q' });
+  });
+});
+
+describe('ユニットの字', () => {
+  test.each([[1, 'A'], [26, 'Z'], [27, 'AA'], [28, 'AB'], [52, 'AZ'], [53, 'BA']])('%i 個目は %s で、読み戻せる', (unit, letters) => {
+    expect(kicadUnitLetters(unit)).toBe(letters);
+    expect(kicadUnitId(`U1${letters}`)).toEqual({ base: 'U1', letters, unit });
+  });
+
+  test.each(['U1', 'GATEA', 'U1a', 'U1AAA'])('%s はユニットの字を持たない', (id) => {
+    expect(kicadUnitId(id)).toBeNull();
   });
 });

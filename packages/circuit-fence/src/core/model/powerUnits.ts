@@ -1,4 +1,4 @@
-import { inKicadUnit } from 'fence-kit';
+import { inKicadUnit, kicadUnitId, kicadUnitLetters } from 'fence-kit';
 import { fenceError, safeToken } from '../errors.ts';
 import { KICAD, kicadUnitOf } from '../kicadPart.ts';
 import type { FenceError, MultiTerminalPart } from '../types.ts';
@@ -15,17 +15,17 @@ export function missingPowerUnits(circuit: Circuit, isGiven: (id: string) => boo
   const drawn = circuit.parts.filter((part): part is MultiTerminalPart => part.kind === 'multi-terminal' && part.type === KICAD);
   const chips = new Map<string, readonly MultiTerminalPart[]>();
   for (const part of drawn) {
-    const key = `${part.id.slice(0, -1)} ${part.value}`;
+    const key = `${baseOf(part.id)} ${part.value}`;
     chips.set(key, [...(chips.get(key) ?? []), part]);
   }
   return [...chips.values()].flatMap((units) => {
     const [first] = units;
     const symbol = first === undefined ? undefined : kicadUnitOf(first.id, first.value)?.symbol;
     if (first === undefined || symbol === undefined || symbol.units === 1 || units.some(({ id }) => isGiven(id))) return [];
-    const base = first.id.slice(0, -1);
+    const base = baseOf(first.id);
     const seen = new Set(units.map(({ id }) => id));
-    const missing = Array.from({ length: Math.min(symbol.units, LETTERS) }, (_, index) => index + 1)
-      .map((unit) => ({ id: `${base}${String.fromCharCode(64 + unit)}`, pins: inKicadUnit(symbol.pins, unit) }))
+    const missing = Array.from({ length: symbol.units }, (_, index) => index + 1)
+      .map((unit) => ({ id: `${base}${kicadUnitLetters(unit)}`, pins: inKicadUnit(symbol.pins, unit) }))
       .filter(({ id, pins }) => !seen.has(id) && pins.some(isPower));
     if (missing.length === 0) return [];
     const names = [...new Set(missing.flatMap(({ id }) => (kicadUnitOf(id, first.value)?.pins ?? []).filter(({ pin }) => isPower(pin)).map(nameOf)))];
@@ -39,8 +39,8 @@ export function missingPowerUnits(circuit: Circuit, isGiven: (id: string) => boo
 
 /** 1 件に並べるピンの数の上限。 */
 const MAX_SHOWN = 4;
-/** ユニットを選ぶ字は A〜Z。 */
-const LETTERS = 26;
+/** ユニットの字を除いた名前 (`U1AA` → `U1`)。 */
+const baseOf = (id: string): string => kicadUnitId(id)?.base ?? id;
 
 const isPower = ({ electrical }: { readonly electrical: string }): boolean => electrical === 'power_in';
 /** 名前で呼べないピン (同じ名前の電源が何本もある) は、刷る名前で言う。 */

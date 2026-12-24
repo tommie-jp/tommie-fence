@@ -96,3 +96,18 @@ export function kicadPinIds(pins: readonly KicadPin[], given: (pin: KicadPin) =>
   }
   return ids;
 }
+
+const ALPHABET = 26;
+
+/** 何番目かのユニット → KiCad の字 (1 → `A`、26 → `Z`、27 → `AA`)。 */
+export function kicadUnitLetters(unit: number): string {
+  const last = String.fromCharCode(65 + ((unit - 1) % ALPHABET));
+  return unit <= ALPHABET ? last : `${kicadUnitLetters(Math.floor((unit - 1) / ALPHABET))}${last}`;
+}
+
+/** 部品の ID (`U1AA`) → 字を除いた名前と、何番目のユニットか。末尾の大文字が 2 つまでで、直前が数字のときだけ。違えば null。 */
+export function kicadUnitId(id: string): { readonly base: string; readonly letters: string; readonly unit: number } | null {
+  const [, base, letters] = /^(.*\d)([A-Z]{1,2})$/.exec(id) ?? [];
+  if (base === undefined || letters === undefined) return null;
+  return { base, letters, unit: [...letters].reduce((sum, letter) => sum * ALPHABET + letter.charCodeAt(0) - 64, 0) };
+}
