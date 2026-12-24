@@ -14,7 +14,7 @@ repository root. The prose in them is Japanese; the fences are language-neutral.
 | vna | 5 measurements + 1 deliberately broken | [packages/vna-fence/examples/](../packages/vna-fence/examples/README.md) |
 | scope | 5 screens + 1 deliberately broken | [packages/scope-fence/examples/](../packages/scope-fence/examples/README.md) |
 | spectrum | 6 screens + 1 deliberately broken | [packages/spectrum-fence/examples/](../packages/spectrum-fence/examples/README.md) |
-| graph | 5 graphs + 1 deliberately broken | [packages/graph-fence/examples/](../packages/graph-fence/examples/README.md) |
+| graph | 7 graphs + 1 deliberately broken | [packages/graph-fence/examples/](../packages/graph-fence/examples/README.md) |
 | logic | 5 screens + 1 deliberately broken | [packages/logic-fence/examples/](../packages/logic-fence/examples/README.md) |
 
 **To see every part the fences can draw, start at the [parts gallery](parts-gallery.md)** — one page leading to
@@ -262,6 +262,8 @@ The series-resonance current with a 50 Ω and a near-0 Ω generator. The mark re
 - [02-diode.md](../packages/graph-fence/examples/02-diode.md) — a diode I-V on a log current axis
 - [03-reactance.md](../packages/graph-fence/examples/03-reactance.md) — X<sub>L</sub> and X<sub>C</sub> on log-log axes
 - [04-solar.md](../packages/graph-fence/examples/04-solar.md) — solar-cell I-V and P-V, the peak as the maximum power point
+- [06-loops.md](../packages/graph-fence/examples/06-loops.md) — curves that come back on themselves: hysteresis and a Lissajous figure
+- [07-family.md](../packages/graph-fence/examples/07-family.md) — a family of curves: 12 transistor output characteristics and a load line
 
 ## logic — the logic analyser screen
 

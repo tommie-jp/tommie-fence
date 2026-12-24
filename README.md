@@ -138,7 +138,7 @@ one click away in the **[parts gallery](examples/parts-gallery.md)** (breadboard
 | vna-fence | [docs/01-syntax.md](packages/vna-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/vna-fence/docs/02-cheatsheet.md) | [examples/](packages/vna-fence/examples/) — 5 measurements, 1 error case |
 | scope-fence | [docs/01-syntax.md](packages/scope-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/scope-fence/docs/02-cheatsheet.md) | [examples/](packages/scope-fence/examples/) — 5 screens, 1 error case |
 | spectrum-fence | [docs/01-syntax.md](packages/spectrum-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/spectrum-fence/docs/02-cheatsheet.md) | [examples/](packages/spectrum-fence/examples/) — 6 screens, 1 error case |
-| graph-fence | [docs/01-syntax.md](packages/graph-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/graph-fence/docs/02-cheatsheet.md) | [examples/](packages/graph-fence/examples/) — 5 graphs, 1 error case |
+| graph-fence | [docs/01-syntax.md](packages/graph-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/graph-fence/docs/02-cheatsheet.md) | [examples/](packages/graph-fence/examples/) — 7 graphs, 1 error case |
 | logic-fence | [docs/01-syntax.md](packages/logic-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/logic-fence/docs/02-cheatsheet.md) | [examples/](packages/logic-fence/examples/) — 5 screens, 1 error case |
 
 Every example is followed by the drawing it produces (`examples/out/`), so the

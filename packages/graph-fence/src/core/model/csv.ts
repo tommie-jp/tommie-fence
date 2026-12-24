@@ -84,7 +84,7 @@ export function parseCsv(input: string, axisUnit: string): CsvRead {
     if (typeof x === 'string') return refuse(x);
     if (x === null) return refuse(`${line} 行目の x が空です`);
     const scaled = x * scale;
-    if (scaled <= previous) return refuse(`x が ${line} 行目で増えていません (x の小さい順に並べます)`);
+    if (scaled <= previous) return refuse(`x が ${line} 行目で増えていません (x の小さい順に並べます。戻りのある曲線は CSV では描けないので、lines: の path: に点を書きます)`);
     previous = scaled;
     for (let column = 1; column < width; column += 1) {
       const y = read(values[column] ?? '');

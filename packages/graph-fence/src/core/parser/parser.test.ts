@@ -177,8 +177,8 @@ describe('parseFence', () => {
   });
 
   test('stops at the limits', () => {
-    const lines = Array.from({ length: 9 }, (_, index) => `  l${index} mA: ${index}`).join('\n');
-    expect(messages(`x: Hz 0..1\nlines:\n${lines}`)).toContain('線は 8 本までです');
+    const lines = Array.from({ length: 25 }, (_, index) => `  l${index} mA: ${index}`).join('\n');
+    expect(messages(`x: Hz 0..1\nlines:\n${lines}`)).toContain('線は 24 本までです');
     const notes = Array.from({ length: 51 }, () => '  - peak').join('\n');
     expect(messages(`notes:\n${notes}`)).toContain('注釈が多すぎます');
     const marks = Array.from({ length: 9 }, (_, index) => `  - mark ${index}`).join('\n');

@@ -8,7 +8,7 @@ import { labelsOf } from './labels.ts';
 import { LIMITS, MEASURED_LABEL } from './limits.ts';
 import { parseCsv } from './model/csv.ts';
 import { matchColumns } from './model/data.ts';
-import { isMeasured, peakOf, sampleLine } from './model/lines.ts';
+import { isMeasured, peakOf, sampleLine, strokeOf } from './model/lines.ts';
 import type { LineSpec, Point } from './model/lines.ts';
 import { PREFIXES, formatReading } from './model/quantity.ts';
 import { readingsOf } from './model/readings.ts';
@@ -21,7 +21,7 @@ import { linesSize, renderLines, sourceListing } from './render/mono.ts';
 import { renderBand, renderIdeal, renderLevel, renderMark, renderMarkLabels, renderMeasured, renderNoteText, renderPointLabels, renderPeak } from './render/plot.ts';
 import { legendRows, readingLinesOf, readingsSize, renderLegend, renderReadings } from './render/readings.ts';
 import type { LegendItem } from './render/readings.ts';
-import { lineColorOf, resolveStyle } from './render/theme.ts';
+import { isFamily, lineColorOf, resolveStyle } from './render/theme.ts';
 import { renderTitle } from './render/title.ts';
 import type { AxisSpec, FenceDocument, FenceError, NoteSpec } from './types.ts';
 
@@ -219,7 +219,7 @@ export function renderGraph(input: string, options: RenderOptions = {}): RenderR
   const measured = readData(doc, xSpec.unit, options.data);
   said.push(...measured.said);
   const { panels, drawn } = panelsOf(doc, [...doc.lines, ...measured.lines], said);
-  const colorOf = lineColorOf(theme, doc.colors);
+  const colorOf = lineColorOf(theme, doc.colors, doc.lines);
   said.push(...unusedColors(doc, measured.lines));
   const xAxis = xAxisOf(xSpec, drawn, doc.notes, said);
   if (xAxis.log) {
@@ -240,6 +240,7 @@ export function renderGraph(input: string, options: RenderOptions = {}): RenderR
   const readings = readingsOf({
     lines: drawn, sampled, marks, peak: doc.notes.some((note) => note.kind === 'peak'),
     xName: xSpec.name ?? 'x', xUnit: xSpec.unit, xLog: xAxis.log, dataLabel, valueHeading: labels.value,
+    family: isFamily(doc.lines),
   });
   // 読み値の見出しに出す名前 (`実測 (a.csv)` `計算 (a.csv)`)。
   const dataName = doc.data === null ? null : `${dataLabel} (${doc.data.name})`;
@@ -283,7 +284,7 @@ export function renderGraph(input: string, options: RenderOptions = {}): RenderR
     const lines = panel.lines.map((line) => {
       const points = sampled.get(line) ?? [];
       const color = colorOf(line);
-      return isMeasured(line) ? renderMeasured(points, xAxis, yAxis, rect, color) : renderIdeal(points, xAxis, yAxis, rect, color);
+      return isMeasured(line) ? renderMeasured(points, xAxis, yAxis, rect, color) : renderIdeal(strokeOf(line, points), xAxis, yAxis, rect, color);
     }).join('');
     const levels = panel.notes.map((note) => (note.kind === 'level'
       ? renderLevel(note.y, formatReading(note.y, panel.unit), yAxis, rect, theme, xAxis, marks)
@@ -303,7 +304,7 @@ export function renderGraph(input: string, options: RenderOptions = {}): RenderR
       ideal.flatMap((line) => (sampled.get(line) ?? []).flatMap((point) => (point.label === undefined
         ? []
         : [{ ...point, label: point.label, color: colorOf(line) }]))),
-      ideal.map((line) => sampled.get(line) ?? []), xAxis, yAxis, rect, theme,
+      ideal.map((line) => strokeOf(line, sampled.get(line) ?? [])), xAxis, yAxis, rect, theme,
     );
     for (const label of pointLabels.clashed) {
       said.push(notice(`名札「${safeToken(label)}」を置く空きが無く、重ねて描いています (名札を減らすか、範囲を広げます)`, panel.lines[0]?.line ?? null));

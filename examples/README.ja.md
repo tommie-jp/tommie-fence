@@ -13,7 +13,7 @@
 | vna | 測る物 5 本 + わざと壊した例 1 本 | [packages/vna-fence/examples/](../packages/vna-fence/examples/README.md) |
 | scope | 画面 5 本 + わざと壊した例 1 本 | [packages/scope-fence/examples/](../packages/scope-fence/examples/README.md) |
 | spectrum | 画面 6 本 + わざと壊した例 1 本 | [packages/spectrum-fence/examples/](../packages/spectrum-fence/examples/README.md) |
-| graph | グラフ 5 本 + わざと壊した例 1 本 | [packages/graph-fence/examples/](../packages/graph-fence/examples/README.md) |
+| graph | グラフ 7 本 + わざと壊した例 1 本 | [packages/graph-fence/examples/](../packages/graph-fence/examples/README.md) |
 | logic | 画面 5 本 + わざと壊した例 1 本 | [packages/logic-fence/examples/](../packages/logic-fence/examples/README.md) |
 
 **描ける部品を全部見るなら [部品ギャラリー](parts-gallery.ja.md)** — ブレッドボード・ユニバーサル基板・回路図の 3 つで、
@@ -252,6 +252,8 @@ FFT 型 (Analog Discovery の Spectrum) と掃引型 (tinySA) を `device:` で�
 - [02-diode.md](../packages/graph-fence/examples/02-diode.md) — ダイオードの I-V。電流を対数の軸で
 - [03-reactance.md](../packages/graph-fence/examples/03-reactance.md) — X<sub>L</sub> と X<sub>C</sub> を両対数で
 - [04-solar.md](../packages/graph-fence/examples/04-solar.md) — 太陽電池の I-V と P-V。peak が最大電力点
+- [06-loops.md](../packages/graph-fence/examples/06-loops.md) — 戻りのある曲線。ヒステリシスとリサージュ
+- [07-family.md](../packages/graph-fence/examples/07-family.md) — 曲線群。トランジスタの出力特性 12 本と負荷線
 
 ## logic — ロジックアナライザの画面
 
