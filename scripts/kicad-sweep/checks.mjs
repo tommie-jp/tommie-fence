@@ -9,6 +9,7 @@ import { turnKicadGraphic, turnKicadPin } from '../../packages/circuit-fence/src
 import { lookupPin, pinRefName } from '../../packages/circuit-fence/src/core/parts.ts';
 import { svgTextRows } from '../../packages/circuit-fence/src/core/testing/svgText.ts';
 import { overlaps } from '../../packages/circuit-fence/src/core/testing/textBoxes.ts';
+import { NOTED_OVERLAPS } from './noted.mjs';
 
 /** 検査の名前と、1 件が何を言うか。 */
 export const CHECKS = {
@@ -27,7 +28,7 @@ export const CHECKS = {
 /** 描いた図を見る検査。known.json の数は 8 通りの向きの合計なので、`--no-turns` の数とは比べ切れない。 */
 export const TURNED_CHECKS = ['draw', 'pin-tip', 'text', 'overlap'];
 
-const TURNS = [0, 90, 180, 270].flatMap((rotate) => [false, true].map((mirror) => ({
+export const TURNS = [0, 90, 180, 270].flatMap((rotate) => [false, true].map((mirror) => ({
   rotate, mirror, words: [rotate === 0 ? '' : `r${rotate}`, mirror ? 'mirror' : ''].filter((word) => word !== '').join(' '),
 })));
 
@@ -190,7 +191,7 @@ export const idOf = (symbol, unit) => (symbol.units === 1 ? 'U1' : `U1${String.f
  * 記号 1 つを調べる。`symbols` は同じライブラリの記号の名前 → 字 (親を引くため)。
  * 見つけた物は検査ごとに 1 件にまとめる (`count` は全ユニット・全部の向きの合計、`detail` と `at` は最初の 1 つ)。
  */
-export function inspect(ref, symbols, { turns = true } = {}) {
+export function inspect(ref, symbols, { turns = true, noted = NOTED_OVERLAPS } = {}) {
   const [library, name] = ref.split('/');
   const findings = new Map();
   const add = (check, troubles, at = null) => {
@@ -213,6 +214,7 @@ export function inspect(ref, symbols, { turns = true } = {}) {
   const cards = cardsOf(library, name, symbols);
   const used = turns ? TURNS : TURNS.slice(0, 1);
   const units = Math.min(symbol.units, LETTERS);
+  const [meant, met] = [new Set(noted[ref]?.pairs), new Set()];
   for (let index = 0; index < units; index += 1) {
     const id = idOf(symbol, index);
     const unit = withCards(cards, () => kicadUnitOf(id, ref));
@@ -231,11 +233,15 @@ export function inspect(ref, symbols, { turns = true } = {}) {
         add('draw', [why], at);
         continue;
       }
-      add('overlap', overlaps(svg), at);
+      const pairs = overlaps(svg);
+      pairs.filter((pair) => meant.has(pair)).forEach((pair) => met.add(pair));
+      add('overlap', pairs.filter((pair) => !meant.has(pair)), at);
       add('text', missingTexts(unit, svg), at);
       add('pin-tip', lostTips(pins, turn, svg), at);
     }
   }
+  // 重ならない向きもあるので、全部の向きを描いたときだけ言う。
+  if (turns) add('overlap', [...meant].filter((pair) => !met.has(pair)).map((pair) => `noted.mjs に控えた重なりが無い (直ったら消す): ${pair}`));
   return done(symbol.units, units * used.length);
 }
 

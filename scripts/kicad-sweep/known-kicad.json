@@ -1,7 +1,14 @@
 {
  "text": {
-  "Analog_Switch/ADG733BRQ": 2,
-  "MCU_Microchip_SAMA/SAMA7D65-4HB": 1,
+  "Analog_Switch/ADG733BRQ": 16,
+  "MCU_Microchip_SAMA/SAMA7D65-4HB": 8,
   "Simulation_SPICE/Potentiometer": 1
+ },
+ "place": {
+  "Analog_ADC/AD574A": 9,
+  "Memory_RAM/AS4C256M16D3": 3,
+  "Memory_RAM/H5AN8G8NAFR-UHC": 3,
+  "Memory_RAM/MT40A512M16JY": 3,
+  "Memory_RAM/MT41K256M16LY": 3
  }
 }

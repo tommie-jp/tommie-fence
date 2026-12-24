@@ -2,9 +2,12 @@
 //
 // 自分の読み手で読んだ物を自分の読み手で確かめても、読み違いは見つからない。ここの正解は KiCad の `kicad-cli sym export svg`。
 // わざと変えている所 — 縮めた名前を刷らない・オペアンプの `−` の字・部品カードの名前 — は、同じ物に直してから比べる。
+//
+// 記号の中の、上か下に寄せた字は、回すと KiCad とわざと違う (known-kicad.json の `place` の 5 個)。KiCad は `r90` `r180` で
+// 上下の寄せを裏返さないので、字が基準点の反対側へ移る (左右の寄せと `r180 mirror` では裏返す)。こちらは字を元の側に付けたまま回す。
 import { kicadPlainName, readKicadSymbol, withCards } from '../../packages/fence-kit/src/index.ts';
 import { kicadUnitOf } from '../../packages/circuit-fence/src/core/kicadPart.ts';
-import { cardsOf, drawUnit, idOf, LETTERS } from './checks.mjs';
+import { cardsOf, drawUnit, idOf, LETTERS, TURNS } from './checks.mjs';
 import { linesOf, offsetsOf, strayPoints, textsOf } from './svgShapes.mjs';
 
 export const AGAINST = {
@@ -21,11 +24,11 @@ const PT_PER_MM = ((0.5 / 2.54) * 72.27) / 2.54;
 const SLACK = 0.08;
 /** 字の真ん中のずれを許す幅 (mm)。ピンは 2.54 mm おきなので、隣のピンの字とは取り違えない。 */
 const NEAR = 1.27;
-/** 字の大きさ → 大文字の高さ。KiCad の `font-size` は字の高さの 4/3 倍。 */
 /** 図の置き場 (`5,5`) の座標 (mm)。 */
 const ORIGIN = ((5 - 1) * 2 * 2.54) / 0.5;
 /** これより小さい字の名前は刷らない (`kicadPart.ts` と同じ決め)。 */
 const SMALLEST_NAME = 0.8;
+/** 字の大きさ → 大文字の高さ。KiCad の `font-size` は字の高さの 4/3 倍。 */
 const [ownCap, kicadCap] = [(size) => size * 0.7, (size) => size * 0.75];
 /** KiCad が線で描く括弧の届く所: 束ねた番号 1 つあたりの幅 (mm)。番号を縦に積むので、数が多いほど遠くまで届く。 */
 const BRACKET = 2;
@@ -64,7 +67,7 @@ function* candidates(theirs, own) {
 }
 
 /** 線の過不足。重ね方の候補のうち、いちばん合う物で比べる。 */
-function againstLines(own, theirs, unit) {
+function againstLines(own, theirs, unit, known) {
   // 束ねた番号の括弧を、KiCad は線で描く (こちらは字)。その近くだけは、こちらに無くてもよい。
   const stacked = unit.pins.filter(({ pin }) => !pin.hidden && isStacked(pin.number)).map(({ pin }) => {
     const radians = (pin.angle * Math.PI) / 180;
@@ -73,7 +76,7 @@ function againstLines(own, theirs, unit) {
   const isBracket = ([x, y]) => stacked.some(([a, b, reach]) => Math.hypot(x - a, y - b) < reach);
   const tried = [];
   // 角の多い記号 (長いコネクター) は、始めの 80 個では決まらないことがあるので、合わなければ広げて探し直す。
-  for (const offset of candidates(theirs, own)) {
+  for (const offset of known === null ? candidates(theirs, own) : [known]) {
     const moved = shifted(theirs, offset);
     const [lost, extra] = [strayPoints(moved, own, SLACK).filter((point) => !isBracket(point)), strayPoints(own, moved, SLACK)];
     tried.push({ offset, lost, extra });
@@ -111,10 +114,20 @@ function withoutMeant(lost, matched, unit) {
   });
 }
 
-/** ユニット 1 つの図 (`svg`) と、KiCad の図 (`theirs`)。 */
-export function againstUnit({ ref, unit, svg, theirs }) {
+/** KiCad の SVG を、線と字に開く。 */
+export const drawnOf = (svg) => ({
+  lines: linesOf(svg).filter(isDrawn),
+  texts: textsOf(svg, kicadCap).map((one) => ({ ...one, text: kicadPlainName(one.text).trim() })),
+});
+
+/**
+ * ユニット 1 つの図 (`svg`) と、KiCad の図 (`theirs` = `drawnOf` の答え)。
+ * `centre` は KiCad の図で記号の原点が来る所。分かっていれば重ね方を探さず、そこで重ねる (置き場ごとずれていても見つかる)。
+ */
+export function againstUnit({ ref, unit, svg, theirs, centre = null }) {
   const own = scaled(linesOf(svg).filter(isDrawn));
-  const { offset: [dx, dy], lost: lostLines, extra: extraLines } = againstLines(own, linesOf(theirs).filter(isDrawn), unit);
+  const known = centre === null ? null : [ORIGIN - centre[0], ORIGIN - centre[1]];
+  const { offset: [dx, dy], lost: lostLines, extra: extraLines } = againstLines(own, theirs.lines, unit, known);
   const findings = [];
   const add = (check, count, detail) => { if (count > 0) findings.push({ check, count, detail: detail() }); };
   add('lost', lostLines.length, () => places(lostLines));
@@ -123,7 +136,7 @@ export function againstUnit({ ref, unit, svg, theirs }) {
   // 最後に置くのは名札と型番 (汎用の記号は名札だけ)。
   const captions = ref.startsWith('Device/') ? 1 : 2;
   const ownTexts = asKicad(textsOf(svg, ownCap).slice(0, -captions).map((one) => ({ ...one, x: one.x / PT_PER_MM, y: one.y / PT_PER_MM })), unit);
-  const theirTexts = textsOf(theirs, kicadCap).map((one) => ({ ...one, text: kicadPlainName(one.text).trim(), x: one.x + dx, y: one.y + dy }));
+  const theirTexts = theirs.texts.map((one) => ({ ...one, x: one.x + dx, y: one.y + dy }));
   const { matched, extra: more, lost } = pairTexts(ownTexts, theirTexts);
   const less = withoutMeant(lost, matched, unit);
   add('text', more.length + less.length, () => [...more.map(({ text }) => `+${text}`), ...less.map(({ text }) => `-${text}`)].slice(0, 6).join(' '));
@@ -137,8 +150,11 @@ export function againstUnit({ ref, unit, svg, theirs }) {
   return findings;
 }
 
-/** 記号 1 つ。`files` は `記号 ユニット` → KiCad の SVG の字。 */
-export function against(ref, symbols, svgOf) {
+/**
+ * 記号 1 つ。`theirsOf(記号, ユニット, 向き)` は KiCad の図 (`drawnOf` の答えと `centre`)。無ければ null。
+ * `turns` は比べる向き (`checks.mjs` の `TURNS` の形)。
+ */
+export function against(ref, symbols, theirsOf, turns = TURNS.slice(0, 1)) {
   const [library, name] = ref.split('/');
   const read = readKicadSymbol(name, (wanted) => symbols.get(wanted) ?? null);
   if (!read.ok) return { ref, units: 0, figures: 0, findings: [] };
@@ -146,17 +162,19 @@ export function against(ref, symbols, svgOf) {
   const units = Math.min(read.value.units, LETTERS);
   const all = Array.from({ length: units }, (_, index) => {
     const id = idOf(read.value, index);
-    const at = { id, words: '' };
-    const theirs = svgOf(name, index + 1);
-    if (theirs === null) return [{ check: 'missing', count: 1, detail: `ユニット ${index + 1}`, at }];
-    const unit = withCards(cards, () => kicadUnitOf(id, ref));
-    const { svg, why } = drawUnit(id, '', ref, cards);
-    if (svg === null) return [{ check: 'extra', count: 1, detail: why, at }];
-    return againstUnit({ ref, unit, svg, theirs }).map((one) => ({ ...one, at }));
+    return turns.flatMap((turn) => {
+      const at = { id, words: turn.words };
+      const theirs = theirsOf(name, index + 1, turn);
+      if (theirs === null) return [{ check: 'missing', count: 1, detail: `ユニット ${index + 1}`, at }];
+      const unit = withCards(cards, () => kicadUnitOf(id, ref, turn));
+      const { svg, why } = drawUnit(id, turn.words, ref, cards);
+      if (svg === null) return [{ check: 'extra', count: 1, detail: why, at }];
+      return againstUnit({ ref, unit, svg, theirs: theirs.drawn, centre: theirs.centre }).map((one) => ({ ...one, at }));
+    });
   }).flat();
   const findings = Object.keys(AGAINST).flatMap((check) => {
     const some = all.filter((one) => one.check === check);
     return some.length === 0 ? [] : [{ ...some[0], count: some.reduce((sum, one) => sum + one.count, 0) }];
   });
-  return { ref, units, figures: units, findings };
+  return { ref, units, figures: units * turns.length, findings };
 }

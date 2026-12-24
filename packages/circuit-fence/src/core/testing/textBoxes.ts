@@ -12,8 +12,11 @@ export function textBoxes(svg: string): Box[] {
     const [width, height] = [[...text].length * size * 0.6, size * 0.7];
     const before = look.includes('text-anchor="middle"') ? width / 2 : look.includes('text-anchor="end"') ? width : 0;
     if (!look.includes('rotate(270')) return { text, left: x - before, right: x - before + width, top: y - height, bottom: y };
-    const right = look.includes('dy=') ? x + height / 2 : x;
-    return { text, left: right - height, right, top: y + before - width, bottom: y + before };
+    // 下から上へ読む字。回す中心は合わせる点とは限らない (線の上に置く縦のピンの名前は、線の真ん中で回す)。
+    const [cx = x, cy = y] = (/rotate\(270[ ,]([-\d.]+)[ ,]([-\d.]+)\)/.exec(look) ?? []).slice(1).map(Number);
+    const [baseline, start] = [cx + y - cy, cy + cx - x + before];
+    const right = look.includes('dy=') ? baseline + height / 2 : baseline;
+    return { text, left: right - height, right, top: start - width, bottom: start };
   });
 }
 

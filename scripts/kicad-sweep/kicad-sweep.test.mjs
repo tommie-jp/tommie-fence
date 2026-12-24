@@ -76,6 +76,16 @@ describe('検査', () => {
     assert.equal(found(look('X1', { X1: file(`(symbol "X1" ${units.join(' ')})`) }, { turns: false })).unit, 2);
   });
 
+  test('控えた重なりは数えず、別の重なりと、重ならなくなった控えは数える', () => {
+    const word = (text) => `(text "${text}" (at 0 0 0) (effects (font (size 1.27 1.27))))`;
+    const texts = { X1: file(symbol('X1', BODY, word('AAA'), word('BBB'), pin('1'))) };
+    const overlap = (pairs) => found(look('X1', texts, { noted: { 'My/X1': { why: '', pairs } } })).overlap ?? 0;
+
+    assert.equal(overlap([]), 8);
+    assert.equal(overlap(['AAA × BBB']), 0);
+    assert.equal(overlap(['AAA × BBB', 'AAA × CCC']), 1);
+  });
+
   test('束ねた番号を開く', () => {
     assert.deepEqual(expandNumber('7'), ['7']);
     assert.deepEqual(expandNumber('[1,3-5]'), ['1', '3', '4', '5']);
