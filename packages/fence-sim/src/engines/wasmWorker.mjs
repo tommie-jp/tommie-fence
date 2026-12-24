@@ -23,18 +23,21 @@ function vectorOf({ name, values }, complex) {
   };
 }
 
-async function run(deck) {
+async function run(deck, maxValues) {
   await ready;
   if (deck === null) return { ok: true, version: versionOf(simulation.getInitInfo()), vectors: [], log: '' };
   simulation.setNetList(deck);
   const result = await simulation.runSim();
   const log = simulation.getError().join('\n').slice(0, 4000);
+  const count = result.data.reduce((sum, { values }) => sum + values.length, 0) * (result.dataType === 'complex' ? 2 : 1);
+  // 素子の中の節点の分だけ、見積もりより多くなる。写す前に断る。
+  if (count > maxValues * 1.1) return { ok: false, large: true, version: '', vectors: [], log: '' };
   const vectors = result.data.map((row) => vectorOf(row, result.dataType === 'complex'));
   return { ok: true, version: versionOf(simulation.getInitInfo()), vectors, log };
 }
 
-port.on('message', ({ id, deck }) => {
-  run(deck).then(
+port.on('message', ({ id, deck, maxValues }) => {
+  run(deck, maxValues).then(
     (result) => port.postMessage({ id, ...result }, result.vectors.flatMap(({ real, imag }) => [real.buffer, ...(imag === null ? [] : [imag.buffer])])),
     (error) => port.postMessage({ id, ok: false, version: '', vectors: [], log: String(error instanceof Error ? error.message : error).slice(0, 4000) }),
   );

@@ -44,10 +44,12 @@ COPY --from=build /repo/packages/fence-mcp/package.json /repo/packages/fence-mcp
 COPY --from=build /repo/packages/fence-mcp/dist ./packages/fence-mcp/dist
 
 # コンテナの中では全部の口で待つ (外から届くかは `docker run -p` と手前の中継が決める)。
+# FENCE_MCP_SIM は、入れてある ngspice だけを使う (WebAssembly 版はメモリの上限を切れない)。
 # MALLOC_ARENA_MAX は glibc が確保するメモリの置き場を絞る (測った所、常駐が約 50 MB 減った)。
 ENV NODE_ENV=production \
     FENCE_MCP_HOST=0.0.0.0 \
     FENCE_MCP_PORT=8787 \
+    FENCE_MCP_SIM=process \
     MALLOC_ARENA_MAX=2
 
 # root では走らせない (node:* のイメージに入っている一般ユーザー)。

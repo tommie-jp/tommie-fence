@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SimRequest, SimResult } from 'fence-sim';
 import { BUSY_MESSAGE } from './core/simulate.ts';
 import type { Simulator } from './core/simulate.ts';
+import { createFairRunner } from './host/fairRunner.ts';
 import { createSimulator } from './host/simulator.ts';
 import { toolsOf } from './tools.ts';
 import type { Host, ToolResult } from './tools.ts';
@@ -68,6 +69,20 @@ describe('fence_simulate', () => {
     expect(asked).toHaveLength(0);
   });
 
+  it('差し替える部品が多すぎる・名前が長すぎるときは、返事を膨らませずに断る', async () => {
+    const { asked, run } = recording();
+    const many = await run({ source: RC, values: Object.fromEntries(Array.from({ length: 5000 }, (_, index) => [`z${index}`, '1'])) });
+    expect(said(many)).toContain('200 個まで');
+    expect(said(await run({ source: RC, sweep: { ['R'.repeat(5000)]: ['1k'] } })).length).toBeLessThan(200);
+    expect(asked).toHaveLength(0);
+  });
+
+  it('長い指摘の並びは切って、元の数を言う', async () => {
+    const result = await recording({ ...RESULT, ok: false, problems: Array.from({ length: 1000 }, (_, index) => `誤り ${index}`) }).run({ source: RC });
+    expect((result.structuredContent as { problems: string[] }).problems).toHaveLength(61);
+    expect(said(result)).toContain('全部で 1000 件');
+  });
+
   it('混んでいるときは、少し置いて呼び直すように言う', async () => {
     const result = await recording('busy').run({ source: RC });
     expect(result.isError).toBe(true);
@@ -76,6 +91,19 @@ describe('fence_simulate', () => {
 });
 
 describe('計算の順番待ち', () => {
+  it('相手 1 人が同時に頼める数を切る。ほかの相手と、ほかの道具は通す', async () => {
+    let finish = (): void => undefined;
+    const held = new Promise<void>((resolve) => { finish = resolve; });
+    const runFor = createFairRunner(async () => { await held; return { content: [{ type: 'text', text: '回した' }] }; }, 1);
+    const [first, second, other, check] = [
+      runFor('a')('fence_simulate', {}, 'ja'), runFor('a')('fence_simulate', {}, 'ja'), runFor('b')('fence_simulate', {}, 'ja'), runFor('a')('fence_check', {}, 'ja'),
+    ];
+    expect(said(await second)).toBe(BUSY_MESSAGE);
+    finish();
+    expect((await Promise.all([first, other, check])).map(said)).toEqual(['回した', '回した', '回した']);
+    expect(said(await runFor('a')('fence_simulate', {}, 'ja'))).toBe('回した');
+  });
+
   it('待ちが上限を越えたら、待たせずに断る', async () => {
     // 回す字が読めないので、エンジンを起こさずに終わる要求。
     const run = createSimulator({ choice: 'wasm', worker: '/nonexistent/sim-worker.mjs', maxPending: 2 });

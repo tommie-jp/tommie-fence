@@ -1,10 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import { slimEngine } from '../../scripts/bundle.mjs';
 import type { Engine } from '../core/types.ts';
 import { engineOf, isEngineChoice } from './auto.ts';
-import { processEngine, processVersion, troubleOf } from './process.ts';
+import { processEngine, processVersion, sweepStale, troubleOf } from './process.ts';
 import { readRaw } from './raw.ts';
 import { wasmEngine } from './wasm.ts';
 
@@ -22,7 +24,7 @@ function contract(name: string, engine: Engine): void {
   describe(`エンジンの契約: ${name}`, () => {
     afterAll(() => engine.dispose());
     const run = async (deck: string) => {
-      const result = await engine.run(deck, { timeoutMs: 20_000 });
+      const result = await engine.run(deck, { timeoutMs: 20_000, maxValues: 1_000_000 });
       if (!result.ok) throw new Error(result.message);
       return new Map(result.vectors.map((vector) => [vector.name, vector]));
     };
@@ -51,14 +53,19 @@ function contract(name: string, engine: Engine): void {
     });
 
     test('解けない回路は失敗で返し、次の計算はふつうに回る', async () => {
-      const failed = await engine.run(BROKEN, { timeoutMs: 1500 });
+      const failed = await engine.run(BROKEN, { timeoutMs: 1500, maxValues: 1_000_000 });
       expect(failed.ok).toBe(false);
       expect((await run(DIVIDER)).get('v(out)')?.real[0]).toBeCloseTo(3, 9);
     });
 
+    test('結果が大きすぎれば、読まずに断る', async () => {
+      const fine = RISE.replace('.tran 1e-6 5e-4 0 1e-6', '.tran 1e-8 5e-4 0 1e-8');
+      expect(await engine.run(fine, { timeoutMs: 20_000, maxValues: 1000 })).toMatchObject({ ok: false, reason: 'large' });
+    });
+
     test('時間切れで止める', async () => {
       const long = RISE.replace('.tran 1e-6 5e-4 0 1e-6', '.tran 1e-9 1 0 1e-9');
-      expect(await engine.run(long, { timeoutMs: 300 })).toMatchObject({ ok: false, reason: 'timeout' });
+      expect(await engine.run(long, { timeoutMs: 300, maxValues: 1_000_000 })).toMatchObject({ ok: false, reason: 'timeout' });
     });
   });
 }
@@ -71,7 +78,7 @@ else contract(`ネイティブ版 ${native}`, processEngine());
 describe('エンジンの選び方と、読み取り', () => {
   test('ngspice が見つからなければ、そう言う', async () => {
     expect(await processVersion('no-such-ngspice')).toBeNull();
-    expect(await processEngine({ command: 'no-such-ngspice' }).run(DIVIDER, { timeoutMs: 1000 })).toMatchObject({ ok: false, message: 'ngspice が見つかりません' });
+    expect(await processEngine({ command: 'no-such-ngspice' }).run(DIVIDER, { timeoutMs: 1000, maxValues: 1_000_000 })).toMatchObject({ ok: false, message: 'ngspice が見つかりません' });
     expect(isEngineChoice('wasm')).toBe(true);
     expect(isEngineChoice('ltspice')).toBe(false);
     expect((await engineOf('wasm', { worker })).name).toBe('wasm');
@@ -105,4 +112,17 @@ describe('エンジンの選び方と、読み取り', () => {
     expect(slim.length).toBeLessThan(9_000_000);
     expect(() => slimEngine('')).toThrow('WebAssembly の入り方');
   });
+});
+
+test('途中で止められて残ったフォルダは、古い物だけを片付ける', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'sweep-test-'));
+  try {
+    for (const name of ['fence-sim-old', 'fence-sim-new', 'other-old']) mkdirSync(join(root, name));
+    const past = new Date(Date.now() - 3_600_000);
+    for (const name of ['fence-sim-old', 'other-old']) utimesSync(join(root, name), past, past);
+    await sweepStale(root);
+    expect(['fence-sim-old', 'fence-sim-new', 'other-old'].map((name) => existsSync(join(root, name)))).toEqual([false, true, true]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

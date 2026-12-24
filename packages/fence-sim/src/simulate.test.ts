@@ -118,6 +118,8 @@ describe('回せないときは理由を言う', () => {
     expect(await problems(LOWPASS.replace('1k', '1kk'))).toMatch(/行目/);
     expect(await problems(LOWPASS, '.ac dec 10 1 10')).toContain('SPICE の行ではなく');
     expect(await problems(RISE, 'tran 1n 1s')).toContain('点の数が多すぎます');
+    // 刻みは粗くても、波の周期が多ければ ngspice は細かく刻む。
+    expect(await problems(RISE.replace(/freq=\S+/, 'freq=10M'), 'tran 1u 6ms')).toContain('点の数が多すぎます');
     expect(await problems(LOWPASS.replace(/^.*ground.*$/m, ''))).toContain('ground');
     expect(quiet.decks).toEqual([]);
   });

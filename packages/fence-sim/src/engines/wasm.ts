@@ -1,5 +1,6 @@
 import { Worker } from 'node:worker_threads';
-import type { Engine, EngineResult, Vector } from '../core/types.ts';
+import { TOO_LARGE } from '../core/types.ts';
+import type { Engine, EngineResult, RunOptions, Vector } from '../core/types.ts';
 
 /**
  * 束に入れた WebAssembly 版の ngspice を、別のスレッドで回す。
@@ -14,7 +15,7 @@ export type WasmOptions = {
   readonly runsPerThread?: number;
 };
 
-type Reply = { readonly id: number; readonly ok: boolean; readonly version: string; readonly vectors: readonly Vector[]; readonly log: string };
+type Reply = { readonly id: number; readonly ok: boolean; readonly large?: boolean; readonly version: string; readonly vectors: readonly Vector[]; readonly log: string };
 type Live = { readonly thread: Worker; runs: number; idle: NodeJS.Timeout | null };
 
 export function wasmEngine({ worker, idleMs = 30_000, runsPerThread = 200 }: WasmOptions): Engine {
@@ -38,7 +39,7 @@ export function wasmEngine({ worker, idleMs = 30_000, runsPerThread = 200 }: Was
     return { thread, runs: 0, idle: null };
   };
 
-  const once = async (deck: string, timeoutMs: number): Promise<EngineResult> => {
+  const once = async (deck: string, { timeoutMs, maxValues }: RunOptions): Promise<EngineResult> => {
     if (live !== null && live.runs >= runsPerThread) await drop();
     live ??= start();
     const current = live;
@@ -59,7 +60,7 @@ export function wasmEngine({ worker, idleMs = 30_000, runsPerThread = 200 }: Was
       });
       thread.on('error', () => settle('lost'));
       thread.on('exit', () => settle('lost'));
-      thread.postMessage({ id, deck });
+      thread.postMessage({ id, deck, maxValues });
     });
     if (reply === 'timeout' || reply === 'lost') {
       await drop();
@@ -69,6 +70,7 @@ export function wasmEngine({ worker, idleMs = 30_000, runsPerThread = 200 }: Was
     }
     current.idle = setTimeout(() => void drop(), idleMs);
     current.idle.unref();
+    if (reply.large === true) return { ok: false, reason: 'large', message: TOO_LARGE };
     if (!reply.ok || reply.vectors.length === 0) return { ok: false, reason: 'failed', message: reply.log === '' ? '結果が出ませんでした' : reply.log };
     if (/simulation\(s\) aborted|timestep too small/i.test(reply.log)) return { ok: false, reason: 'failed', message: reply.log };
     return { ok: true, version: reply.version, vectors: reply.vectors };
@@ -78,8 +80,8 @@ export function wasmEngine({ worker, idleMs = 30_000, runsPerThread = 200 }: Was
     name: 'wasm',
     dispose: drop,
     // 1 本のスレッドに 1 つずつ渡す。
-    run: (deck, { timeoutMs }) => {
-      const next = queue.then(() => once(deck, timeoutMs));
+    run: (deck, options) => {
+      const next = queue.then(() => once(deck, options));
       queue = next.catch(() => undefined);
       return next;
     },

@@ -310,7 +310,7 @@ unchanged.
 - The tools run on a thread of their own. If it goes silent for 20 seconds, the thread is stopped, the
   call answers "cut off", and the next call starts a new one (`/healthz` keeps answering meanwhile). Up to 32 calls may wait; beyond that a call
   answers "busy"
-- One `fence_simulate` run at a time, 4 calls accepted including the running one; beyond that a call answers "busy"
+- One `fence_simulate` run at a time, 4 calls accepted including the running one, 2 per client; beyond that a call answers "busy"
 - 30 seconds to receive a whole request, 10 seconds for its headers (cuts off slow senders)
 
 ### What is logged

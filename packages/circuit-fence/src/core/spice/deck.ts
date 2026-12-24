@@ -30,6 +30,8 @@ export type SpiceResult = {
   readonly output: SpiceNode | null;
   /** 入口の電源の周波数 (`freq=`)。書いていなければ null。 */
   readonly frequency: number | null;
+  /** 過渡解析の長さに入る、波の電源の周期の数 (電源が何個もあれば、その和)。 */
+  readonly cycles: number;
   readonly refused: readonly FenceError[];
   readonly assumed: readonly FenceError[];
 };
@@ -273,7 +275,7 @@ function modelNameOf(deck: Deck, part: TwoTerminalPart | MultiTerminalPart, sett
     }
     return deck.model(`Z${volts}`, { kind: 'D', params: `IS=1e-14 RS=5 CJO=100p BV=${volts} IBV=5m` });
   }
-  const color = part.type === 'led' && written !== null ? LED_COLORS[written] : undefined;
+  const color = part.type === 'led' && written !== null && Object.hasOwn(LED_COLORS, written) ? LED_COLORS[written] : undefined;
   if (color !== undefined) return deck.model(`LED_${written}`, color);
   const found = written === null ? null : modelOf(written);
   if (found !== null && found.model.kind === wanted) return deck.model(found.name, found.model);
@@ -449,7 +451,7 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null): SpiceResul
   const joins = circuit.parts.flatMap((part): [string, string][] =>
     (part.kind === 'two-terminal' && part.type === 'short' ? [[cell(part.from), cell(part.to)]] : []));
   const names = nodeNamesOf(circuit, netNames, deck, joins);
-  const nothing = { deck: null, analysis: spec.analysis, nodes: [], elements: [], input: null, output: null, frequency: null };
+  const nothing = { deck: null, analysis: spec.analysis, nodes: [], elements: [], input: null, output: null, frequency: null, cycles: 0 };
   if (names === null) {
     return { ...nothing, refused: [fenceError('ground がありません (0 V の基準が無いと回せません)', null)], assumed: [] };
   }
@@ -518,6 +520,7 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null): SpiceResul
     input: input === null || voltage === null ? null : { ...input, ref: node(cell(voltage.to)), part: voltage.id },
     output: at(outNet),
     frequency: inputPart === undefined ? null : settingOf(inputPart).numbers.freq ?? null,
+    cycles: analysis?.kind === 'tran' ? waves.reduce((sum, part) => sum + analysis.stop * (settingOf(part).numbers.freq ?? 0), 0) : 0,
     refused: [],
     assumed: deck.assumed,
   };

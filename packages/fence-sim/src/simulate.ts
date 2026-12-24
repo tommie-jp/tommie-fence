@@ -194,11 +194,11 @@ function write(source: string, analysis: string | undefined, say: (errors: reado
   if (spice.deck === null) return { ok: false, notes, problems: say(spice.refused) };
   const main = { ...spice, deck: spice.deck };
   if (main.analysis === null) return { ok: true, notes, written: { main, rest: null } };
-  const points = pointsOf(main.analysis);
+  const points = pointsOf(main.analysis, main.cycles);
   const width = main.nodes.length + main.elements.length;
   const heavy = points > limits.points
-    ? `点の数が多すぎます (${points} 点。${limits.points} 点まで。刻みを粗くするか、範囲を狭めます)`
-    : width * points > limits.values
+    ? `点の数が多すぎます (${points} 点。${limits.points} 点まで。刻みを粗くするか、範囲を狭めます。波の 1 周期ごとに 40 点ほど使います)`
+    : width * points * (main.analysis.kind === 'ac' ? 2 : 1) > limits.values
       ? `結果が大きすぎます (約 ${width} 本 × ${points} 点。刻みを粗くするか、範囲を狭めます)`
       : main.elements.length > limits.elements ? `部品が多すぎます (${limits.elements} 個まで)` : null;
   if (heavy !== null) return { ok: false, notes, problems: [heavy] };
@@ -206,15 +206,15 @@ function write(source: string, analysis: string | undefined, say: (errors: reado
   return { ok: true, notes, written: { main, rest } };
 }
 
-async function runOnce({ main, rest }: Written, engine: Engine, deadline: number): Promise<Outcome> {
+async function runOnce({ main, rest }: Written, engine: Engine, deadline: number, maxValues: number): Promise<Outcome> {
   const left = (): number => Math.max(deadline - Date.now(), 1);
   const fail = (reason: string, message: string): Outcome => ({
     ok: false,
-    problem: reason === 'timeout' ? `時間がかかりすぎたので、計算を打ち切りました (${message})` : `計算が終わりませんでした: ${message}`,
+    problem: reason === 'timeout' ? `時間がかかりすぎたので、計算を打ち切りました (${message})` : reason === 'large' ? message : `計算が終わりませんでした: ${message}`,
   });
-  const ran = await engine.run(main.deck, { timeoutMs: left() });
+  const ran = await engine.run(main.deck, { timeoutMs: left(), maxValues });
   if (!ran.ok) return fail(ran.reason, ran.message);
-  const still = rest === null ? ran : await engine.run(rest, { timeoutMs: left() });
+  const still = rest === null ? ran : await engine.run(rest, { timeoutMs: left(), maxValues });
   if (!still.ok) return fail(still.reason, still.message);
   const operating = operatingOf(still.vectors, main);
   const kind = main.analysis?.kind;
@@ -260,7 +260,7 @@ export async function simulate(request: SimRequest, engine: Engine, limits: SimL
     if (main.analysis === null) {
       return { ...result, ok: true, notes: [...read.notes, '解析が書かれていないので、ネットリストを書き出しただけです (analysis に op や ac dec 50 10 1M と書くと回します)'] };
     }
-    const outcome = await runOnce(read.written, engine, deadline);
+    const outcome = await runOnce(read.written, engine, deadline, limits.values);
     if (!outcome.ok) {
       const place = swept.length === 0 ? '' : ` (${rows.length + 1} 組め: ${Object.entries(combo).map(([id, value]) => `${id}=${value}`).join(' ')}。ここまでの ${rows.length} 組は表にあります)`;
       return { ...result, problems: [`${outcome.problem}${place}`], rows, best: bestOf(rows) };

@@ -182,6 +182,14 @@ C1 out 0 1e-7
   });
 });
 
+test('桁のあふれる数と、色の表に無い字は、そのまま通さない', () => {
+  const huge = '9'.repeat(400);
+  expect(readAnalysis(`dc V1 0 ${huge} 1`)).toMatchObject({ ok: false });
+  expect(readAnalysis(`tran 1u ${huge}s`)).toMatchObject({ ok: false });
+  const led = 'parts:\n  V1: vsource 1,1 1,3 5\n  D1: led 1,1 1,3 constructor\n  G1: ground 1,3\n';
+  expect(compileCircuit(led, { spice: true, analysis: 'op' }).spice?.deck ?? '').not.toContain('undefined');
+});
+
 describe('半導体', () => {
   const stage = (value: string, extra = ''): string => across(
     `  R1: resistor 1,1 3,1 1k\n  R2: resistor 1,1 1,3 100k\n  Q1: npn 3,3${value}`, extra, '  - 3,1 -- Q1.C\n  - 1,3 -- Q1.B\n  - Q1.E -- 3,5');

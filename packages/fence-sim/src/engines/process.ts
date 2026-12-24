@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { TOO_LARGE } from '../core/types.ts';
 import type { Engine, EngineResult } from '../core/types.ts';
 import { readRaw } from './raw.ts';
 
@@ -14,7 +15,12 @@ import { readRaw } from './raw.ts';
 export type ProcessOptions = { readonly command?: string };
 
 const MAX_LOG = 4000;
-const FILE_BLOCKS = 131_072; // 512 バイト × これ = 64 MB
+/** `.raw` の見出しと、素子の中の節点の分の余裕。 */
+const FILE_SLACK = 1_000_000;
+const BLOCK = 512;
+const PREFIX = 'fence-sim-';
+/** これより古いフォルダは、回している途中で止められたときの残り。 */
+const STALE_MS = 5 * 60_000;
 const GRACE_MS = 200;
 
 /** `sh` (dash) の `ulimit` は 1 度に 1 つしか受けない。 */
@@ -22,10 +28,10 @@ const LIMITED = 'ulimit -t "$1" && ulimit -f "$2" && shift 2 && exec "$@"';
 
 type Ended = { readonly code: number | null; readonly output: string; readonly timedOut: boolean; readonly error: string | null };
 
-function execute(command: string, args: readonly string[], cwd: string, timeoutMs: number): Promise<Ended> {
+function execute(command: string, args: readonly string[], cwd: string, timeoutMs: number, maxBytes = FILE_SLACK): Promise<Ended> {
   return new Promise((resolve) => {
     const seconds = String(Math.ceil(timeoutMs / 1000) + 1);
-    const child = spawn('/bin/sh', ['-c', LIMITED, 'sh', seconds, String(FILE_BLOCKS), command, ...args], {
+    const child = spawn('/bin/sh', ['-c', LIMITED, 'sh', seconds, String(Math.ceil(maxBytes / BLOCK)), command, ...args], {
       cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
       // 親の環境 (鍵など) は渡さない。
@@ -64,25 +70,40 @@ export async function processVersion(command = 'ngspice'): Promise<string | null
   return error === null ? (/ngspice-(\d+(?:\.\d+)?)/.exec(output)?.[1] ?? null) : null;
 }
 
+/** スレッドごと止められると後始末が走らず、フォルダが残る。次に回すときに片付ける。 */
+export async function sweepStale(root = tmpdir(), now = Date.now()): Promise<void> {
+  const names = await readdir(root).catch(() => []);
+  await Promise.all(names.filter((name) => name.startsWith(PREFIX)).map(async (name) => {
+    const path = join(root, name);
+    const found = await stat(path).catch(() => null);
+    // ほかの利用者の物は消せずに失敗する。それでよい。
+    if (found !== null && now - found.mtimeMs > STALE_MS) await rm(path, { recursive: true, force: true }).catch(() => undefined);
+  }));
+}
+
 export function processEngine({ command = 'ngspice' }: ProcessOptions = {}): Engine {
   let version: Promise<string | null> | null = null;
   return {
     name: 'process',
     dispose: () => Promise.resolve(),
-    run: async (deck, { timeoutMs }): Promise<EngineResult> => {
+    run: async (deck, { timeoutMs, maxValues }): Promise<EngineResult> => {
       version ??= processVersion(command);
       const known = await version;
       if (known === null) {
         version = null;
         return { ok: false, reason: 'failed', message: 'ngspice が見つかりません' };
       }
-      const folder = await mkdtemp(join(tmpdir(), 'fence-sim-'));
+      await sweepStale();
+      const maxBytes = maxValues * 8 + FILE_SLACK;
+      const folder = await mkdtemp(join(tmpdir(), PREFIX));
       try {
         await writeFile(join(folder, 'deck.cir'), deck);
-        const { output, timedOut } = await execute(command, ['-b', '-n', '-r', 'out.raw', 'deck.cir'], folder, timeoutMs + GRACE_MS);
+        const { output, timedOut } = await execute(command, ['-b', '-n', '-r', 'out.raw', 'deck.cir'], folder, timeoutMs + GRACE_MS, maxBytes);
         if (timedOut) return { ok: false, reason: 'timeout', message: '時間切れ' };
         const path = join(folder, 'out.raw');
         const size = await stat(path).then((found) => found.size, () => 0);
+        // `ulimit` で切られた書きかけも、ここに来る。
+        if (size >= maxBytes - BLOCK) return { ok: false, reason: 'large', message: TOO_LARGE };
         const vectors = size === 0 ? null : readRaw(await readFile(path));
         const trouble = troubleOf(output, folder);
         // 途中で収束しなくなると、書きかけの結果を残して終わる。それを答えにしない。

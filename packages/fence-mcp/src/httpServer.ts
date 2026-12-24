@@ -2,6 +2,7 @@ import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http
 import { VERSION } from './core/version.ts';
 import { HTTP_LIMITS } from './host/config.ts';
 import type { HttpConfig } from './host/config.ts';
+import { createFairRunner } from './host/fairRunner.ts';
 import { clientKey, createRateLimiter } from './host/rate.ts';
 import type { ToolRunner } from './host/toolThread.ts';
 import { whereOf } from './host/where.ts';
@@ -60,6 +61,7 @@ export type HttpOptions = {
     readonly inFlight: number;
     readonly receiving?: number;
     readonly receivingPerClient?: number;
+    readonly simulatePerClient?: number;
   };
 };
 
@@ -168,6 +170,7 @@ function refusedBySdk(req: IncomingMessage): Refused {
 
 export function createListener({ host, config, log = () => undefined, now = Date.now, run, limits = HTTP_LIMITS }: HttpOptions): RequestListener {
   const limiter = createRateLimiter({ perMinute: config.ratePerMinute, now });
+  const runFor = run === undefined ? undefined : createFairRunner(run, limits.simulatePerClient ?? HTTP_LIMITS.simulatePerClient);
   const toolNames = new Set(toolsOf(host).map(({ name }) => name));
   const about = `tommie-fence の MCP サーバー (fence-mcp ${VERSION})。MCP の入口は /mcp です (Streamable HTTP)。\n`;
   const maxReceiving = limits.receiving ?? HTTP_LIMITS.receiving;
@@ -255,7 +258,7 @@ export function createListener({ host, config, log = () => undefined, now = Date
       req,
       res,
       body: parsed,
-      createServer: () => createServer(host, lang, run),
+      createServer: () => createServer(host, lang, runFor?.(who)),
       onError: (error) => {
         // 断っただけの要求でも呼ばれる。失敗として残すのは、500 で返したときだけ。
         trouble.where = whereOf(error);

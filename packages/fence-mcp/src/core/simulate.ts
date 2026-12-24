@@ -3,7 +3,8 @@ import type { Measured, SimRequest, SimResult } from 'fence-sim';
 import { jobsOf } from './document.ts';
 import type { Doc, Job } from './document.ts';
 import { InputError } from './input.ts';
-import { versionsOf } from './check.ts';
+import { capped, clipText, versionsOf } from './check.ts';
+import { LIMITS } from './limits.ts';
 
 /**
  * `fence_simulate` の中身。文書から回路図を 1 枚選び、回した結果を文面と構造化した結果にする。
@@ -63,17 +64,31 @@ export function simulationReport(job: Job, result: SimResult) {
   };
 }
 
+/** 差し替える・振る部品の数と、ID の字数。越えたら回す前に断る (ID は誤りの文面に載るので、返事が膨らむ)。 */
+const MAX_VALUES = 200;
+const ID_CHARS = 40;
+
+function checkIds(name: 'values' | 'sweep', record: Readonly<Record<string, unknown>> | undefined): void {
+  const ids = Object.keys(record ?? {});
+  if (ids.length > MAX_VALUES) throw new InputError(`${name} の部品が多すぎます (${MAX_VALUES} 個まで)`);
+  if (ids.some((id) => id.length > ID_CHARS)) throw new InputError(`${name} の部品の名前が長すぎます (${ID_CHARS} 字まで)`);
+}
+
 export async function simulateDocument(doc: Doc, args: SimulateArgs, run: Simulator): Promise<{ readonly text: string; readonly report: Record<string, unknown> }> {
+  checkIds('values', args.values);
+  checkIds('sweep', args.sweep);
   const job = chosenJob(doc, args.figure);
-  const result = await run({
+  const answer = await run({
     source: job.source,
     offset: job.line,
     ...(args.analysis === undefined ? {} : { analysis: args.analysis }),
     ...(args.values === undefined ? {} : { values: args.values }),
     ...(args.sweep === undefined ? {} : { sweep: args.sweep }),
   });
-  if (result === 'busy') throw new InputError(BUSY_MESSAGE);
+  if (answer === 'busy') throw new InputError(BUSY_MESSAGE);
+  const result = { ...answer, problems: capped(answer.problems), notes: capped(answer.notes) };
   const next = result.figure !== null ? ['', '結果の図は、上の graph フェンスを fence_render に渡すと描けます。']
     : result.rows.length > 0 && result.ok ? ['', '選んだ値を values に書いてもう一度呼ぶと、その値の回路図と結果の図が返ります。'] : [];
-  return { text: [reportOf(job.label, result, true), ...next].join('\n'), report: simulationReport(job, result) };
+  const said = clipText(reportOf(job.label, result, true), LIMITS.resultChars, (length) => `…結果が長いので、ここで切りました (${length} 字のうち、先頭の約 ${LIMITS.resultChars} 字)`);
+  return { text: [said, ...next].join('\n'), report: simulationReport(job, result) };
 }

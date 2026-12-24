@@ -74,6 +74,7 @@ function readNumber(text: string, unit: Unit): Read<number> {
   const [, digits = '', prefix = '', written] = found;
   if (!unit.bare && prefix === '' && written === undefined) return bad(`${safeToken(text)} に接頭辞か単位がありません ${hint}`);
   const value = scaled(digits, prefix);
+  if (!Number.isFinite(value)) return bad(`数が大きすぎます ${hint}`);
   return good(unit.symbol === '%' ? value / 100 : value);
 }
 
@@ -130,8 +131,11 @@ export function readAnalysis(text: string): Read<SpiceAnalysis> {
   return bad(`解析を読めません: ${safeToken(text)} (${FORMS})`);
 }
 
-/** 回す前に数える点の数。上限は回す側が決める。 */
-export function pointsOf(analysis: SpiceAnalysis): number {
+/** 波 1 周期のあたりに ngspice が刻む点の数 (方形波の縁の前後で細かくなる。測ると 32 ほど)。 */
+const POINTS_PER_CYCLE = 40;
+
+/** 回す前に見積もる点の数。上限は回す側が決める。`cycles` は、過渡解析の長さに入る波の周期の数。 */
+export function pointsOf(analysis: SpiceAnalysis, cycles = 0): number {
   switch (analysis.kind) {
     case 'op': return 1;
     case 'ac': {
@@ -139,7 +143,7 @@ export function pointsOf(analysis: SpiceAnalysis): number {
       const spans = Math.log(analysis.to / analysis.from) / Math.log(analysis.scale === 'dec' ? 10 : 2);
       return Math.ceil(spans * analysis.points) + 1;
     }
-    case 'tran': return Math.ceil(analysis.stop / analysis.step - 1e-9) + 1;
+    case 'tran': return Math.ceil(analysis.stop / analysis.step - 1e-9) + 1 + Math.ceil(cycles * POINTS_PER_CYCLE);
     case 'dc': return Math.floor((analysis.to - analysis.from) / analysis.step + 1e-9) + 1;
   }
 }

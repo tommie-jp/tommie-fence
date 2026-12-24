@@ -147,7 +147,7 @@ export function clipText(text: string, limit: number, note: (length: number) => 
 }
 
 /** 件数の多い指摘を先頭の `LIMITS.listEntries` 件に切る。切ったら、最後の 1 件で残りの数を言う。 */
-function capped(entries: readonly string[]): string[] {
+export function capped(entries: readonly string[]): string[] {
   if (entries.length <= LIMITS.listEntries) return [...entries];
   return [
     ...entries.slice(0, LIMITS.listEntries),
