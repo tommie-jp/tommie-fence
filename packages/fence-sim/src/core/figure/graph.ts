@@ -3,7 +3,13 @@ import type { AcSummary, Response } from '../measure/ac.ts';
 import { simplify } from '../simplify.ts';
 
 /** graph フェンスの 1 本。`name` に使えない字は落としてから渡す。 */
-export type Line = { readonly name: string; readonly x: ArrayLike<number>; readonly y: ArrayLike<number> };
+export type Line = {
+  readonly name: string;
+  readonly x: ArrayLike<number>;
+  readonly y: ArrayLike<number>;
+  /** 線の族 (`V2=1V` `temp=-40`)。書いてあれば `name` の代わりに出す。 */
+  readonly label?: string;
+};
 
 /** 1 本に載せる点の数。図の幅 (数百 px) に足り、AI に返す字が膨らみすぎない数。 */
 export const POINTS_PER_LINE = 200;
@@ -33,8 +39,8 @@ const rows = ({ x, y }: Line, xScale: number, yScale: number, log = false, keep:
 /** 線の名前。使えない字を直して同じになった名前には、番号を付ける。 */
 function namesOf(lines: readonly Line[]): readonly string[] {
   const names: string[] = [];
-  for (const { name } of lines) {
-    const base = name.replace(/[^A-Za-z0-9_]/g, '_');
+  for (const { name, label } of lines) {
+    const base = label === undefined ? name.replace(/[^A-Za-z0-9_]/g, '_') : label.replace(/[^A-Za-z0-9_=.+µ-]/g, '_');
     let unique = base;
     for (let count = 2; names.includes(unique); count += 1) unique = `${base}_${count}`;
     names.push(unique);
@@ -90,14 +96,19 @@ function roundOut(from: number, to: number): readonly [number, number] {
 /** ほかの線よりこれだけ小さい線は、同じ枠では平らに見えるので、単位を替えて別の枠にする。 */
 const SMALL = 20;
 
-/** 時間波形と、電圧を振ったときの特性。同じくらいの大きさの電圧は、1 つの枠で同じ尺度にして比べる。 */
-export function linesFigure(lines: readonly Line[], x: { readonly name: string; readonly unit: string }, title: string, version: string): string {
+export type Axis = { readonly name: string; readonly unit: string };
+const VOLTAGE: Axis = { name: '電圧', unit: 'V' };
+
+/** 時間波形と、電源を振ったときの特性。同じくらいの大きさの線は、1 つの枠で同じ尺度にして比べる。 */
+export function linesFigure(lines: readonly Line[], x: Axis, title: string, version: string, y: Axis = VOLTAGE): string {
   const across = axisScale(largest(lines, 'x'));
   const ends = roundOut((lines[0]?.x[0] ?? 0) / across.scale, (lines[0]?.x[(lines[0]?.x.length ?? 1) - 1] ?? 0) / across.scale);
   const names = namesOf(lines);
   const place = placeOf(lines[0]?.x ?? []);
   const top = largest(lines, 'y');
   const scaleOf = (line: Line): ReturnType<typeof axisScale> => {
+    // 線の族は、小さい線も同じ尺度で比べる。
+    if (line.label !== undefined) return axisScale(top);
     const size = largest([line], 'y');
     return axisScale(size > 0 && size * SMALL < top ? size : top);
   };
@@ -106,11 +117,48 @@ export function linesFigure(lines: readonly Line[], x: { readonly name: string; 
   return [
     `title: ${title} (シミュレーション)`,
     `x: ${x.name} ${across.prefix}${x.unit} ${ends.map(place).join('..')}`,
-    ...(units.length === 1 ? [`y: 電圧 ${units[0]}V`] : ['y:', ...units.map((prefix) => `  - 電圧 ${prefix}V`)]),
+    ...(units.length === 1 ? [`y: ${y.name} ${units[0]}${y.unit}`] : ['y:', ...units.map((prefix) => `  - ${y.name} ${prefix}${y.unit}`)]),
     'lines:',
     ...shown.flatMap((line) => {
       const { scale, prefix } = scaleOf(line);
-      return [`  ${names[lines.indexOf(line)] ?? ''} ${prefix}V:`, ...rows(line, across.scale, scale)];
+      return [`  ${names[lines.indexOf(line)] ?? ''} ${prefix}${y.unit}:`, ...rows(line, across.scale, scale)];
+    }),
+    ...notesOf(version),
+  ].join('\n');
+}
+
+export type Curve = { readonly name: string; readonly y: ArrayLike<number> };
+export type CurvesFigure = {
+  readonly title: string;
+  readonly hertz: ArrayLike<number>;
+  readonly log: boolean;
+  /** 縦の量。`range` を書かなければ値から決まる。 */
+  readonly y: Axis & { readonly range?: readonly [number, number]; readonly log?: boolean };
+  readonly curves: readonly Curve[];
+  /** 間引いても残す点の番号 (山の頂点など)。 */
+  readonly keep?: readonly number[];
+  readonly version: string;
+};
+
+/** 横が周波数の、1 枠の図 (雑音・ひずみ・スペクトル・S パラメータ)。 */
+export function curvesFigure({ title, hertz, log, y, curves, keep = [], version }: CurvesFigure): string {
+  const across = log ? { scale: 1, prefix: '' } : axisScale(hertz[hertz.length - 1] ?? 1);
+  const shape = (values: ArrayLike<number>): ArrayLike<number> => (y.log === true ? Array.from(values, Math.log) : values);
+  const span = [hertz[0] ?? 0, hertz[hertz.length - 1] ?? 1].map((value) => digits(value / across.scale)).join('..');
+  return [
+    `title: ${title} (シミュレーション)`,
+    `x: 周波数 ${across.prefix}Hz ${log ? 'log ' : ''}${span}`,
+    `y: ${y.name} ${y.unit}${y.log === true ? ' log' : ''}${y.range === undefined ? '' : ` ${y.range.map(digits).join('..')}`}`,
+    'lines:',
+    ...curves.flatMap(({ name, y: values }) => {
+      const at = simplify(log ? Array.from(hertz, Math.log) : hertz, shape(values), POINTS_PER_LINE, keep);
+      const seen = new Set<string>();
+      return [`  ${name} ${y.unit}:`, ...at.flatMap((index) => {
+        const place = digits((hertz[index] as number) / across.scale);
+        if (seen.has(place)) return [];
+        seen.add(place);
+        return [`    - ${place} ${digits(values[index] as number)}`];
+      })];
     }),
     ...notesOf(version),
   ].join('\n');

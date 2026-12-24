@@ -23,10 +23,12 @@ function vectorOf({ name, values }, complex) {
   };
 }
 
-async function run(deck, maxValues) {
+async function run(deck, maxValues, plot) {
   await ready;
   if (deck === null) return { ok: true, version: versionOf(simulation.getInitInfo()), vectors: [], log: '' };
   simulation.setNetList(deck);
+  // 書き出されるのは最後の表だけなので、ほかの表が欲しいときは選んでから書く (`.noise` のときに本体がしているのと同じ手)。
+  if (plot !== undefined) simulation.commandList = simulation.commandList.flatMap((command) => (command.startsWith('write ') ? [`setplot ${plot}`, command] : [command]));
   const result = await simulation.runSim();
   const log = simulation.getError().join('\n').slice(0, 4000);
   const count = result.data.reduce((sum, { values }) => sum + values.length, 0) * (result.dataType === 'complex' ? 2 : 1);
@@ -36,8 +38,8 @@ async function run(deck, maxValues) {
   return { ok: true, version: versionOf(simulation.getInitInfo()), vectors, log };
 }
 
-port.on('message', ({ id, deck, maxValues }) => {
-  run(deck, maxValues).then(
+port.on('message', ({ id, deck, maxValues, plot }) => {
+  run(deck, maxValues, plot).then(
     (result) => port.postMessage({ id, ...result }, result.vectors.flatMap(({ real, imag }) => [real.buffer, ...(imag === null ? [] : [imag.buffer])])),
     (error) => port.postMessage({ id, ok: false, version: '', vectors: [], log: String(error instanceof Error ? error.message : error).slice(0, 4000) }),
   );

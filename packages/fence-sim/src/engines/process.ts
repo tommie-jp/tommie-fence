@@ -94,7 +94,7 @@ export function processEngine({ command = 'ngspice' }: ProcessOptions = {}): Eng
     name: 'process',
     version,
     dispose: () => Promise.resolve(),
-    run: async (deck, { timeoutMs, maxValues }): Promise<EngineResult> => {
+    run: async (deck, { timeoutMs, maxValues, plot }): Promise<EngineResult> => {
       const known = await version();
       if (known === null) return { ok: false, reason: 'failed', message: 'ngspice が見つかりません' };
       await sweepStale();
@@ -108,7 +108,7 @@ export function processEngine({ command = 'ngspice' }: ProcessOptions = {}): Eng
         const size = await stat(path).then((found) => found.size, () => 0);
         // `ulimit` で切られた書きかけも、ここに来る。
         if (size >= maxBytes - BLOCK) return { ok: false, reason: 'large', message: TOO_LARGE };
-        const vectors = size === 0 ? null : readRaw(await readFile(path));
+        const vectors = size === 0 ? null : readRaw(await readFile(path), plot === 'disto2' ? 1 : 0);
         if (UNSETTLED.test(output)) return { ok: false, reason: 'failed', message: UNSETTLED_MESSAGE };
         const trouble = troubleOf(output, folder);
         // 途中で収束しなくなると、書きかけの結果を残して終わる。それを答えにしない。

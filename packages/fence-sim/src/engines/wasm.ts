@@ -42,7 +42,7 @@ export function wasmEngine({ worker, idleMs = 30_000, runsPerThread = 200 }: Was
     return { thread, runs: 0, idle: null };
   };
 
-  const once = async (deck: string, { timeoutMs, maxValues }: RunOptions): Promise<EngineResult> => {
+  const once = async (deck: string, { timeoutMs, maxValues, plot }: RunOptions): Promise<EngineResult> => {
     if (live !== null && live.runs >= runsPerThread) await drop();
     live ??= start();
     const current = live;
@@ -65,7 +65,7 @@ export function wasmEngine({ worker, idleMs = 30_000, runsPerThread = 200 }: Was
       thread.on('exit', () => settle('lost'));
       // 便りの受け口を付けると、また親を引き止める。待っている間は時間の見張りが引き止める。
       thread.unref();
-      thread.postMessage({ id, deck, maxValues });
+      thread.postMessage({ id, deck, maxValues, plot });
     });
     if (reply === 'timeout' || reply === 'lost') {
       await drop();

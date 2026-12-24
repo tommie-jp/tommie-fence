@@ -3,8 +3,16 @@ import type { Vector } from '../core/types.ts';
 /**
  * ngspice の `.raw` (バイナリ) を読む。見出しは字、`Binary:` の後ろは 8 バイトの実数が点ごとに並ぶ
  * (複素数は 2 つずつ)。形が合わなければ null (途中で止まった計算の書きかけなど)。
+ *
+ * 1 つのファイルに表が何枚も続くことがある (`.disto` や `.noise`)。`plot` は 0 始まりの番号。
  */
-export function readRaw(data: Buffer): readonly Vector[] | null {
+export function readRaw(file: Buffer, plot = 0): readonly Vector[] | null {
+  let rest: Buffer | null = file;
+  for (let skipped = 0; skipped < plot && rest !== null; skipped += 1) rest = readPlot(rest)?.rest ?? null;
+  return rest === null ? null : readPlot(rest)?.vectors ?? null;
+}
+
+function readPlot(data: Buffer): { readonly vectors: readonly Vector[]; readonly rest: Buffer } | null {
   const mark = Buffer.from('Binary:\n');
   const start = data.indexOf(mark);
   if (start === -1) return null;
@@ -25,5 +33,5 @@ export function readRaw(data: Buffer): readonly Vector[] | null {
       at += parts * 8;
     }
   }
-  return columns;
+  return { vectors: columns, rest: body.subarray(at) };
 }
