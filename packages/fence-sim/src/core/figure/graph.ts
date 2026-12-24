@@ -1,4 +1,4 @@
-import { axisScale, digits } from '../format.ts';
+import { axisScale, digits, plain } from '../format.ts';
 import type { AcSummary, Response } from '../measure/ac.ts';
 import { simplify } from '../simplify.ts';
 
@@ -10,11 +10,19 @@ export const POINTS_PER_LINE = 200;
 /** graph フェンスが縦に積める枠の数。 */
 const FRAMES = 3;
 
-/** 点の並び。数は 6 桁に丸める。 */
+/** 横の位置の字。長く回した終わりの所だけを見せる図では、6 桁だと縁の両側が同じ字になるので、桁を足す。 */
+function placeOf(x: ArrayLike<number>): (value: number) => string {
+  const [first, last] = [x[0] ?? 0, x[x.length - 1] ?? 0];
+  const zoom = last > first ? Math.max(Math.ceil(Math.log10(Math.max(Math.abs(first), Math.abs(last)) / (last - first))), 0) : 0;
+  return (value) => plain(value, Math.min(6 + zoom, 12));
+}
+
+/** 点の並び。縦の数は 6 桁に丸める。 */
 const rows = ({ x, y }: Line, xScale: number, yScale: number, log = false, keep: readonly number[] = []): readonly string[] => {
+  const place = placeOf(x);
   const seen = new Set<string>();
   return simplify(log ? Array.from(x, Math.log) : x, y, POINTS_PER_LINE, keep).flatMap((index) => {
-    const at = digits((x[index] as number) / xScale);
+    const at = place((x[index] as number) / xScale);
     // 丸めて同じ x になった点は、graph フェンスが断るので 1 つにする。
     if (seen.has(at)) return [];
     seen.add(at);
@@ -22,7 +30,17 @@ const rows = ({ x, y }: Line, xScale: number, yScale: number, log = false, keep:
   });
 };
 
-const nameOf = (name: string): string => name.replace(/[^A-Za-z0-9_]/g, '_');
+/** 線の名前。使えない字を直して同じになった名前には、番号を付ける。 */
+function namesOf(lines: readonly Line[]): readonly string[] {
+  const names: string[] = [];
+  for (const { name } of lines) {
+    const base = name.replace(/[^A-Za-z0-9_]/g, '_');
+    let unique = base;
+    for (let count = 2; names.includes(unique); count += 1) unique = `${base}_${count}`;
+    names.push(unique);
+  }
+  return names;
+}
 
 /** 周波数特性の graph フェンス (囲みの ``` の無い中身)。利得と位相を縦に積み、−3 dB に印を付ける。 */
 export function responseFigure(response: Response, { low, high }: AcSummary, gain: boolean): string {
@@ -66,6 +84,8 @@ const SMALL = 20;
 export function linesFigure(lines: readonly Line[], x: { readonly name: string; readonly unit: string }, title: string): string {
   const across = axisScale(largest(lines, 'x'));
   const ends = roundOut((lines[0]?.x[0] ?? 0) / across.scale, (lines[0]?.x[(lines[0]?.x.length ?? 1) - 1] ?? 0) / across.scale);
+  const names = namesOf(lines);
+  const place = placeOf(lines[0]?.x ?? []);
   const top = largest(lines, 'y');
   const scaleOf = (line: Line): ReturnType<typeof axisScale> => {
     const size = largest([line], 'y');
@@ -75,12 +95,12 @@ export function linesFigure(lines: readonly Line[], x: { readonly name: string; 
   const shown = lines.filter((line) => units.includes(scaleOf(line).prefix));
   return [
     `title: ${title} (シミュレーション)`,
-    `x: ${x.name} ${across.prefix}${x.unit} ${ends.map(digits).join('..')}`,
+    `x: ${x.name} ${across.prefix}${x.unit} ${ends.map(place).join('..')}`,
     ...(units.length === 1 ? [`y: 電圧 ${units[0]}V`] : ['y:', ...units.map((prefix) => `  - 電圧 ${prefix}V`)]),
     'lines:',
     ...shown.flatMap((line) => {
       const { scale, prefix } = scaleOf(line);
-      return [`  ${nameOf(line.name)} ${prefix}V:`, ...rows(line, across.scale, scale)];
+      return [`  ${names[lines.indexOf(line)] ?? ''} ${prefix}V:`, ...rows(line, across.scale, scale)];
     }),
   ].join('\n');
 }

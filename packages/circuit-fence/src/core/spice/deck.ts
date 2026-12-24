@@ -17,7 +17,8 @@ import { MAX_CORNERS, waveText } from './wave.ts';
  * 補った物と代用したモデルは `assumed` で言う。相手の字は数・識別子・表のモデルとしてだけ入る。
  */
 export type SpiceNode = { readonly net: string; readonly node: string };
-export type SpiceElement = { readonly part: string; readonly element: string };
+/** 部品 1 つと、そこから作った素子。`type` は部品の種類。 */
+export type SpiceElement = { readonly part: string; readonly element: string; readonly type: string };
 
 export type SpiceResult = {
   /** 回せるネットリスト。解析が無いときは解析の行も無い。書き出せなかったら null。 */
@@ -30,7 +31,7 @@ export type SpiceResult = {
   readonly output: SpiceNode | null;
   /** 入口の電源の周波数 (`freq=`)。書いていなければ null。 */
   readonly frequency: number | null;
-  /** 過渡解析の長さに入る、波の電源の周期の数 (電源が何個もあれば、その和)。 */
+  /** 過渡解析の記録に入る、波の電源の周期の数 (電源が何個もあれば、その和)。 */
   readonly cycles: number;
   readonly refused: readonly FenceError[];
   readonly assumed: readonly FenceError[];
@@ -100,15 +101,23 @@ export function checkSpice(circuit: Circuit, spec: SpiceSpec): readonly FenceErr
   return errors;
 }
 
+/** 節点 `a` と `b` の電圧の差 (a − b)。null は開いたスイッチ。 */
+type Tie = { readonly a: string; readonly b: string; readonly drop: number | null };
+
 /** 書き出しの途中の入れ物。関数の外へは出さない。 */
 class Deck {
   readonly lines: string[] = [];
   readonly tail: string[] = [];
-  readonly elements: SpiceElement[] = [];
+  readonly elements: Omit<SpiceElement, 'type'>[] = [];
   readonly refused: FenceError[] = [];
   readonly assumed: FenceError[] = [];
   /** 直流で導通する枝 (浮いた節点を見つけるため)。 */
   readonly conducts: (readonly [string, string])[] = [];
+  /** 電圧の差が決まっている枝 (直流の電源・電流計・スイッチ)。 */
+  readonly ties: Tie[] = [];
+  /** 電圧源になる枝と、コイル (コイルと電圧源だけの輪を見つけるため)。 */
+  readonly stiff: (readonly [string, string])[] = [];
+  readonly coils: { readonly name: string; readonly part: string; readonly from: string; readonly to: string }[] = [];
   readonly #names = new Set<string>();
   readonly #models = new Map<string, string>();
 
@@ -178,7 +187,8 @@ function nodeNamesOf(circuit: Circuit, netNames: readonly string[], deck: Deck, 
     if (left === find(ground)) parent.set(right, left);
     else parent.set(left, right);
   }
-  const taken = new Set(['0', 'gnd']);
+  // `time` と `frequency` は、ngspice の結果の横軸の名前。
+  const taken = new Set(['0', 'gnd', 'time', 'frequency']);
   const byRoot = new Map([[find(ground), '0']]);
   const names = new Map<string, string>();
   for (const net of netNames) {
@@ -198,6 +208,13 @@ function nodeNamesOf(circuit: Circuit, netNames: readonly string[], deck: Deck, 
 }
 
 type Ends = { readonly from: string; readonly to: string };
+
+/** 図の値が決めている鍵 (`r=` など)。`spice:` に同じ鍵があれば、そちらが先に効く。 */
+export function valueKeyOf(type: string): NumberKey {
+  if (type === 'isource') return 'i';
+  if ([...AC_SOURCES, ...DC_SOURCES].includes(type)) return 'v';
+  return isCapacitor(type) ? 'c' : type === 'inductor' ? 'l' : 'r';
+}
 
 /** 値を数で。`spice:` の鍵が先、無ければ図の値。どちらも無ければ断る。 */
 function amount(deck: Deck, part: TwoTerminalPart, setting: SpiceSetting, key: NumberKey, positive = true): number | null {
@@ -240,6 +257,7 @@ function waveOf(deck: Deck, part: TwoTerminalPart, setting: SpiceSetting, peak: 
     return null;
   }
   const start = (((phase / 360) % 1) + 1) % 1;
+  if (analysis === null && start > 0) deck.assume(`${part.id} の phase= は、解析 (analysis:) を書いたときだけ効きます`, part.line);
   const text = waveText(
     { type: part.type === 'triangle' ? 'triangle' : 'square', low: offset - peak, high: offset + peak, period: 1 / freq, start, duty },
     timed ? analysis.stop : null,
@@ -256,11 +274,18 @@ function addSource(deck: Deck, part: TwoTerminalPart, { from, to }: Ends, settin
   const value = amount(deck, part, setting, current ? 'i' : 'v', false);
   if (value === null) return;
   const ac = setting.numbers.ac ?? (context.input === part.id && context.analysis?.kind === 'ac' ? 1 : undefined);
+  if (ac === 0 && context.input === part.id) {
+    deck.refuse(part, '入口の ac= は 0 以外にします (利得の分母になります)');
+    return;
+  }
   const shape = AC_SOURCES.includes(part.type) ? waveOf(deck, part, setting, value, context) : `DC ${value}`;
   if (shape === null) return;
   // 電流源の矢は from → to (部品の中を + から − へ)。SPICE の決まりと同じ向き。
   deck.add(current ? 'I' : 'V', part.id, `${from} ${to} ${shape}${ac === undefined ? '' : ` AC ${ac}`}`);
-  if (!current) deck.conducts.push([from, to]);
+  if (current) return;
+  deck.conducts.push([from, to]);
+  deck.stiff.push([from, to]);
+  if (DC_SOURCES.includes(part.type)) deck.ties.push({ a: from, b: to, drop: value });
 }
 
 /** 半導体のモデルの名前。型番が表に無ければ標準のモデルで代用し、そう言う。違う種類の型番は断る。 */
@@ -302,7 +327,11 @@ function addTwoTerminal(deck: Deck, part: TwoTerminalPart, ends: Ends, wiper: st
   };
   if (type === 'short' || type === 'voltmeter') return;
   if ([...AC_SOURCES, ...DC_SOURCES, 'isource'].includes(type)) return addSource(deck, part, ends, setting, context);
-  if (type === 'ammeter') return branch('V', 'DC 0');
+  if (type === 'ammeter') {
+    deck.ties.push({ a: from, b: to, drop: 0 });
+    deck.stiff.push([from, to]);
+    return branch('V', 'DC 0');
+  }
   if (KIND_OF[type] !== undefined) {
     const model = modelNameOf(deck, part, setting);
     if (model !== null) branch('D', model);
@@ -310,7 +339,10 @@ function addTwoTerminal(deck: Deck, part: TwoTerminalPart, ends: Ends, wiper: st
   }
   if (/^(switch|button)/.test(type) || type === 'reed') {
     if (setting.state === undefined) deck.refuse(part, `開いているか閉じているか分かりません (spice: に ${id}: state=on か state=off と書きます)`);
-    else if (setting.state === 'on') branch('R', ON_OHMS);
+    else {
+      deck.ties.push({ a: from, b: to, drop: setting.state === 'on' ? 0 : null });
+      if (setting.state === 'on') branch('R', ON_OHMS);
+    }
     return;
   }
   if (type === 'potentiometer' && wiper !== null) {
@@ -331,7 +363,11 @@ function addTwoTerminal(deck: Deck, part: TwoTerminalPart, ends: Ends, wiper: st
   if (isCapacitor(type) || type === 'inductor' || isResistor(type)) {
     const letter = isCapacitor(type) ? 'C' : type === 'inductor' ? 'L' : 'R';
     const value = amount(deck, part, setting, letter.toLowerCase() as NumberKey);
-    if (value !== null) branch(letter, value);
+    if (value === null) return;
+    if (letter === 'L') {
+      deck.coils.push({ name: deck.add('L', id, `${from} ${to} ${value}`), part: id, from, to });
+      deck.conducts.push([from, to]);
+    } else branch(letter, value);
     return;
   }
   // 残り (スピーカ・ランプなど) は、抵抗として書いたときだけ書き出す。
@@ -371,6 +407,7 @@ function addMultiTerminal(deck: Deck, part: MultiTerminalPart, nodeOfPin: (ancho
     deck.assume(`${part.id}${part.value === null ? '' : ` (${safeToken(part.value)})`} は理想に近いオペアンプで代用します (利得 100 dB・GBW ${gbw / 1e6} MHz・出力は電源で振り切れない)`, part.line);
     deck.add('X', part.id, `${a} ${b} ${c} ${deck.opamp(gbw)}`);
     deck.conducts.push([c, '0']);
+    deck.stiff.push([c, '0']);
     return;
   }
   if (part.type === 'transformer') {
@@ -382,6 +419,7 @@ function addMultiTerminal(deck: Deck, part: MultiTerminalPart, nodeOfPin: (ancho
     const first = deck.add('L', `${part.id}_p`, `${a} ${b} ${lp}`, false);
     const second = deck.add('L', `${part.id}_s`, `${c} ${e} ${ls}`, false);
     deck.add('K', part.id, `${first} ${second} ${k}`, false);
+    deck.coils.push({ name: first, part: `${part.id} (1 次側)`, from: a, to: b }, { name: second, part: `${part.id} (2 次側)`, from: c, to: e });
     deck.conducts.push([a, b], [c, e]);
     return;
   }
@@ -400,25 +438,117 @@ function addMultiTerminal(deck: Deck, part: MultiTerminalPart, nodeOfPin: (ancho
   }
 }
 
-/** 電源レール。電圧を書いた `vcc 1,1 5V` は、ほかに電源がつながっていなければ理想の電源を補う。 */
-function addRails(deck: Deck, circuit: Circuit, nodeOf: (part: OneTerminalPart) => string, driven: ReadonlySet<string>): void {
+/** GND から電源・電流計・閉じたスイッチだけをたどって届く節点の電圧と、開いたスイッチの先の節点。 */
+function reachOf(ties: readonly Tie[]): { readonly volts: ReadonlyMap<string, number>; readonly cut: ReadonlySet<string> } {
+  const volts = new Map([['0', 0]]);
+  const cut = new Set<string>();
+  const spread = (from: string, seen: (node: string) => boolean, reach: (node: string, value: number, open: boolean) => void): void => {
+    for (const { a, b, drop } of ties) {
+      if (a === from && !seen(b)) reach(b, -(drop ?? 0), drop === null);
+      if (b === from && !seen(a)) reach(a, drop ?? 0, drop === null);
+    }
+  };
+  // Map と Set は、回しながら足した分も続けて回る。
+  for (const [node, level] of volts) {
+    spread(node, (next) => volts.has(next), (next, step, open) => {
+      if (!open) volts.set(next, level + step);
+      else if (node !== '0') cut.add(next);
+    });
+  }
+  for (const node of cut) spread(node, (next) => volts.has(next) || cut.has(next), (next) => cut.add(next));
+  return { volts, cut };
+}
+
+/** 直流の電源から、GND を通らずに導通する枝でつながっている節点。 */
+function fedBy(deck: Deck): ReadonlySet<string> {
+  const fed = new Set(deck.ties.filter(({ drop }) => drop !== null && drop !== 0).flatMap(({ a, b }) => [a, b]).filter((node) => node !== '0'));
+  for (const node of fed) {
+    for (const [a, b] of deck.conducts) {
+      if (a === node && b !== '0') fed.add(b);
+      if (b === node && a !== '0') fed.add(a);
+    }
+  }
+  return fed;
+}
+
+/**
+ * 電源レール (`vcc` `vee`)。電源がつながっていなければ、書いてある電圧の理想の電源を補う。
+ * 電圧も電源も無いレールは、0 V のまま回すと答えが黙って嘘になるので断る。
+ */
+function addRails(deck: Deck, circuit: Circuit, nodeOf: (part: OneTerminalPart) => string): void {
+  const rails = circuit.parts.filter((part): part is OneTerminalPart => part.kind === 'one-terminal' && (part.type === 'vcc' || part.type === 'vee'));
   const done = new Map<string, number>();
-  for (const part of circuit.parts) {
-    if (part.kind !== 'one-terminal' || part.supply === undefined) continue;
+  const offNote = (part: OneTerminalPart): void => deck.assume(`${part.id} は開いたスイッチの先なので、電源を足していません`, part.line);
+  for (const part of rails.filter(({ supply }) => supply !== undefined)) {
     const node = nodeOf(part);
-    const volts = Number(part.supply.replace(/V$/, ''));
+    const supply = part.supply ?? '';
+    const volts = Number(supply.replace(/V$/, ''));
     if (!Number.isFinite(volts)) {
-      deck.refuse(part, `電圧 ${safeToken(part.supply)} を数として読めません`);
+      deck.refuse(part, `電圧 ${safeToken(supply)} を数として読めません`);
       continue;
     }
     const before = done.get(node);
     if (before !== undefined && before !== volts) deck.refuse(part, `同じ節点に ${before} V と ${volts} V の電源レールがあります`);
     if (before !== undefined || node === '0') continue;
     done.set(node, volts);
-    if (driven.has(node)) continue;
+    const reach = reachOf(deck.ties);
+    const known = reach.volts.get(node);
+    if (known !== undefined) {
+      if (Math.abs(known - volts) > Math.abs(volts) * 0.01) {
+        deck.assume(`${part.id} の記号は ${supply} ですが、つないだ電源では ${Number(known.toPrecision(4))} V なので、そちらで回します`, part.line);
+      }
+      continue;
+    }
+    if (reach.cut.has(node)) {
+      offNote(part);
+      continue;
+    }
     deck.add('V', `rail_${part.id}`, `${node} 0 DC ${volts}`, false);
+    deck.ties.push({ a: node, b: '0', drop: volts });
+    deck.stiff.push([node, '0']);
     deck.conducts.push([node, '0']);
-    deck.assume(`${part.id} の ${part.supply}${part.supply.endsWith('V') ? '' : ' V'} を、理想の電源として足しました`, part.line);
+    deck.assume(`${part.id} の ${supply}${supply.endsWith('V') ? '' : ' V'} を、理想の電源として足しました`, part.line);
+  }
+  const { volts, cut } = reachOf(deck.ties);
+  const fed = fedBy(deck);
+  for (const part of rails.filter(({ supply }) => supply === undefined)) {
+    const node = nodeOf(part);
+    if (volts.has(node)) continue;
+    if (cut.has(node)) offNote(part);
+    else if (fed.has(node)) deck.assume(`${part.id} には電圧が書いていないので、つながっている電源だけで回します`, part.line);
+    else deck.refuse(part, `電圧が分かりません (${part.id}: ${part.type} 列,行 5V のように電圧を書くか、電源をつなぎます)`);
+  }
+}
+
+/** コイルの直流の抵抗として足す値。 */
+const COIL_OHMS = 0.001;
+
+/**
+ * 電源とコイルだけの輪 (電源に直にかけたコイルやトランス) に、小さな抵抗を 1 本ずつ入れる。
+ * 輪のままだと直流の式が解けず、ngspice は**途中の値を答えとして返す**ことがある。
+ */
+function breakCoilLoops(deck: Deck, taken: readonly string[]): void {
+  const parent = new Map<string, string>();
+  const find = (node: string): string => {
+    const up = parent.get(node) ?? node;
+    return up === node ? node : find(up);
+  };
+  for (const [a, b] of deck.stiff) parent.set(find(a), find(b));
+  const names = new Set(taken.map((name) => name.toLowerCase()));
+  for (const { name, part, from, to } of deck.coils) {
+    if (find(from) !== find(to)) {
+      parent.set(find(from), find(to));
+      continue;
+    }
+    let count = 1;
+    while (names.has(`coil${count}`)) count += 1;
+    const middle = `coil${count}`;
+    names.add(middle);
+    const at = deck.lines.findIndex((line) => line.startsWith(`${name} `));
+    const value = (deck.lines[at] ?? '').split(' ')[3] ?? '';
+    deck.lines[at] = `${name} ${from} ${middle} ${value}`;
+    deck.add('R', `coil_${name}`, `${middle} ${to} ${COIL_OHMS}`, false);
+    deck.assume(`${part} は電源かほかのコイルと輪になっている (直流では短絡) ので、1 mΩ を直列に入れました`);
   }
 }
 
@@ -465,12 +595,10 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null): SpiceResul
   if (spec.analysis?.kind === 'ac') {
     if (inputPart === undefined) deck.refused.push(fenceError('ac の入口の電源が決まりません (spice: に in: V1 と書きます)', spec.line));
     else if (settingOf(inputPart).numbers.ac === undefined) deck.assume(`${inputPart.id} を ac の入口にして、大きさ 1 で振ります`, inputPart.line);
+    const others = circuit.parts.filter((part) => part.id !== inputId && (settingOf(part).numbers.ac ?? 0) !== 0).map(({ id }) => id);
+    if (inputPart !== undefined && others.length > 0) deck.assume(`${others.join('・')} にも ac= があるので、出口は ${inputPart.id} と両方の分です (利得の分母は ${inputPart.id} だけ)`);
   }
 
-  const driven = new Set<string>();
-  for (const part of circuit.parts) {
-    if (part.kind === 'two-terminal' && DC_SOURCES.includes(part.type)) driven.add(node(cell(part.from))).add(node(cell(part.to)));
-  }
   for (const part of circuit.parts) {
     if (part.kind === 'two-terminal') {
       const wiper = lookup.ofPin(part.id, 'wiper');
@@ -482,7 +610,8 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null): SpiceResul
       }, settingOf(part));
     }
   }
-  addRails(deck, circuit, (part) => node(cell(part.at)), driven);
+  addRails(deck, circuit, (part) => node(cell(part.at)));
+  breakCoilLoops(deck, [...names.values()]);
   if (deck.elements.length === 0 && deck.refused.length === 0) deck.refused.push(fenceError('回す部品がありません', null));
 
   // 素子がつながっている節点だけを見る (名札だけのネットは SPICE に現れない)。
@@ -516,11 +645,11 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null): SpiceResul
     ].join('\n'),
     analysis,
     nodes,
-    elements: deck.elements,
+    elements: deck.elements.map((row) => ({ ...row, type: circuit.parts.find(({ id }) => id === row.part)?.type ?? '' })),
     input: input === null || voltage === null ? null : { ...input, ref: node(cell(voltage.to)), part: voltage.id },
     output: at(outNet),
     frequency: inputPart === undefined ? null : settingOf(inputPart).numbers.freq ?? null,
-    cycles: analysis?.kind === 'tran' ? waves.reduce((sum, part) => sum + analysis.stop * (settingOf(part).numbers.freq ?? 0), 0) : 0,
+    cycles: analysis?.kind === 'tran' ? waves.reduce((sum, part) => sum + (analysis.stop - analysis.start) * (settingOf(part).numbers.freq ?? 0), 0) : 0,
     refused: [],
     assumed: deck.assumed,
   };

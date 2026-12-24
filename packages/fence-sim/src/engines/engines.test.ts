@@ -58,6 +58,11 @@ function contract(name: string, engine: Engine): void {
       expect((await run(DIVIDER)).get('v(out)')?.real[0]).toBeCloseTo(3, 9);
     });
 
+    test('動作点が解けず、途中の値で続けたときは、答えにしない', async () => {
+      const loop = '* t\nV1 a 0 DC 5\nL1 a 0 0.01\nR1 a out 100000\nC1 out 0 1e-5\n.op\n.end\n';
+      expect(await engine.run(loop, { timeoutMs: 5000, maxValues: 1_000_000 })).toMatchObject({ ok: false, reason: 'failed', message: expect.stringContaining('動作点') });
+    });
+
     test('結果が大きすぎれば、読まずに断る', async () => {
       const fine = RISE.replace('.tran 1e-6 5e-4 0 1e-6', '.tran 1e-8 5e-4 0 1e-8');
       expect(await engine.run(fine, { timeoutMs: 20_000, maxValues: 1000 })).toMatchObject({ ok: false, reason: 'large' });

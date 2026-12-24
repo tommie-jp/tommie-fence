@@ -10,6 +10,7 @@
 - **`spice:` の欄と、SPICE のネットリストの書き出し。** 解析 (`op` `ac` `tran` `dc`) と信号源の周波数などを語で書くと、
   `circuit-fence spice` が図ごとに `.cir` を書き出す (ngspice と LTspice のどちらでも回る形)。フェンスは計算しない。
   書き出せない部品 (IC・ロジック・機器) は行番号つきで断り、補った物と代用したモデルはお知らせで言う
+  `sine` `square` `triangle` の始まりは、オシロスコープの図 (`wave:`) と同じ
 - `compileCircuit` の `spice: true` (結果の `spice`) と `analysis`、部品の値を本文の字のまま差し替える `replaceValues`
 
 ## [0.80.0] - 2026-12-24

@@ -12,6 +12,12 @@ export type EngineResult =
 
 export type RunOptions = { readonly timeoutMs: number; readonly maxValues: number };
 
+/**
+ * 動作点が解けないと、ngspice は 10 µs ほど回した**途中の値**を動作点として続ける。その先の数は全部ずれるので、答えにしない。
+ */
+export const UNSETTLED = /transient op/i;
+export const UNSETTLED_MESSAGE = '動作点 (直流の電圧) が解けませんでした。電源どうしの輪や、直流の道の無い所が無いかを見ます';
+
 export const TOO_LARGE = '結果が大きすぎます (刻みを粗くするか、範囲を狭めます)';
 
 /** ngspice の動かし方。**受け取った字を回すだけ**で、フェンスも上限も知らない。 */

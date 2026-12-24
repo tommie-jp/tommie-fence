@@ -18,12 +18,15 @@ export type SimulatorOptions = {
 
 const MAX_PENDING = 4;
 
-export function createSimulator({ choice, worker, maxPending = MAX_PENDING }: SimulatorOptions): Simulator {
+/** `close` は、回している分が終わるのを待ってから、抱えているスレッドを放す。 */
+export type ClosableSimulator = Simulator & { readonly close: () => Promise<void> };
+
+export function createSimulator({ choice, worker, maxPending = MAX_PENDING }: SimulatorOptions): ClosableSimulator {
   // ngspice を探すのは、初めて頼まれたとき (道具を並べるだけの相手のために、外のプログラムを起こさない)。
   let engine: Promise<Engine> | null = null;
   let last: Promise<unknown> = Promise.resolve();
   let pending = 0;
-  return async (request) => {
+  const run: Simulator = async (request) => {
     if (pending >= maxPending) return 'busy';
     pending += 1;
     engine ??= engineOf(choice, { worker });
@@ -36,8 +39,13 @@ export function createSimulator({ choice, worker, maxPending = MAX_PENDING }: Si
       pending -= 1;
     }
   };
+  const close = async (): Promise<void> => {
+    await last;
+    await (await engine)?.dispose();
+  };
+  return Object.assign(run, { close });
 }
 
 /** 入口の隣に置いた束で回す口。`off` (null) なら渡さない。 */
-export const simulatorNear = (here: string, choice: EngineChoice | null): { readonly simulator?: Simulator } =>
+export const simulatorNear = (here: string, choice: EngineChoice | null): { readonly simulator?: ClosableSimulator } =>
   (choice === null ? {} : { simulator: createSimulator({ choice, worker: join(here, 'sim-worker.mjs') }) });

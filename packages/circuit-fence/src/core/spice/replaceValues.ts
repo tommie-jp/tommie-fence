@@ -2,6 +2,7 @@ import { fenceError, safeToken } from '../errors.ts';
 import { normalizeNewlines } from '../newlines.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import type { FenceError } from '../types.ts';
+import { valueKeyOf } from './deck.ts';
 import { readScaled } from '../values.ts';
 
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -16,11 +17,19 @@ export function replaceValues(
   values: Readonly<Record<string, string>>,
 ): { readonly source: string; readonly errors: readonly FenceError[] } {
   let source = normalizeNewlines(fence);
+  const first = parseFence(source);
+  // 読めない行があると、あるはずの部品が見つからない。そちらを先に言う。
+  if (first.errors.length > 0) return { source, errors: first.errors };
   const errors: FenceError[] = [];
   for (const [id, value] of Object.entries(values)) {
     const part = parseFence(source).doc.parts.find((candidate) => candidate.id === id);
     if (part === undefined || part.kind !== 'two-terminal') {
       errors.push(fenceError(`${safeToken(id)}: 値を差し替えられる 2 端子の部品ではありません`, part?.line ?? null, null, id));
+      continue;
+    }
+    const key = valueKeyOf(part.type);
+    if (first.doc.spice?.parts.get(id)?.numbers[key] !== undefined) {
+      errors.push(fenceError(`${id}: spice: の ${key}= が値を決めているので、差し替えても効きません (図の値に数を書いて、${key}= を消します)`, part.line, null, id));
       continue;
     }
     if (readScaled(part.type, value) === null) {

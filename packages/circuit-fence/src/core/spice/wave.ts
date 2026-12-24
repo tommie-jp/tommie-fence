@@ -1,6 +1,8 @@
 /**
  * 方形波と三角波を SPICE の電源の字にする。
  *
+ * t = 0 の形は、オシロスコープの図 (fence-kit の `sampleWave`) に揃える: 方形波は立ち上がり、三角波は底。
+ *
  * `PULSE` の**負の遅れ**は処理系で違う (LTspice は 0 として回し、ngspice は守る)。途中の位相から始まる波は、
  * 折れ点を並べた `PWL` で書いて、どちらでも同じ波にする。
  */
@@ -24,7 +26,7 @@ type Corner = readonly [at: number, level: number];
 
 const cornersOf = (wave: Wave): readonly Corner[] =>
   (wave.type === 'triangle'
-    ? [[0.25, wave.high], [0.75, wave.low]]
+    ? [[0, wave.low], [0.5, wave.high]]
     : [[0, wave.low], [EDGE, wave.high], [wave.duty, wave.high], [wave.duty + EDGE, wave.low]]);
 
 const tidy = (value: number): number => Number(value.toPrecision(10));

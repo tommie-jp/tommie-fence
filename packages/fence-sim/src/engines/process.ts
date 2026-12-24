@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { TOO_LARGE } from '../core/types.ts';
+import { TOO_LARGE, UNSETTLED, UNSETTLED_MESSAGE } from '../core/types.ts';
 import type { Engine, EngineResult } from '../core/types.ts';
 import { readRaw } from './raw.ts';
 
@@ -105,6 +105,7 @@ export function processEngine({ command = 'ngspice' }: ProcessOptions = {}): Eng
         // `ulimit` で切られた書きかけも、ここに来る。
         if (size >= maxBytes - BLOCK) return { ok: false, reason: 'large', message: TOO_LARGE };
         const vectors = size === 0 ? null : readRaw(await readFile(path));
+        if (UNSETTLED.test(output)) return { ok: false, reason: 'failed', message: UNSETTLED_MESSAGE };
         const trouble = troubleOf(output, folder);
         // 途中で収束しなくなると、書きかけの結果を残して終わる。それを答えにしない。
         if (vectors === null || /simulation\(s\) aborted|timestep too small|singular matrix.*\n.*abort/i.test(output)) {

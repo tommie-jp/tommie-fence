@@ -5,6 +5,8 @@ export type Wave = { readonly time: Float64Array; readonly value: Float64Array }
 
 const PER_PERIOD = 512;
 const HARMONICS = 9;
+/** 基本波が振れ幅のこれだけも無ければ (両波整流の出口など)、ひずみ率は意味を持たない。 */
+const MIN_FUNDAMENTAL = 0.05;
 /** THD を測るのに要る周期の数と、1 周期あたりの点の数。 */
 const MIN_POINTS_PER_PERIOD = 40;
 /** 山から p-p の 2 % 以内にいる時間の割合。正弦波は約 9 %。これより長ければ潰れとみなす。 */
@@ -87,7 +89,10 @@ export function measureTran(wave: Wave, { name, key, frequency, sine }: TranOpti
   if (inside < MIN_POINTS_PER_PERIOD) {
     return [...rows, unmeasured(`${key}.thd`, `${name} のひずみ率`, '%', `刻みが粗くて測れません (1 周期に ${MIN_POINTS_PER_PERIOD} 点より多く)`)];
   }
-  const { thd } = distortion(samples, window.periods);
+  const { thd, amplitude } = distortion(samples, window.periods);
+  if (amplitude < ((high - low) / 2) * MIN_FUNDAMENTAL) {
+    return [...rows, unmeasured(`${key}.thd`, `${name} のひずみ率`, '%', '電源と同じ周波数の成分がほとんど無いので測れません')];
+  }
   const band = (high - low) * FLAT_BAND;
   const top = shareNear(samples, (value) => value >= high - band) > FLAT_SHARE;
   const bottom = shareNear(samples, (value) => value <= low + band) > FLAT_SHARE;

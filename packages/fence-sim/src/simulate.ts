@@ -6,10 +6,11 @@ import { measured } from './core/format.ts';
 import { SIM_LIMITS } from './core/limits.ts';
 import type { SimLimits } from './core/limits.ts';
 import { measureAc, responseOf, summaryOf } from './core/measure/ac.ts';
+import { FINE_POINTS, coarseSpans, mergeVectors } from './core/measure/refine.ts';
 import { measureTran } from './core/measure/tran.ts';
 import { combosOf, countOf } from './core/sweep.ts';
 import type { Sweep } from './core/sweep.ts';
-import type { Engine, Measured, Vector } from './core/types.ts';
+import type { Engine, EngineResult, Measured, Vector } from './core/types.ts';
 
 /**
  * 回路図を回して、数の表と図にする。**circuit-fence (書き出し) とエンジン (計算) をつなぐ組み立て役。**
@@ -118,7 +119,7 @@ function operatingOf(vectors: readonly Vector[], spice: SpiceResult & { readonly
     if (value === undefined) return [];
     const part = spice.elements.find((row) => row.element === element)?.part ?? element.replace(/^V_rail_/, '');
     // SPICE の電流は + から部品の中へ入る向きが正。電流計はそのまま、電源は出ていく向きに直す。
-    return line.endsWith(' DC 0')
+    return spice.elements.some((row) => row.element === element && row.type === 'ammeter')
       ? [measured(`i.${part}`, `${part} を流れる電流`, value, 'A')]
       : [measured(`i.${part}`, `${part} から出る電流`, -value, 'A')];
   });
@@ -154,12 +155,14 @@ function sweptOutcome(vectors: readonly Vector[], spice: SpiceResult & { readonl
   if (lines.length === 0) return { measured: [], figure: null, notes: [] };
   if (kind === 'tran') {
     const end = endOf(lines, spice.frequency);
+    const length = (axis.real.at(-1) ?? 0) - (axis.real[0] ?? 0);
     const sine = spice.input !== null && spice.deck.split('\n').some((line) => line.includes(' SIN(') && line.split(' ')[1] === spice.input?.node);
     return {
       measured: lines.flatMap(({ name, x, y }) => measureTran({ time: x as Float64Array, value: y as Float64Array }, { name, key: name, frequency: spice.frequency, sine })),
       figure: linesFigure(end ?? lines, { name: '時間', unit: 's' }, '時間波形'),
       notes: [
         ...(spice.output === null ? ['出口が決まっていないので、節点をいくつか並べました (端子に out と名付けると、入口と出口だけになります)'] : []),
+        ...(spice.frequency !== null && length * spice.frequency < 1 - 1e-6 ? ['1 周期より短いので、平均と実効値は回した分だけの値です'] : []),
         ...(end === null ? [] : [`図は終わりの ${SHOWN_PERIODS} 周期だけです`]),
       ],
     };
@@ -206,23 +209,48 @@ function write(source: string, analysis: string | undefined, say: (errors: reado
   return { ok: true, notes, written: { main, rest } };
 }
 
+/** 回し直す回数の上限。細い山は 1 回ごとに刻みが 10 分の 1 ほどになる。 */
+const REFINE_ROUNDS = 5;
+
+/** 山・−3 dB・谷のまわりを、十分に細かくなるまで回し直して足す。 */
+async function refined(first: readonly Vector[], spice: SpiceResult & { readonly deck: string }, run: (deck: string) => Promise<EngineResult>):
+Promise<{ readonly vectors: readonly Vector[]; readonly notes: readonly string[] }> {
+  let vectors = first;
+  for (let round = 0; round <= REFINE_ROUNDS; round += 1) {
+    const [axis, output] = [vectors[0], spice.output === null ? null : voltageOf(vectors, spice.output.node)];
+    if (axis === undefined || output === null || axis.real.length < 3) break;
+    const spans = coarseSpans(responseOf(axis.real, output, inputOf(vectors, spice)));
+    if (spans.length === 0) break;
+    const rough = { vectors, notes: ['山か谷が細く、刻みの間で大きく変わっています。その値は目安です (点数を増やすか、範囲を狭めます)'] };
+    if (round === REFINE_ROUNDS) return rough;
+    for (const { from, to } of spans) {
+      const more = await run(spice.deck.replace(/^\.ac .*$/m, `.ac lin ${FINE_POINTS} ${from} ${to}`));
+      if (!more.ok) return rough;
+      vectors = mergeVectors(vectors, more.vectors);
+    }
+  }
+  return { vectors, notes: [] };
+}
+
 async function runOnce({ main, rest }: Written, engine: Engine, deadline: number, maxValues: number): Promise<Outcome> {
   const left = (): number => Math.max(deadline - Date.now(), 1);
   const fail = (reason: string, message: string): Outcome => ({
     ok: false,
     problem: reason === 'timeout' ? `時間がかかりすぎたので、計算を打ち切りました (${message})` : reason === 'large' ? message : `計算が終わりませんでした: ${message}`,
   });
-  const ran = await engine.run(main.deck, { timeoutMs: left(), maxValues });
+  const run = (deck: string): Promise<EngineResult> => engine.run(deck, { timeoutMs: left(), maxValues });
+  const ran = await run(main.deck);
   if (!ran.ok) return fail(ran.reason, ran.message);
-  const still = rest === null ? ran : await engine.run(rest, { timeoutMs: left(), maxValues });
+  const still = rest === null ? ran : await run(rest);
   if (!still.ok) return fail(still.reason, still.message);
   const operating = operatingOf(still.vectors, main);
   const kind = main.analysis?.kind;
-  const seen = kind === 'ac' ? acOutcome(ran.vectors, main)
+  const fine = kind === 'ac' ? await refined(ran.vectors, main, run) : { vectors: ran.vectors, notes: [] };
+  const seen = kind === 'ac' ? acOutcome(fine.vectors, main)
     : kind === 'tran' || kind === 'dc' ? sweptOutcome(ran.vectors, main, kind)
       : { measured: [], figure: null, notes: [] };
-  if (operating.some(({ value }) => !Number.isFinite(value))) return { ok: false, problem: '計算の結果が数になりませんでした' };
-  return { ok: true, version: ran.version, operating, ...seen };
+  if ([...operating, ...seen.measured].some(({ value }) => value !== null && !Number.isFinite(value))) return { ok: false, problem: '計算の結果が数になりませんでした' };
+  return { ok: true, version: ran.version, operating, ...seen, notes: [...seen.notes, ...fine.notes] };
 }
 
 const bestOf = (rows: readonly SimRow[]): number | null => {

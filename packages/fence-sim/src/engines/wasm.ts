@@ -1,5 +1,5 @@
 import { Worker } from 'node:worker_threads';
-import { TOO_LARGE } from '../core/types.ts';
+import { TOO_LARGE, UNSETTLED, UNSETTLED_MESSAGE } from '../core/types.ts';
 import type { Engine, EngineResult, RunOptions, Vector } from '../core/types.ts';
 
 /**
@@ -60,6 +60,8 @@ export function wasmEngine({ worker, idleMs = 30_000, runsPerThread = 200 }: Was
       });
       thread.on('error', () => settle('lost'));
       thread.on('exit', () => settle('lost'));
+      // 便りの受け口を付けると、また親を引き止める。待っている間は時間の見張りが引き止める。
+      thread.unref();
       thread.postMessage({ id, deck, maxValues });
     });
     if (reply === 'timeout' || reply === 'lost') {
@@ -71,6 +73,7 @@ export function wasmEngine({ worker, idleMs = 30_000, runsPerThread = 200 }: Was
     current.idle = setTimeout(() => void drop(), idleMs);
     current.idle.unref();
     if (reply.large === true) return { ok: false, reason: 'large', message: TOO_LARGE };
+    if (UNSETTLED.test(reply.log)) return { ok: false, reason: 'failed', message: UNSETTLED_MESSAGE };
     if (!reply.ok || reply.vectors.length === 0) return { ok: false, reason: 'failed', message: reply.log === '' ? '結果が出ませんでした' : reply.log };
     if (/simulation\(s\) aborted|timestep too small/i.test(reply.log)) return { ok: false, reason: 'failed', message: reply.log };
     return { ok: true, version: reply.version, vectors: reply.vectors };

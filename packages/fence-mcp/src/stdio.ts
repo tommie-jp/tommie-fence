@@ -43,6 +43,9 @@ const view = wanted ? viewNear(here) : undefined;
 const library = libraryNear(here);
 const simulating = simulatorNear(here, sim);
 
+// 相手が話を終えたら、計算のスレッドを放して終わる (放さないと、遊んでいるスレッドが 30 秒引き止める)。
+process.stdin.once('end', () => void simulating.simulator?.close());
+
 console.error(bannerOf(library, `Node ${process.version}, ${process.platform} ${process.arch}, lang ${lang}`));
 
 // 新旧どちらの版の相手にも答える。通り道の失敗は、理由を標準エラーに書く。

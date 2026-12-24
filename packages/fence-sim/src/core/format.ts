@@ -3,7 +3,7 @@ import type { Measured } from './types.ts';
 const PREFIXES = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']] as const;
 
 /** 有効数字を決めて、`1e-7` の形にならない字にする。 */
-const plain = (value: number, digits: number): string => {
+export const plain = (value: number, digits: number): string => {
   const text = String(Number(value.toPrecision(digits)));
   return text.includes('e') ? Number(text).toFixed(12).replace(/0+$/, '').replace(/\.$/, '') : text;
 };

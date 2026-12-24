@@ -141,8 +141,8 @@ C1 out 0 1e-7
 
   test('途中の位相から始まる波は、負の遅れを使わず折れ点で書く (LTspice は負の遅れを 0 として回す)', () => {
     const timed = RC.replace('sine', 'triangle').replace('spice:\n', 'spice:\n  V1: freq=1k\n');
-    expect(deckOf(timed, 'tran 1u 1m')).toContain('V1 N1 0 PWL(0 0 0.00025 1 0.00075 -1 0.00125 1');
-    expect(deckOf(timed.replace('freq=1k', 'freq=1k phase=90'), 'tran 1u 1m')).toContain('PWL(0 1 0.0005 -1 0.001 1');
+    expect(deckOf(timed, 'tran 1u 1m')).toContain('V1 N1 0 PWL(0 -1 0.0005 1 0.001 -1 0.0015 1');
+    expect(deckOf(timed.replace('freq=1k', 'freq=1k phase=90'), 'tran 1u 1m')).toContain('PWL(0 0 0.00025 1 0.00075 -1 0.00125 1');
     const square = timed.replace('triangle', 'square').replace('freq=1k', 'freq=1k phase=90');
     expect(deckOf(square, 'tran 1u 1m')).toContain('PWL(0 1 0.00025 1 0.000251 -1 0.00075 -1');
     expect(refusedOf(timed.replace('freq=1k', 'freq=100M'), 'tran 1u 1m')).toContain('周期が多すぎます');
@@ -188,6 +188,53 @@ test('桁のあふれる数と、色の表に無い字は、そのまま通さ�
   expect(readAnalysis(`tran 1u ${huge}s`)).toMatchObject({ ok: false });
   const led = 'parts:\n  V1: vsource 1,1 1,3 5\n  D1: led 1,1 1,3 constructor\n  G1: ground 1,3\n';
   expect(compileCircuit(led, { spice: true, analysis: 'op' }).spice?.deck ?? '').not.toContain('undefined');
+});
+
+describe('電源のつながり', () => {
+  const divider = '  R1: resistor 1,1 3,1 1k\n  R2: resistor 3,1 3,3 1k\n  G1: ground 3,3\n';
+  const rail = (vcc: string, rest: string): string => `parts:\n  VCC: ${vcc}\n${rest === '' ? '' : `  ${rest}`}${divider}`;
+
+  test('直流の電源が片側で触れているだけのレールには、電源を足す', () => {
+    const biased = rail('vcc 1,1 5V', 'V1: vsource 1,1 1,5 2\n  R3: resistor 1,5 1,7 1k\n  G2: ground 1,7\n');
+    expect(deckOf(biased, 'op')).toContain('V_rail_VCC VCC 0 DC 5');
+  });
+
+  test('電流計や閉じたスイッチの先の電源は、つながっているとみなす。開いたスイッチの先には足さず、そう言う', () => {
+    const through = (part: string, spice = ''): string => `${rail('vcc 1,1 5V', `${part}\n  V1: vsource 1,5 1,7 5\n  G2: ground 1,7\n`)}${spice}`;
+    expect(deckOf(through('A1: ammeter 1,5 1,1'), 'op')).not.toContain('rail');
+    expect(deckOf(through('S1: switch 1,5 1,1', 'spice:\n  S1: state=on\n'), 'op')).not.toContain('rail');
+    const open = through('S1: switch 1,5 1,1', 'spice:\n  S1: state=off\n');
+    expect(deckOf(open, 'op')).not.toContain('rail');
+    expect(said(open, 'op')).toContain('開いたスイッチの先');
+  });
+
+  test('記号の電圧と、つないだ電源の電圧が違えば言う', () => {
+    expect(said(rail('vcc 1,1 5V', 'V1: vsource 1,1 1,5 9\n  G2: ground 1,5\n'), 'op')).toContain('+5V ですが、つないだ電源では 9 V');
+  });
+
+  test('電圧も電源も無いレールは断る。ダイオード越しなら回して、そう言う', () => {
+    expect(refusedOf(rail('vcc 1,1', ''), 'op')).toContain('電圧が分かりません');
+    expect(refusedOf(rail('vcc 1,1', 'V1: vsource 1,1 1,5 9\n  G2: ground 1,5\n'), 'op')).toBe('');
+    expect(said(rail('vcc 1,1', 'D1: diode 1,5 1,1\n  V1: vsource 1,5 1,7 9\n  G2: ground 1,7\n'), 'op')).toContain('つながっている電源だけで回します');
+  });
+
+  test('電源とコイルだけの輪には、小さな抵抗を入れて言う。輪でないコイルには入れない', () => {
+    const coil = 'parts:\n  V1: vsource 1,1 1,3 5\n  L1: inductor 1,1 1,3 10m\n  G1: ground 1,3\n';
+    expect(deckOf(coil, 'op')).toContain('L1 N1 coil1 0.01\nR_coil_L1 coil1 0 0.001');
+    expect(said(coil, 'op')).toContain('1 mΩ');
+    const fine = 'parts:\n  V1: vsource 1,1 1,3 5\n  R1: resistor 1,1 3,1 1k\n  L1: inductor 3,1 1,3 10m\n  G1: ground 1,3\n';
+    expect(deckOf(fine, 'op')).not.toContain('coil');
+  });
+
+  test('ngspice の横軸と同じ名前のネットは、節点の名前を振り直す', () => {
+    const named = 'parts:\n  V1: vsource 1,1 1,3 5\n  R1: resistor 1,1 1,3 1k\n  time: port 1,1\n  G1: ground 1,3\n';
+    expect(spiceOf(named, 'op').nodes).toContainEqual({ net: 'time', node: 'x1' });
+  });
+
+  test('入口の ac=0 は断る。入口でない電源の ac= があれば言う', () => {
+    expect(refusedOf(RC.replace('spice:\n', 'spice:\n  V1: ac=0\n'))).toContain('0 以外');
+    expect(said(RC.replace('parts:\n', 'parts:\n  V2: vsource 6,1 1,3 1\n  R9: resistor 6,1 4,1 1k\n').replace('spice:\n', 'spice:\n  V2: ac=1\n'))).toContain('V2 にも ac=');
+  });
 });
 
 describe('半導体', () => {
@@ -246,6 +293,14 @@ describe('spice: の欄の誤り', () => {
 });
 
 describe('値の差し替え', () => {
+  test('spice: の欄が値を決めている部品と、読めないフェンスは、理由を言って断る', () => {
+    const fixed = RC.replace('spice:\n', 'spice:\n  R1: r=1k\n');
+    expect(replaceValues(fixed, { R1: '9k' }).errors.map(({ message }) => message).join()).toContain('r= が値を決めている');
+    const broken = replaceValues(RC.replace('wires:', 'wirez:'), { R1: '9k' }).errors.map(({ message }) => message).join();
+    expect(broken).toContain('wirez');
+    expect(broken).not.toContain('2 端子');
+  });
+
   test('値の字だけを書き替え、図もネットリストもその値になる', () => {
     const { source, errors } = replaceValues(RC, { R1: '2.2k', C1: '47n' });
     expect(errors).toEqual([]);

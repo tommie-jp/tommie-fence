@@ -39,7 +39,7 @@ function crossing({ hertz, decibels }: Response, level: number, from: number, st
   return null;
 }
 
-export type AcSummary = { readonly peak: number; readonly peakAt: number; readonly low: number | null; readonly high: number | null };
+export type AcSummary = { readonly peakIndex: number; readonly peak: number; readonly peakAt: number; readonly low: number | null; readonly high: number | null };
 
 export function summaryOf(response: Response): AcSummary {
   const { hertz, decibels } = response;
@@ -50,15 +50,28 @@ export function summaryOf(response: Response): AcSummary {
   const [first = at, last = at] = [top[0], top.at(-1)];
   const flat = top.length === last - first + 1;
   return {
+    peakIndex: at,
     peak,
-    peakAt: hertz[flat ? Math.round((first + last) / 2) : at] ?? 0,
+    peakAt: flat ? Math.sqrt((hertz[first] ?? 0) * (hertz[last] ?? 0)) : hertz[at] ?? 0,
     low: crossing(response, peak - 3, at, -1),
     high: crossing(response, peak - 3, at, 1),
   };
 }
 
+/** これだけ両側より低ければ、谷 (ノッチ) として言う。 */
+const DIP_DEPTH = 10;
+
+/** 谷の底の番号。端から下がっているだけなら null。 */
+export function dipOf({ decibels }: Response): number | null {
+  const at = decibels.reduce((best, value, index) => (value < (decibels[best] as number) ? index : best), 0);
+  const highest = (values: readonly number[]): number => values.reduce((best, value) => Math.max(best, value), -Infinity);
+  const floor = (decibels[at] ?? 0) + DIP_DEPTH;
+  return highest(decibels.slice(0, at)) > floor && highest(decibels.slice(at + 1)) > floor ? at : null;
+}
+
 export function measureAc(response: Response, gain: boolean): readonly Measured[] {
   const { peak, peakAt, low, high } = summaryOf(response);
+  const dip = dipOf(response);
   const what = gain ? '利得' : '出口の電圧 (1 V が 0 dB)';
   const edge = (key: string, side: string, value: number | null): Measured =>
     (value === null
@@ -71,5 +84,9 @@ export function measureAc(response: Response, gain: boolean): readonly Measured[
     edge('lowHz', '低い側', low),
     edge('highHz', '高い側', high),
     ...(low === null || high === null ? [] : [measured('bandwidthHz', '帯域幅', high - low, 'Hz')]),
+    ...(dip === null ? [] : [
+      measured('dipHz', '谷の周波数', response.hertz[dip] ?? 0, 'Hz'),
+      measured('dipDb', `谷の${gain ? '利得' : '電圧'}`, response.decibels[dip] ?? 0, 'dB'),
+    ]),
   ];
 }

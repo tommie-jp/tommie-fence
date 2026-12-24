@@ -3,6 +3,7 @@ import { afterAll, describe, expect, test } from 'vitest';
 import { compileCircuit, extractCircuitFences } from 'circuit-fence/src/core';
 import { renderGraph } from 'graph-fence/src/core';
 import { SIM_LIMITS } from './core/limits.ts';
+import { measureTran } from './core/measure/tran.ts';
 import type { Engine } from './core/types.ts';
 import { wasmEngine } from './engines/wasm.ts';
 import { reportOf } from './report.ts';
@@ -97,6 +98,60 @@ describe('値を振って選ぶ', () => {
     expect(await problems({ sweep: { R1: Array.from({ length: 65 }, () => '1k') } })).toContain('64 組まで');
     expect(await problems({ sweep: { R1: ['1k'], R2: ['1k'], R3: ['1k'], R4: ['1k'], C1: ['1u'] } })).toContain('4 つまで');
     expect(never.decks).toEqual([]);
+  });
+});
+
+describe('間違った数を答えにしない', () => {
+  const tank = (parts: string, analysis: string): string => `parts:\n  V1: sine 1,1 1,3 1\n${parts}  G1: ground 1,3\n  out: port 8,1\nwires:\n  - 3,1 -- 8,1\n  - 1,3 -- 7,3\nspice:\n  analysis: ${analysis}\n`;
+  const near = (result: SimResult, key: string, expected: number, share = 0.005): void => {
+    expect(Math.abs((value(result, key) ?? NaN) / expected - 1)).toBeLessThan(share);
+  };
+
+  test('刻みより細い共振も、山と帯域幅を正しく読む', async () => {
+    // 455 kHz の同調回路。負荷は 100k ∥ 100k = 50k、帯域幅は 1 / (2π × 50k × 350p) = 9.095 kHz、利得は 1/2。
+    const parts = '  R1: resistor 1,1 3,1 100k\n  L1: inductor 3,1 3,3 350u\n  C1: capacitor 5,1 5,3 350p\n  R2: resistor 7,1 7,3 100k\n';
+    const result = await simulate({ source: tank(parts, 'ac dec 20 100k 1M') }, engine);
+    expect(result.problems).toEqual([]);
+    expect(value(result, 'peakDb')).toBeCloseTo(-6.02, 1);
+    near(result, 'peakHz', 454_730);
+    near(result, 'bandwidthHz', 9095);
+    expectReadable(result);
+  });
+
+  test('ノッチは、谷の周波数と深さを言う', async () => {
+    const parts = '  R1: resistor 1,1 3,1 1k\n  L1: inductor 3,1 3,2 10m\n  C1: capacitor 3,2 3,3 100n\n';
+    const result = await simulate({ source: tank(parts, 'ac dec 20 100 1M').replace('  - 1,3 -- 7,3', '  - 1,3 -- 3,3') }, engine);
+    near(result, 'dipHz', 5033);
+    expect(value(result, 'dipDb')).toBeLessThan(-40);
+  });
+
+  test('電源に並列のコイルがあっても、増幅回路の答えは変わらない', async () => {
+    const plain = await simulate({ source: AMPLIFIER }, engine);
+    const [plus, minus] = /V1:\s*sine\s+(\S+)\s+(\S+)/.exec(AMPLIFIER)?.slice(1) ?? [];
+    const coil = `parts:\n  L9: inductor 20,1 20,3 10m`;
+    const loaded = await simulate({ source: AMPLIFIER.replace('parts:', coil).replace('wires:', `wires:\n  - ${plus} -- 20,1\n  - ${minus} -- 20,3`) }, engine);
+    expect(loaded.problems).toEqual([]);
+    expect(loaded.notes.join()).toContain('1 mΩ');
+    expect(value(loaded, 'peakDb')).toBeCloseTo(value(plain, 'peakDb') as number, 2);
+    expect(value(loaded, 'v.out')).toBeCloseTo(value(plain, 'v.out') as number, 3);
+  });
+
+  test('長く回した終わりだけを記録しても、方形波の縁が図に残る', async () => {
+    const source = 'parts:\n  V1: square 1,1 1,3 1\n  R1: resistor 1,1 3,1 1k\n  out: port 1,1\n  G1: ground 1,3\nwires:\n  - 3,1 -- 3,3 -- 1,3\nspice:\n  V1: freq=100k\n  analysis: tran 1u 10m 9.98m\n';
+    const result = await simulate({ source }, engine);
+    expect(result.problems).toEqual([]);
+    expectReadable(result);
+    const levels = (result.figure ?? '').split('\n').filter((line) => line.startsWith('    - ')).map((line) => Number(line.split(' ').at(-1)));
+    // 縁の両側の点が残っていれば、同じ高さの点が 2 つずつ続く。
+    expect(levels.filter((level, index) => index > 0 && level === levels[index - 1]).length).toBeGreaterThanOrEqual(3);
+  });
+
+  test('波の電源と電流計を取り違えない。両波整流のような出口では、ひずみ率を言わない', async () => {
+    const still = await simulate({ source: 'parts:\n  V1: sine 1,1 1,3 1\n  R1: resistor 1,1 3,1 1k\n  G1: ground 1,3\nwires:\n  - 3,1 -- 3,3 -- 1,3\n', analysis: 'op' }, engine);
+    expect(still.operating.find(({ key }) => key === 'i.V1')?.label).toContain('から出る電流');
+    const time = Float64Array.from({ length: 4001 }, (_, index) => index / 1e6);
+    const value2 = time.map((t) => Math.abs(Math.sin(2 * Math.PI * 1000 * t)));
+    expect(measureTran({ time, value: value2 }, { name: 'out', key: 'out', frequency: 1000, sine: true }).find(({ key }) => key === 'out.thd')?.value).toBeNull();
   });
 });
 
