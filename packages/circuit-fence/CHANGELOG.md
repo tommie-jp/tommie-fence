@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.79.0] - 2026-12-24
+
 ### Changed
 
 - **図の幾何 (`scenesOfCircuit`) の線に、ネットの名前 (`net`) を付ける。** 崩れの検査 (fence-check) の `wire-overlap` は、
