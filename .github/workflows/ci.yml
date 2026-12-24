@@ -222,7 +222,16 @@ jobs:
   kicad:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    name: KiCad の記号の全数
+    name: KiCad の記号の全数 (${{ matrix.name }})
+    # 遅い 2 つ (sweep と nets) を並べて回す。
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 描いた崩れ
+            tests: kicad:check kicad:sweep
+          - name: 結線とパッド
+            tests: kicad:pads kicad:nets
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -235,10 +244,7 @@ jobs:
           path: ~/.cache/tommie-fence/kicad/*.tar.gz
           key: kicad-archives-${{ hashFiles('packages/part-index/src/node.ts', 'scripts/kicad-sweep/footprints.mjs') }}
       - run: npm ci
-      - run: npm run kicad:check
-      - run: npm run kicad:pads
-      - run: npm run kicad:nets
-      - run: npm run kicad:sweep
+      - run: for test in ${{ matrix.tests }}; do npm run "$test"; done
 
   # **公開版と同じ ngspice でも試す。** 公開版のイメージ (packages/fence-mcp/Dockerfile) は Debian trixie の
   # 44 で、上の ubuntu-latest に入る版とは違う (2026-12 は 45.2)。版によって解析の答えや表の名前が
