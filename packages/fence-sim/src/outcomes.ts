@@ -53,7 +53,7 @@ function noise({ spice, vectors, version }: Context): Read {
   });
   return seen(measureNoise({ hertz: axis.real, output: output.real, input: input.real, parts }, current), figure, [
     '数えているのは抵抗の熱雑音と、半導体の熱雑音・ショット雑音です。1/f 雑音 (低い周波数で増える分) はモデルに入っていません',
-    ...(spice.elements.some(({ type }) => type === 'opamp') ? ['オペアンプは理想に近いモデルなので、雑音を出しません (実物の en・in の分だけ大きくなります)'] : []),
+    ...(/^\.subckt OPAMP_/m.test(spice.deck) ? ['オペアンプは理想に近いモデルなので、雑音を出しません (実物の en・in の分だけ大きくなります)'] : []),
   ]);
 }
 

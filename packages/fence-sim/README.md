@@ -15,6 +15,9 @@ peak / mean / RMS / THD / clipping of a waveform, or the figures of `fft` `noise
 (`src/outcomes.ts`). `--set` and `--sweep` rewrite the value in the fence itself and read it
 again, so the schematic you get back and the circuit that was simulated cannot differ.
 
+Common ICs (op-amps, 555 timers, three-terminal regulators) run on simple models written in `circuit-fence/src/core/spice/ics.ts`.
+`src/ics.test.ts` checks them against the formulas and typical values in the datasheets, on every engine the machine has.
+
 ## Engines
 
 | Engine | What runs | Notes |
