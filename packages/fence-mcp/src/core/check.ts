@@ -282,6 +282,12 @@ function pinWireNotes(kind: Kind, source: string, cards: CardTable | undefined):
 /** 図 1 枚あたりの崩れがこれ以上なら、まだ完成と言わない。 */
 const MANY_FLAWS = 5;
 
+/**
+ * 描き終わった AI に言うこと。「まとめて返します」と予告だけ書いて終わり、図が利用者に届かないことがあったので、
+ * 予告を書かないこと、この次の発言が返事になることまで言う。
+ */
+export const ANSWER_NOW = '**返事は 1 回だけです。「まとめて返します」のような予告を書かず、次の発言に、確かめたフェンスの全文 (``` の行から ``` の行まで) を貼ります。** 利用者には、道具に渡したフェンスは見えていません。';
+
 export function doneLines(figures: readonly Figure[], layoutTotal: number, next: string): string[] {
   const doubts = figures.reduce((sum, figure) => sum + figure.doubts.length, 0);
   if (doubts > 0) return [`**まだ完成ではありません。** 「このままでは動かないかもしれない所」が ${doubts} 件あります。直してから、もう一度 fence_check に渡します。`];

@@ -42,6 +42,8 @@ describe('fence_compare', () => {
     expect(report.pairs).toHaveLength(1);
     expect(report.pairs[0]).toMatchObject({ ok: true, complete: true, base: 1, here: 2, mismatches: [], flipped: [] });
     expect(said(result)).toContain('同じ回路です');
+    expect(report.notes[0]).toContain('予告を書かず');
+    expect(said(result)).toContain('予告を書かず');
     expect(said(result)).toMatch(/^版: fence-mcp /m);
   });
 
@@ -53,6 +55,7 @@ describe('fence_compare', () => {
     expect(report.ok).toBe(false);
     expect(report.pairs).toHaveLength(1);
     expect(report.pairs[0]?.mismatches).toHaveLength(1);
+    expect(said(result)).not.toContain('予告を書かず');
     expect(report.pairs[0]?.flipped).toEqual([]);
   });
 

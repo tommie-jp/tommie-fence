@@ -1,6 +1,6 @@
 import { compareFigures, compareText } from 'fence-check';
 import type { CompareRequest, DocumentComparison, FigurePair } from 'fence-check';
-import { headLines, runDocument, versionsLine, versionsOf } from './check.ts';
+import { ANSWER_NOW, headLines, runDocument, versionsLine, versionsOf } from './check.ts';
 import type { Context, Versions } from './check.ts';
 import type { Doc } from './document.ts';
 import { NET_KINDS, netFigureOf } from './pairs.ts';
@@ -43,12 +43,15 @@ export function compareDocument(
   const comparison: DocumentComparison = compareFigures(figures.filter(({ kind }) => NET_KINDS.has(kind)).map(netFigureOf), request);
   const versions = versionsOf(figures.map(({ kind }) => kind));
   const head = headLines(context, dropped);
+  // 図を描いた後の突き合わせが最後の一手になることが多い。合っていたときだけ、返事の仕方を言う。
+  const isSame = comparison.ok && comparison.pairs.length > 0;
+  const next = isSame ? [`つなぎ方は合っています。図の検査と描画が済んでいれば完成です。${ANSWER_NOW}`] : [];
   return {
-    text: [...head, ...compareText(comparison), versionsLine(versions)].join('\n'),
+    text: [...head, ...compareText(comparison), ...next, versionsLine(versions)].join('\n'),
     report: {
       ok: comparison.ok,
       pairs: comparison.pairs.map(pairReport),
-      notes: [...head, ...comparison.notes],
+      notes: [...next, ...head, ...comparison.notes],
       versions,
     },
   };
