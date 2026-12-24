@@ -17,11 +17,10 @@ title: 図01 既定の印字
 board: half
 parts:
   R1: resistor a5 a10 330
-  D1: led b12(A) b13(K) red
+  D1: led c10(A) c12(K) red
 wires:
   - +t5 -- a5 red
-  - a10 -- b12
-  - c13 -- -t13 black
+  - a12 -- -t12 black
 notes:
   - source blue
 ```
@@ -88,7 +87,7 @@ title: 図04 ミニボードに組む
 board: mini
 parts:
   R1: resistor a5 a10 330
-  D1: led b12(A) b13(K) red
+  D1: led c10(A) c12(K) red
   BAT:
     type: device
     at: top
@@ -96,8 +95,7 @@ parts:
     pins: ["+", "-"]
 wires:
   - BAT.+ -- a5 red
-  - a10 -- b12
-  - c13 -- BAT.- black
+  - a12 -- BAT.- black
 notes:
   - source blue
 ```
@@ -118,11 +116,10 @@ board:
   rails: "+--+"
 parts:
   R1: resistor a5 a10 330
-  D1: led b12(A) b13(K) red
+  D1: led c10(A) c12(K) red
 wires:
   - +t5 -- a5 red
-  - a10 -- b12
-  - c13 -- -t13 black
+  - a12 -- -t12 black
 notes:
   - source blue
 ```
@@ -141,9 +138,7 @@ board:
   rails: none
 parts:
   R1: resistor a5 a10 330
-  D1: led b12(A) b13(K) red
-wires:
-  - a10 -- b12
+  D1: led c10(A) c12(K) red
 notes:
   - source blue
 ```

@@ -22,6 +22,13 @@ describe('topicOf', () => {
     expect(topicOf('LED を点ける')).toBe('LED を点ける');
   });
 
+  it('末尾に添えた図の呼び名を落とす。ほかの括弧は残す', () => {
+    expect(topicOf('図02 LED をつける (実体配線図)')).toBe('LED をつける');
+    expect(topicOf('図01 LED をつける（回路図）')).toBe('LED をつける');
+    expect(topicOf('Blink (breadboard)')).toBe('Blink');
+    expect(topicOf('温度計 (LM35)')).toBe('温度計 (LM35)');
+  });
+
   it('番号の無い「図」で始まる題は落とさない。題が無い・頭だけの題は null', () => {
     expect(topicOf('図書館の回路')).toBe('図書館の回路');
     expect(topicOf(null)).toBeNull();
@@ -63,7 +70,7 @@ describe('compareFigures (題で組む)', () => {
     const result = compareFigures([figure(1, false, 'LED の基板'), figure(2, true, 'LED の回路')]);
     expect(result.ok).toBe(false);
     expect(result.pairs).toEqual([]);
-    expect(result.notes).toEqual(['同じ題の図の組が見つかりません (題の頭の「回路図03」「図03」を除いて比べます)。比べる図を番号で選びます: 図1 / 図2']);
+    expect(result.notes).toEqual(['同じ題の図の組が見つかりません (題の頭の「回路図03」「図03」と、末尾の「(実体配線図)」などを除いて比べます)。比べる図を番号で選びます: 図1 / 図2']);
     expect(compareText(result).at(-1)).toBe('突き合わせた組はありません。');
   });
 

@@ -15,6 +15,8 @@ import { internalLinks, netMembers } from './model/partNets.ts';
 import { parseFence } from './parser/parseFence.ts';
 import { drawnOverHoles, placeParts } from './placement/place.ts';
 import { relocateParts } from './placement/relocate.ts';
+import { boardPart, boardWireEnd } from './wiring.ts';
+import type { BoardWire, BoardWiring } from './wiring.ts';
 import type { Relocated, WireEnd } from './placement/relocate.ts';
 import { endExit, pathCorridor } from './placement/wirePath.ts';
 import { routeWire, routeWires } from './router/route.ts';
@@ -181,7 +183,7 @@ function renderAllSheets(input: string, options: RenderOptions): RenderResult {
   const source = normalizeNewlines(input);
   if (!hasSheets(source)) {
     // 枚の中でだけ使うもの (節点の座標) は外へ返さない。
-    const { anchors: _anchors, look: _look, scene: _scene, ...one } = renderOneSheet(input, options);
+    const { anchors: _anchors, look: _look, scene: _scene, wiring: _wiring, ...one } = renderOneSheet(input, options);
     return one;
   }
   const sheets = splitSheets(source, { shared: ['lang'] }).sheets;
@@ -229,12 +231,25 @@ function scenesOf(input: string): readonly Scene[] {
     .map((sheet) => ({ ...renderOneSheet(sheet.text, { stamp: false }).scene, sheet: sheet.name }));
 }
 
+/**
+ * つなぎ方の表 (`wiring.ts`)。**`sheets:` の図は枚ごとに 1 つ**。読めない行のある図は、読めた所だけで組んだ物なので
+ * 空を返す (落ちた線を勘定に入れないまま、助言をさせない)。
+ */
+export function wiringsOfBreadboard(input: string, options: { readonly cards?: CardTable } = {}): readonly BoardWiring[] {
+  return withCards(options.cards, () => {
+    const source = normalizeNewlines(input);
+    const texts = hasSheets(source) ? splitSheets(source, { shared: ['lang'] }).sheets.map(({ text }) => text) : [source];
+    const drawn = texts.map((text) => renderOneSheet(text, { stamp: false }));
+    return drawn.some(({ errors }) => errors.length > 0) ? [] : drawn.map(({ wiring }) => wiring);
+  });
+}
+
 type OneSheetOptions = RenderOptions & {
   readonly sheetList?: SheetPartsList;
   readonly onListed?: (listing: Omit<SheetListing, 'caption'>) => void;
 };
 
-function renderOneSheet(input: string, options: OneSheetOptions): RenderResult & SheetExtras & { readonly scene: Scene } {
+function renderOneSheet(input: string, options: OneSheetOptions): RenderResult & SheetExtras & { readonly scene: Scene; readonly wiring: BoardWiring } {
   // 外から来た字は、読む前に改行を揃える。行数は変わらないので行番号はそのまま。
   const source = normalizeNewlines(input);
   const parsed = parseFence(source);
@@ -304,9 +319,12 @@ function renderOneSheet(input: string, options: OneSheetOptions): RenderResult &
   const parts = relocation.parts;
 
   const wires: ResolvedWire[] = [];
+  const wired: BoardWire[] = [];
   for (const spec of parsed.doc.wires) {
     const wire = resolveWire(spec, parts, board, errors);
-    if (wire) wires.push(wire);
+    if (!wire) continue;
+    wires.push(wire);
+    wired.push({ line: wire.line, from: boardWireEnd(wire.from), to: boardWireEnd(wire.to), color: spec.color });
   }
 
   const placements = layoutDevices(devices, preferredDeviceX(wires, layout.point, parts, layout, style.theme), layout, style.theme);
@@ -396,6 +414,7 @@ function renderOneSheet(input: string, options: OneSheetOptions): RenderResult &
     svg,
     netlist,
     relocated: relocation.relocated,
+    wiring: { parts: placed.map(boardPart), wires: wired, nets: netlist, rails: board.rails !== null },
     scene: breadboardScene({
       parts, devices: placements, wires: rendered, wireEnds: drawable.map((wire) => wire.ends), layout, theme: style.theme, drops,
       // 線のネット。同じネットの線どうしの重なりは数えない (fence-check の wire-overlap)。
@@ -899,6 +918,7 @@ export { extractBreadboardFences } from './fences.ts';
 export type { FenceBlock } from './fences.ts';
 export { errorLine, errorText } from './render/errorText.ts';
 export type { FenceError, Net } from './types.ts';
+export type { BoardPart, BoardWire, BoardWireEnd, BoardWiring } from './wiring.ts';
 // **版は入口から読める。** ライブラリとして読む側 (サーバー側描画) は
 // キャッシュの鍵と図の刻印に処理系の版を混ぜる (52 の docs/56)。
 export { STAMP_TEXT, VERSION } from './version.ts';

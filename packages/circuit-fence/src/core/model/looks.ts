@@ -29,9 +29,13 @@ export type CircuitLooks = {
   readonly supplies: readonly { readonly id: string; readonly type: string; readonly value: string; readonly plus: string; readonly minus: string }[];
   /** LED の ID (書いた順)。 */
   readonly leds: readonly string[];
+  /** 電流が両向きに通る 2 端子の部品 (抵抗・コイル・スイッチなど) の ID。 */
+  readonly through: readonly string[];
 };
 
 const SUPPLIES: ReadonlySet<string> = new Set(['battery', 'vsource']);
+
+const THROUGH = /^(resistor|inductor|capacitor|switch|fuse|lamp|thermistor|photoresistor)/;
 
 /** これより多いピンの箱を、大きい箱と見る。 */
 const BIG_BOX_PINS = 8;
@@ -66,6 +70,7 @@ export function looksOfCircuit(input: string, cards?: CardTable): CircuitLooks |
       supplies: circuit.parts.flatMap((part) => (part.kind === 'two-terminal' && SUPPLIES.has(part.type)
         ? [{ id: part.id, type: part.type, value: part.value ?? '', plus: formatAddress(part.from), minus: formatAddress(part.to) }]
         : [])),
+      through: circuit.parts.filter(({ kind, type }) => kind === 'two-terminal' && THROUGH.test(type)).map(({ id }) => id),
       leds: circuit.parts.filter(({ type }) => type === 'led').map(({ id }) => id),
     };
   });

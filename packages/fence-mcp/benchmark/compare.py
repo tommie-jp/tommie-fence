@@ -15,30 +15,30 @@ NUMBERS = (1, 2, 3, 4, 5)
 BEFORE_COLOR = "#9a9a9a"
 
 
-def rounds(rows, ai, version, fallback):
-    """その版で流した回を、題 1〜5 がそろった組に分ける。版の記録が無い回は fallback の版と見なす。"""
+def rounds(rows, ai, version, fallback, numbers=NUMBERS):
+    """その版で流した回を、題 (既定は 1〜5) がそろった組に分ける。版の記録が無い回は fallback の版と見なす。"""
     mine = [r for r in rows if r["ai"] == ai and r["worked"] and r["versions"].get("fence-mcp", fallback) == version]
-    by_number = [[r for r in mine if r["number"] == n] for n in NUMBERS]
+    by_number = [[r for r in mine if r["number"] == n] for n in numbers]
     return list(zip(*by_number))
 
 
-def compare(rows, before, after):
-    """両方の版で題 1〜5 を流した AI ごとの平均。"""
+def compare(rows, before, after, numbers=NUMBERS):
+    """両方の版で題 (既定は 1〜5) を流した AI ごとの平均。"""
     stats = []
     for ai in NAMES:
-        old, new = (rounds(rows, ai, version, before) for version in (before, after))
+        old, new = (rounds(rows, ai, version, before, numbers) for version in (before, after))
         if old and new:
             stats.append({"ai": ai, **{key: {
                 "times": len(tries), "each": [mean([r["total"] for r in one]) for one in tries],
                 "score": mean([r["total"] for one in tries for r in one]),
-                "numbers": [mean([one[i]["total"] for one in tries]) for i in range(len(NUMBERS))],
+                "numbers": [mean([one[i]["total"] for one in tries]) for i in range(len(numbers))],
             } for key, tries in (("before", old), ("after", new))}})
     return sorted(stats, key=lambda s: s["before"]["score"] - s["after"]["score"])
 
 
-def table(stats, before, after):
-    lines = ["| AI | 版 | 回数 | " + " | ".join(f"題 {n}" for n in NUMBERS) + " | 平均 (80 点満点) | 差 |",
-             "| --- |" + " --- |" * (len(NUMBERS) + 4)]
+def table(stats, before, after, numbers=NUMBERS):
+    lines = ["| AI | 版 | 回数 | " + " | ".join(f"題 {n}" for n in numbers) + " | 平均 (80 点満点) | 差 |",
+             "| --- |" + " --- |" * (len(numbers) + 4)]
     for stat in stats:
         for key, version in (("before", before), ("after", after)):
             one = stat[key]
@@ -54,7 +54,7 @@ def tries_text(stat):
 
 
 def draw(stats, before, after):
-    """版ごとの平均を大きい点、1 回ごと (題 1〜5 の平均) を小さい点で描く。"""
+    """版ごとの平均を大きい点、1 回ごと (題の平均) を小さい点で描く。"""
     use_font()
     figure, axes = pyplot.subplots(figsize=(9, 4.6), dpi=130)
     for row, stat in enumerate(reversed(stats)):
@@ -90,17 +90,20 @@ def main():
     parser.add_argument("after", help="後の版 (例: 0.14.1)")
     parser.add_argument("--results", nargs="+", type=pathlib.Path, default=[HERE / "results", HERE / "results" / "again"],
                         help="結果のフォルダー。results/again/ には、公開の表に入れない 2 回目以降を置く")
+    parser.add_argument("--prompts", default=",".join(map(str, NUMBERS)), help="比べる題 (例: ブレッドボードの 11,15,22)")
     args = parser.parse_args()
+    numbers = tuple(int(n) for n in args.prompts.split(","))
     rows = countable([row for folder in args.results for row in load(folder)])
-    stats = compare(rows, args.before, args.after)
+    stats = compare(rows, args.before, args.after, numbers)
     if not stats:
-        parser.error("両方の版で題 1〜5 を流した AI が無い")
-    folder = REPORTS / f"compare-{args.before}-{args.after}"
+        parser.error(f"両方の版で題 {args.prompts} を流した AI が無い")
+    suffix = "" if numbers == NUMBERS else "-" + "-".join(map(str, numbers))
+    folder = REPORTS / f"compare-{args.before}-{args.after}{suffix}"
     folder.mkdir(parents=True, exist_ok=True)
     figure = draw(stats, args.before, args.after)
     figure.savefig(folder / "graph-update.png", bbox_inches="tight", pad_inches=0.12)
     pyplot.close(figure)
-    print(table(stats, args.before, args.after), folder, sep="\n")
+    print(table(stats, args.before, args.after, numbers), folder, sep="\n")
 
 
 if __name__ == "__main__":

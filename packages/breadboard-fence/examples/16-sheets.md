@@ -21,11 +21,10 @@ sheets:
   - name: LED
     parts:
       R1: resistor a5 a10 330
-      D1: led b12(A) b13(K) red
+      D1: led c10(A) c12(K) red
     wires:
       - +t5 -- a5 red
-      - a10 -- b12
-      - c13 -- -t13 black
+      - a12 -- -t12 black
 links:
   - 電源.+t LED.+t
   - 電源.-t LED.-t

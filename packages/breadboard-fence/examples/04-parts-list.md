@@ -15,7 +15,7 @@
 title: 図01 部品リスト (既定)
 parts:
   R1: resistor a5 a10 330
-  D1: led b12(A) b13(K) red
+  D1: led c10(A) c12(K) red
   PSU:
     type: device
     at: top
@@ -25,8 +25,7 @@ wires:
   - PSU.+ -- +t2 red
   - PSU.- -- -t2 black
   - +t5 -- a5 red
-  - a10 -- b12
-  - c13 -- -t13 black
+  - a12 -- -t12 black
 notes:
   - source blue
 ```
@@ -44,7 +43,7 @@ title: 図02 部品リストを消す
 parts-list: none
 parts:
   R1: resistor a5 a10 330
-  D1: led b12(A) b13(K) red
+  D1: led c10(A) c12(K) red
   PSU:
     type: device
     at: top
@@ -54,8 +53,7 @@ wires:
   - PSU.+ -- +t2 red
   - PSU.- -- -t2 black
   - +t5 -- a5 red
-  - a10 -- b12
-  - c13 -- -t13 black
+  - a12 -- -t12 black
 notes:
   - source blue
 ```

@@ -10,11 +10,10 @@ as breadboard wiring diagrams.
 board: half
 parts:
   R1: resistor a5 a10 330
-  D1: led b12(A) b13(K) red
+  D1: led c10(A) c12(K) red
 wires:
   - +t5 -- a5 red
-  - a10 -- b12
-  - c13 -- -t13 black
+  - a12 -- -t12 black
 ```
 ````
 
@@ -173,7 +172,8 @@ npm pack   # builds, emits the type definitions, and makes breadboard-fence-<ver
 
 [docs/01-syntax.md](docs/01-syntax.md) has the whole grammar with drawings, and
 [docs/02-cheatsheet.md](docs/02-cheatsheet.md) is a one-screen cheatsheet
-(both in Japanese). The essentials:
+(both in Japanese). To write your first one, start from
+[docs/00-quickstart.md](docs/00-quickstart.md) (Japanese). The essentials:
 
 | Element | How to write it | Example |
 | --- | --- | --- |

@@ -5,7 +5,7 @@ import type { Context, Figure, FigureReport, Versions } from './check.ts';
 import { finishCircuit, paintCircuit } from './circuit.ts';
 import type { Doc } from './document.ts';
 import { InputError } from './input.ts';
-import { layoutCountLines } from './layout.ts';
+import { layoutCountLines, layoutTotalOf } from './layout.ts';
 import { LIMITS } from './limits.ts';
 import { shareLink } from './share.ts';
 
@@ -221,7 +221,8 @@ export async function renderDocument(doc: Doc, context: Context, request: Render
   const pictured = drawn.filter(({ content }) => content.some(({ type }) => type === 'image'));
   const unseen = pictured.length === 0 ? [] : [unseenImageNote(pictured.some(({ figure }) => figure.link !== undefined))];
   const count = layoutCountLines(picked, context.cards);
-  const tail = ['', summaryLine(picked), ...count, ...doneLines(picked, count.length, 'この図で完成です (描き直しは要りません)。'), ...more, ...unseen, versionsLine(versions)];
+  const verdict = doneLines(picked, layoutTotalOf(picked, context.cards), 'この図で完成です (描き直しは要りません)。');
+  const tail = ['', summaryLine(picked), ...count, ...verdict, ...more, ...unseen, versionsLine(versions)];
   return {
     content: [
       { type: 'text', text: [...head, ...drawn.flatMap(({ lines }) => lines), ...tail].join('\n') },
@@ -229,7 +230,7 @@ export async function renderDocument(doc: Doc, context: Context, request: Render
     ],
     report: {
       ok: drawn.every(({ figure }) => figure.ok && figure.rendered),
-      notes: [...head, ...drawn.flatMap(({ notes }) => notes), ...count, ...more],
+      notes: [...verdict, ...head, ...drawn.flatMap(({ notes }) => notes), ...count, ...more],
       figures: drawn.map(({ figure }) => figure),
       total: figures.length,
       versions,

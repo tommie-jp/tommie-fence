@@ -23,9 +23,12 @@ const SETS = [
   { dir: 'docs', out: 'docs/out' },
 ] as const;
 
+/** 図を貼らない文書。はじめの 1 枚は AI が写すための物で、図は要らない。 */
+const NOT_A_FIGURE: readonly string[] = ['README.md', '00-quickstart.md'];
+
 const markdownIn = (dir: string): string[] =>
   readdirSync(join(ROOT, dir))
-    .filter((name) => name.endsWith('.md') && name !== 'README.md')
+    .filter((name) => name.endsWith('.md') && !NOT_A_FIGURE.includes(name))
     .sort();
 
 /** 出力の名前の付け方は CLI (src/cli/main.ts の jobsFor) と同じ。 */

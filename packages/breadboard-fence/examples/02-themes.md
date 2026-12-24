@@ -15,11 +15,10 @@ board: half
 style: classic
 parts:
   R1: resistor a5 a10 330
-  D1: led b12(A) b13(K) red
+  D1: led c10(A) c12(K) red
 wires:
   - +t5 -- a5 red
-  - a10 -- b12
-  - c13 -- -t13 black
+  - a12 -- -t12 black
 notes:
   - source blue
 ```
@@ -39,11 +38,10 @@ board: half
 style: dark
 parts:
   R1: resistor a5 a10 330
-  D1: led b12(A) b13(K) red
+  D1: led c10(A) c12(K) red
 wires:
   - +t5 -- a5 red
-  - a10 -- b12
-  - c13 -- -t13 black
+  - a12 -- -t12 black
 notes:
   - source blue
 ```
@@ -63,11 +61,10 @@ board: half
 style: high-contrast
 parts:
   R1: resistor a5 a10 330
-  D1: led b12(A) b13(K) red
+  D1: led c10(A) c12(K) red
 wires:
   - +t5 -- a5 red
-  - a10 -- b12
-  - c13 -- -t13 black
+  - a12 -- -t12 black
 notes:
   - source blue
 ```
@@ -87,11 +84,10 @@ board: half
 style: mono
 parts:
   R1: resistor a5 a10 330
-  D1: led b12(A) b13(K) red
+  D1: led c10(A) c12(K) red
 wires:
   - +t5 -- a5 red
-  - a10 -- b12
-  - c13 -- -t13 black
+  - a12 -- -t12 black
 notes:
   - source ink
 ```
@@ -112,11 +108,10 @@ board: half
 style: presentation
 parts:
   R1: resistor a5 a10 330
-  D1: led b12(A) b13(K) red
+  D1: led c10(A) c12(K) red
 wires:
   - +t5 -- a5 red
-  - a10 -- b12
-  - c13 -- -t13 black
+  - a12 -- -t12 black
 notes:
   - source blue
 ```
@@ -138,11 +133,10 @@ style:
   hole-size: 6
 parts:
   R1: resistor a5 a10 330
-  D1: led b12(A) b13(K) red
+  D1: led c10(A) c12(K) red
 wires:
   - +t5 -- a5 red
-  - a10 -- b12
-  - c13 -- -t13 black
+  - a12 -- -t12 black
 notes:
   - source blue
 ```

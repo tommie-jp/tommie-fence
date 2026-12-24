@@ -14,7 +14,15 @@ const root = fileURLToPath(new URL('../../../..', import.meta.url));
 const library = collectLibrary(root);
 
 describe('描き方の流儀 (drawing)', () => {
-  it.each(KINDS)('%s: 流儀と点検表を、切らずに 1 回で返す', (kind) => {
+  it('breadboard: 先に「はじめの 1 枚」を見せ、流儀は節ごとに引かせる', () => {
+    const text = guide(library, { kind: 'breadboard', doc: 'drawing' });
+    expect(text.startsWith('[breadboard / quickstart]')).toBe(true);
+    expect(text).toContain('[breadboard / drawing]');
+    expect(text).toMatch(/- .*点検表.* \(\d+ 字\)/);
+    expect(guide(library, { kind: 'breadboard', doc: 'drawing', section: '点検表' })).toContain('- [ ]');
+  });
+
+  it.each(KINDS.filter((kind) => kind !== 'breadboard'))('%s: 流儀と点検表を、切らずに 1 回で返す', (kind) => {
     const text = guide(library, { kind, doc: 'drawing' });
     expect(text.startsWith(`[${kind} / drawing]`)).toBe(true);
     expect(text).not.toContain('長いので目次を返します');

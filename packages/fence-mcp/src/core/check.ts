@@ -1,15 +1,17 @@
 import type { CardTable, Lang } from 'fence-kit';
+import { boardDoubtsOf, boardTipsOf } from './boardTips.ts';
 import { CORE_VERSIONS, runFigure } from './cores.ts';
 import { jobsOf } from './document.ts';
 import { doubtLines, doubtsOf } from './doubts.ts';
 import { crowdedLabelsOf, labelLines } from './labels.ts';
-import { layoutCountLines, layoutOf } from './layout.ts';
+import { LAYOUT_HEADING, layoutCountLines, layoutOf, layoutTotalOf } from './layout.ts';
 import type { LayoutReport } from './layout.ts';
 import type { Doc, Job } from './document.ts';
 import { KIND_SPELLINGS, packageOf } from './kinds.ts';
 import type { Kind } from './kinds.ts';
 import { LIMITS } from './limits.ts';
-import { pinLines, pinRowsOf } from './pins.ts';
+import { pairDoubtsOf } from './pairs.ts';
+import { holeLines, holeRowsOf, pinLines, pinRowsOf } from './pins.ts';
 import type { PinRow } from './pins.ts';
 import type { DataSource, NetRow, Ran } from './ran.ts';
 import { tipLines, tipsOf } from './tips.ts';
@@ -38,11 +40,11 @@ export type Figure = Job & {
   readonly ran: Ran;
   /** 回路図の、重なるかつながって読める字の組 (`labels.ts`)。ほかの図と、読めなかった所のある図は空。 */
   readonly labels: readonly string[];
-  /** 回路図の、部品ごとのピンの番地 (`pins.ts`)。ほかの図と、図にできなかったときは空。 */
+  /** 回路図の部品ごとのピンの番地と、ブレッドボードの IC のピンの穴 (`pins.ts`)。ほかの図と、図にできなかったときは空。 */
   readonly pins: readonly PinRow[];
-  /** 回路図の、組んでも動かないかもしれない所 (`doubts.ts`)。ほかの図と、読めなかった所のある図は空。 */
+  /** 回路図とブレッドボード図の、組んでも動かないかもしれない所 (`doubts.ts` `boardTips.ts`)。ほかの図と、読めなかった所のある図は空。 */
   readonly doubts: readonly string[];
-  /** 回路図の、見た目の助言 (`tips.ts`)。ほかの図と、読めなかった所のある図は空。 */
+  /** 回路図とブレッドボード図の、見た目の助言 (`tips.ts` `boardTips.ts`)。ほかの図と、読めなかった所のある図は空。 */
   readonly tips: readonly string[];
 };
 
@@ -61,12 +63,27 @@ export function runDocument(doc: Doc, context: Context = {}): { readonly figures
     // 読めなかった所のある図では言わない (落ちた部品を勘定に入れないまま、字の並びを言うことになる)。
     const labels = job.kind === 'circuit' && ran.failed === 0 ? crowdedLabelsOf(job.source, context.cards) : [];
     // 読めなかった所があっても言う (置けた部品のピンの場所は、直す手がかりになる)。
-    const pins = ran.circuit === null ? [] : pinRowsOf(job.source, context.cards);
-    const doubts = job.kind === 'circuit' && ran.failed === 0 ? doubtsOf(job.source, ran, pins, context.cards) : [];
-    const tips = job.kind === 'circuit' && ran.failed === 0 ? tipsOf(job.source, context.cards) : [];
-    return { ...job, ran, labels, pins, doubts, tips };
+    const pins = ran.circuit !== null ? pinRowsOf(job.source, context.cards) : job.kind === 'breadboard' ? holeRowsOf(job.source, context.cards) : [];
+    return { ...job, ran, labels, pins, ...adviceOf(job, ran, pins, context.cards) };
   });
-  return { figures, dropped };
+  const pairs = pairDoubtsOf(figures);
+  return {
+    figures: figures.map((figure) => {
+      const said = pairs.get(figure.index);
+      return said === undefined ? figure : { ...figure, doubts: [...figure.doubts, ...said], tips: [] };
+    }),
+    dropped,
+  };
+}
+
+/** 組んでも動かないかもしれない所と、見た目の助言。読めなかった所のある図と、ほかの種類の図は空。 */
+function adviceOf({ kind, source }: Job, ran: Ran, pins: readonly PinRow[], cards: CardTable | undefined): Pick<Figure, 'doubts' | 'tips'> {
+  if (ran.failed > 0) return { doubts: [], tips: [] };
+  if (kind === 'circuit') return { doubts: doubtsOf(source, ran, pins, cards), tips: tipsOf(source, cards) };
+  if (kind !== 'breadboard') return { doubts: [], tips: [] };
+  const doubts = boardDoubtsOf(source, cards);
+  // 動かない所を直すと部品と線の置き場が変わるので、見た目の助言はその後にする (並べると、動かない所が埋もれる)。
+  return { doubts, tips: doubts.length > 0 ? [] : boardTipsOf(source, cards) };
 }
 
 /**
@@ -120,7 +137,8 @@ function capped(entries: readonly string[]): string[] {
  */
 export const figureText = (figure: Pick<Figure, 'kind' | 'ran' | 'labels' | 'pins' | 'doubts' | 'tips'>): string =>
   clipText(
-    [...figure.ran.stdout, ...figure.ran.stderr, ...loneLines(lonePinsOf(figure)), ...labelLines(figure.labels), ...pinLines(figure.pins), ...doubtLines(figure.doubts), ...tipLines(figure.tips)].join('\n'),
+    [...figure.ran.stdout, ...figure.ran.stderr, ...loneLines(lonePinsOf(figure)), ...labelLines(figure.labels), ...(figure.kind === 'breadboard' ? holeLines : pinLines)(figure.pins),
+      ...doubtLines(figure.doubts), ...tipLines(figure.tips)].join('\n'),
     LIMITS.figureChars,
     (length) => `  …この図の結果は長いので、ここで切りました (${length} 字のうち、先頭の約 ${LIMITS.figureChars} 字)。`
       + `${figure.ran.failed > 0 ? `読めなかった所は全部で ${figure.ran.failed} 件あります。先頭から直して、もう一度確かめてください` : '残りは省いています'}`,
@@ -143,11 +161,11 @@ export type FigureReport = {
   readonly lone: readonly string[];
   /** 回路図の、重なるかつながって読める字の組 (部品の名前と値。`labels.ts`)。ほかの図は空。 */
   readonly labels: readonly string[];
-  /** 回路図の、部品ごとのピンの番地 (`pins.ts`)。ほかの図は空。 */
+  /** 回路図の部品ごとのピンの番地と、ブレッドボードの IC のピンの穴 (`pins.ts`)。ほかの図は空。 */
   readonly pins: readonly PinRow[];
-  /** 回路図の、組んでも動かないかもしれない所 (`doubts.ts`)。ほかの図は空。 */
+  /** 回路図とブレッドボード図の、組んでも動かないかもしれない所 (`doubts.ts` `boardTips.ts`)。ほかの図は空。 */
   readonly doubts: readonly string[];
-  /** 回路図の、見た目の助言 (`tips.ts`)。ほかの図は空。 */
+  /** 回路図とブレッドボード図の、見た目の助言 (`tips.ts` `boardTips.ts`)。ほかの図は空。 */
   readonly tips: readonly string[];
 };
 
@@ -224,12 +242,35 @@ export function summaryLine(figures: readonly Figure[]): string {
  * 終わりの合図。**直す所が 1 つも無いときだけ言う** — 言わないと、AI は通った図の字の位置を動かしては描き直し続ける
  * (ベンチマークのトランジスタの題で、できた図を直しているうちに時間切れになった)。
  */
+/** 図 1 枚あたりの崩れがこれ以上なら、まだ完成と言わない。 */
+const MANY_FLAWS = 5;
+
 export function doneLines(figures: readonly Figure[], layoutTotal: number, next: string): string[] {
   const doubts = figures.reduce((sum, figure) => sum + figure.doubts.length, 0);
   if (doubts > 0) return [`**まだ完成ではありません。** 「このままでは動かないかもしれない所」が ${doubts} 件あります。直してから、もう一度 fence_check に渡します。`];
-  const isClean = layoutTotal === 0 && figures.length > 0 && figures.every(({ kind, ran, labels, doubts, tips }) =>
-    kind === 'circuit' && ran.failed === 0 && ran.notices.length + ran.erc.length + labels.length + doubts.length + tips.length === 0);
+  // 避けられない交差は 1〜2 件で収まる。それより多いのは、置き方から直す図。
+  if (figures.length > 0 && layoutTotal >= MANY_FLAWS * figures.length && figures.every(({ kind }) => kind === 'circuit' || kind === 'breadboard') && figures.some(({ kind }) => kind === 'breadboard')) {
+    return [`**まだ完成ではありません。** 図の崩れが ${layoutTotal} 件あり、配線を目で追えません。fence_check に layout: true を付けて場所を見て、`
+      + '部品と線を置き直してから、もう一度 fence_check に渡します (線は、つなぐピンと同じ列の空いた穴へ挿し、同じ行にまっすぐ引く)。'];
+  }
+  // ブレッドボード図の空いたピンは、IC の使わないピンなら構わない。2 本足の部品の空きは、つなぎ忘れ。
+  const pinsOf = ({ ran }: Figure, part: string): number => ran.netlist.flatMap(({ refs }) => refs).filter((ref) => ref.startsWith(`${part}.`)).length;
+  const hasLoose = (figure: Figure): boolean => lonePinsOf(figure).some((ref) => pinsOf(figure, ref.slice(0, ref.indexOf('.'))) <= 2);
+  const isClean = layoutTotal === 0 && figures.length > 0 && figures.every((figure) => {
+    const { kind, ran, labels, doubts, tips } = figure;
+    return (kind === 'circuit' || kind === 'breadboard') && ran.failed === 0 && !hasLoose(figure)
+      && ran.notices.length + ran.erc.length + labels.length + doubts.length + tips.length === 0;
+  });
   return isClean ? [`直す所はありません。${next}`] : [];
+}
+
+/** 動かない所のあるブレッドボード図では、崩れを 1 件ずつ言わない (直すと置き場が変わるので、件数だけ)。 */
+const LAYOUT_LATER = '動かないかもしれない所を先に直します。直すと部品と線の置き場が変わるので、崩れの場所は、直した図で言います';
+
+function laterLayout(laid: ReturnType<typeof layoutOf>): ReturnType<typeof layoutOf> {
+  if (laid.report.total === 0) return laid;
+  const notes = [`崩れが ${laid.report.total} 件あります。${LAYOUT_LATER}`];
+  return { lines: [LAYOUT_HEADING, ...notes.map((line) => `  ${line}`)], report: { ...laid.report, findings: [], notes } };
 }
 
 export type CheckResult = { readonly text: string; readonly report: CheckReport };
@@ -243,8 +284,12 @@ export function checkDocument(doc: Doc, context: Context = {}, options: CheckOpt
   const { figures, dropped } = runDocument(doc, context);
   const versions = versionsOf(figures.map(({ kind }) => kind));
   const head = headLines(context, dropped);
-  const layout = options.layout === true && figures.length > 0 ? layoutOf(doc.name, figures, context.cards) : null;
+  const laid = options.layout === true && figures.length > 0 ? layoutOf(doc.name, figures, context.cards) : null;
+  const isBroken = figures.some(({ kind, doubts }) => kind === 'breadboard' && doubts.length > 0);
+  const layout = laid !== null && isBroken ? laterLayout(laid) : laid;
   const count = options.layout === true ? [] : layoutCountLines(figures, context.cards);
+  // 結論は構造化した結果の `notes` にも載せる (文面を落として、構造化した結果だけを AI に見せる相手がある)。
+  const verdict = doneLines(figures, layout?.report.total ?? layoutTotalOf(figures, context.cards), 'fence_render で 1 回描けば完成です。');
   // まとめの 1 行と版は、文面を切っても必ず最後に付ける。
   const said = clipText(
     [...head, ...(figures.length === 0 ? [NO_FENCE] : [...figures.map(figureText), ...(layout === null ? [] : ['', ...layout.lines])])].join('\n'),
@@ -252,10 +297,10 @@ export function checkDocument(doc: Doc, context: Context = {}, options: CheckOpt
     (length) => `…結果が長いので、ここで切りました (${length} 字のうち、先頭の約 ${LIMITS.resultChars} 字)。文書を分けて確かめてください`,
   );
   return {
-    text: [said, ...(figures.length === 0 ? [] : ['', summaryLine(figures), ...count, ...doneLines(figures, layout?.report.total ?? count.length, 'fence_render で 1 回描けば完成です。')]), versionsLine(versions)].join('\n'),
+    text: [said, ...(figures.length === 0 ? [] : ['', summaryLine(figures), ...count, ...verdict]), versionsLine(versions)].join('\n'),
     report: {
       ok: figures.length > 0 && figures.every(({ ran }) => ran.failed === 0),
-      notes: figures.length === 0 ? [...head, NO_FENCE] : [...head, ...count],
+      notes: figures.length === 0 ? [...head, NO_FENCE] : [...verdict, ...head, ...count],
       figures: figures.map(figureReport),
       ...(layout === null ? {} : { layout: layout.report }),
       versions,

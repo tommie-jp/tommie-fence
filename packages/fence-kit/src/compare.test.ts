@@ -138,6 +138,39 @@ describe('入れ替わった 2 端子部品', () => {
   });
 });
 
+describe('切り替えスイッチを 2 端子のスイッチとして使った図', () => {
+  const base = [net('VCC', 'V1.1', 'SW1.1'), net('N1', 'SW1.2', 'R1.1'), net('GND', 'R1.2', 'V1.2')];
+  const wired = (feed: string, open: string): ComparedNet[] =>
+    [net('+t', 'V1.+', feed), net('N1', 'SW1.C', 'R1.1'), net('N2', open), net('-t', 'R1.2', 'V1.-')];
+
+  test('片側の接点だけが空いていれば、どちらの側を使っても同じ回路', () => {
+    for (const [feed, open] of [['SW1.1', 'SW1.2'], ['SW1.2', 'SW1.1']] as const) {
+      const result = compareNetlists(base, wired(feed, open));
+      expect(result.ok).toBe(true);
+      expect(result.complete).toBe(true);
+      expect(result.spare).toEqual([open]);
+    }
+  });
+
+  test('共通から給電しても、基準の側が切り替えスイッチでも同じ', () => {
+    const here = [net('+t', 'V1.+', 'SW1.C'), net('N1', 'SW1.1', 'R1.1'), net('N2', 'SW1.2'), net('-t', 'R1.2', 'V1.-')];
+    expect(compareNetlists(base, here).ok).toBe(true);
+    expect(compareNetlists(here, base).ok).toBe(true);
+  });
+
+  test('両方の接点に何かがつながっていれば、読み替えない', () => {
+    const here = [net('+t', 'V1.+', 'SW1.1'), net('N1', 'SW1.C', 'R1.1'), net('-t', 'R1.2', 'V1.-', 'SW1.2')];
+    const result = compareNetlists(base, here);
+    expect(result.ok).toBe(false);
+    expect(result.spare).toEqual([]);
+  });
+
+  test('つなぎ忘れは、読み替えても合わない所として残る', () => {
+    const here = [net('+t', 'V1.+', 'SW1.1'), net('N1', 'SW1.C'), net('N3', 'R1.1'), net('N2', 'SW1.2'), net('-t', 'R1.2', 'V1.-')];
+    expect(compareNetlists(base, here).ok).toBe(false);
+  });
+});
+
 describe('same', () => {
   test('部品の名前が違うときは same で教える', () => {
     const board = [net('N1', 'R1.1', 'PS.+'), net('N2', 'R1.2', 'D1.1'), net('N3', 'D1.2', 'PS.-')];

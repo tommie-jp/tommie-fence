@@ -2,6 +2,7 @@ import { compileCircuit } from 'circuit-fence/src/core';
 import { boardPartNames, bundledBoardNames, discreteDocTable, lookupBoardPart, moduleDocTable, pinoutDocTable, withCards } from 'fence-kit';
 import type { CardDocs, CardTable, DiscreteRow, ModuleRow, PinoutRow } from 'fence-kit';
 import { LIMITS } from './limits.ts';
+import { holeRowsOf, holesLine } from './pins.ts';
 
 /**
  * `fence_parts` の中身。**型番を書くとピンの名前が付く部品**の表 (fence-kit の同梱の表と、渡された部品カード)
@@ -21,6 +22,8 @@ export type PartRow = {
   readonly kind: string | null;
   /** 回路図 (circuit) にそのまま写せる 1 行 (`U1: ic 5,4 NE555`)。決められなければ null。 */
   readonly circuit?: string | null;
+  /** ブレッドボード (bread) に写せる 1 行と、そのときのピンの穴。溝をまたぐ IC だけ。 */
+  readonly breadboard?: string | null;
   /** パッケージ・製品の名前 (データシートの呼び方)。無ければ null。 */
   readonly package: string | null;
   readonly pins: readonly string[];
@@ -126,6 +129,14 @@ function circuitLine({ table, models, kind, role }: PartRow): string | null {
   return lines.find(reads) ?? null;
 }
 
+/** ブレッドボードに写せる 1 行。番号の回り方を数え違えないように、ピンの来る穴も言う。 */
+function breadboardLine({ table, models, kind }: PartRow, cards: CardTable | undefined): string | null {
+  if (table !== 'chip' || kind === null) return null;
+  const line = `U1: ${kind} @ e12 ${models[0] ?? ''}`;
+  const [row] = holeRowsOf(`parts:\n  ${line}`, cards);
+  return row === undefined ? null : `${line} (${holesLine(row)})`;
+}
+
 function rowLines(row: PartRow): string[] {
   const [first = '', ...aliases] = row.models;
   const kind = [row.kind, row.package].filter((part) => part !== null).join(' / ');
@@ -133,6 +144,7 @@ function rowLines(row: PartRow): string[] {
     `${first}${aliases.length === 0 ? '' : ` (別名 ${aliases.join(' ')})`} — ${row.role} [${TABLE_READING[row.table]}${row.local ? '、手元の部品カード' : ''}]`,
     ...(kind === '' ? [] : [`  種類: ${kind}`]),
     ...(typeof row.circuit === 'string' ? [`  回路図 (circuit) には、この 1 行で置く: ${row.circuit}`] : []),
+    ...(typeof row.breadboard === 'string' ? [`  ブレッドボード (bread) には、この 1 行で置く: ${row.breadboard}`] : []),
     `  ピン (${row.order}): ${row.pins.join(' ')}`,
     ...(row.note === null ? [] : [`  注: ${row.note}`]),
     ...(row.source === null ? [] : [`  確かめた資料: ${row.source}`]),
@@ -196,7 +208,7 @@ export function parts(args: { readonly query?: string | undefined }, cards?: Car
       ];
       return { text: none.join('\n'), report: { total: 0, parts: [], more: [], notes: none } };
     }
-    const full = found.slice(0, LIMITS.parts).map((row) => ({ ...row, circuit: circuitLine(row) }));
+    const full = found.slice(0, LIMITS.parts).map((row) => ({ ...row, circuit: circuitLine(row), breadboard: breadboardLine(row, cards) }));
     const rest = found.slice(LIMITS.parts).map((row) => row.models[0] ?? '');
     const more = rest.slice(0, LIMITS.partNames);
     return {

@@ -10,11 +10,10 @@ Markdown の ` ```bread ` フェンスに YAML で配線を書くと、VS Code �
 board: half
 parts:
   R1: resistor a5 a10 330
-  D1: led b12(A) b13(K) red
+  D1: led c10(A) c12(K) red
 wires:
   - +t5 -- a5 red
-  - a10 -- b12
-  - c13 -- -t13 black
+  - a12 -- -t12 black
 ```
 ````
 
@@ -168,7 +167,8 @@ npm pack   # ビルドと型定義の書き出しを済ませて breadboard-fenc
 ## 文法
 
 [docs/01-syntax.md](docs/01-syntax.md) に全文法と図、
-[docs/02-cheatsheet.md](docs/02-cheatsheet.md) に 1 画面の早見表がある。要点だけ:
+[docs/02-cheatsheet.md](docs/02-cheatsheet.md) に 1 画面の早見表がある。
+初めて書くなら [docs/00-quickstart.md](docs/00-quickstart.md) から。要点だけ:
 
 | 要素 | 書き方 | 例 |
 | --- | --- | --- |

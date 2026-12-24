@@ -10,7 +10,7 @@ import type { ComparedNet, Comparison } from 'fence-kit';
  * 組の決め方 (選ばなかったとき):
  *
  * 1. **題が同じ図**を 1 組にする。題の頭の「回路図03」「図03」は落として比べる
- *    (例の書き方: 回路図と基板図に同じ題を付け、頭の呼び名だけを変える)
+ *    (例の書き方: 回路図と基板図に同じ題を付け、頭の呼び名だけを変える)。末尾の「(実体配線図)」のような図の呼び名も落とす
  * 2. 組の基準は**回路図**。回路図が無い組は先に書いた図
  *
  * **当て推量で組まない。** 題が違う図を「2 枚しか無いから」「回路図が 1 枚だから」と比べると、
@@ -58,10 +58,13 @@ export type DocumentComparison = {
 
 const HEAD = /^(?:回路図|図|schematic|figure|fig\.?)\s*\d+(?:[.-]\d+)*\s*[:：.、]?\s*/i;
 
-/** 題から頭の呼び名 (「回路図03」「図03」) を落とす。組を決める鍵。題が無ければ null。 */
+/** 題の末尾に添えた図の呼び名 (「(回路図)」「(実体配線図)」)。同じ回路の 2 枚を呼び分ける字で、回路の名前ではない。 */
+const TAIL = /\s*[（(]\s*(?:回路図|(?:実体)?配線図|実体図|(?:ブレッドボード|ユニバーサル基板|基板)(?:の?(?:実体)?配線図|図)?|schematic|(?:breadboard|perfboard)(?: (?:wiring|layout))?(?: diagram)?|wiring(?: diagram)?)\s*[)）]\s*$/i;
+
+/** 題から頭の呼び名 (「回路図03」「図03」) と、末尾の図の呼び名 (「(実体配線図)」) を落とす。組を決める鍵。題が無ければ null。 */
 export function topicOf(title: string | null): string | null {
   if (title === null) return null;
-  const topic = title.trim().replace(HEAD, '').trim();
+  const topic = title.trim().replace(HEAD, '').replace(TAIL, '').trim();
   return topic === '' ? null : topic;
 }
 
@@ -136,7 +139,7 @@ function topicPairs(figures: readonly NetFigure[], same: readonly string[] | und
   if (pairs.length === 0) {
     notes.push(usable.length < 2
       ? '比べられる図 (ネットリストを持つ回路図・基板図) が 2 枚以上ありません'
-      : `同じ題の図の組が見つかりません (題の頭の「回路図03」「図03」を除いて比べます)。比べる図を番号で選びます: ${listing(usable)}`);
+      : `同じ題の図の組が見つかりません (題の頭の「回路図03」「図03」と、末尾の「(実体配線図)」などを除いて比べます)。比べる図を番号で選びます: ${listing(usable)}`);
   } else if (loose.length > 0) {
     notes.push(`同じ題の相手が無いので比べなかった図: ${loose.sort((a, b) => a.id - b.id).map(({ label }) => label).join(' / ')}`);
   }

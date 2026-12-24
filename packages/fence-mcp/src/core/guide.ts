@@ -40,7 +40,7 @@ export function overview(library: Library): string {
     ...kinds,
     '',
     '進め方:',
-    '1. fence_guide に kind を渡して、はじめの 1 枚 (circuit は quickstart。ふつうの回路図はこれだけで書ける) か早見表 (cheatsheet) を読む。細かい所は doc: syntax。長い文書は目次が返るので、section で節を選ぶ',
+    '1. fence_guide に kind を渡して、はじめの 1 枚 (circuit と breadboard は quickstart。ふつうの図はこれだけで書ける) か早見表 (cheatsheet) を読む。細かい所は doc: syntax。長い文書は目次が返るので、section で節を選ぶ',
     '2. fence_examples で近い例を探して、書き方を写す。型番とピンの名前は fence_parts で引く (回路図に写せる 1 行も返る)',
     '3. 込み入った図は、配置を決める前に fence_guide に kind と doc: drawing を渡して、描き方の流儀と点検表を読む',
     '4. フェンスを書いたら fence_check で確かめ、読めなかった所・お知らせ・検査 (ERC) を直す',
@@ -131,6 +131,17 @@ export function guide(library: Library, args: GuideArgs): string {
   }
 
   const doc = docOf(library, kind, args.doc);
+  const first = library[kind].docs.find(({ id }) => id === 'quickstart');
+  // 流儀だけを読んで書き始め、穴の導通もレールの使い方も知らないまま組む AI がいる。先に「はじめの 1 枚」を見せ、
+  // 流儀は節ごとに引かせる (両方を丸ごと返すと 1 万 5 千字を越える)。
+  if (kind === 'breadboard' && doc.id === 'drawing' && first !== undefined) {
+    return [
+      quickstart(kind, first, library[kind].docs),
+      '',
+      `[${kind} / ${doc.id}] ${doc.title}。図を書くには上の 1 枚で足ります。流儀の細かい所が要るときだけ、doc: drawing と一緒に見出しを section に書いて引きます:`,
+      ...tocOf(sectionsOf(doc.text)),
+    ].join('\n');
+  }
   if (args.doc === undefined && doc.id === 'quickstart') return quickstart(kind, doc, library[kind].docs);
   const others = library[kind].docs.filter(({ id }) => id !== doc.id).map(({ id }) => id);
   const drawing = others.includes('drawing') ? '。図の描き方の流儀と点検表は doc: drawing' : '';

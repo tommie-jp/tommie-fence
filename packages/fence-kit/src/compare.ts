@@ -66,6 +66,11 @@ export type Comparison = {
   readonly alone: readonly string[];
   /** どちらの図でも、どこにもつながっていないピン (IC の使わないピンなど)。食い違いではないので `complete` を崩さない。基準の呼び名。 */
   readonly idle: readonly string[];
+  /**
+   * 切り替えスイッチ (`1` `C` `2`) を、相手の図の 2 端子のスイッチ (`1` `2`) として使ったときに余った接点。
+   * どこにもつながっていないので、回路は同じ。その図の呼び名。
+   */
+  readonly spare: readonly string[];
   /** 使えなかった `same` の行と、その理由。 */
   readonly unused: readonly string[];
 };
@@ -287,6 +292,41 @@ function unflip(base: Side, here: Side, common: readonly string[]): string[] {
   return flipped;
 }
 
+const isExactly = (pins: ReadonlySet<string> | undefined, names: readonly string[]): boolean =>
+  pins !== undefined && pins.size === names.length && names.every((name) => pins.has(name));
+
+/**
+ * 切り替えスイッチ (`1` `C` `2`) を、相手の図の 2 端子のスイッチ (`1` `2`) に読み替える。
+ *
+ * ブレッドボードに挿すスライドスイッチは 3 ピンで、入り切りに使うときは共通と片側だけをつなぐ。
+ * 当て推量ではない — **片側の接点がどこにもつながっていないときだけ**、残る 2 本はほかに読みようが無い。
+ * 接点には向きが無いので、読み替えた部品は入れ替わっていても言わない。
+ */
+function readChangeover(mine: Side, theirs: Side): { readonly parts: readonly string[]; readonly spare: readonly string[] } {
+  const sizes = netSizes(mine);
+  const read = [...mine.parts].flatMap(([part, pins]) => {
+    if (!isExactly(pins, ['1', 'C', '2']) || !isExactly(theirs.parts.get(part), ['1', '2'])) return [];
+    const open = ['1', '2'].filter((pin) => sizes.get(mine.netOf.get(keyOf(part, pin))!) === 1);
+    return open.length === 1 ? [{ part, key: keyOf(part, open[0]!), common: keyOf(part, 'C') }] : [];
+  });
+  const spare = read.flatMap(({ key }) => mine.written.get(key)!);
+  for (const { part, key, common } of read) {
+    mine.written.set(key, mine.written.get(common)!);
+    mine.netOf.set(key, mine.netOf.get(common)!);
+    mine.written.delete(common);
+    mine.netOf.delete(common);
+    mine.parts.set(part, new Set(['1', '2']));
+  }
+  return { parts: read.map(({ part }) => part), spare };
+}
+
+/** ネット → そこにいるピンの数 (比べから外した物も含む)。1 本なら、その図ではどこにもつながっていない。 */
+function netSizes(side: Side): Map<number, number> {
+  const count = new Map<number, number>();
+  for (const net of side.netOf.values()) count.set(net, (count.get(net) ?? 0) + 1);
+  return count;
+}
+
 /** ピンのある部品か (`ground` の記号やラベルは点が無い)。 */
 const hasPins = ({ pins }: PartPins): boolean => pins.length > 0;
 
@@ -338,6 +378,7 @@ export function compareNetlists(
   const onlyBase = only(baseSide, hereSide);
   const onlyHere = only(hereSide, baseSide);
 
+  const changed = [readChangeover(hereSide, baseSide), readChangeover(baseSide, hereSide)];
   const common: string[] = [];
   const unnamed: PartNames[] = [];
   const looseBase: string[] = [];
@@ -355,7 +396,7 @@ export function compareNetlists(
     for (const pin of theirs) if (!mine.has(pin)) looseHere.push(...hereSide.written.get(keyOf(part, pin))!);
   }
 
-  const flipped = unflip(baseSide, hereSide, common);
+  const flipped = unflip(baseSide, hereSide, common).filter((part) => !changed.some(({ parts }) => parts.includes(part)));
 
   // 基準の組とこの図の組を、同じピンを持つものどうしでつないで島に分ける。
   // 島が「基準 1 つ・この図 1 つ」なら同じ組。それ以外は合わない所 1 つ。
@@ -365,14 +406,8 @@ export function compareNetlists(
   const mismatches: NetMismatch[] = [];
   const alone: string[] = [];
   const idle: string[] = [];
-  // そのピンのネットに、比べから外した物も含めて何本いるか (1 本なら、その図ではどこにもつながっていない)。
-  const sizes = (side: Side): Map<number, number> => {
-    const count = new Map<number, number>();
-    for (const net of side.netOf.values()) count.set(net, (count.get(net) ?? 0) + 1);
-    return count;
-  };
-  const baseSizes = sizes(baseSide);
-  const hereSizes = sizes(hereSide);
+  const baseSizes = netSizes(baseSide);
+  const hereSizes = netSizes(hereSide);
   const single = (key: string): boolean =>
     baseSizes.get(baseSide.netOf.get(key)!) === 1 && hereSizes.get(hereSide.netOf.get(key)!) === 1;
   let matched = 0;
@@ -431,6 +466,7 @@ export function compareNetlists(
     loose: { base: looseBase, here: looseHere },
     alone,
     idle,
+    spare: changed.flatMap(({ spare }) => spare),
     unused,
   };
 }
@@ -471,6 +507,7 @@ export function comparisonLines(baseLabel: string, hereLabel: string, result: Co
   if (result.loose.here.length > 0) lines.push(`  この図にしか出てこないピン: ${brief(result.loose.here, '本')}`);
   if (result.alone.length > 0) lines.push(`  相手が比べから外れたので確かめられなかったピン: ${brief(result.alone, '本')}`);
   if (result.idle.length > 0) lines.push(`  どちらの図でも、どこにもつながっていないピン: ${brief(result.idle, '本')}`);
+  if (result.spare.length > 0) lines.push(`  切り替えスイッチの使っていない接点 (2 端子のスイッチとして突き合わせました): ${brief(result.spare, '本')}`);
   if (result.unnamed.length > 0 || (result.onlyBase.some(hasPins) && result.onlyHere.some(hasPins))) {
     lines.push('    呼び名の違う同じ物は same で教えると比べられます (部品 U1=MCU、ピン U1.Vout=U1.3。左が基準の名前)');
   }

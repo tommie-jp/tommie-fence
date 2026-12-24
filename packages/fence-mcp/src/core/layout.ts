@@ -88,6 +88,9 @@ export function layoutOf(name: string, figures: readonly Figure[], cards?: CardT
   return { lines, report: { checked, findings, total, unseen, skipped, notes: closing.map((line) => line.trim()) } };
 }
 
+/** 崩れの件数だけ。 */
+export const layoutTotalOf = (figures: readonly Figure[], cards?: CardTable): number => layoutOf('', figures, cards).report.total;
+
 /**
  * `layout` を頼まれなかったときに言う、崩れの**件数だけ**の 1 行 (無ければ空)。検査があることを知らない相手は、
  * 「読めなかった所はありません」だけを読んで完成した図だと思う。中身を毎回並べないのは、正しい図にも避けられない

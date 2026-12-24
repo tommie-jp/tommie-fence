@@ -2,12 +2,13 @@ import { looksOfCircuit, scenesOfCircuit } from 'circuit-fence/src/core';
 import type { PinCell } from 'circuit-fence/src/core';
 import { checkScene } from 'fence-check';
 import type { CardTable } from 'fence-kit';
+import { deadLedLines, deadLedsOf } from './deadLeds.ts';
 import type { PinRow } from './pins.ts';
 import type { NetRow, Ran } from './ran.ts';
 
 /**
  * 回路図の、**組んでも動かないかもしれない所**。短絡した部品と、ネットの違う線の重なりと、IC の電源・GND のピンの空きと、
- * 抵抗を共用する並列の LED。
+ * 抵抗を共用する並列の LED と、片側しか電源に届いていない LED。
  *
  * コアの ERC は、ピンの多い箱の余ったピンを言わない (使わないピンがあるのが普通なので)。しかし電源と GND だけは
  * 要らないことがまず無く、図の上では GND の記号がピンに触れていても、番地が重なるだけではつながらない
@@ -84,7 +85,10 @@ function overlapDoubts(source: string, netlist: readonly NetRow[], cards?: CardT
 /** 図 1 枚の、確かめる所。無ければ空。 */
 export function doubtsOf(source: string, { netlist, erc }: Pick<Ran, 'netlist' | 'erc'>, pins: readonly PinRow[], cards?: CardTable): string[] {
   const wired = new Set(netlist.flatMap(({ refs }) => refs));
-  return [...shortDoubts(erc, netlist), ...overlapDoubts(source, netlist, cards), ...pins.flatMap((row) => powerDoubts(row, wired)), ...sharedDoubts(looksOfCircuit(source, cards)?.leds ?? [], netlist)];
+  const looks = looksOfCircuit(source, cards);
+  const leds = looks?.leds ?? [];
+  const dead = deadLedsOf({ nets: netlist, leds: leds.map((id) => ({ id, anode: '1', cathode: '2' })), through: new Set(looks?.through) });
+  return [...shortDoubts(erc, netlist), ...overlapDoubts(source, netlist, cards), ...pins.flatMap((row) => powerDoubts(row, wired)), ...sharedDoubts(leds, netlist), ...deadLedLines(dead)];
 }
 
 /** 文面に足す行。 */

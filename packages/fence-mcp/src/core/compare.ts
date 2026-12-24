@@ -1,9 +1,9 @@
-import { compareFigures, compareText, titleOf } from 'fence-check';
-import type { CompareRequest, DocumentComparison, FigurePair, NetFigure } from 'fence-check';
+import { compareFigures, compareText } from 'fence-check';
+import type { CompareRequest, DocumentComparison, FigurePair } from 'fence-check';
 import { headLines, runDocument, versionsLine, versionsOf } from './check.ts';
-import type { Context, Figure, Versions } from './check.ts';
+import type { Context, Versions } from './check.ts';
 import type { Doc } from './document.ts';
-import type { Kind } from './kinds.ts';
+import { NET_KINDS, netFigureOf } from './pairs.ts';
 
 /**
  * `fence_compare` の中身。**同じ回路を描いた図どうし** (回路図・ブレッドボード図・基板図) の
@@ -13,21 +13,6 @@ import type { Kind } from './kinds.ts';
  * fence-check の `compareFigures`。**CLI の `fence-check compare` と同じものを呼ぶ**ので、言うことも同じ。
  * 違いは図の呼び方だけ — CLI はフェンスの行、ここは何枚目か (`fence_check` の index、`fence_render` の figure と同じ番号)。
  */
-
-/** ネットリストを持つ図。計器の画面は比べるものが無い。 */
-const NET_KINDS: ReadonlySet<Kind> = new Set<Kind>(['circuit', 'breadboard', 'perfboard', 'copper']);
-
-const netFigureOf = ({ index, kind, source, ran }: Figure): NetFigure => {
-  const title = titleOf(source);
-  return {
-    id: index,
-    label: `${index} 枚目 ${kind}${title === null ? '' : `「${title}」`}`,
-    circuit: kind === 'circuit',
-    title,
-    netlist: ran.netlist,
-    failed: ran.failed,
-  };
-};
 
 export type PairReport = FigurePair['result'] & {
   /** 基準にした図が何枚目か。 */

@@ -24,13 +24,13 @@ describe('fence_guide', () => {
     expect(text.length).toBeLessThan(LIMITS.guideChars * 2);
   });
 
-  it.each(KINDS.filter((kind) => kind !== 'circuit'))('%s: 既定の手引きは早見表', (kind) => {
+  it.each(KINDS.filter((kind) => kind !== 'circuit' && kind !== 'breadboard'))('%s: 既定の手引きは早見表', (kind) => {
     expect(guide(library, { kind })).toContain(' / cheatsheet]');
   });
 
-  it('circuit: 既定の手引きは、丸ごと読める「はじめの 1 枚」', () => {
-    const text = guide(library, { kind: 'circuit' });
-    expect(text.startsWith('[circuit / quickstart]')).toBe(true);
+  it.each(['circuit', 'breadboard'] as const)('%s: 既定の手引きは、丸ごと読める「はじめの 1 枚」', (kind) => {
+    const text = guide(library, { kind });
+    expect(text.startsWith(`[${kind} / quickstart]`)).toBe(true);
     expect(text).not.toContain('目次');
     expect(text).toContain('doc に ');
     expect(text.length).toBeLessThan(4000);

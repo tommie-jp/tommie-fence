@@ -20,6 +20,13 @@ class CompareTest(unittest.TestCase):
         self.assertEqual((stat["before"]["score"], stat["after"]["score"], stat["after"]["times"]), (80, 92, 2))
         self.assertIn("+12.0", table([stat], "1", "2"))
 
+    def test_compares_the_chosen_prompts(self):
+        rows = [row("codex", n, total, version) for version, total in (("1", 35), ("2", 80)) for n in (11, 15, 22)]
+        [stat] = compare(rows, "1", "2", (11, 15, 22))
+        self.assertEqual((stat["before"]["score"], stat["after"]["score"]), (35, 80))
+        self.assertIn("| 題 15 |", table([stat], "1", "2", (11, 15, 22)))
+        self.assertEqual(compare(rows, "1", "2"), [])
+
     def test_skips_ai_tested_on_one_version_only(self):
         self.assertEqual(compare(full("codex", 80, "1"), "1", "2"), [])
 

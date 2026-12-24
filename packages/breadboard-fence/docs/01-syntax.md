@@ -210,11 +210,10 @@ title: 図03 テーマを選ぶ
 style: dark
 parts:
   R1: resistor a5 a10 330
-  D1: led b12(A) b13(K) red
+  D1: led c10(A) c12(K) red
 wires:
   - +t5 -- a5 red
-  - a10 -- b12
-  - c13 -- -t13 black
+  - a12 -- -t12 black
 ```
 
 ![図03 テーマを選ぶ](out/01-syntax-3.svg)
@@ -250,11 +249,10 @@ style:
   check: off         # on (既定) / off。図の中身の検査を掛けるか
 parts:
   R1: resistor a5 a10 330
-  D1: led b12(A) b13(K) red
+  D1: led c10(A) c12(K) red
 wires:
   - +t5 -- a5 red
-  - a10 -- b12
-  - c13 -- -t13 black
+  - a12 -- -t12 black
 ```
 
 ![図04 テーマを上書きする](out/01-syntax-4.svg)

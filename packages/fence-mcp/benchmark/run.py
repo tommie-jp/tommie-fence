@@ -234,7 +234,7 @@ def check_drawn(number, fence, figures):
     """(値の誤り, つなぎ方の誤り, 見やすさの減点)。"""
     if number == 22:
         fences = split_fences(fence)
-        compared = call_tool("fence_compare", {"markdown": fence}).get("structuredContent", {})
+        compared = call_tool("fence_compare", {"markdown": fence, "figures": [1, 2], "base": 1}).get("structuredContent", {})
         return *check_pair(fences, figures, compared), [
             *drawing_flaws(fences[0], parts_of(fences[0]), named_supply=True), *circuit_tracing(fences[0], parts_of(fences[0]), figures[0]),
             *figure_flaws(number, fences[-1], figures[-1]), *bread_tracing(fences[-1], figures[-1])]
@@ -263,6 +263,9 @@ def score(number, run):
     warnings = [str(w) for f in figures for w in f.get("erc", []) if "[想定どおり" not in str(w)]
     warnings += [f"図の崩れ {FLAWS.get(w['kind'], w['kind'])}: {w['a']} と {w['b']}"
                  for w in checked.get("layout", {}).get("findings", [])]
+    # 動かない所のある図では、道具は崩れを件数でしか言わない。減点は同じだけする
+    if not checked.get("layout", {}).get("findings"):
+        warnings += ["図の崩れ (場所は、動かない所を直してから)"] * checked.get("layout", {}).get("total", 0)
     readable = bool(checked.get("ok")) and not errors
     spec, wiring, flaws = check_drawn(number, fence, figures) if figures else ([], [], [])
     warnings += flaws
