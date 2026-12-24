@@ -69,7 +69,8 @@ function contract(name: string, engine: Engine): void {
     });
 
     test('時間切れで止める', async () => {
-      const long = RISE.replace('.tran 1e-6 5e-4 0 1e-6', '.tran 1e-9 1 0 1e-9');
+      // 記録は終わりだけにする (全部を残すと、速い機械では先に大きさの上限に届く)。
+      const long = RISE.replace('.tran 1e-6 5e-4 0 1e-6', '.tran 1e-9 1 0.999 1e-9');
       expect(await engine.run(long, { timeoutMs: 300, maxValues: 1_000_000 })).toMatchObject({ ok: false, reason: 'timeout' });
     });
   });
