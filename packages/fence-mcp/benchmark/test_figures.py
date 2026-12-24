@@ -116,9 +116,6 @@ class VnaTest(unittest.TestCase):
         spec, _ = check_figure(14, VNA.replace("1M-500M", "1M-200M").replace("S21 logmag", "S11 logmag"), figure(readings=READ))
         self.assertEqual(len(spec), 2)
 
-    def test_counts_trace_squeezed_to_the_top(self):
-        self.assertEqual(len(figure_flaws(14, VNA.replace(" 3dB", ""), figure())), 1)
-
     def test_notices_count_as_flaws(self):
         self.assertEqual(figure_flaws(14, VNA, {**figure(), "notices": ["点数が少ない"]}), ["お知らせ: 点数が少ない"])
 

@@ -29,6 +29,7 @@ from hard import big_nets, check_big, check_board_blinker, check_fixed, check_pa
 from radio import check_crystal_set, check_speaker_radio, with_notes
 from caption import captioned
 from scoring import check_spec, extract_fence, load_prompts, parts_of, points
+from tracing import bread_tracing, circuit_tracing, perf_tracing
 from wiring import check_wiring
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -223,22 +224,29 @@ CIRCUITS = {**ACTIVE, 6: check_crystal_set, 7: check_amp, 8: check_speaker_radio
             23: lambda parts, netlist: check_big(parts, netlist, big_nets(PROMPTS.read_text()))}
 
 
+def board_tracing(number, fence, figure):
+    kind = FENCES[number]
+    return bread_tracing(fence, figure) if kind == "bread" else perf_tracing(fence) if kind == "perf" else []
+
+
 def check_drawn(number, fence, figures):
     """(値の誤り, つなぎ方の誤り, 見やすさの減点)。"""
     if number == 22:
         fences = split_fences(fence)
         compared = call_tool("fence_compare", {"markdown": fence}).get("structuredContent", {})
-        return *check_pair(fences, figures, compared), drawing_flaws(fences[0], parts_of(fences[0]), named_supply=True) + figure_flaws(number, fences[-1], figures[-1])
+        return *check_pair(fences, figures, compared), [
+            *drawing_flaws(fences[0], parts_of(fences[0]), named_supply=True), *circuit_tracing(fences[0], parts_of(fences[0]), figures[0]),
+            *figure_flaws(number, fences[-1], figures[-1]), *bread_tracing(fences[-1], figures[-1])]
     if number in (15, 16):
-        return *check_board_blinker(fence, figures[0], number), figure_flaws(number, fence, figures[0])
+        return *check_board_blinker(fence, figures[0], number), figure_flaws(number, fence, figures[0]) + board_tracing(number, fence, figures[0])
     if number in CHECKS:
-        return *check_figure(number, fence, figures[0]), figure_flaws(number, fence, figures[0])
+        return *check_figure(number, fence, figures[0]), figure_flaws(number, fence, figures[0]) + board_tracing(number, fence, figures[0])
     parts, netlist = parts_of(fence), figures[0].get("netlist", [])
     if number in (6, 8):
         parts = with_notes(parts, fence)
     spec, wiring = (CIRCUITS[number](parts, netlist) if number in CIRCUITS else
                     (check_spec(number, fence), check_wiring(number, parts, netlist)))
-    return spec, wiring, drawing_flaws(fence, parts)
+    return spec, wiring, drawing_flaws(fence, parts) + circuit_tracing(fence, parts, figures[0])
 
 
 def score(number, run):

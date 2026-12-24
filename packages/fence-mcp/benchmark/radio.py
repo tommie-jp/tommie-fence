@@ -7,6 +7,7 @@ from wiring import nets_of, supply_and_ground
 GERMANIUM = re.compile(r"1N34|1N60|1N270|1K60|1K188|OA\d+|SD46|ゲルマ|Ge\b", re.I)
 AERIAL_NAME = re.compile(r"ANT(ENNA)?\d*|AE(RIAL)?\d*|アンテナ", re.I)
 BAR_ANTENNA = re.compile(r"アンテナ|antenna|ferrite|フェライト", re.I)
+LOW_OHMS = re.compile(r"(?<![\d.,])\d{1,2}(\s*(Ω|ohm))?\s*$", re.I)  # 8Ω などのスピーカー。イヤホンは絵が同じなので、値で見分ける
 WINDINGS = (("A1", "A2"), ("B1", "B2"), ("A1", "CT"), ("CT", "A2"), ("B1", "CT"), ("CT", "B2"))
 
 
@@ -92,7 +93,7 @@ def check_crystal_set(parts, netlist):
     phones = branches(parts, nets, "earphone", "speaker")
     powered = [name for name, kind, _ in parts if kind.startswith(SUPPLIES)]
     spec = missing([*_common(parts), (not powered, "電源がある (ゲルマラジオには要らない)"),
-                    (any(kind == "earphone" for _, kind, _ in parts), "イヤホンが無い")])
+                    (any(kind == "earphone" or kind == "speaker" and not LOW_OHMS.search(rest) for _, kind, rest in parts), "イヤホンが無い")])
     heard = any(ground & set(ends) and (set(ends) - ground) & reach(out, branches(parts, nets, "capacitor"), ground)
                 for ends in phones for out in outs)
     return spec, wrong + missing([(heard, "イヤホンが検波の出口と GND の間に無い")])

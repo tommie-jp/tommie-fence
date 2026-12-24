@@ -40,6 +40,11 @@ class CrystalSetTest(unittest.TestCase):
     def test_accepts_named_port_as_antenna(self):
         self.assertEqual(check_crystal_set([("ANT", "port", "1,1 in"), *SET[1:]], nets(*SET_NETS)), ([], []))
 
+    def test_tells_earphone_from_speaker_by_value(self):
+        for rest, lost in (("5,1 5,3", 0), ("5,1 5,3 2k", 0), ("5,1 5,3 イヤホン", 0), ("5,1 5,3 8", 1), ("5,1 5,3 l=8Ω", 1)):
+            parts = [("EP1", "speaker", rest) if p[0] == "EP1" else p for p in SET]
+            self.assertEqual(len(check_crystal_set(parts, nets(*SET_NETS))[0]), lost, rest)
+
     def test_missing_part_is_counted_once(self):
         fixed = [("VC1", "capacitor", "365p") if p[0] == "VC1" else p for p in SET]
         self.assertEqual(check_crystal_set(fixed, nets(*SET_NETS)), (["可変コンデンサーが無い"], []))

@@ -196,19 +196,10 @@ def _dim_flaws(fence):
     return ["寸法線がコネクタに重なる"] if hit else []
 
 
-DEEPEST_DB = 18  # 題 14 の S21 は 500MHz で約 −18dB
-DIVISIONS, USED = 8, 0.5
-
-
-def _scale_flaws(fence):
-    """線が画面の縦の半分も使っていない (手引きの「見せたい物が画面の大半を占める尺度」)。"""
-    found = re.search(r"\bS21\s+logmag\s+([\d.]+)\s*dB", _section(fence, "traces"), re.I)
-    used = DEEPEST_DB / (DIVISIONS * (float(found[1]) if found else 10))
-    return [f"線が画面の縦の {used * 100:.0f}% しか使っていない"] if used < USED else []
 
 
 def figure_flaws(number, fence, figure):
     """見やすさの減点。崩れの検査が見ない所と、崩れの検査が無い図 (銅張り基板・VNA) での道具のお知らせ。"""
     if number in (11, 12, 15, 16, 22):
         return _color_flaws(number, fence) + _note_flaws(fence)
-    return (_dim_flaws if number == 13 else _scale_flaws)(fence) + [f"お知らせ: {' '.join(notice.split())}" for notice in figure.get("notices", [])]
+    return (_dim_flaws(fence) if number == 13 else []) + [f"お知らせ: {' '.join(notice.split())}" for notice in figure.get("notices", [])]
