@@ -101,11 +101,25 @@ On the command line `fence-check compare` does the same ([fence-check](../fence-
 ## Simulating a schematic (`fence_simulate`)
 
 Turns one schematic into a netlist and runs it through ngspice. What to run comes from the `analysis` argument or the
-`spice:` section of the fence (`op`, `ac dec 50 10 1M`, `tran 1u 5m`, `dc V1 0 5 0.1`). The place to look at is the port
+`spice:` section of the fence (the table below). The place to look at is the port
 named `out`. The syntax is in [circuit-fence](../circuit-fence/docs/01-syntax.md) (Japanese).
+
+| `analysis` | What it tells you |
+| --- | --- |
+| `op` / `ac dec 50 10 1M` / `tran 1u 5m` | operating point / gain and phase / waveforms |
+| `dc V1 0 5 0.1` / `dc V1 0 5 0.1 I1 0A 50u 10u` | a source swept / one curve per value of a second source (transistor curves) |
+| `dc temp -40 85 5` | temperature swept |
+| `fft 1u 20m` | harmonic levels (dBV, RMS) and distortion |
+| `noise dec 10 10 100k` | output noise, input-referred noise and each part's share |
+| `pz` / `tf` / `sens` | poles and zeros / DC gain and input and output resistance / which parts move the DC output most |
+| `disto dec 5 100 100k` | small-signal second- and third-harmonic distortion |
+| `sp dec 20 1M 1G` | S-parameters (50 Ω ports) |
 
 - Returns the operating voltages and currents, the gain peak and −3 dB frequencies, the size and distortion of a waveform,
   the netlist, and a `graph` fence of the result (pass it straight to `fence_render`)
+- **Some answers are checked before they are returned.** ngspice's `pz` can silently miss poles, so poles that do not match the
+  frequency response are refused instead of returned. `sens` is DC only (in ngspice 42 the AC sensitivities did not match
+  the difference between two runs)
 - `sweep` tries several part values and returns a table. Put the chosen value in `values` and call again to get the
   schematic with the value replaced
 - The `ngspice` installed on the machine does the work (tested with 44), or else the bundled WebAssembly build (45.2).

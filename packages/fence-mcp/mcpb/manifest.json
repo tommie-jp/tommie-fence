@@ -39,7 +39,7 @@
     { "name": "fence_check", "description": "Check fences and report what could not be read, notices and inspection results" },
     { "name": "fence_compare", "description": "Compare the nets of two or more figures, such as a schematic and its board layout" },
     { "name": "fence_render", "description": "Draw fences as PNG or SVG" },
-    { "name": "fence_simulate", "description": "Simulate a schematic with ngspice: operating point, gain, waveforms, part values swept" }
+    { "name": "fence_simulate", "description": "Simulate a schematic with ngspice: operating point, gain, waveforms, spectrum, noise, temperature, part values swept" }
   ],
   "compatibility": {
     "runtimes": {
