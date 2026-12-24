@@ -89,7 +89,7 @@ parts:
   C1:  ecap 3,3.5 1,3.5 10u
   C2:  ecap 6,4 6,5 100u
   V1:  sine 1,3.5 1,5 10m
-  G1:  ground 5,5
+  G1:  ground 4,5
   out: port 7,2
 wires:
   - 3,1 -- 5,1
@@ -99,7 +99,7 @@ wires:
   - Q1.E -- 5,4
   - 5,4 -- 6,4
   - 5,2 -- 7,2
-  - 1,5 -- 3,5 -- 5,5 -- 6,5
+  - 1,5 -- 3,5 -- 4,5 -- 5,5 -- 6,5
 spice:
   analysis: ac dec 20 10 10M
   V1: freq=1k

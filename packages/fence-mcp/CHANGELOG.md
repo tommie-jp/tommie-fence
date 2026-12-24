@@ -11,7 +11,7 @@
 
 - **計算に使う ngspice の版を言う。** `fence_guide` を引数なしで呼んだときの版の欄、サーバーの `/`、`fence_simulate` の返事の `versions.ngspice` に出る
 - **計算した図の題に、道具の名前と ngspice の版を書く** (`周波数特性 (tommie-fence の ngspice 44.2 で計算)`)。AI が自分の実行環境の
-  ngspice で回して描いた図と、見ただけで分かれる
+  ngspice で回して描いた図と、見ただけで分かれる。題を直すときも残すように、返事の `notes` で頼む
 
 ### Changed
 
