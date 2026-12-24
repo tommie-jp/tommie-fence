@@ -15,6 +15,8 @@ import { perfDoubtsOf } from './perfDoubts.ts';
 import { PERFBOARD_HOLES, holeLines, holeRowsOf, perfHoleRowsOf, pinLines, pinRowsOf } from './pins.ts';
 import type { PinRow } from './pins.ts';
 import type { DataSource, NetRow, Ran } from './ran.ts';
+import { tidiedLines, tidiedNote, tidiedOf } from './tidy/tidy.ts';
+import type { Tidied } from './tidy/tidy.ts';
 import { tipLines, tipsOf } from './tips.ts';
 import { VERSION } from './version.ts';
 
@@ -47,6 +49,8 @@ export type Figure = Job & {
   readonly doubts: readonly string[];
   /** 回路図とブレッドボード図の、見た目の助言 (`tips.ts` `boardTips.ts`)。ほかの図と、読めなかった所のある図は空。 */
   readonly tips: readonly string[];
+  /** 崩れの多いブレッドボード図の、置き方の案 (`tidy/tidy.ts`)。`fence_check` だけが付ける。 */
+  readonly tidied?: Tidied;
 };
 
 /** 文書の図を全部確かめる (circuit は TeX まで。図は描かない)。 */
@@ -146,10 +150,10 @@ function capped(entries: readonly string[]): string[] {
  * 1 枚ぶんの字。**CLI を `2>&1` で見たときと同じ並び** (見出し・ネットリスト → 言うこと)。その後に、ここで足す行。
  * 長すぎる文面は `LIMITS.figureChars` 字で切る (CLI は切らない。ここは AI が 1 回で読める量にする)。
  */
-export const figureText = (figure: Pick<Figure, 'kind' | 'ran' | 'labels' | 'pins' | 'doubts' | 'tips'>): string =>
+export const figureText = (figure: Pick<Figure, 'kind' | 'ran' | 'labels' | 'pins' | 'doubts' | 'tips' | 'tidied'>): string =>
   clipText(
     [...figure.ran.stdout, ...figure.ran.stderr, ...loneLines(lonePinsOf(figure)), ...labelLines(figure.labels), ...pinTextOf(figure),
-      ...doubtLines(figure.doubts), ...tipLines(figure.tips)].join('\n'),
+      ...doubtLines(figure.doubts), ...tipLines(figure.tips), ...tidiedLines(figure.tidied ?? null)].join('\n'),
     LIMITS.figureChars,
     (length) => `  …この図の結果は長いので、ここで切りました (${length} 字のうち、先頭の約 ${LIMITS.figureChars} 字)。`
       + `${figure.ran.failed > 0 ? `読めなかった所は全部で ${figure.ran.failed} 件あります。先頭から直して、もう一度確かめてください` : '残りは省いています'}`,
@@ -178,6 +182,8 @@ export type FigureReport = {
   readonly doubts: readonly string[];
   /** 回路図とブレッドボード図の、見た目の助言 (`tips.ts` `boardTips.ts`)。ほかの図は空。 */
   readonly tips: readonly string[];
+  /** 崩れの多いブレッドボード図の、置き方の案。案が無ければ付けない。 */
+  readonly tidied?: Tidied;
 };
 
 export type Versions = Readonly<Record<string, string>>;
@@ -214,6 +220,7 @@ export const figureReport = (figure: Figure): FigureReport => {
     pins: figure.pins,
     doubts: figure.doubts,
     tips: figure.tips,
+    ...(figure.tidied === undefined ? {} : { tidied: figure.tidied }),
   };
 };
 
@@ -291,6 +298,18 @@ function laterLayout(laid: ReturnType<typeof layoutOf>): ReturnType<typeof layou
   return { lines: [LAYOUT_HEADING, ...notes.map((line) => `  ${line}`)], report: { ...laid.report, findings: [], notes } };
 }
 
+/** 置き方の案を探す図の枚数。1 枚に 0.3 秒ほど掛かる。 */
+const TIDIED_FIGURES = 4;
+
+/** 動かない所の無いブレッドボード図に、置き方の案を付ける。 */
+function withTidied(figures: readonly Figure[], cards: CardTable | undefined): readonly Figure[] {
+  const targets = figures.filter(({ kind, ran, doubts }) => kind === 'breadboard' && ran.failed === 0 && doubts.length === 0).slice(0, TIDIED_FIGURES);
+  return figures.map((figure) => {
+    const tidied = targets.includes(figure) ? tidiedOf(figure.source, cards) : null;
+    return tidied === null ? figure : { ...figure, tidied };
+  });
+}
+
 export type CheckResult = { readonly text: string; readonly report: CheckReport };
 
 export type CheckOptions = {
@@ -299,7 +318,8 @@ export type CheckOptions = {
 };
 
 export function checkDocument(doc: Doc, context: Context = {}, options: CheckOptions = {}): CheckResult {
-  const { figures, dropped } = runDocument(doc, context);
+  const { figures: ran, dropped } = runDocument(doc, context);
+  const figures = withTidied(ran, context.cards);
   const versions = versionsOf(figures.map(({ kind }) => kind));
   const head = headLines(context, dropped);
   const laid = options.layout === true && figures.length > 0 ? layoutOf(doc.name, figures, context.cards) : null;
@@ -307,7 +327,10 @@ export function checkDocument(doc: Doc, context: Context = {}, options: CheckOpt
   const layout = laid !== null && isBroken ? laterLayout(laid) : laid;
   const count = options.layout === true ? [] : layoutCountLines(figures, context.cards);
   // 結論は構造化した結果の `notes` にも載せる (文面を落として、構造化した結果だけを AI に見せる相手がある)。
-  const verdict = doneLines(figures, layout?.report.total ?? layoutTotalOf(figures, context.cards), 'fence_render で 1 回描けば完成です。');
+  const verdict = [
+    ...doneLines(figures, layout?.report.total ?? layoutTotalOf(figures, context.cards), 'fence_render で 1 回描けば完成です。'),
+    ...figures.flatMap(({ tidied }) => (tidied === undefined ? [] : [tidiedNote(tidied)])),
+  ];
   // まとめの 1 行と版は、文面を切っても必ず最後に付ける。
   const said = clipText(
     [...head, ...(figures.length === 0 ? [NO_FENCE] : [...figures.map(figureText), ...(layout === null ? [] : ['', ...layout.lines])])].join('\n'),

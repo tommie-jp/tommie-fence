@@ -6,8 +6,22 @@
  * つないで完成とした AI がいた)。抵抗でもトランジスタでもスイッチでも、ほかの物が 1 つでもつながっていれば言わない。
  */
 const INPUT = /\.(THRES|THR|TRIG)$/;
+type Nets = readonly { readonly refs: readonly string[] }[];
 
-export function chargeDoubtsOf(nets: readonly { readonly refs: readonly string[] }[], capacitors: ReadonlySet<string>): string[] {
+/** しきい値を決める CONT (5 番) が、同じ IC の電源か GND と同じネットにある。 */
+const controlDoubts = (nets: Nets): string[] => nets.flatMap(({ refs }) => refs.filter((ref) => /\.CONT$/.test(ref)).flatMap((ref) => {
+  const chip = ref.split('.', 1)[0]!;
+  const power = refs.find((other) => other === `${chip}.VCC` || other === `${chip}.GND`);
+  return power === undefined || !nets.some((net) => net.refs.includes(`${chip}.THRES`)) ? [] : [
+    `${ref} が ${power} に直につながっています。CONT は IC の中でしきい値 (電源の 2/3) を作っているピンなので、つなぐと点滅の周期が狂います。`
+    + `この線を消し、${ref} は 10 nF のコンデンサーで GND へ落とすか、空けておきます`];
+}));
+
+export function chargeDoubtsOf(nets: Nets, capacitors: ReadonlySet<string>): string[] {
+  return [...controlDoubts(nets), ...uncharged(nets, capacitors)];
+}
+
+function uncharged(nets: Nets, capacitors: ReadonlySet<string>): string[] {
   return nets.flatMap(({ refs }) => {
     const inputs = refs.filter((ref) => INPUT.test(ref));
     const others = refs.filter((ref) => !inputs.includes(ref));

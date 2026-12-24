@@ -185,6 +185,7 @@ const figureShape = {
   })),
   doubts: z.array(z.string()),
   tips: z.array(z.string()),
+  tidied: z.object({ source: z.string(), before: z.number(), after: z.number() }).optional(),
 };
 
 const versions = z.record(z.string(), z.string());
