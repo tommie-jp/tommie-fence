@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-24
+
 ### Added
 
 - **計算に使う ngspice の版を言う。** `fence_guide` を引数なしで呼んだときの版の欄、サーバーの `/`、`fence_simulate` の返事の `versions.ngspice` に出る
