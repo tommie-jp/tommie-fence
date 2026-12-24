@@ -1,6 +1,7 @@
 import { wiringsOfBreadboard } from 'breadboard-fence/src/core';
 import type { BoardPart, BoardWire, BoardWireEnd, BoardWiring } from 'breadboard-fence/src/core';
 import type { CardTable } from 'fence-kit';
+import { chargeDoubtsOf } from './charge.ts';
 import { deadLedLines, deadLedsOf } from './deadLeds.ts';
 
 /**
@@ -287,5 +288,6 @@ export const boardDoubtsOf = (source: string, cards?: CardTable): string[] =>
   wiringsOfBreadboard(source, cards === undefined ? {} : { cards })
     .flatMap((wiring) => {
       const shorts = supplyShorts(wiring);
-      return [...shorts.map(({ said }) => said), ...shortDoubts(wiring, shorts.map(({ net }) => net)), ...railDoubts(wiring), ...looseDoubts(wiring), ...powerDoubts(wiring), ...sharedDoubts(wiring), ...deadDoubts(wiring)];
+      return [...shorts.map(({ said }) => said), ...shortDoubts(wiring, shorts.map(({ net }) => net)), ...railDoubts(wiring), ...looseDoubts(wiring), ...powerDoubts(wiring), ...sharedDoubts(wiring), ...deadDoubts(wiring),
+        ...chargeDoubtsOf(wiring.nets, new Set(wiring.parts.filter(({ type }) => type.startsWith('capacitor')).map(({ id }) => id)))];
     });

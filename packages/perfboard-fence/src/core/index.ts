@@ -25,7 +25,7 @@ import { boardRow, partsIcons, partsListSize, partsListing, renderPartsList } fr
 import { renderSourceListing, sourceBandSize, sourceListing } from './render/sourceListing.ts';
 import { backSideLayout, renderBackSide } from './render/backSide.ts';
 import { deviceBandHeight, deviceOverhang, layoutDevices, renderDevices } from './render/devices.ts';
-import { netlistOf, resolveWires } from './wiring/wiring.ts';
+import { membersOf, netlistOf, resolveWires } from './wiring/wiring.ts';
 import { cableMargins, cableOverhang, cableRows, planCables, renderCables } from './render/usbCable.ts';
 import { unnamedDipNotices } from './parts/pinout.ts';
 import { onboardNotices } from './parts/onboardNotices.ts';
@@ -197,6 +197,32 @@ function renderAllSheets(input: string, options: RenderOptions): RenderResult {
  */
 export function scenesOfPerfboard(input: string, options: { readonly cards?: CardTable } = {}): readonly Scene[] {
   return withCards(options.cards, () => scenesOf(input));
+}
+
+/** 基板に載った部品 1 つ。`pins` は番号の順。 */
+export type PerfPart = {
+  readonly id: string;
+  readonly type: string;
+  readonly pins: readonly { readonly name: string; readonly hole: string }[];
+};
+
+/** 載せた部品の一覧 (描き方を助言する側が見る)。`sheets:` の図は全部の枚を続けて返す。 */
+export function partsOfPerfboard(input: string, options: { readonly cards?: CardTable } = {}): readonly PerfPart[] {
+  return withCards(options.cards, () => {
+    const source = normalizeNewlines(input);
+    const texts = hasSheets(source) ? splitSheets(source, { shared: ['lang'] }).sheets.map(({ text }) => text) : [source];
+    return texts.flatMap((text) => {
+      const { doc } = parseFence(text);
+      return placeParts(doc.parts, doc.board).parts
+        .map((part) => ({
+          id: part.id,
+          type: part.type,
+          pins: membersOf([part]).map(({ ref }, index) => ({
+            name: ref.slice(part.id.length + 1), hole: formatAddress(part.pins[index]!.address, doc.board),
+          })),
+        }));
+    });
+  });
 }
 
 function scenesOf(input: string): readonly Scene[] {

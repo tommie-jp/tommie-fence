@@ -2,7 +2,7 @@ import { compileCircuit } from 'circuit-fence/src/core';
 import { boardPartNames, bundledBoardNames, discreteDocTable, lookupBoardPart, moduleDocTable, pinoutDocTable, withCards } from 'fence-kit';
 import type { CardDocs, CardTable, DiscreteRow, ModuleRow, PinoutRow } from 'fence-kit';
 import { LIMITS } from './limits.ts';
-import { holeRowsOf, holesLine } from './pins.ts';
+import { holeRowsOf, holesLine, perfHoleRowsOf } from './pins.ts';
 
 /**
  * `fence_parts` の中身。**型番を書くとピンの名前が付く部品**の表 (fence-kit の同梱の表と、渡された部品カード)
@@ -24,6 +24,8 @@ export type PartRow = {
   readonly circuit?: string | null;
   /** ブレッドボード (bread) に写せる 1 行と、そのときのピンの穴。溝をまたぐ IC だけ。 */
   readonly breadboard?: string | null;
+  /** ユニバーサル基板 (perf) に写せる 1 行と、そのときのピンの穴。 */
+  readonly perfboard?: string | null;
   /** パッケージ・製品の名前 (データシートの呼び方)。無ければ null。 */
   readonly package: string | null;
   readonly pins: readonly string[];
@@ -137,6 +139,14 @@ function breadboardLine({ table, models, kind }: PartRow, cards: CardTable | und
   return row === undefined ? null : `${line} (${holesLine(row)})`;
 }
 
+/** ユニバーサル基板に写せる 1 行 (5x7cm の基板の中ほど)。 */
+function perfboardLine({ table, models, kind }: PartRow, cards: CardTable | undefined): string | null {
+  if (table !== 'chip' || kind === null) return null;
+  const line = `U1: ${kind} j9 ${models[0] ?? ''}`;
+  const [row] = perfHoleRowsOf(`board: 9x15cm\nparts:\n  ${line}`, cards);
+  return row === undefined ? null : `${line} (${holesLine(row)})`;
+}
+
 function rowLines(row: PartRow): string[] {
   const [first = '', ...aliases] = row.models;
   const kind = [row.kind, row.package].filter((part) => part !== null).join(' / ');
@@ -145,6 +155,7 @@ function rowLines(row: PartRow): string[] {
     ...(kind === '' ? [] : [`  種類: ${kind}`]),
     ...(typeof row.circuit === 'string' ? [`  回路図 (circuit) には、この 1 行で置く: ${row.circuit}`] : []),
     ...(typeof row.breadboard === 'string' ? [`  ブレッドボード (bread) には、この 1 行で置く: ${row.breadboard}`] : []),
+    ...(typeof row.perfboard === 'string' ? [`  ユニバーサル基板 (perf) には、この 1 行で置く: ${row.perfboard}`] : []),
     `  ピン (${row.order}): ${row.pins.join(' ')}`,
     ...(row.note === null ? [] : [`  注: ${row.note}`]),
     ...(row.source === null ? [] : [`  確かめた資料: ${row.source}`]),
@@ -208,7 +219,7 @@ export function parts(args: { readonly query?: string | undefined }, cards?: Car
       ];
       return { text: none.join('\n'), report: { total: 0, parts: [], more: [], notes: none } };
     }
-    const full = found.slice(0, LIMITS.parts).map((row) => ({ ...row, circuit: circuitLine(row), breadboard: breadboardLine(row, cards) }));
+    const full = found.slice(0, LIMITS.parts).map((row) => ({ ...row, circuit: circuitLine(row), breadboard: breadboardLine(row, cards), perfboard: perfboardLine(row, cards) }));
     const rest = found.slice(LIMITS.parts).map((row) => row.models[0] ?? '');
     const more = rest.slice(0, LIMITS.partNames);
     return {

@@ -7,7 +7,7 @@ export const JA: Words = {
   instructions: [
     'tommie-fence は、Markdown のフェンスに YAML を書くと電子工作の図 (回路図・ブレッドボード図・ユニバーサル基板・銅張り基板・測定器の画面) になる道具です。',
     '文法は独自なので、書く前に fence_guide で手引きを読み、fence_examples で近い例を見ます。',
-    'ふつうの回路図とブレッドボード図は、fence_guide に kind: circuit か kind: breadboard を渡すと返る「はじめの 1 枚」だけで書けます。ほかの図と込み入った図は、doc: drawing の描き方の流儀と点検表も読みます。',
+    'ふつうの回路図・ブレッドボード図・ユニバーサル基板の図は、fence_guide に kind: circuit / breadboard / perfboard を渡すと返る「はじめの 1 枚」だけで書けます。ほかの図と込み入った図は、doc: drawing の描き方の流儀と点検表も読みます。',
     '書いたら fence_check で確かめ (ネットリスト・読めなかった所・検査・見やすくする助言・ピンの番地)、「直す所はありません」と出たら fence_render で 1 回描いて完成です。',
     'どの道具も読むだけで、何も書き換えません。',
   ].join(''),
@@ -17,10 +17,10 @@ export const JA: Words = {
       'tommie-fence (Markdown のフェンスに YAML を書いて、回路図・ブレッドボード図・基板図・測定器の画面を描く道具) の書き方を返す。',
       'フェンスを書く前に必ず読む — 文法は独自で、推測では書けない。',
       'doc: drawing は、人が読みやすい図にする描き方の流儀 (配置・線の色・部品の値など) と点検表 (kind と一緒に書く)。',
-      'kind を省くと種類の一覧と進め方、kind を書くと早見表 (circuit と breadboard は、それだけで書き始められる「はじめの 1 枚」)、長い手引きは目次を返すので section で節を選ぶ。',
+      'kind を省くと種類の一覧と進め方、kind を書くと早見表 (circuit・breadboard・perfboard は、それだけで書き始められる「はじめの 1 枚」)、長い手引きは目次を返すので section で節を選ぶ。',
     ].join(''),
     kind: '図の種類。省くと、種類の一覧と進め方を返す',
-    doc: '手引きの名前 (cheatsheet / syntax / drawing など。drawing は描き方の流儀と点検表)。kind と一緒に書く。省くと早見表 (circuit と breadboard は quickstart)',
+    doc: '手引きの名前 (cheatsheet / syntax / drawing など。drawing は描き方の流儀と点検表)。kind と一緒に書く。省くと早見表 (circuit・breadboard・perfboard は quickstart)',
     section: '読みたい節の見出し (目次に出た字。一部でも探す — 同じ字の見出し、その字で始まる見出し、字を含む見出しの順)。kind と一緒に書く',
   },
   examples: {

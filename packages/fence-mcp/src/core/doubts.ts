@@ -2,6 +2,7 @@ import { looksOfCircuit, scenesOfCircuit } from 'circuit-fence/src/core';
 import type { PinCell } from 'circuit-fence/src/core';
 import { checkScene } from 'fence-check';
 import type { CardTable } from 'fence-kit';
+import { chargeDoubtsOf } from './charge.ts';
 import { deadLedLines, deadLedsOf } from './deadLeds.ts';
 import type { PinRow } from './pins.ts';
 import type { NetRow, Ran } from './ran.ts';
@@ -42,7 +43,7 @@ function powerDoubts({ part, pins }: PinRow, wired: ReadonlySet<string>): string
 }
 
 /** 両端が同じネットの組に、同じ向きで乗っている LED。 */
-function sharedDoubts(leds: readonly string[], netlist: readonly NetRow[]): string[] {
+export function sharedDoubts(leds: readonly string[], netlist: readonly NetRow[]): string[] {
   const netOf = (ref: string): string | undefined => netlist.find(({ refs }) => refs.includes(ref))?.name;
   const between = leds.map((id) => ({ id, nets: `${netOf(`${id}.1`) ?? id}|${netOf(`${id}.2`) ?? id}` }));
   const groups = [...new Set(between.map(({ nets }) => nets))].map((nets) => between.filter((one) => one.nets === nets).map(({ id }) => id));
@@ -88,7 +89,8 @@ export function doubtsOf(source: string, { netlist, erc }: Pick<Ran, 'netlist' |
   const looks = looksOfCircuit(source, cards);
   const leds = looks?.leds ?? [];
   const dead = deadLedsOf({ nets: netlist, leds: leds.map((id) => ({ id, anode: '1', cathode: '2' })), through: new Set(looks?.through) });
-  return [...shortDoubts(erc, netlist), ...overlapDoubts(source, netlist, cards), ...pins.flatMap((row) => powerDoubts(row, wired)), ...sharedDoubts(leds, netlist), ...deadLedLines(dead)];
+  return [...shortDoubts(erc, netlist), ...overlapDoubts(source, netlist, cards), ...pins.flatMap((row) => powerDoubts(row, wired)), ...sharedDoubts(leds, netlist), ...deadLedLines(dead),
+    ...chargeDoubtsOf(netlist, new Set(looks?.capacitors))];
 }
 
 /** 文面に足す行。 */

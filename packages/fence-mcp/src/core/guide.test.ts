@@ -24,11 +24,11 @@ describe('fence_guide', () => {
     expect(text.length).toBeLessThan(LIMITS.guideChars * 2);
   });
 
-  it.each(KINDS.filter((kind) => kind !== 'circuit' && kind !== 'breadboard'))('%s: 既定の手引きは早見表', (kind) => {
+  it.each(KINDS.filter((kind) => kind !== 'circuit' && kind !== 'breadboard' && kind !== 'perfboard'))('%s: 既定の手引きは早見表', (kind) => {
     expect(guide(library, { kind })).toContain(' / cheatsheet]');
   });
 
-  it.each(['circuit', 'breadboard'] as const)('%s: 既定の手引きは、丸ごと読める「はじめの 1 枚」', (kind) => {
+  it.each(['circuit', 'breadboard', 'perfboard'] as const)('%s: 既定の手引きは、丸ごと読める「はじめの 1 枚」', (kind) => {
     const text = guide(library, { kind });
     expect(text.startsWith(`[${kind} / quickstart]`)).toBe(true);
     expect(text).not.toContain('目次');

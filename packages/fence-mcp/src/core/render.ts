@@ -221,7 +221,7 @@ export async function renderDocument(doc: Doc, context: Context, request: Render
   const pictured = drawn.filter(({ content }) => content.some(({ type }) => type === 'image'));
   const unseen = pictured.length === 0 ? [] : [unseenImageNote(pictured.some(({ figure }) => figure.link !== undefined))];
   const count = layoutCountLines(picked, context.cards);
-  const verdict = doneLines(picked, layoutTotalOf(picked, context.cards), 'この図で完成です (描き直しは要りません)。');
+  const verdict = doneLines(picked, layoutTotalOf(picked, context.cards), 'この図で完成です (描き直しは要りません)。返事には、確かめたフェンスの全文 (``` の行から ``` の行まで) を貼ります。');
   const tail = ['', summaryLine(picked), ...count, ...verdict, ...more, ...unseen, versionsLine(versions)];
   return {
     content: [

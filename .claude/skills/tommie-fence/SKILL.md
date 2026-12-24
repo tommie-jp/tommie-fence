@@ -13,7 +13,7 @@ description: Markdown の ```circuit / ```bread / ```perf / ```copper / ```vna /
 | --- | --- | --- | --- |
 | 回路図 | ` ```circuit ` | `packages/circuit-fence/docs/00-quickstart.md` (ふつうの図はこれだけ) → `02-cheatsheet.md` → `01-syntax.md` | `packages/circuit-fence/examples/*.md` |
 | ブレッドボードの実体配線図 | ` ```bread ` | `packages/breadboard-fence/docs/00-quickstart.md` (ふつうの図はこれだけ) → `02-cheatsheet.md` → `01-syntax.md` | `packages/breadboard-fence/examples/*.md` |
-| ユニバーサル基板の実体配線図 | ` ```perf ` | `packages/perfboard-fence/docs/02-cheatsheet.md` → `01-syntax.md` | `packages/perfboard-fence/examples/*.md` |
+| ユニバーサル基板の実体配線図 | ` ```perf ` | `packages/perfboard-fence/docs/00-quickstart.md` (ふつうの図はこれだけ) → `02-cheatsheet.md` → `01-syntax.md` | `packages/perfboard-fence/examples/*.md` |
 | 銅張り基板 (マイクロストリップ・CPW・Manhattan の島) の寸法図 | ` ```copper ` | `packages/copper-fence/docs/02-cheatsheet.md` → `01-syntax.md` | `packages/copper-fence/examples/*.md` |
 | VNA (NanoVNA) の画面 (S21 / S11 の Log Mag・Smith・SWR・TDR) | ` ```vna ` | `packages/vna-fence/docs/02-cheatsheet.md` → `01-syntax.md` | `packages/vna-fence/examples/*.md` |
 | オシロスコープの画面 (時間波形・トリガ・カーソル・Measurements) | ` ```scope ` | `packages/scope-fence/docs/02-cheatsheet.md` → `01-syntax.md` | `packages/scope-fence/examples/*.md` |

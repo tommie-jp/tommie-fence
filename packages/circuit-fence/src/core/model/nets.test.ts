@@ -190,6 +190,13 @@ describe('電源レールの名前', () => {
 
     expect(nets.map((net) => net.name)).toEqual(['V5', 'V3', 'N1']);
   });
+
+  test('joins rails that show the same voltage, even with different ids', () => {
+    // 電圧を書くと図には ID が出ず、どちらも +5V と読める。
+    const nets = netsOf('parts:', '  VCC: vcc 1,1 5V', '  VM: vcc 1,3 5V', '  V3: vcc 1,5 3.3V', '  R1: resistor 1,1 3,1', '  R2: resistor 1,3 3,3');
+
+    expect(nets.map((net) => net.refs)).toEqual([['VCC', 'VM', 'R1.1', 'R2.1'], ['V3'], ['R1.2'], ['R2.2']]);
+  });
 });
 
 describe('computeNets の番地の名前', () => {

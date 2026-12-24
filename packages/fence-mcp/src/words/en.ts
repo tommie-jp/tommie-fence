@@ -9,7 +9,7 @@ export const EN: Words = {
   instructions: [
     'tommie-fence turns YAML written in Markdown code fences into electronics figures: schematics, breadboard layouts, perfboard layouts, copper-clad board drawings and instrument screens.',
     ' The syntax is its own, so before writing a fence read the guide with fence_guide and look at a similar example with fence_examples.',
-    ' For an ordinary schematic or breadboard diagram, the one-page quickstart that fence_guide returns for kind: circuit or kind: breadboard is enough; for the other kinds and for complicated figures also read doc: drawing (drawing conventions and a checklist).',
+    ' For an ordinary schematic, breadboard or perfboard diagram, the one-page quickstart that fence_guide returns for kind: circuit, breadboard or perfboard is enough; for the other kinds and for complicated figures also read doc: drawing (drawing conventions and a checklist).',
     ' After writing, verify with fence_check (netlist, unreadable lines, electrical rule check, readability tips, pin addresses); once it says nothing is left to fix, draw once with fence_render and you are done.',
     ' Every tool is read-only and changes nothing.',
     JAPANESE,
@@ -20,11 +20,11 @@ export const EN: Words = {
       'Returns how to write tommie-fence (YAML in Markdown code fences that draws schematics, breadboard layouts, board layouts and instrument screens).',
       ' Always read this before writing a fence: the syntax is its own and cannot be guessed.',
       ' doc: drawing holds the conventions that make a figure readable (layout, wire colors, part values) and a checklist (write it together with kind).',
-      ' Without kind it lists the figure kinds and the workflow; with kind it returns the cheat sheet (for circuit and breadboard, a one-page quickstart that is enough to start writing); a long guide returns its table of contents, so pick a section with section.',
+      ' Without kind it lists the figure kinds and the workflow; with kind it returns the cheat sheet (for circuit, breadboard and perfboard, a one-page quickstart that is enough to start writing); a long guide returns its table of contents, so pick a section with section.',
       ' The guides are written in Japanese.',
     ].join(''),
     kind: 'Figure kind. Omit it to get the list of kinds and the workflow',
-    doc: 'Guide name (cheatsheet, syntax, drawing, ...; drawing is the drawing conventions and checklist). Write it together with kind. Omit it for the cheat sheet (quickstart for circuit and breadboard)',
+    doc: 'Guide name (cheatsheet, syntax, drawing, ...; drawing is the drawing conventions and checklist). Write it together with kind. Omit it for the cheat sheet (quickstart for circuit, breadboard and perfboard)',
     section: 'Heading of the section to read, as shown in the table of contents (a part of it also matches: a heading equal to it first, then one that starts with it, then one that contains it). Write it together with kind',
   },
   examples: {

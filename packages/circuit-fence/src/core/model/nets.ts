@@ -152,6 +152,18 @@ export function wiringOf(circuit: Circuit): Wiring {
     for (const rest of group.slice(1)) union(group[0]!.cell, rest.cell);
   }
 
+  // **同じ電圧を書いた電源レールどうしも同じ節点。** 電圧を書くと図には ID の代わりに `+5V` が出るので、
+  // ID が違っても、図の上では同じ名前の記号になる (`VCC: vcc 1,1 5V` と `VM: vcc 4,1 5V`)。
+  const byVolts = new Map<string, Member>();
+  for (const member of members) {
+    const { part } = member;
+    if (!('supply' in part) || part.supply === undefined || part.supply === null) continue;
+    const key = part.supply;
+    const first = byVolts.get(key);
+    if (first === undefined) byVolts.set(key, member);
+    else union(first.cell, member.cell);
+  }
+
   return { rootOf: find, members };
 }
 

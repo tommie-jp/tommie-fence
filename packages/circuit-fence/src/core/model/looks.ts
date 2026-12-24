@@ -31,6 +31,8 @@ export type CircuitLooks = {
   readonly leds: readonly string[];
   /** 電流が両向きに通る 2 端子の部品 (抵抗・コイル・スイッチなど) の ID。 */
   readonly through: readonly string[];
+  /** コンデンサーの ID。 */
+  readonly capacitors: readonly string[];
 };
 
 const SUPPLIES: ReadonlySet<string> = new Set(['battery', 'vsource']);
@@ -71,6 +73,7 @@ export function looksOfCircuit(input: string, cards?: CardTable): CircuitLooks |
         ? [{ id: part.id, type: part.type, value: part.value ?? '', plus: formatAddress(part.from), minus: formatAddress(part.to) }]
         : [])),
       through: circuit.parts.filter(({ kind, type }) => kind === 'two-terminal' && THROUGH.test(type)).map(({ id }) => id),
+      capacitors: circuit.parts.filter(({ type }) => type.startsWith('capacitor')).map(({ id }) => id),
       leds: circuit.parts.filter(({ type }) => type === 'led').map(({ id }) => id),
     };
   });

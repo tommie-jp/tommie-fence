@@ -253,6 +253,7 @@ const partsOutput = {
     kind: textOrNull('Kind of part, or the shape it is placed as (dip8 and so on)'),
     circuit: textOrNull('Line that places the part on a schematic').optional(),
     breadboard: textOrNull('Line that places the IC on a breadboard, with the hole of each pin').optional(),
+    perfboard: textOrNull('Line that places the IC on a perfboard, with the hole of each pin').optional(),
     package: textOrNull('Package or product name'),
     pins: z.array(z.string()),
     order: z.string(),

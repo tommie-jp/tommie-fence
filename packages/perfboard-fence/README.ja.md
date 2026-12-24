@@ -96,6 +96,7 @@ Markdown の行番号とその行の中身で返るエラー)。
 文法は [docs/01-syntax.md](docs/01-syntax.md)、1 画面の早見表は
 [docs/02-cheatsheet.md](docs/02-cheatsheet.md)、回路 1 つずつの例は
 [examples/](examples/README.md)。
+初めて書くなら [docs/00-quickstart.md](docs/00-quickstart.md) から。
 
 ## 図を掴んで動かす
 

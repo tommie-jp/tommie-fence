@@ -106,6 +106,8 @@ nearest board it knows, not a guess.
 The grammar is in [docs/01-syntax.md](docs/01-syntax.md) (Japanese),
 [docs/02-cheatsheet.md](docs/02-cheatsheet.md) is a one-screen cheatsheet
 (Japanese), and the worked circuits are in [examples/](examples/README.md).
+To write your first one, start from
+[docs/00-quickstart.md](docs/00-quickstart.md) (Japanese).
 
 ## Grabbing the drawing
 

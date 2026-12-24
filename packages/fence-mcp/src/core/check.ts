@@ -11,7 +11,8 @@ import { KIND_SPELLINGS, packageOf } from './kinds.ts';
 import type { Kind } from './kinds.ts';
 import { LIMITS } from './limits.ts';
 import { pairDoubtsOf } from './pairs.ts';
-import { holeLines, holeRowsOf, pinLines, pinRowsOf } from './pins.ts';
+import { perfDoubtsOf } from './perfDoubts.ts';
+import { PERFBOARD_HOLES, holeLines, holeRowsOf, perfHoleRowsOf, pinLines, pinRowsOf } from './pins.ts';
 import type { PinRow } from './pins.ts';
 import type { DataSource, NetRow, Ran } from './ran.ts';
 import { tipLines, tipsOf } from './tips.ts';
@@ -63,7 +64,7 @@ export function runDocument(doc: Doc, context: Context = {}): { readonly figures
     // 読めなかった所のある図では言わない (落ちた部品を勘定に入れないまま、字の並びを言うことになる)。
     const labels = job.kind === 'circuit' && ran.failed === 0 ? crowdedLabelsOf(job.source, context.cards) : [];
     // 読めなかった所があっても言う (置けた部品のピンの場所は、直す手がかりになる)。
-    const pins = ran.circuit !== null ? pinRowsOf(job.source, context.cards) : job.kind === 'breadboard' ? holeRowsOf(job.source, context.cards) : [];
+    const pins = pinsOf(job, ran, context.cards);
     return { ...job, ran, labels, pins, ...adviceOf(job, ran, pins, context.cards) };
   });
   const pairs = pairDoubtsOf(figures);
@@ -76,10 +77,20 @@ export function runDocument(doc: Doc, context: Context = {}): { readonly figures
   };
 }
 
+function pinsOf({ kind, source }: Job, ran: Ran, cards: CardTable | undefined): readonly PinRow[] {
+  if (ran.circuit !== null) return pinRowsOf(source, cards);
+  if (kind === 'breadboard') return holeRowsOf(source, cards);
+  return kind === 'perfboard' ? perfHoleRowsOf(source, cards) : [];
+}
+
+const pinTextOf = ({ kind, pins }: Pick<Figure, 'kind' | 'pins'>): string[] => (
+  kind === 'breadboard' ? holeLines(pins) : kind === 'perfboard' ? holeLines(pins, PERFBOARD_HOLES) : pinLines(pins));
+
 /** 組んでも動かないかもしれない所と、見た目の助言。読めなかった所のある図と、ほかの種類の図は空。 */
 function adviceOf({ kind, source }: Job, ran: Ran, pins: readonly PinRow[], cards: CardTable | undefined): Pick<Figure, 'doubts' | 'tips'> {
   if (ran.failed > 0) return { doubts: [], tips: [] };
   if (kind === 'circuit') return { doubts: doubtsOf(source, ran, pins, cards), tips: tipsOf(source, cards) };
+  if (kind === 'perfboard') return { doubts: perfDoubtsOf(source, ran.netlist, cards), tips: [] };
   if (kind !== 'breadboard') return { doubts: [], tips: [] };
   const doubts = boardDoubtsOf(source, cards);
   // 動かない所を直すと部品と線の置き場が変わるので、見た目の助言はその後にする (並べると、動かない所が埋もれる)。
@@ -137,7 +148,7 @@ function capped(entries: readonly string[]): string[] {
  */
 export const figureText = (figure: Pick<Figure, 'kind' | 'ran' | 'labels' | 'pins' | 'doubts' | 'tips'>): string =>
   clipText(
-    [...figure.ran.stdout, ...figure.ran.stderr, ...loneLines(lonePinsOf(figure)), ...labelLines(figure.labels), ...(figure.kind === 'breadboard' ? holeLines : pinLines)(figure.pins),
+    [...figure.ran.stdout, ...figure.ran.stderr, ...loneLines(lonePinsOf(figure)), ...labelLines(figure.labels), ...pinTextOf(figure),
       ...doubtLines(figure.doubts), ...tipLines(figure.tips)].join('\n'),
     LIMITS.figureChars,
     (length) => `  …この図の結果は長いので、ここで切りました (${length} 字のうち、先頭の約 ${LIMITS.figureChars} 字)。`
@@ -242,6 +253,13 @@ export function summaryLine(figures: readonly Figure[]): string {
  * 終わりの合図。**直す所が 1 つも無いときだけ言う** — 言わないと、AI は通った図の字の位置を動かしては描き直し続ける
  * (ベンチマークのトランジスタの題で、できた図を直しているうちに時間切れになった)。
  */
+/** 仕上がりまで見る図と、そのうちの基板図。 */
+const DRAWN: ReadonlySet<Kind> = new Set<Kind>(['circuit', 'breadboard', 'perfboard']);
+const BOARDS: ReadonlySet<Kind> = new Set<Kind>(['breadboard', 'perfboard']);
+const BOARD_ADVICE = '線は、つなぐピンと同じ列の空いた穴へ挿し、同じ行にまっすぐ引く';
+const PERF_ADVICE = 'GND の幹線を左の端の列、+ の幹線をその隣の列に通し、IC のまわりを 4 行空け、上のピンの部品は上、下のピンの部品は下に置く。'
+  + '線は IC の下を通さず、外側を回る線ほど外の列に引く';
+
 /** 図 1 枚あたりの崩れがこれ以上なら、まだ完成と言わない。 */
 const MANY_FLAWS = 5;
 
@@ -249,16 +267,16 @@ export function doneLines(figures: readonly Figure[], layoutTotal: number, next:
   const doubts = figures.reduce((sum, figure) => sum + figure.doubts.length, 0);
   if (doubts > 0) return [`**まだ完成ではありません。** 「このままでは動かないかもしれない所」が ${doubts} 件あります。直してから、もう一度 fence_check に渡します。`];
   // 避けられない交差は 1〜2 件で収まる。それより多いのは、置き方から直す図。
-  if (figures.length > 0 && layoutTotal >= MANY_FLAWS * figures.length && figures.every(({ kind }) => kind === 'circuit' || kind === 'breadboard') && figures.some(({ kind }) => kind === 'breadboard')) {
+  if (figures.length > 0 && layoutTotal >= MANY_FLAWS * figures.length && figures.every(({ kind }) => DRAWN.has(kind)) && figures.some(({ kind }) => BOARDS.has(kind))) {
     return [`**まだ完成ではありません。** 図の崩れが ${layoutTotal} 件あり、配線を目で追えません。fence_check に layout: true を付けて場所を見て、`
-      + '部品と線を置き直してから、もう一度 fence_check に渡します (線は、つなぐピンと同じ列の空いた穴へ挿し、同じ行にまっすぐ引く)。'];
+      + `部品と線を置き直してから、もう一度 fence_check に渡します (${figures.some(({ kind }) => kind === 'perfboard') ? PERF_ADVICE : BOARD_ADVICE})。`];
   }
   // ブレッドボード図の空いたピンは、IC の使わないピンなら構わない。2 本足の部品の空きは、つなぎ忘れ。
   const pinsOf = ({ ran }: Figure, part: string): number => ran.netlist.flatMap(({ refs }) => refs).filter((ref) => ref.startsWith(`${part}.`)).length;
   const hasLoose = (figure: Figure): boolean => lonePinsOf(figure).some((ref) => pinsOf(figure, ref.slice(0, ref.indexOf('.'))) <= 2);
   const isClean = layoutTotal === 0 && figures.length > 0 && figures.every((figure) => {
     const { kind, ran, labels, doubts, tips } = figure;
-    return (kind === 'circuit' || kind === 'breadboard') && ran.failed === 0 && !hasLoose(figure)
+    return DRAWN.has(kind) && ran.failed === 0 && !hasLoose(figure)
       && ran.notices.length + ran.erc.length + labels.length + doubts.length + tips.length === 0;
   });
   return isClean ? [`直す所はありません。${next}`] : [];
@@ -285,7 +303,7 @@ export function checkDocument(doc: Doc, context: Context = {}, options: CheckOpt
   const versions = versionsOf(figures.map(({ kind }) => kind));
   const head = headLines(context, dropped);
   const laid = options.layout === true && figures.length > 0 ? layoutOf(doc.name, figures, context.cards) : null;
-  const isBroken = figures.some(({ kind, doubts }) => kind === 'breadboard' && doubts.length > 0);
+  const isBroken = figures.some(({ kind, doubts }) => BOARDS.has(kind) && doubts.length > 0);
   const layout = laid !== null && isBroken ? laterLayout(laid) : laid;
   const count = options.layout === true ? [] : layoutCountLines(figures, context.cards);
   // 結論は構造化した結果の `notes` にも載せる (文面を落として、構造化した結果だけを AI に見せる相手がある)。

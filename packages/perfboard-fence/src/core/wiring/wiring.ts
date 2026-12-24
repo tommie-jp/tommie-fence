@@ -220,7 +220,7 @@ export function pinRef(part: PlacedPart, index: number): string {
   return `${part.id}.${named ?? index + 1}`;
 }
 
-const membersOf = (parts: readonly PlacedPart[]): NetMember[] =>
+export const membersOf = (parts: readonly PlacedPart[]): NetMember[] =>
   parts.flatMap((part) => part.pins.map((pin, index) => ({ ref: pinRef(part, index), strip: pin.strip })));
 
 /**
