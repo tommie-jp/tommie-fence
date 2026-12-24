@@ -7,7 +7,7 @@ name: Release
 #   tommie-fence-v0.1.0 (拡張。`.vsix` が付く)
 #   circuit-fence-v0.5.0 (ライブラリ + CLI。tgz が付く)
 #   fence-kit-v0.1.0 (殻を他の宿主で動かす出口。tgz が付く)
-#   fence-mcp-v0.2.8 (MCP サーバー。Claude Desktop の拡張 `.mcpb` が付く)
+#   fence-mcp-v0.2.8 (MCP サーバー。Claude Desktop の拡張 `.mcpb` が付く。NPM_PUBLISH が true なら npm にも出す)
 # (旧リポジトリの `v0.3.0` 形式のタグは、archive したあちらに残る)
 on:
   push:
@@ -196,3 +196,28 @@ jobs:
             gh release create "$GITHUB_REF_NAME" \
               --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
           fi
+
+  # 手元版を npm に `tommie-fence-mcp` として出す。Release ができた後に回すので、タグと版の一致は確かめてある。
+  # 鍵は置かず、npm の Trusted Publishing (OIDC) で認証する。npm の側にこのファイルの名前 (release.yml) を登録し、
+  # リポジトリの変数 NPM_PUBLISH を true にするまでは回らない (packages/fence-mcp/README.ja.md の「npm」)。
+  npm:
+    needs: release
+    if: vars.NPM_PUBLISH == 'true' && startsWith(github.ref_name, 'fence-mcp-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Trusted Publishing には npm 11.5.1 以上が要る (Node 24 に付いてくる)。
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - run: npm run build --workspace=fence-mcp -- --production
+      - run: npm run npm:stage --workspace=fence-mcp
+      - run: npm publish ./.build/npm/tommie-fence-mcp --access public

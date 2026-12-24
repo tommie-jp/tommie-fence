@@ -1,6 +1,6 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -340,5 +340,68 @@ describe('デスクトップ拡張 (.mcpb) の中身', () => {
     expect(unknown.status).toBe(2);
     expect(unknown.stderr).toContain('@img/sharp-mars-x64');
     expect(existsSync(join(stage, 'manifest.json'))).toBe(true);
+  });
+});
+
+/**
+ * npm に出す中身 (`tommie-fence-mcp`) を揃えて、**揃えた物だけで**動かす。依存は package.json に書いた物だけを置くので、
+ * 書き忘れがあれば落ちる (npm から入れる所は通さない)。
+ */
+describe('npm に出す中身', () => {
+  const scratch = mkdtempSync(join(tmpdir(), 'fence-npm-test-'));
+  const stage = join(scratch, 'stage');
+  const pack = (out: string): { readonly status: number | null; readonly stderr: string } => {
+    const done = spawnSync(process.execPath, ['scripts/npm.mjs', '--out', out], { cwd: home, encoding: 'utf8' });
+    return { status: done.status, stderr: done.stderr };
+  };
+
+  afterAll(() => {
+    rmSync(scratch, { recursive: true, force: true });
+  });
+
+  it('揃えた物だけで起きて、回路図を本物の PNG で返す', async () => {
+    expect(pack(stage)).toEqual({ status: 0, stderr: '' });
+
+    type Manifest = { name: string; version: string; private?: boolean; bin: Record<string, string>; dependencies: Record<string, string> };
+    const manifest = JSON.parse(readFileSync(join(stage, 'package.json'), 'utf8')) as Manifest;
+    const own = JSON.parse(readFileSync(join(home, 'package.json'), 'utf8')) as Manifest;
+    expect(manifest.name).toBe('tommie-fence-mcp');
+    expect(manifest.version).toBe(own.version);
+    expect(manifest.dependencies).toEqual(own.dependencies);
+    // 出してよいのは、揃えた物だけ。元のほうは、うっかり出ないようにしてある。
+    expect(manifest.private).toBeUndefined();
+    expect(own.private).toBe(true);
+    // 公開版の入口と .map は入れない。
+    expect(readdirSync(join(stage, 'dist')).sort()).toEqual(['figure-view.html', 'library.json', 'server.cjs', 'sim-worker.mjs']);
+    // 束の中の他者の物の表示。
+    for (const file of ['LICENSE', 'THIRD_PARTY.md', 'licenses/kicad-symbols/NOTICE.md', 'licenses/kicad-symbols/LICENSE.md']) {
+      expect(existsSync(join(stage, file)), file).toBe(true);
+    }
+
+    mkdirSync(join(stage, 'node_modules'));
+    for (const name of Object.keys(manifest.dependencies)) symlinkSync(join(root, 'node_modules', name), join(stage, 'node_modules', name), 'junction');
+    const entry = join(stage, manifest.bin['tommie-fence-mcp'] ?? '');
+    expect(readFileSync(entry, 'utf8').startsWith('#!/usr/bin/env node\n')).toBe(true);
+    const packed = new Client({ name: 'fence-mcp-test', version: '0' });
+    await packed.connect(new StdioClientTransport({ command: process.execPath, args: [entry], cwd: scratch, stderr: 'ignore' }));
+    try {
+      expect((await packed.listTools()).tools).toHaveLength(7);
+      const result = (await packed.callTool({ name: 'fence_render', arguments: { kind: 'circuit', source: CIRCUIT } })) as Result;
+      expect(pngSize(result.content.find(({ type }) => type === 'image')?.data ?? '').width).toBeGreaterThan(100);
+      const simulated = (await packed.callTool({ name: 'fence_simulate', arguments: { source: LOW_PASS } })) as Result;
+      expect(simulated.isError ?? false).toBe(false);
+    } finally {
+      await packed.close();
+    }
+  });
+
+  it('よその物が入ったフォルダは、何も消さずに断る', () => {
+    const foreign = join(scratch, 'foreign');
+    mkdirSync(foreign);
+    writeFileSync(join(foreign, 'package.json'), '{"name":"other"}');
+    const refused = pack(foreign);
+    expect(refused.status).toBe(2);
+    expect(refused.stderr).toContain('消さずに止めます');
+    expect(readdirSync(foreign)).toEqual(['package.json']);
   });
 });

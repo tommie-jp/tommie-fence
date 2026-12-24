@@ -7,6 +7,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- 手元版を npm に `tommie-fence-mcp` の名前で出す用意をした (`npm run npm:stage` と、Release のあとに出すジョブ)。
+  **まだ公開していない。** 入れ方の案内は、公開したときに載せる
+
 ## [0.33.0] - 2026-12-26
 
 ### Added

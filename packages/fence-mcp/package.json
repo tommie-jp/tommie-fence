@@ -21,6 +21,7 @@
     "build": "node esbuild.mjs",
     "start:http": "node dist/http.cjs",
     "mcpb": "node scripts/mcpb.mjs",
+    "npm:stage": "node scripts/npm.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.view.json",
     "speed": "FENCE_MCP_NO_BUMP=1 node esbuild.mjs 1>&2 && node scripts/bench.mjs",
     "load": "node scripts/load.mjs",

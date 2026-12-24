@@ -128,7 +128,9 @@ CLI では `fence-check compare` が同じことをする ([fence-check](../fenc
 
 ## 手元で使う (stdio)
 
-Node.js 20 以上が要る。npm には載せていないので、リポジトリから束ねる。
+Node.js 20 以上が要る。npm にはまだ公開していないので、リポジトリから束ねる。
+`tommie-fence-mcp` の名前で出す予定だが、**公開するまで、その名前のパッケージを `npx` や `npm install` で入れないこと**
+(名前がまだ登録されていない)。
 
 ```sh
 npm ci
@@ -343,7 +345,7 @@ docker run -d --name fence-mcp --restart unless-stopped --memory=1536m \
 
 ## 配り方
 
-相手に試してもらう道は 3 つ。
+相手に試してもらう道は 3 つ (npm は用意だけで、まだ公開していない)。
 
 | 道 | 相手がすること | 中身 |
 | --- | --- | --- |
@@ -437,6 +439,29 @@ Windows (x64) では、CI ([mcpb.yml](../../.github/workflows/mcpb.yml)) が同�
 版を決めて配る物は、`fence-mcp-v<版>` のタグを打つと [Release](https://github.com/tommie-jp/tommie-fence/releases) に付く (release.yml が同じ手順で詰める)。
 Windows の Claude Desktop に入れて、回路図・ブレッドボード図・ユニバーサル基板図・スミスチャートが描けることを
 確かめた (2026-12-17)。**macOS は当分サポートの対象外。** 束には macOS 用の `sharp` も入れてあるが、動くことは確かめていない。
+
+### npm (予定)
+
+**まだ公開していない。** ここは出す側の手順。
+
+`packages/fence-mcp` をそのまま出さず、[scripts/npm.mjs](scripts/npm.mjs) が `tommie-fence-mcp` という名前で出す物だけを揃える
+(手元版の束・文書・同梱物の表示。公開版の入口は入れない)。元の `package.json` は `private: true` のまま。
+
+```sh
+npm run build --workspace=fence-mcp -- --production
+npm run npm:stage --workspace=fence-mcp             # .build/npm/tommie-fence-mcp に中身を揃える
+npm pack --dry-run ./.build/npm/tommie-fence-mcp    # 出る物の一覧を見る
+```
+
+`fence-mcp-v<版>` のタグを打つと、[release.yml](../../.github/workflows/release.yml) が Release を作ったあとに同じ版を出す。
+動くのは、リポジトリの変数 `NPM_PUBLISH` を `true` にしてあるときだけ。鍵は置かず、npm の Trusted Publishing で認証する。
+始めに 1 度だけ、次を用意する。
+
+1. この README とリポジトリの README の「予定」を入れ方の案内に書き換えてから、上の手順で揃え、`npm publish ./.build/npm/tommie-fence-mcp` を手で回して名前を取る。
+   書き換えた README を main に入れるのは、出したあと (先に載せると、未登録の名前を `npx` で起こす案内になる)
+2. npmjs.com のパッケージの設定の Trusted Publisher に、`tommie-jp/tommie-fence` と `release.yml` を登録し、
+   `npm publish` を許す (選ばないと `npm stage publish` しか通らない)
+3. GitHub のリポジトリの変数 (Settings → Secrets and variables → Actions → Variables) に `NPM_PUBLISH` = `true` を足す
 
 ### 同梱物のライセンス
 
@@ -603,6 +628,7 @@ src/view/    会話の中に図を出す画面 (束ねて HTML 1 枚にする。
 plugin/      プラグイン (公開版へのつなぎ方と、使い方のスキル)
 mcpb/        デスクトップ拡張の定義 (manifest.json)
 scripts/mcpb.mjs デスクトップ拡張の中身を揃える
+scripts/npm.mjs npm に出す中身を揃える
 scripts/bench.mjs 図を描く速さを測る (測る図の表は bench-lib.mjs)
 ```
 

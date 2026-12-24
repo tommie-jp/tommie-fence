@@ -150,7 +150,9 @@ named `out`. The syntax is in [circuit-fence](../circuit-fence/docs/01-syntax.md
 
 ## Local use (stdio)
 
-Needs Node.js 20 or later. The package is not on npm, so bundle it from the repository.
+Needs Node.js 20 or later. The package is not on npm yet, so bundle it from the repository.
+It is planned under the name `tommie-fence-mcp`; **until it is published, do not install a package of that name with `npx`
+or `npm install`** (the name is not registered yet).
 
 ```sh
 npm ci
@@ -385,7 +387,7 @@ Use 1.5 GB as a guide for `--memory`.
 
 ## Ways to hand it out
 
-Three ways to let someone try it.
+Three ways to let someone try it (npm is prepared but not published yet).
 
 | Way | What they do | What it holds |
 | --- | --- | --- |
@@ -491,6 +493,31 @@ artifacts (`tommie-fence-mcpb`). A versioned `.mcpb` is attached to a
 [Release](https://github.com/tommie-jp/tommie-fence/releases) when a `fence-mcp-v<version>` tag is pushed (release.yml packs it the same way). Installed in Claude Desktop on Windows, it drew
 a schematic, a breadboard layout, a perfboard layout and a Smith chart (2026-12-17). **macOS is not
 supported for now.** The bundle still contains the macOS builds of `sharp`, but they are not tested.
+
+### npm (planned)
+
+**Not published yet.** These are the steps for the publisher.
+
+`packages/fence-mcp` is not published as is. [scripts/npm.mjs](scripts/npm.mjs) stages only what goes out, under the name
+`tommie-fence-mcp` (the local bundle, the documents and the notices for bundled works; not the public entry point). The original
+`package.json` stays `private: true`.
+
+```sh
+npm run build --workspace=fence-mcp -- --production
+npm run npm:stage --workspace=fence-mcp             # stages the contents in .build/npm/tommie-fence-mcp
+npm pack --dry-run ./.build/npm/tommie-fence-mcp    # lists what would be published
+```
+
+Pushing a `fence-mcp-v<version>` tag makes [release.yml](../../.github/workflows/release.yml) publish the same version after it
+creates the Release. It does so only while the repository variable `NPM_PUBLISH` is `true`. No key is stored: it authenticates with
+npm Trusted Publishing. Set this up once:
+
+1. Replace the "planned" notes in this README and the repository README with the install steps, stage as above, and run
+   `npm publish ./.build/npm/tommie-fence-mcp` by hand to take the name. Put the rewritten READMEs on main only after
+   publishing (earlier, they would tell readers to run an unregistered name with `npx`)
+2. In the package settings on npmjs.com, register `tommie-jp/tommie-fence` and `release.yml` as the Trusted Publisher,
+   and allow `npm publish` (otherwise only `npm stage publish` is accepted)
+3. In the GitHub repository variables (Settings → Secrets and variables → Actions → Variables), add `NPM_PUBLISH` = `true`
 
 ### Licences of what is bundled
 
@@ -675,6 +702,7 @@ src/view/    the in-conversation figure view (bundled into one HTML page; only m
 plugin/      the plugin (connection to the public version and the workflow skill)
 mcpb/        the desktop extension definition (manifest.json)
 scripts/mcpb.mjs stages the contents of the desktop extension
+scripts/npm.mjs stages the contents of the npm package
 scripts/bench.mjs measures drawing speed (the list of figures is in bench-lib.mjs)
 ```
 
