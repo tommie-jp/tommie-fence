@@ -229,6 +229,7 @@ CH0 と CH1 の間に 100 Ω。どちらも −6.02 dB、実測が模型から�
 - [06-diode.md](../packages/scope-fence/examples/06-diode.md) — ダイオードの V–I を XY で
 - [07-notes.md](../packages/scope-fence/examples/07-notes.md) — 注釈 (`notes:`) と、微分・積分
 - [08-trigger-lc.md](../packages/scope-fence/examples/08-trigger-lc.md) — トリガの位置と、2 次の低域 (`lc`)
+- [09-xmas-tree.md](../packages/scope-fence/examples/09-xmas-tree.md) — クリスマスツリーを XY の一筆書きで描く
 
 ## spectrum — スペクトラムの画面
 

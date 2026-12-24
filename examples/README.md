@@ -237,6 +237,7 @@ A 100 Hz square wave into an RC of tau = 1 ms. At X2 = 1 ms CH2 has risen by 1.2
 - [06-diode.md](../packages/scope-fence/examples/06-diode.md) — the V–I curve of a diode in XY
 - [07-notes.md](../packages/scope-fence/examples/07-notes.md) — annotations (`notes:`), differentiation and integration
 - [08-trigger-lc.md](../packages/scope-fence/examples/08-trigger-lc.md) — the trigger position, and a second-order low-pass (`lc`)
+- [09-xmas-tree.md](../packages/scope-fence/examples/09-xmas-tree.md) — a Christmas tree drawn as a single XY trace
 
 ## spectrum — the spectrum analyser screen
 

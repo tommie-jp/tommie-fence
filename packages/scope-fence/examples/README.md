@@ -19,6 +19,7 @@
 | [06-diode.md](06-diode.md) | ダイオードの V–I (AD 2-13) — ch の行の式 (`= …`) を XY で |
 | [07-notes.md](07-notes.md) | 注釈 (電験 5-1) — `notes:` の `text` `band` `mark`、微分 `hp`・積分 `integrate`・`delay` |
 | [08-trigger-lc.md](08-trigger-lc.md) | トリガの位置 (電験 3-1) と 2 次の低域 (電験 10-3) — `trigger: … at -5div` で正の半周期、`lc` でチョッパのリップル |
+| [09-xmas-tree.md](09-xmas-tree.md) | クリスマスツリー — 折れ線を `abs` の足し算で書き、`view: xy` で一筆書きの絵にする |
 
 00-rc-charging の図 04 は `data:` で CSV を重ねる。`00-rc-charging-ch.csv` は
 `node scripts/fakeData.mjs` が**計算で**書く (実測ではない)。
@@ -31,7 +32,8 @@
 **回路が決まっている例 (00〜03) は、画面の前に測る回路の回路図を置いてある**
 ([circuit-fence](../../circuit-fence/) の ` ```circuit ` フェンス)。電源・信号は Wavegen (W1) の 5 V 以下で、
 部品の値は E24 (1 kΩ・1 µF・100 nF・1.5 kΩ・100 µF)。作り直しは `npm run schematics --workspace=scope-fence`。
-画面だけを見せる例 (04 以降) は回路を持たないので回路図は付けていない。
+画面だけを見せる例 (04〜08) は回路を持たないので回路図は付けていない。
+09 は波を式で作る例で、実機で同じ絵を映す回路 (Pico 2 の PWM と RC) を最後に置いてある。
 
 ## 図の付け方
 
