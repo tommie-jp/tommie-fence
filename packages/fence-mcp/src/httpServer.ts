@@ -1,12 +1,11 @@
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { SUPPORTED_PROTOCOL_VERSIONS } from '@modelcontextprotocol/sdk/types.js';
 import { VERSION } from './core/version.ts';
 import { HTTP_LIMITS } from './host/config.ts';
 import type { HttpConfig } from './host/config.ts';
 import { clientKey, createRateLimiter } from './host/rate.ts';
 import type { ToolRunner } from './host/toolThread.ts';
 import { whereOf } from './host/where.ts';
+import { answerMcp, speaksVersionOf } from './mcpHttp.ts';
 import { createServer } from './server.ts';
 import { toolsOf } from './tools.ts';
 import type { Host } from './tools.ts';
@@ -68,7 +67,7 @@ const HTTP_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', '
 const PATHS = new Set(['/mcp', '/healthz', '/']);
 const RPC_METHODS = new Set([
   'initialize', 'server/discover', 'ping', 'tools/list', 'tools/call', 'resources/list', 'resources/read', 'resources/templates/list',
-  'prompts/list', 'notifications/initialized', 'notifications/cancelled',
+  'prompts/list', 'subscriptions/listen', 'notifications/initialized', 'notifications/cancelled',
 ]);
 
 const JSON_TYPE = 'application/json; charset=utf-8';
@@ -77,7 +76,7 @@ const TEXT_TYPE = 'text/plain; charset=utf-8';
 /** ブラウザーの中で動く MCP のクライアントからも呼べるようにする。認証もクッキーも無いので、誰に開けても渡る物は同じ。 */
 const CORS_PREFLIGHT = {
   'access-control-allow-methods': 'POST, GET, OPTIONS',
-  'access-control-allow-headers': 'content-type, accept, mcp-protocol-version, mcp-session-id, last-event-id',
+  'access-control-allow-headers': 'content-type, accept, mcp-protocol-version, mcp-method, mcp-name, mcp-session-id, last-event-id',
   'access-control-max-age': '86400',
 } as const;
 
@@ -159,10 +158,12 @@ const hostnameOf = (header: string | undefined): string => (header ?? '').trim()
 
 type Entry = { bytesIn: number; rpc?: string; tool?: string; refused?: Refused; error?: string };
 
+/** SDK が知らせた例外の場所。 */
+type Trouble = { where?: string };
+
 /** SDK が 400 で断った理由。**相手が書いた版の字は書かず**、知らない版だったことだけを残す。 */
 function refusedBySdk(req: IncomingMessage): Refused {
-  const version = req.headers['mcp-protocol-version'];
-  return typeof version === 'string' && !SUPPORTED_PROTOCOL_VERSIONS.includes(version) ? 'version' : 'other';
+  return speaksVersionOf(req) ? 'other' : 'version';
 }
 
 export function createListener({ host, config, log = () => undefined, now = Date.now, run, limits = HTTP_LIMITS }: HttpOptions): RequestListener {
@@ -203,7 +204,7 @@ export function createListener({ host, config, log = () => undefined, now = Date
     rpcError(res, 429, `呼び出しが多すぎます。${seconds} 秒ほど置いてからもう一度呼んでください`, { 'retry-after': String(seconds) });
   };
 
-  async function mcp(req: IncomingMessage, res: ServerResponse, entry: Entry, lang: ServerLang): Promise<void> {
+  async function mcp(req: IncomingMessage, res: ServerResponse, entry: Entry, lang: ServerLang, trouble: Trouble): Promise<void> {
     const who = clientKey(clientOf(req, config.trustProxy));
     const first = limiter(who);
     if (!first.ok) {
@@ -250,17 +251,19 @@ export function createListener({ host, config, log = () => undefined, now = Date
       }
     }
 
-    // 状態を持たない: 要求 1 つごとにサーバーを作り、返し終えたら捨てる (SDK の伝え方も使い回せない)。
-    const server = createServer(host, lang, run);
-    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-    res.once('close', () => {
-      void server.close();
+    await answerMcp({
+      req,
+      res,
+      body: parsed,
+      createServer: () => createServer(host, lang, run),
+      onError: (error) => {
+        // 断っただけの要求でも呼ばれる。失敗として残すのは、500 で返したときだけ。
+        trouble.where = whereOf(error);
+      },
     });
-    await server.connect(transport);
-    await transport.handleRequest(req, res, parsed);
   }
 
-  async function serve(req: IncomingMessage, res: ServerResponse, path: string, entry: Entry, lang: ServerLang): Promise<void> {
+  async function serve(req: IncomingMessage, res: ServerResponse, path: string, entry: Entry, lang: ServerLang, trouble: Trouble): Promise<void> {
     res.setHeader('access-control-allow-origin', '*');
     if (req.method === 'OPTIONS') {
       res.writeHead(204, CORS_PREFLIGHT);
@@ -289,7 +292,7 @@ export function createListener({ host, config, log = () => undefined, now = Date
       rpcError(res, 405, 'POST だけを受け付けます', { allow: 'POST, OPTIONS' });
       return;
     }
-    await mcp(req, res, entry, lang);
+    await mcp(req, res, entry, lang, trouble);
   }
 
   return (req, res) => {
@@ -306,8 +309,10 @@ export function createListener({ host, config, log = () => undefined, now = Date
       // 読めない道は other のまま 404 にする。
     }
     const entry: Entry = { bytesIn: 0 };
+    const trouble: Trouble = {};
     res.once('close', () => {
       if (res.statusCode === 400) entry.refused ??= refusedBySdk(req);
+      if (res.statusCode >= 500 && trouble.where !== undefined) entry.error ??= trouble.where;
       log({
         time: new Date(started).toISOString(),
         method: HTTP_METHODS.has(req.method ?? '') ? (req.method ?? 'other') : 'other',
@@ -317,7 +322,7 @@ export function createListener({ host, config, log = () => undefined, now = Date
         ...entry,
       });
     });
-    serve(req, res, path, entry, lang).catch((error: unknown) => {
+    serve(req, res, path, entry, lang, trouble).catch((error: unknown) => {
       entry.error = whereOf(error);
       if (res.headersSent || res.destroyed) {
         res.destroy();

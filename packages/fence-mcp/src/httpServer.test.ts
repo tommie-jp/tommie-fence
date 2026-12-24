@@ -2,12 +2,14 @@ import { createServer as createHttpServer, request } from 'node:http';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { Client as ModernClient, StreamableHTTPClientTransport as ModernTransport } from '@modelcontextprotocol/client';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterAll, describe, expect, it } from 'vitest';
 import { collectLibrary } from './host/library.ts';
 import { createListener } from './httpServer.ts';
 import type { AccessEntry, HttpOptions } from './httpServer.ts';
+import { MODERN_PROTOCOL_VERSIONS } from './mcpHttp.ts';
 
 /**
  * 公開版の受け口を、同じプロセスの中で本物の HTTP に載せて呼ぶ (TeX と PNG は偽物)。
@@ -129,7 +131,8 @@ describe('公開版の受け口 (Streamable HTTP)', () => {
     const preflight = await fetch(`${url}/mcp`, { method: 'OPTIONS', headers: { origin: 'https://example.com', 'access-control-request-method': 'POST' } });
     expect(preflight.status).toBe(204);
     expect(preflight.headers.get('access-control-allow-origin')).toBe('*');
-    expect(preflight.headers.get('access-control-allow-headers')).toContain('mcp-protocol-version');
+    const allowed = preflight.headers.get('access-control-allow-headers');
+    for (const header of ['mcp-protocol-version', 'mcp-method', 'mcp-name']) expect(allowed).toContain(header);
     const response = await post(url, callTool('fence_guide', {}), { origin: 'https://example.com' });
     expect(response.headers.get('access-control-allow-origin')).toBe('*');
   });
@@ -272,6 +275,86 @@ describe('公開版の受け口 (Streamable HTTP)', () => {
     expect(written).not.toContain('203.0.113.7');
     expect(written).not.toContain('127.0.0.1');
     expect(written).not.toContain('resistor');
+  });
+});
+
+/** 2026-07-28 版の要求。握手が無く、要求 1 つずつが版と自分の名前を名乗る。 */
+const modern = (url: string, method: string, params: Record<string, unknown> = {}): Promise<Response> => post(url, {
+  jsonrpc: '2.0',
+  id: 1,
+  method,
+  params: {
+    ...params,
+    _meta: {
+      'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+      'io.modelcontextprotocol/clientInfo': { name: 'fence-mcp-test', version: '0' },
+      'io.modelcontextprotocol/clientCapabilities': {},
+    },
+  },
+}, { 'mcp-protocol-version': '2026-07-28', 'mcp-method': method, ...(typeof params.name === 'string' ? { 'mcp-name': params.name } : {}) });
+
+describe('2026-07-28 版の相手', () => {
+  it('公式のクライアントが、握手なしでつながり、道具を呼べる。断った要求は残らない', async () => {
+    const { url, log } = await open();
+    const client = new ModernClient({ name: 'fence-mcp-test', version: '0' }, { versionNegotiation: { mode: 'auto' } });
+    await client.connect(new ModernTransport(new URL(`${url}/mcp`)));
+    expect(client.getNegotiatedProtocolVersion()).toBe('2026-07-28');
+    expect((await client.listTools()).tools).toHaveLength(6);
+    const result = await client.callTool({ name: 'fence_check', arguments: { markdown: PERF } });
+    expect(result.isError).not.toBe(true);
+    expect((await client.listResources()).resources.length).toBeGreaterThan(0);
+    await client.close();
+
+    const entries = await logged(log, 4);
+    expect(entries.map(({ status, rpc }) => [status, rpc])).toEqual([
+      [200, 'server/discover'], [200, 'tools/list'], [200, 'tools/call'], [200, 'resources/list'],
+    ]);
+  });
+
+  it('答えられると言う版は、記録の判定に使う一覧と同じ', async () => {
+    const { url } = await open();
+    const { result } = await (await modern(url, 'server/discover')).json() as { result: { supportedVersions: string[]; capabilities: unknown } };
+    expect(result.supportedVersions).toEqual(MODERN_PROTOCOL_VERSIONS);
+    // 変わったことを知らせると名乗ると、相手が知らせを待つ要求を開いたままにする。
+    expect(JSON.stringify(result.capabilities)).not.toContain('"listChanged":true');
+  });
+
+  it('知らせを待つ要求 (subscriptions/listen) は、開いたままにせずに断る', async () => {
+    const { url, log } = await open({ limits: { bodyBytes: 1_000_000, inFlight: 1 } });
+    const refused = await modern(url, 'subscriptions/listen', { notifications: { toolsListChanged: true } });
+    expect(await refused.text()).toContain('"error"');
+    expect((await logged(log, 1))[0]?.rpc).toBe('subscriptions/listen');
+    // 枠は 1 つだけ。空いていなければ 503 になる。
+    expect((await modern(url, 'tools/call', { name: 'fence_guide', arguments: {} })).status).toBe(200);
+  });
+
+  it.each(['新しい版', '古い版'])('中の失敗は 500 で返し、文面でなく場所を記録に残す (%s)', async (era) => {
+    let broken = false;
+    const log: AccessEntry[] = [];
+    const failing: HttpOptions['host'] = {
+      ...host,
+      get library() {
+        if (broken) throw new TypeError(SECRET);
+        return library;
+      },
+    };
+    const server = createHttpServer(createListener({
+      host: failing,
+      config: { allowedHosts: [], trustProxy: false, ratePerMinute: 1000 },
+      log: (entry) => log.push(entry),
+    }));
+    opened.push(server);
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    broken = true;
+    const response = era === '新しい版' ? await modern(url, 'tools/list') : await post(url, callTool('fence_guide', {}));
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain(SECRET);
+    const [entry] = await logged(log, 1);
+    expect(entry?.error).toContain('TypeError');
+    expect(JSON.stringify(entry)).not.toContain(SECRET);
   });
 });
 

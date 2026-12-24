@@ -4,6 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Client as ModernClient } from '@modelcontextprotocol/client';
+import { StdioClientTransport as ModernStdioTransport } from '@modelcontextprotocol/client/stdio';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -82,6 +84,14 @@ describe('束ねたサーバー (stdio)', () => {
     for (const tool of tools) expect(tool.annotations?.readOnlyHint).toBe(true);
     // 手元版は path を受ける。
     expect(Object.keys(tools[2]?.inputSchema.properties ?? {})).toContain('path');
+  });
+
+  it('2026-07-28 版の相手にも、同じ束が答える', async () => {
+    const modern = new ModernClient({ name: 'fence-mcp-test', version: '0' }, { versionNegotiation: { mode: 'auto' } });
+    await modern.connect(new ModernStdioTransport({ command: process.execPath, args: ['dist/server.cjs'], cwd: home, stderr: 'ignore' }));
+    expect(modern.getNegotiatedProtocolVersion()).toBe('2026-07-28');
+    expect((await modern.listTools()).tools).toHaveLength(6);
+    await modern.close();
   });
 
   it('束に手引きと例が入っている', async () => {

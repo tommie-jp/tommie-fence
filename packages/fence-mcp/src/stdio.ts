@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { bannerOf } from './core/banner.ts';
 import { ConfigError, rootOf, serverLangOf, viewWanted } from './host/env.ts';
 import { localKicad } from './host/kicad.ts';
@@ -42,16 +42,11 @@ const library = libraryNear(here);
 
 console.error(bannerOf(library, `Node ${process.version}, ${process.platform} ${process.arch}, lang ${lang}`));
 
-const server = createServer({
+// 新旧どちらの版の相手にも答える。通り道の失敗は、理由を標準エラーに書く。
+serveStdio(() => createServer({
   library,
   drawers: { png: bakePng },
   local: (path, kind) => readLocal(path, kind, root),
   kicad: localKicad,
   ...(view === undefined ? {} : { view }),
-}, lang);
-
-// CommonJS で束ねるので、最上段では待てない。つなげなかったら、理由を標準エラーに書いて終わる。
-server.connect(new StdioServerTransport()).catch((error: unknown) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+}, lang), { onerror: (error) => console.error(error) });

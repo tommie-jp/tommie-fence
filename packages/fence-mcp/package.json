@@ -33,8 +33,11 @@
     "sharp": "^0.35.3"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/ext-apps": "^1.7.5",
+    "@modelcontextprotocol/node": "^2.1.3",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@types/node": "^24.10.1",
     "@vitest/coverage-v8": "^4.1.11",
     "breadboard-fence": "*",
@@ -44,9 +47,9 @@
     "esbuild": "^0.28.2",
     "fence-check": "*",
     "fence-kit": "*",
-    "kicad-symbols": "*",
     "graph-fence": "*",
     "jsdom": "^23.2.0",
+    "kicad-symbols": "*",
     "logic-fence": "*",
     "part-card": "*",
     "part-index": "*",

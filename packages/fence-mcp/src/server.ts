@@ -1,4 +1,5 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer } from '@modelcontextprotocol/server';
+import { z } from 'zod';
 import { KINDS, KIND_READING } from './core/kinds.ts';
 import { VIEW_META, VIEW_MIME, VIEW_TOOL, VIEW_TOOL_META, VIEW_URI } from './core/view.ts';
 import { VERSION } from './core/version.ts';
@@ -16,19 +17,22 @@ import type { ServerLang } from './words/index.ts';
 /** どの道具も読むだけ。同じ入力には同じ結果を返し、外の世界に手を出さない。 */
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 
+/** 道具もリソースも動いている間に変わらない。変わると名乗ると、相手が知らせを待つ要求を開いたままにする。 */
+const UNCHANGING = { tools: { listChanged: false }, resources: { listChanged: false } } as const;
+
 /**
  * `lang` は AI が読む言葉 (道具の題と説明・サーバーの案内)。道具の名前と結果は変わらない。
  * `run` を渡すと、道具をその口で動かす (公開版は別のスレッドへ渡す)。省けばここで動かす。
  */
 export function createServer(host: Host, lang: ServerLang = 'ja', run?: ToolRunner): McpServer {
   const words = wordsOf(lang);
-  const server = new McpServer({ name: 'tommie-fence', title: 'tommie-fence', version: VERSION }, { instructions: words.instructions });
+  const server = new McpServer({ name: 'tommie-fence', title: 'tommie-fence', version: VERSION }, { instructions: words.instructions, capabilities: UNCHANGING });
   for (const tool of toolsOf(host, lang)) {
     server.registerTool(tool.name, {
       title: tool.title,
       description: tool.description,
-      inputSchema: tool.inputSchema,
-      ...(tool.outputSchema === undefined ? {} : { outputSchema: tool.outputSchema }),
+      inputSchema: z.object(tool.inputSchema),
+      ...(tool.outputSchema === undefined ? {} : { outputSchema: z.object(tool.outputSchema) }),
       annotations: { title: tool.title, ...READ_ONLY },
       // 画面を持っていれば、図を描く道具に「結果はこの画面で見せる」と書き添える (画面を知らない相手は読み飛ばす)。
       ...(host.view !== undefined && tool.name === VIEW_TOOL ? { _meta: VIEW_TOOL_META } : {}),
