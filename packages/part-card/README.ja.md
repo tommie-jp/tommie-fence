@@ -75,7 +75,7 @@ YAML のファイルで `part-card` と打つと、骨組みのスニペット�
 | `outline:` | 省ける | ヘッダに載った基板と胴の外形 (mm)。両側にヘッダの出るキットは `hand:` (張り出す向きをピンの順の右・左で)・`shift:` (列の真ん中からのずれ)・`jack:` の `shift:` `mouth: pin1` (口を 1 番の端に) も書ける。手本は `chips/AE-PULSE-DIP-CN1.part.yaml` |
 | `smd:` | 省ける | 変換基板に載せる面実装の胴の寸法 (mm) |
 | `ic:` | 省ける | 回路図の `ic` の箱の `left:` `right:` `top:` `bottom:` に並べるピン。**全部のピンを 1 度ずつ**置く |
-| `spice:` | 省ける | LTspice の模型 (`model:` `lib:` `nodes:`)。今は形だけ見る |
+| `spice:` | 省ける | LTspice のモデル (`model:` `lib:` `nodes:`)。欄の形だけを見て、計算には使わない (計算のための値は[回路図の `spice:`](../circuit-fence/docs/01-syntax.md#計算のための値-spice) に書く) |
 
 手本は同梱のカード [packages/fence-kit/parts/](../fence-kit/parts/) にあります。種類ごとに `chips/` (DIP・1 列。外形つきの `AE-DC-POWER-JACK-DIP`、面実装の `3SK291` もここ)・`discretes/` (3 ピン)・`modules/` (機器)・`boards/` (2 列のボード) に分けてあります。
 
@@ -97,7 +97,7 @@ YAML のファイルで `part-card` と打つと、骨組みのスニペット�
 保存すると、VS Code のプレビューは自分で描き直り、カードの誤りは Problems に行番号つきで出ます。
 
 ```bash
-part-card check .tommie-fence/parts/              # 欄と決まりを検め、3 つのフェンスで組んでみる
+part-card check .tommie-fence/parts/              # 欄と決まりを検め、circuit・bread・perf で組んでみる
 part-card preview .tommie-fence/parts/74LS00.part.yaml   # 隣の preview/ に SVG を書く
 ```
 
@@ -190,5 +190,5 @@ web 版の VS Code・playground・フェンスを束ねて使うほかのアプ�
 - `scripts/bake.mjs` `scripts/rows.mjs` — `npm run cards` `npm run rows` の中身
 
 カードを確かめる CLI (`part-card check` / `preview` / `vendor-kicad` / `search`) は [fence-check](../fence-check/) のパッケージにあります
-(3 つのフェンスを束ねるため)。このリポジトリで
+(circuit・bread・perf の 3 つのフェンスを束ねるため)。このリポジトリで
 `npm run build -w fence-check` したあと、`node packages/fence-check/dist/part-card.cjs …` で動きます (このページの `part-card` はこれの略)。

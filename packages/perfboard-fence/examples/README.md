@@ -41,7 +41,7 @@ GitHub のようにフェンスが描画されない場所で、書き方と出�
 
 **回路の例 (00・06・07・10) は、基板の図の前に同じ回路の回路図を置いてある**
 ([circuit-fence](../../circuit-fence/) の ` ```circuit ` フェンス)。2 つの図のネットリストは同じ。
-回路図は TeX で描くので別の工程になる (作り直しは `npm run schematics --workspace=perfboard-fence`)。
+回路図は circuit-fence の CLI で描くので別の工程になる (作り直しは `npm run schematics --workspace=perfboard-fence`)。
 **電源が要る回路は、電源を基板の外の機器 (`device`) として描き、基板の左の外から線でつなぐ。**
 電圧は 5 V が基本で、部品の値は E24 に寄せてある。
 

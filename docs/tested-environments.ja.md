@@ -1,6 +1,6 @@
 # テスト済みの環境
 
-tommie-fence がどの OS とどの使い方で動くと確かめてあるかの一覧。2026-12-23 時点。
+tommie-fence がどの OS とどの使い方で動くと確かめてあるかの一覧。2026-12-25 時点。
 
 **対象にする OS は Windows 11 と Linux の 2 つ。macOS は当分サポートの対象外** (2026-12-23 に CI の試験も止めた)。
 Node.js は 20 以上 (どのパッケージも `engines` に書いてある)。
@@ -61,7 +61,7 @@ GitHub Pages に置いた 1 枚の頁。サーバーは要らない。
 
 ## MCP サーバー (fence-mcp)
 
-渡し方は 3 つある。詳しくは [packages/fence-mcp](../packages/fence-mcp/README.ja.md)。
+渡し方は 3 つある (npm からも入れられるようにする予定で、まだ公開していない)。詳しくは [packages/fence-mcp](../packages/fence-mcp/README.ja.md)。
 
 ### サポートする環境
 
@@ -79,12 +79,22 @@ GitHub Pages に置いた 1 枚の頁。サーバーは要らない。
 | --- | --- | --- | --- | --- |
 | 手元版 | Linux (ubuntu-latest) | 束ねたサーバーを起こして MCP で話し、各フェンスの CLI と結果を 1 字ずつ突き合わせる。PNG も焼く | CI | [ci.yml](../.github/workflows/ci.yml) の `check (fence-mcp)` |
 | 手元版 | Windows (windows-latest) | Linux と同じ試験 (サーバーを起こして話す・CLI との突き合わせ・PNG) | CI | `test (windows-latest)` |
-| 手元版 | Linux (WSL2) + Claude Code | 6 つの道具を普段使っている | 手 | |
+| 手元版 | Linux (WSL2) + Claude Code | 道具を普段使っている。`fence_simulate` はベンチマークの題で回した (2026-12-24) | 手 | |
 | デスクトップ拡張 | Windows (windows-latest) | 同じ `.mcpb` を開いた中身だけで起動・道具の一覧・回路図と基板図の PNG・読める範囲の外を断る | CI | [mcpb.yml](../.github/workflows/mcpb.yml)。Linux と Windows の PNG を成果物に上げる |
 | デスクトップ拡張 | Windows 11 + Claude Desktop | 回路図・ブレッドボード図・ユニバーサル基板図・スミスチャートを描く、会話の中に図の画面が出る | 手 (2026-12-17) | 日本語の値と BMP の外の漢字 (`𠮷`) も出た (2026-12-18) |
 | 公開版 | claude.ai のコネクタ | 道具を呼び、図が返る | 手 | |
-| 公開版 | MCP Inspector | 道具 6 つの一覧・回路図の PNG | 手 | |
+| 公開版 | MCP Inspector | 道具の一覧・回路図の PNG | 手 | `fence_simulate` を足す前に確かめた |
 | 公開版 | ChatGPT・Cursor ほか、Claude 以外のクライアント | — | 未 | MCP の決まりどおりに作ってあるが、確かめていない |
+
+## 回路図のシミュレーション (fence-sim)
+
+MCP の道具 `fence_simulate` の計算の中身。機械に入れた `ngspice` があればそれを、無ければ束に入れた WebAssembly 版を使う。
+
+| 環境 | 使う ngspice | 確かめたこと | 印 | メモ |
+| --- | --- | --- | --- | --- |
+| Linux (ubuntu-latest) | WebAssembly 版 (45.2) と、apt のネイティブ版 | 同じ試験を両方に当て、答えを比べる | CI | [ci.yml](../.github/workflows/ci.yml) の `check (fence-sim)` |
+| Linux (Debian trixie の Docker) | ネイティブ版 (44) | 公開版の MCP サーバーと同じ版で試験を回す | CI | `ngspice 44 (fence-sim)` |
+| Windows (windows-latest) | WebAssembly 版 (45.2) | 単体試験とビルド | CI | `test (windows-latest)`。ネイティブ版では確かめていない |
 
 ## 字の対応: 日本語
 

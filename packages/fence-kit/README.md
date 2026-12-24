@@ -2,8 +2,8 @@
 
 [English](README.md) | [日本語](README.ja.md)
 
-The pieces shared by the three fences — ` ```circuit `, ` ```bread ` and
-` ```perf `. Inside [tommie-fence](https://github.com/tommie-jp/tommie-fence)
+The pieces shared by the nine fences (` ```circuit `, ` ```bread `,
+` ```perf ` and the rest). Inside [tommie-fence](https://github.com/tommie-jp/tommie-fence)
 it is bundled from source.
 
 **Only two entry points are shipped: the ones that run the drag-to-edit map
@@ -16,9 +16,9 @@ It is not on npm. Download `fence-kit-<version>.tgz` with its `SHA256SUMS`
 from [Releases](https://github.com/tommie-jp/tommie-fence/releases).
 
 ```bash
-gh release download fence-kit-v0.1.0 -R tommie-jp/tommie-fence -D vendor
+gh release download fence-kit-v<version> -R tommie-jp/tommie-fence -D vendor
 (cd vendor && sha256sum -c SHA256SUMS)
-npm install ./vendor/fence-kit-0.1.0.tgz
+npm install ./vendor/fence-kit-<version>.tgz
 ```
 
 The cores of the fences you draw (`breadboard-fence/core` and so on) are on

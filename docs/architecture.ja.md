@@ -2,7 +2,7 @@
 
 このリポジトリが Markdown のフェンスをどうやって図にしているかの案内。
 コードを読み始める人が、どのパッケージのどのファイルから読めばよいかを
-掴むために書いた (2026-11-16 の main 時点)。
+掴むために書いた (2026-12-25 の main 時点)。
 
 図は PlantUML で書いた。VS Code の PlantUML 拡張か `plantuml` コマンドで描ける。
 横断の作法は直下の [CLAUDE.md](../CLAUDE.md)、各パッケージの細かい約束は
@@ -225,7 +225,7 @@ d --> s
 ## 5. 回路図 (circuit) — 記号の表から SVG を組む
 
 circuit の SVG は、自前の描き手 (`src/core/draw/`) が記号の表と線から組む
-(かつては circuitikz の TeX を WASM の TeX で SVG にしていたが、外した。52 の docs/182・docs/185)。
+(かつては circuitikz の TeX を WASM の TeX で SVG にしていたが、外した)。
 描き手は同期の純関数なので、markdown-it の差し替えも**同期**で図を返せる。
 
 ```plantuml
@@ -473,7 +473,7 @@ circuit フェンスの回路図を ngspice で回し、数の表 (動作点・�
 
 - **書き出し** — circuit-fence の `src/core/spice/`。回路とつながりから SPICE のネットリストを組む同期の純関数。
   書き出せない部品が 1 つでもあれば断り (`state=off` と書いた IC だけは外す)、補った物と代用したモデルは言う。
-  IC のモデルは `ics.ts` (`.subckt` の字)、足の結び方は `placeIc.ts`
+  IC のモデルは `ics.ts` (`.subckt` の字)、ピンの結び方は `placeIc.ts`
 - **計算** — ここの `src/engines/`。受け取った字を回すだけの口が 2 つ: 機械の `ngspice` を起こす `process` と、
   束に入れた WebAssembly 版をスレッドで回す `wasm`。同じ契約の試験を両方に当てる
 - **読み取り** — ここの `src/core/`。結果の並びから数を測り、graph フェンスの字にする。エンジンもファイルも知らない。
@@ -487,7 +487,7 @@ circuit フェンスの回路図を ngspice で回し、数の表 (動作点・�
 (`fence_guide`・`fence_examples`・`fence_check`・`fence_compare`・`fence_parts`・`fence_render`・`fence_simulate`) で、どれも読むだけ。
 
 - 確かめる文面は **CLI の `check` と同じ**。CLI の `main.ts` は外から呼べる形をしていないので、
-  同じ並びをこちらで組み、例 107 本とエラー例の全部で CLI と突き合わせる試験を持つ
+  同じ並びをこちらで組み、例とエラー例の全部で CLI と突き合わせる試験を持つ
 - 手引きと例は、束ねるときに各フェンスの `docs/` と `examples/` から集めて 1 つの JSON にする。
   描き方の流儀 (`drawing`) は別のリポジトリ electronics-drawing-skills の本文で、コミットを決めた開発用の依存から取る
 - 回路図は CLI と同じ自前の描き手で描く。PNG は sharp で焼く (`sans-serif` が Noto Sans CJK JP を向くように、
@@ -536,8 +536,9 @@ stop
   `<パッケージ>/src/core` がソース (モノレポの中で型チェックを build 待ちにしないため)。
   型定義は `dts.mjs` が 1 ファイルに束ねる
 - CI (`.github/workflows/`) は `ci.yml` (check)・`pages.yml` (playground)・
-  `release.yml`・`mcpb.yml` (デスクトップ拡張を Windows で動かす) の 4 本。`npm run check` には 3 つの見張り (例の PNG の追跡・
-  1 ファイル 800 行・ESLint の非同期の取りこぼし) も乗る
+  `release.yml`・`mcpb.yml` (デスクトップ拡張を Windows で動かす) の 4 本。`npm run check` は型検査・ESLint・全パッケージの
+  試験の前に、フェンスの名札・部品ギャラリーの索引・例の PNG の追跡・1 ファイル 800 行・PNG の字体・
+  部品カード・KiCad の記号の検査も回す
 
 ## 12. 文法を決める方針
 

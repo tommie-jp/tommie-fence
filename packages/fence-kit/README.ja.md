@@ -2,7 +2,7 @@
 
 [English](README.md) | [日本語](README.ja.md)
 
-` ```circuit ` / ` ```bread ` / ` ```perf ` の 3 つのフェンスが共有する
+9 つのフェンス (` ```circuit ` ` ```bread ` ` ```perf ` など) が共有する
 部品。[tommie-fence](https://github.com/tommie-jp/tommie-fence) の中では
 ソースのまま束ねられる。
 
@@ -17,9 +17,9 @@ npm には出していない。
 `fence-kit-<版>.tgz` を `SHA256SUMS` つきで落とす。
 
 ```bash
-gh release download fence-kit-v0.1.0 -R tommie-jp/tommie-fence -D vendor
+gh release download fence-kit-v<版> -R tommie-jp/tommie-fence -D vendor
 (cd vendor && sha256sum -c SHA256SUMS)
-npm install ./vendor/fence-kit-0.1.0.tgz
+npm install ./vendor/fence-kit-<版>.tgz
 ```
 
 描くフェンスのコア (`breadboard-fence/core` など) も同じ形で Releases にある。

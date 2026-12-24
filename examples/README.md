@@ -5,17 +5,17 @@
 **The files live inside the packages.** This page is the way in from the
 repository root. The prose in them is Japanese; the fences are language-neutral.
 
-| Fence | Examples | Index |
+| Fence | What it draws | Index of examples |
 | --- | --- | --- |
-| circuit | 15 circuits + 5 deliberately broken | [packages/circuit-fence/examples/](../packages/circuit-fence/examples/README.md) |
-| breadboard | 13 circuits + 2 deliberately broken | [packages/breadboard-fence/examples/](../packages/breadboard-fence/examples/README.md) |
-| perfboard | 8 circuits + 1 deliberately broken | [packages/perfboard-fence/examples/](../packages/perfboard-fence/examples/README.md) |
-| copper | 9 fixtures + 1 deliberately broken | [packages/copper-fence/examples/](../packages/copper-fence/examples/README.md) |
-| vna | 5 measurements + 1 deliberately broken | [packages/vna-fence/examples/](../packages/vna-fence/examples/README.md) |
-| scope | 5 screens + 1 deliberately broken | [packages/scope-fence/examples/](../packages/scope-fence/examples/README.md) |
-| spectrum | 6 screens + 1 deliberately broken | [packages/spectrum-fence/examples/](../packages/spectrum-fence/examples/README.md) |
-| graph | 7 graphs + 1 deliberately broken | [packages/graph-fence/examples/](../packages/graph-fence/examples/README.md) |
-| logic | 5 screens + 1 deliberately broken | [packages/logic-fence/examples/](../packages/logic-fence/examples/README.md) |
+| circuit | schematics | [packages/circuit-fence/examples/](../packages/circuit-fence/examples/README.md) |
+| breadboard | breadboard wiring diagrams | [packages/breadboard-fence/examples/](../packages/breadboard-fence/examples/README.md) |
+| perfboard | perfboard layouts | [packages/perfboard-fence/examples/](../packages/perfboard-fence/examples/README.md) |
+| copper | copper-clad board fixtures | [packages/copper-fence/examples/](../packages/copper-fence/examples/README.md) |
+| vna | NanoVNA screens | [packages/vna-fence/examples/](../packages/vna-fence/examples/README.md) |
+| scope | oscilloscope screens | [packages/scope-fence/examples/](../packages/scope-fence/examples/README.md) |
+| spectrum | spectrum analyser screens | [packages/spectrum-fence/examples/](../packages/spectrum-fence/examples/README.md) |
+| graph | x-y graphs | [packages/graph-fence/examples/](../packages/graph-fence/examples/README.md) |
+| logic | logic analyser screens | [packages/logic-fence/examples/](../packages/logic-fence/examples/README.md) |
 
 **To see every part the fences can draw, start at the [parts gallery](parts-gallery.md)** — one page leading to
 13 pages that lay out every part type, look and table model on a breadboard, a perfboard and a schematic.
@@ -63,7 +63,10 @@ Gate symbols, DIP ICs and changeover switches
 - [02-parts.md](../packages/circuit-fence/examples/02-parts.md) — 44 two-terminal parts and 4 one-terminal symbols
 - [08-themes.md](../packages/circuit-fence/examples/08-themes.md) — `auto` / `light` / `dark` / `mono`
 - [12-notes.md](../packages/circuit-fence/examples/12-notes.md) — marks, frames, pointers and text
-- [14-half-step.md](../packages/circuit-fence/examples/14-half-step.md) — addresses between crossings (`a_1.5`)
+- [14-half-step.md](../packages/circuit-fence/examples/14-half-step.md) — addresses between crossings (`1.5,1`, `1,1.5`)
+- [24-japanese.md](../packages/circuit-fence/examples/24-japanese.md) — Japanese values, labels and device names
+- [25-kicad.md](../packages/circuit-fence/examples/25-kicad.md) — drawing with KiCad symbols (`kicad`)
+- [26-spice.md](../packages/circuit-fence/examples/26-spice.md) — the values for a SPICE netlist (`spice:`)
 - [errors/](../packages/circuit-fence/examples/errors/) — what comes back when a fence cannot be read
 
 ## breadboard — breadboard wiring diagrams
@@ -107,6 +110,10 @@ A bench circuit with an op-amp, instruments and a toroidal core
 - [05-capacitors.md](../packages/breadboard-fence/examples/05-capacitors.md) — choosing a package (`capacitor/ceramic` and so on)
 - [11-sensors.md](../packages/breadboard-fence/examples/11-sensors.md) — CdS cells, thermistors, the diode family
 - [13-points.md](../packages/breadboard-fence/examples/13-points.md) — naming holes (`points:`)
+- [16-sheets.md](../packages/breadboard-fence/examples/16-sheets.md) — several breadboards (`sheets:` and `links:`)
+- [17-soft-fpga-td4.md](../packages/breadboard-fence/examples/17-soft-fpga-td4.md) — Soft-FPGA TD4 (a Pico 2, DIP switches and LEDs)
+- [22-tang-nano-led.md](../packages/breadboard-fence/examples/22-tang-nano-led.md) — lighting the LEDs on a Tang Nano 20K or 9K
+- [23-555-one-shot.md](../packages/breadboard-fence/examples/23-555-one-shot.md) — a 555 one-shot timer, a model for placing parts around an IC
 - [errors/](../packages/breadboard-fence/examples/errors/) — fences written wrong on purpose
 
 ## perfboard — perfboard layouts
@@ -153,6 +160,8 @@ line it was written on
 - [02-parts.md](../packages/perfboard-fence/examples/02-parts.md) — resistor colour codes, LED colours, parts lying at an angle
 - [04-points.md](../packages/perfboard-fence/examples/04-points.md) — naming holes (`points:`)
 - [08-notes.md](../packages/perfboard-fence/examples/08-notes.md) — annotations (`notes:`), themes and width (`style:`)
+- [10-smd.md](../packages/perfboard-fence/examples/10-smd.md) — surface-mount parts, soldered directly or on an adapter board
+- [12-sheets.md](../packages/perfboard-fence/examples/12-sheets.md) — several boards (`sheets:` and `links:`)
 - [errors/](../packages/perfboard-fence/examples/errors/) — fences written wrong on purpose
 
 ## copper — copper-clad boards
@@ -181,6 +190,7 @@ The gaps between coupled lines are measured, not written
 - [04-manhattan.md](../packages/copper-fence/examples/04-manhattan.md) — Manhattan islands on a board whose front is ground
 - [06-ground.md](../packages/copper-fence/examples/06-ground.md) — vias, slots and a patch antenna
 - [08-check.md](../packages/copper-fence/examples/08-check.md) — what the ERC says
+- [09-sheets.md](../packages/copper-fence/examples/09-sheets.md) — several boards (`sheets:`): a fixture and its calibration through in one figure
 
 ## vna — the NanoVNA screen
 
@@ -201,6 +211,7 @@ the model ([00-series.md](../packages/vna-fence/examples/00-series.md)).
 - [02-parts.md](../packages/vna-fence/examples/02-parts.md) — parts with parasitics: a capacitor's SRF, a coil's parallel resonance, a crystal
 - [03-lines.md](../packages/vna-fence/examples/03-lines.md) — lines, stubs and TDR
 - [04-notes.md](../packages/vna-fence/examples/04-notes.md) — annotations (`notes:`) and style
+- [05-scale.md](../packages/vna-fence/examples/05-scale.md) — the vertical scale (amount per division)
 
 ## scope — the oscilloscope screen
 
@@ -221,6 +232,11 @@ A 100 Hz square wave into an RC of tau = 1 ms. At X2 = 1 ms CH2 has risen by 1.2
 - [02-clipper.md](../packages/scope-fence/examples/02-clipper.md) — clipper and clamper
 - [03-rectifier.md](../packages/scope-fence/examples/03-rectifier.md) — half- and full-wave rectifiers, smoothing
 - [04-waves.md](../packages/scope-fence/examples/04-waves.md) — the six generator waves, and setting V/div by hand
+- [04-power.md](../packages/scope-fence/examples/04-power.md) — AC power (`math:` multiplies voltage and current)
+- [05-xy.md](../packages/scope-fence/examples/05-xy.md) — a Lissajous figure (`view: xy`)
+- [06-diode.md](../packages/scope-fence/examples/06-diode.md) — the V–I curve of a diode in XY
+- [07-notes.md](../packages/scope-fence/examples/07-notes.md) — annotations (`notes:`), differentiation and integration
+- [08-trigger-lc.md](../packages/scope-fence/examples/08-trigger-lc.md) — the trigger position, and a second-order low-pass (`lc`)
 
 ## spectrum — the spectrum analyser screen
 
@@ -262,6 +278,7 @@ The series-resonance current with a 50 Ω and a near-0 Ω generator. The mark re
 - [02-diode.md](../packages/graph-fence/examples/02-diode.md) — a diode I-V on a log current axis
 - [03-reactance.md](../packages/graph-fence/examples/03-reactance.md) — X<sub>L</sub> and X<sub>C</sub> on log-log axes
 - [04-solar.md](../packages/graph-fence/examples/04-solar.md) — solar-cell I-V and P-V, the peak as the maximum power point
+- [05-roadmap.md](../packages/graph-fence/examples/05-roadmap.md) — naming the points: build order against difficulty
 - [06-loops.md](../packages/graph-fence/examples/06-loops.md) — curves that come back on themselves: hysteresis and a Lissajous figure
 - [07-family.md](../packages/graph-fence/examples/07-family.md) — a family of curves: 12 transistor output characteristics and a load line
 

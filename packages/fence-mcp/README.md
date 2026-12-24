@@ -18,7 +18,7 @@ Every tool is read-only; none of them changes a file.
 | `fence_simulate` | Runs a schematic through ngspice and returns the operating point, gain or waveform figures and a `graph` fence of the result. Part values can be swept or replaced |
 
 The text of `fence_check` is the same as each fence's CLI `check` (a test compares standard
-output, standard error and the exit status over all 107 examples and the error examples).
+output, standard error and the exit status over all the examples, including the error examples).
 
 `fence_check` adds seven things after that text (the CLI has neither).
 

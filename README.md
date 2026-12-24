@@ -2,92 +2,214 @@
 
 [English](README.md) | [日本語](README.ja.md)
 
-> **This project is currently an alpha release.** It mostly works, but the
-> finer behaviour is still unstable. You can try it right away in the
-> [playground](https://tommie-jp.github.io/tommie-fence/).
+**Write text in Markdown, get electronics diagrams.**
+It draws nine kinds of figure, including schematics, breadboard and perfboard wiring diagrams, and instrument screens.
+Write them yourself, or let an AI write them.
 
 [![Write Markdown, get electronics diagrams](docs/images/social-card.png)](https://tommie-jp.github.io/tommie-fence/)
 
-A family of Markdown fence languages that draw electronics, kept in one
-monorepo: schematic, breadboard, perfboard, copper-clad board, the screen of a
-vector network analyser (NanoVNA), the screen of an oscilloscope, the
-screen of a spectrum analyser, the x-y graphs of a textbook, and the screen of
-a logic analyser.
+**[Try it in your browser (playground)](https://tommie-jp.github.io/tommie-fence/)** — nothing to install, no sign-up.
 
-| Package | Fence | Draws |
+> **This is an alpha release.** It mostly works, but the finer behaviour is still unstable.
+> The reference documents and the messages from the fences are mostly in Japanese.
+
+## What you write
+
+A **fence** is a block of Markdown between ` ``` ` marks. Start it with a kind such as `circuit`, and its contents become
+a drawing. This is all it takes to draw a battery and a resistor lighting an LED:
+
+````markdown
+```circuit
+title: 図01 LED と抵抗
+parts:
+  B1: battery 1,1 1,3 3
+  R1: resistor 1,1 3,1 330
+  D1: led 3,1 3,3 red
+  G1: ground 1,3
+wires:
+  - 1,3 -- 3,3
+```
+````
+
+<img src="packages/circuit-fence/examples/out/00-led.png" alt="Schematic of a battery, a resistor and an LED" width="260">
+
+(The title in this example is Japanese for "Fig. 01 LED and resistor". Titles can be in English too.)
+
+- **Positions are addresses.** `3,1` is the third column from the left, first row from the top
+- **You can see what connects.** Schematics and board drawings also give you a netlist: which pin goes where
+- **Mistakes come back with the line number and the line itself.** Whatever could be read is still drawn
+
+## Choose how to use it
+
+| You want to | Use | You need |
 | --- | --- | --- |
-| circuit-fence | ` ```circuit ` | Schematics — parts placed by grid address, netlist derived |
-| breadboard-fence | ` ```bread ` | Breadboard wiring diagrams — netlist derived from the strips inside the board |
-| perfboard-fence | ` ```perf ` | Perfboard layouts — every hole independent, connections made only by wires |
-| copper-fence | ` ```copper ` | Copper-clad board drawings — positions in millimetres, connections made by the copper itself, Z0 printed on every line |
-| vna-fence | ` ```vna ` | The screen of a VNA (NanoVNA) — Log Mag, Smith chart, SWR, TDR, computed from an ideal model and overlaid with a measured Touchstone file |
-| scope-fence | ` ```scope ` | The screen of an oscilloscope — waveforms, trigger, cursors, Measurements, computed from generator waves passed through operations (RC, clipping) and overlaid with a measured CSV (WaveForms) |
-| spectrum-fence | ` ```spectrum ` | The screen of a spectrum analyser — FFT (Analog Discovery's Spectrum) or swept (tinySA), chosen by `device:`. Computed from generator waves through a window and an FFT, or through a receiver (RBW, attenuator, noise floor) |
-| graph-fence | ` ```graph ` | Textbook x-y graphs — frequency responses (resonance curves, Bode plots) and characteristic curves, from expressions or the table's points, with log axes and a measured CSV plotted as circles. Not an instrument screen |
-| logic-fence | ` ```logic ` | The screen of a logic analyser — lanes, buses with their values, a time axis, cursors, a checked trigger mark and UART decode (WaveForms / Analog Discovery 3). Computed from clocks, patterns and counters |
+| Try it now | [The playground](https://tommie-jp.github.io/tommie-fence/) | Just a browser |
+| Let an AI draw | [The MCP server](#installing-the-mcp-server) | An AI app that supports MCP, such as Claude Code or Claude Desktop |
+| Draw in your own Markdown | [The VS Code extension](#installing-the-vs-code-extension) | VS Code 1.90 or later |
+| Try the extension before installing it | [Codespaces](https://codespaces.new/tommie-jp/tommie-fence?quickstart=1) | A GitHub account |
 
-` ```bread ` and ` ```perf ` are the short spellings. The long ones
-(` ```breadboard ` / ` ```perfboard `) draw just the same, so documents written
-with them need no rewriting.
+## Let an AI draw
 
-The languages are separate; the manners are shared: YAML-hosted fences,
-positions written as addresses, and mistakes reported with Markdown line
-numbers and the content of the offending line. (vna, scope, spectrum, graph and logic draw no board:
-their "positions" are frequencies, times or axis values, and they have no netlist or
-drag-to-edit map.)
+With the MCP server connected (MCP is a way to give an AI app extra tools), the AI reads the guide before it writes and
+checks its own work before it hands you the figure. It can also run a schematic through the circuit simulator ngspice and
+report gains and waveforms. To set it up, see [Installing the MCP server](#installing-the-mcp-server) below.
 
-## Try it without installing anything
+### Benchmark: how well can AIs draw?
 
-**[Open the playground](https://tommie-jp.github.io/tommie-fence/)** — no
-account, no sign-up. **Open a `.md`, edit the fences inside it, write the `.md`
-back** — the same steps the extension takes, in a browser alone.
-**All nine fences draw** — schematics included, drawn on the spot like the others.
-**It opens on the map**: drag a part and the address in the fence is
-rewritten, the same editor the extension carries. The `.md` text and the drawn
-figure sit behind the "Markdown" button. It carries the 74 `.md`
-files from each package's `examples/`, unchanged. Open your own file (button,
-drop, or `?doc=`), edit it, and write it back.
+We give the same tasks to several AIs, and a program scores the figures they return.
+This breadboard diagram is what Codex returned for the task "blink an LED with a 555". It scored 80 out of 80.
 
-**The editor does not stop when the YAML does.** A fence with a line it cannot
-read still draws what it could read, and you can keep placing parts; the lines
-it could not read stay exactly as you wrote them and are listed under the
-drawing with their line numbers. An empty fence works too, and a `.md` with no
-fence at all gets one written at the end the moment you place something. What
-the editor refuses is what it cannot write: a hole off the board, two legs in
-one hole, a body it cannot add a line to.
+[<img src="packages/fence-mcp/benchmark/reports/2026-12-24_1403/15-codex.png" alt="Breadboard diagram drawn by Codex: a 555 blinking an LED" width="420">](packages/fence-mcp/benchmark/reports/2026-12-24_1403/sheet-2026-12-24_1403.md)
+
+Averages over the five board-drawing tasks (2026-12-24, out of 80, two runs per task):
+
+| AI | Average | Lowest run |
+| --- | --- | --- |
+| Codex CLI | 79.1 | 75 |
+| GitHub Copilot CLI | 78.8 | 75 |
+| Claude Code (Sonnet) | 78.6 | 75 |
+
+With so few runs, these differences do not rank the AIs. Ranking is not the aim either: the benchmark is there to find and
+fix the places where AIs stumble.
+
+- [Tasks, scoring rules and all results](packages/fence-mcp/benchmark/README.ja.md) (Japanese; also covers schematics and simulation tasks)
+- [Figures the AIs drew](packages/fence-mcp/benchmark/reports/README.md) (Japanese)
+
+## What it can draw
+
+| Drawing | Fence | What it shows | Read |
+| --- | --- | --- | --- |
+| Schematic | ` ```circuit ` | Place parts by address; the netlist comes with the drawing | [examples](packages/circuit-fence/examples/README.md) · [cheat sheet](packages/circuit-fence/docs/02-cheatsheet.md) · [syntax](packages/circuit-fence/docs/01-syntax.md) |
+| Breadboard | ` ```bread ` | Wiring diagram that follows the strips inside the board | [examples](packages/breadboard-fence/examples/README.md) · [cheat sheet](packages/breadboard-fence/docs/02-cheatsheet.md) · [syntax](packages/breadboard-fence/docs/01-syntax.md) |
+| Perfboard | ` ```perf ` | Wiring diagram; every hole is separate, so only wires connect | [examples](packages/perfboard-fence/examples/README.md) · [cheat sheet](packages/perfboard-fence/docs/02-cheatsheet.md) · [syntax](packages/perfboard-fence/docs/01-syntax.md) |
+| Copper-clad board | ` ```copper ` | Dimension drawing in millimetres, with Z0 printed on the lines | [examples](packages/copper-fence/examples/README.md) · [cheat sheet](packages/copper-fence/docs/02-cheatsheet.md) · [syntax](packages/copper-fence/docs/01-syntax.md) |
+| VNA screen (NanoVNA) | ` ```vna ` | Log Mag, Smith chart, SWR, TDR | [examples](packages/vna-fence/examples/README.md) · [cheat sheet](packages/vna-fence/docs/02-cheatsheet.md) · [syntax](packages/vna-fence/docs/01-syntax.md) |
+| Oscilloscope screen | ` ```scope ` | Waveforms, trigger, cursors, Measurements | [examples](packages/scope-fence/examples/README.md) · [cheat sheet](packages/scope-fence/docs/02-cheatsheet.md) · [syntax](packages/scope-fence/docs/01-syntax.md) |
+| Spectrum screen | ` ```spectrum ` | FFT type (Analog Discovery) and swept type (tinySA) | [examples](packages/spectrum-fence/examples/README.md) · [cheat sheet](packages/spectrum-fence/docs/02-cheatsheet.md) · [syntax](packages/spectrum-fence/docs/01-syntax.md) |
+| x-y graph | ` ```graph ` | Textbook resonance curves, Bode plots and characteristic curves | [examples](packages/graph-fence/examples/README.md) · [cheat sheet](packages/graph-fence/docs/02-cheatsheet.md) · [syntax](packages/graph-fence/docs/01-syntax.md) |
+| Logic analyser screen | ` ```logic ` | Lanes, buses, cursors, trigger, decoded UART | [examples](packages/logic-fence/examples/README.md) · [cheat sheet](packages/logic-fence/docs/02-cheatsheet.md) · [syntax](packages/logic-fence/docs/01-syntax.md) |
+
+The cheat sheets and syntax references are in Japanese; the fences themselves are not tied to a language.
+If you are new here, start with **[the examples](examples/README.md)**, where fences are shown next to the drawings they produce.
+
+- See which parts are available: [parts gallery](examples/parts-gallery.md) (schematic, breadboard, perfboard)
+- Learn how to write what goes inside a fence: [Writing YAML](examples/yaml.md)
+- Add a part that is not in the tables: [part cards](packages/part-card/README.md) (drop in a `*.part.yaml`; no code needed)
+
+Instrument screens and graphs are calculated from ideal models and formulas.
+On the VNA, oscilloscope, spectrum and graph fences you can overlay measured data (Touchstone or CSV).
+
+## Details
+
+### Playground
+
+Open a `.md`, edit the fences inside it, and write the `.md` back. All nine kinds draw.
+For figures made of parts, drag a part on the map and its address in the fence is rewritten.
+A line that cannot be read does not stop the editor: it stays as you wrote it and is listed under the drawing.
+
+### Installing the MCP server
+
+Two ways work today. Both draw the figures on your own PC.
+
+- **Claude Desktop (Windows 11):** the [desktop extension](packages/fence-mcp/README.md#desktop-extension-mcpb), a single file to install
+- **Claude Code and others:** [build it from the repository](packages/fence-mcp/README.md#local-use-stdio), with Node.js 20 or later
+
+There is also a public server you can use over the network, but only with an access key from its administrator
+([all the ways to connect](packages/fence-mcp/docs/introduction.md#ways-to-try-it)).
+The tool descriptions can be switched to English ([language settings](packages/fence-mcp/README.md#language-and-view-settings)).
+
+#### Installing from npm (planned)
+
+> **Planned: the package is not on npm yet.** The steps below will work once it is published.
+
+**These steps register the MCP server with an AI app that runs on your own PC.**
+You do not need `npm install`: once registered, the app fetches and starts the server through `npx`.
+
+| App | OS | Steps |
+| --- | --- | --- |
+| Claude Code (terminal, VS Code) | Linux, WSL | 1 below |
+| Claude Code (terminal, VS Code) | Windows 11 | 2 below |
+| Claude Desktop | Windows 11 | 3 below (the single-file [desktop extension](packages/fence-mcp/README.md#desktop-extension-mcpb) is easier) |
+
+- **You need:** Node.js 20 or later, installed on the OS the app runs on (inside WSL if you use WSL)
+- **It does not work in:** claude.ai in a browser or on a phone, which cannot start a server on your PC
+- **Tested so far:** the server starts on Linux. `npx` on Windows 11 is not tested yet. macOS is not supported for now
+- Other MCP clients should work too if you register `npx -y tommie-fence-mcp` as the command
+
+**1. Claude Code (Linux, WSL; planned)** — run this in a terminal.
+
+```bash
+# Planned (works once the package is on npm)
+claude mcp add tommie-fence -- npx -y tommie-fence-mcp
+```
+
+**2. Claude Code (Windows 11; planned)** — run this in PowerShell or the Command Prompt. `npx` is started through `cmd /c`.
+
+```bat
+claude mcp add tommie-fence -- cmd /c npx -y tommie-fence-mcp
+```
+
+**3. Claude Desktop (Windows 11; planned)** — add this to `claude_desktop_config.json` and restart the app.
+
+```json
+{
+  "mcpServers": {
+    "tommie-fence": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "tommie-fence-mcp"]
+    }
+  }
+}
+```
+
+### Installing the VS Code extension
+
+It is not on the Marketplace yet.
+Download the `.vsix` from a `tommie-fence-v…` release on the
+[releases page](https://github.com/tommie-jp/tommie-fence/releases) and install it:
+
+```bash
+code --install-extension tommie-fence-<version>.vsix
+```
+
+Open a `.md` and press `Ctrl+Shift+V`: the fences turn into drawings in the preview.
+You can also switch the `.md` tab itself to a drawing editor.
+
+### Codespaces
 
 [![Open in Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/tommie-jp/tommie-fence?quickstart=1)
 
-**For all nine for real, use Codespaces.** VS Code opens in the browser with
-the extension installed and [examples/try-me.md](examples/try-me.md) in
-front of you. Open the Markdown preview (`Ctrl+Shift+V`) and the fences turn
-into drawings; you can also turn the `.md` tab itself into a drawing editor. A
-GitHub account is needed (the free tier is 120 core-hours a month).
+VS Code opens in the browser with the extension installed, ready to try [examples/try-me.md](examples/try-me.md).
+It installs a released version, not the tip of main. The free tier is 120 core-hours a month.
 
-Fences are written in YAML; the essentials are in [Writing YAML](examples/yaml.md).
+### Long spellings
 
-The extension comes from the `.vsix` on the releases page. **Nothing is
-built from source there** — the demo shows a released version, not the tip of
-main.
+` ```bread ` and ` ```perf ` can also be written ` ```breadboard ` and ` ```perfboard `. The drawing is the same.
 
-## Status
+### Supported environments
 
-**This is the new home of circuit-fence and breadboard-fence.** The two
-original repositories ([circuit-fence](https://github.com/tommie-jp/circuit-fence)
-and [breadboard-fence](https://github.com/tommie-jp/breadboard-fence)) were
-archived on 2026-09-01. Every commit came along, so
-`git log packages/circuit-fence` reaches back to the first one.
+Windows 11 and Linux. macOS is not supported for now.
+What has been tested, and how Japanese text is handled, is listed in
+[Tested environments](docs/tested-environments.ja.md) (Japanese).
 
-**Releases come from here.** Version tags are prefixed with the package name
-(`breadboard-fence-v0.4.0`, `circuit-fence-v0.3.1`). The archived repositories
-keep their releases up to `v0.3.0`; everything after that is on the
-[releases page](https://github.com/tommie-jp/tommie-fence/releases).
-**The extension ships a `.vsix`, the nine libraries ship an `npm pack`
-tarball**, each with `SHA256SUMS`. They are not on the npm registry, so an
-app that wants one downloads the tarball and points at it with `file:`.
+## Releases
 
-The packages build, test and package from the repository root through npm
-workspaces.
+Each package is released on its own on the [releases page](https://github.com/tommie-jp/tommie-fence/releases).
+Version tags start with the package name, as in `circuit-fence-v0.3.1`.
+
+- The extension ships as a `.vsix`, the nine libraries as `npm pack` tarballs, each with `SHA256SUMS`
+- Nothing is on the npm registry (only the MCP server is planned, as `tommie-fence-mcp`).
+  To use a library in another app, download its tarball and point at it with `file:`
+- The original [circuit-fence](https://github.com/tommie-jp/circuit-fence) and
+  [breadboard-fence](https://github.com/tommie-jp/breadboard-fence) repositories were archived on 2026-09-01.
+  Every commit came along; the releases that stay there go up to `v0.3.0`
+
+## Development
+
+How it works (package layout, how one drawing is made, how the extension wires the fences together) is in
+[docs/architecture.ja.md](docs/architecture.ja.md), with diagrams (Japanese).
+
+### Package layout
 
 ```text
 tommie-fence
@@ -115,48 +237,7 @@ has no runtime dependency of its own. The only parts shipped on their own are
 two entry points that run the drag-to-edit map outside VS Code
 ([packages/fence-kit](packages/fence-kit/README.md)).
 
-A part that is not in the tables can be added without code by dropping in a **part card**
-(`*.part.yaml`) ([packages/part-card](packages/part-card/README.md)).
-
-## Documentation
-
-Each package carries its own reference and a set of worked examples. The prose
-is Japanese; the fences themselves are language-neutral. **[examples/](examples/README.md)
-is the gallery** — every fence next to the drawing it produces. Every part the fences can draw is
-one click away in the **[parts gallery](examples/parts-gallery.md)** (breadboard, perfboard, schematic).
-
-[![RC low-pass](packages/circuit-fence/examples/out/01-rc-lowpass.png)](examples/README.md)
-
-[![An LED and a resistor on a breadboard](packages/breadboard-fence/examples/out/01-led.png)](examples/README.md)
-
-| Package | Reference | Cheatsheet | Examples |
-| --- | --- | --- | --- |
-| circuit-fence | [docs/01-syntax.md](packages/circuit-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/circuit-fence/docs/02-cheatsheet.md) | [examples/](packages/circuit-fence/examples/) — 15 circuits, 5 error cases |
-| breadboard-fence | [docs/01-syntax.md](packages/breadboard-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/breadboard-fence/docs/02-cheatsheet.md) | [examples/](packages/breadboard-fence/examples/) — 13 circuits, 2 error cases |
-| perfboard-fence | [docs/01-syntax.md](packages/perfboard-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/perfboard-fence/docs/02-cheatsheet.md) | [examples/](packages/perfboard-fence/examples/) — 17 examples, 1 error case |
-| copper-fence | [docs/01-syntax.md](packages/copper-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/copper-fence/docs/02-cheatsheet.md) | [examples/](packages/copper-fence/examples/) — 9 fixtures, 1 error case |
-| vna-fence | [docs/01-syntax.md](packages/vna-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/vna-fence/docs/02-cheatsheet.md) | [examples/](packages/vna-fence/examples/) — 5 measurements, 1 error case |
-| scope-fence | [docs/01-syntax.md](packages/scope-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/scope-fence/docs/02-cheatsheet.md) | [examples/](packages/scope-fence/examples/) — 5 screens, 1 error case |
-| spectrum-fence | [docs/01-syntax.md](packages/spectrum-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/spectrum-fence/docs/02-cheatsheet.md) | [examples/](packages/spectrum-fence/examples/) — 6 screens, 1 error case |
-| graph-fence | [docs/01-syntax.md](packages/graph-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/graph-fence/docs/02-cheatsheet.md) | [examples/](packages/graph-fence/examples/) — 7 graphs, 1 error case |
-| logic-fence | [docs/01-syntax.md](packages/logic-fence/docs/01-syntax.md) | [docs/02-cheatsheet.md](packages/logic-fence/docs/02-cheatsheet.md) | [examples/](packages/logic-fence/examples/) — 5 screens, 1 error case |
-
-Every example is followed by the drawing it produces (`examples/out/`), so the
-files read as documentation in the Markdown preview. Rebuild them with
-`npm run examples --workspace=<package>`.
-
-Which OSes and hosts (CLI, VS Code extension, playground, MCP server) have been tested, and how
-Japanese text is supported, is listed in [docs/tested-environments.ja.md](docs/tested-environments.ja.md) (Japanese).
-
-How well AIs draw with the MCP server, scored figure by figure, is in the
-**[MCP benchmark](packages/fence-mcp/benchmark/README.ja.md)** (Japanese); the figures they drew are in the
-[list of results](packages/fence-mcp/benchmark/reports/README.md) (Japanese).
-
-## Development
-
-How it works (package layout, how one drawing is made, how the extension wires
-the fences together) is in [docs/architecture.ja.md](docs/architecture.ja.md),
-with PlantUML diagrams (in Japanese).
+### Building and testing
 
 One `npm install` at the root covers every package, and there is a single
 lockfile.

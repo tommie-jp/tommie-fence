@@ -4,17 +4,17 @@
 
 **実体は各パッケージの中にある。** ここはリポジトリ直下からの入口。
 
-| フェンス | 例 | 索引 |
+| フェンス | 描く物 | 例の索引 |
 | --- | --- | --- |
-| circuit | 回路 15 本 + わざと壊した例 5 本 | [packages/circuit-fence/examples/](../packages/circuit-fence/examples/README.md) |
-| breadboard | 回路 13 本 + わざと壊した例 2 本 | [packages/breadboard-fence/examples/](../packages/breadboard-fence/examples/README.md) |
-| perfboard | 回路 8 本 + わざと壊した例 1 本 | [packages/perfboard-fence/examples/](../packages/perfboard-fence/examples/README.md) |
-| copper | 治具 9 本 + わざと壊した例 1 本 | [packages/copper-fence/examples/](../packages/copper-fence/examples/README.md) |
-| vna | 測る物 5 本 + わざと壊した例 1 本 | [packages/vna-fence/examples/](../packages/vna-fence/examples/README.md) |
-| scope | 画面 5 本 + わざと壊した例 1 本 | [packages/scope-fence/examples/](../packages/scope-fence/examples/README.md) |
-| spectrum | 画面 6 本 + わざと壊した例 1 本 | [packages/spectrum-fence/examples/](../packages/spectrum-fence/examples/README.md) |
-| graph | グラフ 7 本 + わざと壊した例 1 本 | [packages/graph-fence/examples/](../packages/graph-fence/examples/README.md) |
-| logic | 画面 5 本 + わざと壊した例 1 本 | [packages/logic-fence/examples/](../packages/logic-fence/examples/README.md) |
+| circuit | 回路図 | [packages/circuit-fence/examples/](../packages/circuit-fence/examples/README.md) |
+| breadboard | ブレッドボードの実体配線図 | [packages/breadboard-fence/examples/](../packages/breadboard-fence/examples/README.md) |
+| perfboard | ユニバーサル基板の配線図 | [packages/perfboard-fence/examples/](../packages/perfboard-fence/examples/README.md) |
+| copper | 銅張り基板の治具 | [packages/copper-fence/examples/](../packages/copper-fence/examples/README.md) |
+| vna | NanoVNA の画面 | [packages/vna-fence/examples/](../packages/vna-fence/examples/README.md) |
+| scope | オシロスコープの画面 | [packages/scope-fence/examples/](../packages/scope-fence/examples/README.md) |
+| spectrum | スペクトラムアナライザの画面 | [packages/spectrum-fence/examples/](../packages/spectrum-fence/examples/README.md) |
+| graph | x-y のグラフ | [packages/graph-fence/examples/](../packages/graph-fence/examples/README.md) |
+| logic | ロジックアナライザの画面 | [packages/logic-fence/examples/](../packages/logic-fence/examples/README.md) |
 
 **描ける部品を全部見るなら [部品ギャラリー](parts-gallery.ja.md)** — ブレッドボード・ユニバーサル基板・回路図の 3 つで、
 部品の種類・姿と型番の表にある型番を 1 つ残らず並べたページ 13 本への入口。
@@ -61,7 +61,10 @@ VS Code のプレビュー (`Ctrl+Shift+V`) ではフェンス自体が図にな
 - [02-parts.md](../packages/circuit-fence/examples/02-parts.md) — 2 端子部品 44 種と 1 端子の記号 4 種
 - [08-themes.md](../packages/circuit-fence/examples/08-themes.md) — `auto` / `light` / `dark` / `mono`
 - [12-notes.md](../packages/circuit-fence/examples/12-notes.md) — 印・枠・指し棒・字の注釈
-- [14-half-step.md](../packages/circuit-fence/examples/14-half-step.md) — 交点の間の番地 (`a_1.5`)
+- [14-half-step.md](../packages/circuit-fence/examples/14-half-step.md) — 交点の間の番地 (`1.5,1` `1,1.5`)
+- [24-japanese.md](../packages/circuit-fence/examples/24-japanese.md) — 日本語の値・ラベル・機器の名前
+- [25-kicad.md](../packages/circuit-fence/examples/25-kicad.md) — KiCad の記号で描く (`kicad`)
+- [26-spice.md](../packages/circuit-fence/examples/26-spice.md) — SPICE のネットリストに書き出すための値 (`spice:`)
 - [errors/](../packages/circuit-fence/examples/errors/) — 読めなかったときに何が出るか
 
 ## breadboard — ブレッドボード実体配線図
@@ -104,6 +107,10 @@ VS Code のプレビュー (`Ctrl+Shift+V`) ではフェンス自体が図にな
 - [05-capacitors.md](../packages/breadboard-fence/examples/05-capacitors.md) — 部品の姿を選ぶ (`capacitor/ceramic` など)
 - [11-sensors.md](../packages/breadboard-fence/examples/11-sensors.md) — CdS・サーミスタ・ダイオードの仲間
 - [13-points.md](../packages/breadboard-fence/examples/13-points.md) — 番地に名前を付ける (`points:`)
+- [16-sheets.md](../packages/breadboard-fence/examples/16-sheets.md) — 複数のブレッドボード (`sheets:` と `links:`)
+- [17-soft-fpga-td4.md](../packages/breadboard-fence/examples/17-soft-fpga-td4.md) — Soft-FPGA TD4 (Pico 2 + DIP スイッチ + LED)
+- [22-tang-nano-led.md](../packages/breadboard-fence/examples/22-tang-nano-led.md) — Tang Nano 20K・9K のボードに載った LED を点ける
+- [23-555-one-shot.md](../packages/breadboard-fence/examples/23-555-one-shot.md) — 555 のワンショットタイマー (IC のまわりの置き方の手本)
 - [errors/](../packages/breadboard-fence/examples/errors/) — わざと読めなく書いたもの
 
 ## perfboard — ユニバーサル基板
@@ -147,6 +154,8 @@ DIP は 1 番ピンだけ書けばピンが並ぶ。トランジスタは穴を 
 - [02-parts.md](../packages/perfboard-fence/examples/02-parts.md) — 抵抗のカラーコード、LED の色、斜めに置く
 - [04-points.md](../packages/perfboard-fence/examples/04-points.md) — 穴に名前を付ける (`points:`)
 - [08-notes.md](../packages/perfboard-fence/examples/08-notes.md) — 注釈 (`notes:`) と、テーマ・幅 (`style:`)
+- [10-smd.md](../packages/perfboard-fence/examples/10-smd.md) — 面実装の部品を直付けする、変換基板に載せる
+- [12-sheets.md](../packages/perfboard-fence/examples/12-sheets.md) — 複数の基板 (`sheets:` と `links:`)
 - [errors/](../packages/perfboard-fence/examples/errors/) — わざと読めなく書いたもの
 
 ## copper — 銅張り基板
@@ -174,6 +183,7 @@ DIP は 1 番ピンだけ書けばピンが並ぶ。トランジスタは穴を 
 - [04-manhattan.md](../packages/copper-fence/examples/04-manhattan.md) — 表が地の基板に Manhattan の島
 - [06-ground.md](../packages/copper-fence/examples/06-ground.md) — via・切り欠き・パッチアンテナ
 - [08-check.md](../packages/copper-fence/examples/08-check.md) — ERC が言うこと
+- [09-sheets.md](../packages/copper-fence/examples/09-sheets.md) — 複数の基板 (`sheets:`)。治具と校正用のスルーを 1 つの図に
 
 ## vna — NanoVNA の画面
 
@@ -194,6 +204,7 @@ CH0 と CH1 の間に 100 Ω。どちらも −6.02 dB、実測が模型から�
 - [02-parts.md](../packages/vna-fence/examples/02-parts.md) — 寄生分のある部品 (コンデンサの SRF・コイルの並列共振・水晶)
 - [03-lines.md](../packages/vna-fence/examples/03-lines.md) — 伝送線路・スタブ・TDR
 - [04-notes.md](../packages/vna-fence/examples/04-notes.md) — 注釈 (`notes:`) と見た目
+- [05-scale.md](../packages/vna-fence/examples/05-scale.md) — 縦の尺度 (1 目盛あたりの量)
 
 ## scope — オシロスコープの画面
 
@@ -213,6 +224,11 @@ CH0 と CH1 の間に 100 Ω。どちらも −6.02 dB、実測が模型から�
 - [02-clipper.md](../packages/scope-fence/examples/02-clipper.md) — クリッパとクランパ
 - [03-rectifier.md](../packages/scope-fence/examples/03-rectifier.md) — 半波・全波整流と平滑
 - [04-waves.md](../packages/scope-fence/examples/04-waves.md) — 波形発生器の波 6 種と、V/div を手で決める形
+- [04-power.md](../packages/scope-fence/examples/04-power.md) — 交流の電力 (`math:` で電圧と電流を掛ける)
+- [05-xy.md](../packages/scope-fence/examples/05-xy.md) — リサージュ (`view: xy`)
+- [06-diode.md](../packages/scope-fence/examples/06-diode.md) — ダイオードの V–I を XY で
+- [07-notes.md](../packages/scope-fence/examples/07-notes.md) — 注釈 (`notes:`) と、微分・積分
+- [08-trigger-lc.md](../packages/scope-fence/examples/08-trigger-lc.md) — トリガの位置と、2 次の低域 (`lc`)
 
 ## spectrum — スペクトラムの画面
 
@@ -252,6 +268,7 @@ FFT 型 (Analog Discovery の Spectrum) と掃引型 (tinySA) を `device:` で�
 - [02-diode.md](../packages/graph-fence/examples/02-diode.md) — ダイオードの I-V。電流を対数の軸で
 - [03-reactance.md](../packages/graph-fence/examples/03-reactance.md) — X<sub>L</sub> と X<sub>C</sub> を両対数で
 - [04-solar.md](../packages/graph-fence/examples/04-solar.md) — 太陽電池の I-V と P-V。peak が最大電力点
+- [05-roadmap.md](../packages/graph-fence/examples/05-roadmap.md) — 点に名札を付ける。作る順と難しさ
 - [06-loops.md](../packages/graph-fence/examples/06-loops.md) — 戻りのある曲線。ヒステリシスとリサージュ
 - [07-family.md](../packages/graph-fence/examples/07-family.md) — 曲線群。トランジスタの出力特性 12 本と負荷線
 
