@@ -74,7 +74,7 @@ const RATIO: Unit = { symbol: '', prefixes: '', bare: true, example: '0.99' };
 export const NUMBER_KEYS = {
   r: OHM, c: FARAD, l: HENRY, v: VOLT, i: AMPERE,
   ac: VOLT, freq: HERTZ, offset: VOLT, phase: DEGREE, duty: PERCENT,
-  z0: OHM, pos: PERCENT, lp: HENRY, ls: HENRY, k: RATIO, gbw: HERTZ,
+  z0: OHM, pos: PERCENT, lp: HENRY, ls: HENRY, k: RATIO, gbw: HERTZ, vp: VOLT, vn: VOLT,
 } as const satisfies Record<string, Unit>;
 export type NumberKey = keyof typeof NUMBER_KEYS;
 export const SETTING_KEYS: readonly string[] = [...Object.keys(NUMBER_KEYS), 'ic', 'model', 'state'];

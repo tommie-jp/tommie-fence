@@ -472,7 +472,8 @@ circuit / breadboard / perfboard の `scenesOf*` が返す幾何を見て、図�
 circuit フェンスの回路図を ngspice で回し、数の表 (動作点・利得・−3 dB・ひずみ率など) と graph フェンスにする。3 つの層に分かれる。
 
 - **書き出し** — circuit-fence の `src/core/spice/`。回路とつながりから SPICE のネットリストを組む同期の純関数。
-  書き出せない部品が 1 つでもあれば断り、補った物と代用したモデルは言う
+  書き出せない部品が 1 つでもあれば断り (`state=off` と書いた IC だけは外す)、補った物と代用したモデルは言う。
+  IC のモデルは `ics.ts` (`.subckt` の字)、足の結び方は `placeIc.ts`
 - **計算** — ここの `src/engines/`。受け取った字を回すだけの口が 2 つ: 機械の `ngspice` を起こす `process` と、
   束に入れた WebAssembly 版をスレッドで回す `wasm`。同じ契約の試験を両方に当てる
 - **読み取り** — ここの `src/core/`。結果の並びから数を測り、graph フェンスの字にする。エンジンもファイルも知らない。

@@ -178,7 +178,7 @@ C1 out 0 1e-7
     const parts = '  LS1: speaker 1,1 5,5';
     expect(spiceOf(across(parts)).refused[0]).toMatchObject({ line: 4 });
     expect(deckOf(across(parts, '  LS1: r=8'))).toContain('R_LS1 N1 0 8');
-    expect(refusedOf(across('  U1: dip8 5,3 NE555'))).toContain('SPICE のモデルがありません');
+    expect(refusedOf(across('  U1: dip8 5,3 LM386'))).toContain('SPICE のモデルがありません。外して計算するなら spice: に U1: state=off');
   });
 });
 

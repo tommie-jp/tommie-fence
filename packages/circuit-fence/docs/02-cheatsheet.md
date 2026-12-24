@@ -458,11 +458,14 @@ spice:
 
 - **SPICE の行は書かない** (`.ac` も `1Meg` も断る)。`1M` は 1 メガ。時間は `1u` `5ms`
 - 鍵: 波の電源 `freq=` `offset=` `phase=` `ac=` (`square` は `duty=25%`)、`switch` `button` `state=on/off` (必須)、
-  `potentiometer` `pos=50%`、半導体 `model=2SC1815`、`opamp` `gbw=3M`、`transformer` `lp=2u ls=8u k=0.99` (必須)、`speaker` など `r=8`、
+  `potentiometer` `pos=50%`、半導体 `model=2SC1815`、`opamp` `gbw=3M` `vp=5 vn=0` (電源の電圧。書くと出力が振り切れる)、`transformer` `lp=2u ls=8u k=0.99` (必須)、`speaker` など `r=8`、
   容量 `ic=5V`・コイル `ic=10mA` (時間波形の始めの値。書くと動作点を求めずに始める)
 - `out:` に電流計の ID を書くと、`dc` でその電流を見る (特性曲線)
 - 波の電源の図の値は振幅 (0-p)。`tran` と `fft` では `freq=` が必須
-- `ground` が要る。IC・ロジック・機器は書き出せない (1 つでもあれば断る)
+- `ground` が要る
+- **計算できる IC** (代表値の簡単なモデル): `LM358` `LM324` `TL071` `TL072` `NE555` `TLC555` (`dip8` `dip14` `ic` `kicad` で描く。電源の足もつなぐ)、
+  `regulator` の `7805` `7812` `78L05` など 78xx・78Lxx と `LM317` (`gnd` の足が ADJ)
+- ほかの IC・ロジック・マイコン・機器が 1 つでもあれば断る。**外して周りだけを計算するなら `U1: state=off`** (足は開いたまま)。マイコンの出力の代わりは、電源か `square` を描いてつなぐ
 
 ## 想定どおりのお知らせ (`expect:`)
 
