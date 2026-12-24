@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-25
+
 ### Added
 
 - `fence_check` が、KiCad の記号で描き忘れた電源のユニットを言う (束ねる circuit-fence を上げた)
