@@ -28,7 +28,8 @@ def core_of(kind, value):
 def leveled(drawing):
     """IC のピンを番号に、種類を芯の字にそろえた姿。知らない IC と、ほかの部品は、そのまま。"""
     cores = {i: core_of(kind, value) for i, (kind, value) in drawing.parts.items()}
-    units = {i for i, (kind, _) in drawing.parts.items() if kind == "opamp" and i[-1] in UNITS and len(i) > 1}
+    # KiCad の LM358 は 3 つに分かれ、C が電源
+    units = {i for i, (kind, _) in drawing.parts.items() if len(i) > 1 and (kind == "opamp" and i[-1] in UNITS or kind == "kicad" and cores[i] == "358" and i[-1] in "ABC")}
 
     def pin(name):
         part, dot, leg = name.partition(".")
@@ -36,7 +37,8 @@ def leveled(drawing):
             return name if leg == "WIPER" else part  # 両端は、回して描けば入れ替わる
         core, leg = cores.get(part), leg.removeprefix("PIN ")
         if part in units:
-            return f"{part[:-1]}.{UNITS[part[-1]].get(leg, leg)}"
+            number = UNITS.get(part[-1], {}).get(leg) or PINS["358"].get(leg, leg)
+            return None if str(number) in map(str, UNSEEN["358"]) else f"{part[:-1]}.{number}"
         if core is None or not dot:
             return name
         number = PINS[core].get(leg, leg)
@@ -44,9 +46,9 @@ def leveled(drawing):
 
     parts = {i: ("IC", cores[i]) if cores[i] else told for i, told in drawing.parts.items() if i not in units}
     for name in {i[:-1] for i in units}:
-        mine = sorted(i for i in units if i[:-1] == name)
+        mine = sorted(i for i in units if i[:-1] == name and i[-1] in UNITS)
         told = {cores[i] or "型番なし" for i in mine}
-        both = "" if len(mine) == len(UNITS) else f" ({mine[0][-1]} だけ)"
+        both = "" if len(mine) == len(UNITS) else f" ({mine[0][-1] if mine else '電源'} だけ)"
         parts[name] = ("IC", "・".join(sorted(told)) + both)
     copy = object.__new__(Drawing)
     copy.symbols, copy.parts = drawing.symbols, parts

@@ -121,7 +121,8 @@ npm run bench -- hundred --set edits --ai copilot --only edit-lamp
 - 題は `asks.py`・`edits.py`・`copies.py`、もとの図は `cases/`、くらべ方は `same.py` にある
 - 画像を添える形を決めてあるのは、Claude Code・Copilot・Codex だけ
 - `copies` の写真と手描きは、本物ではなく合成 (`pictures/worn.py`、作り直しは `pictures/make.sh`)。影・傾き・ぼけ・線のゆがみを足してある。人が見て読める所までにとどめた
-- `copies` の IC は、`ic`・`dip8`・`kicad`・三角 (`opamp`) のどれで写しても同じ点にする (`chips.py`)。ピンは番号で、種類は型番の芯の字で比べる。オペアンプの電源のピンは、三角の図に出ないので比べない
+- `copies` は、もとの画像にある線の交差と十字の結び目を、その数までは引かない
+- `copies` の IC は、`ic`・`dip8`・`kicad`・三角 (`opamp`) のどれで写しても同じ点にする (`chips.py`)。ピンは番号で、種類は型番の芯の字で比べる。トランジスターや抵抗を KiCad の記号で写しても、ふつうの種類と同じに読む (`symbols.py`)。オペアンプの電源のピンは、三角の図に出ないので比べない
 - 見かけごとの平均も出る。4 回路は 3 とおりとも同じなので、差は見かけの違い
 - 時間切れは 0 点で数える。CLI が動かなかった題 (混雑・ログイン切れ) は点に入れず、その数を出す
 

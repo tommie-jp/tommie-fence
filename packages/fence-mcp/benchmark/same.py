@@ -7,6 +7,7 @@ import collections
 import re
 
 from scoring import ohms, parts_of
+from symbols import native
 
 TWO_WAY = ("resistor", "capacitor", "inductor", "switch", "button", "crystal", "thermistor", "photoresistor", "speaker", "mic", "fuse")
 SCALES = {"p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "μ": 1e-6, "m": 1e-3}
@@ -62,7 +63,8 @@ class Drawing:
     """1 枚の図の、くらべるための姿。"""
 
     def __init__(self, fence, netlist):
-        rows = parts_of(flat(fence))
+        read = [(i, *native(kind, rest)) for i, kind, rest in parts_of(flat(fence))]
+        rows, self.legs = [row[:3] for row in read], {i: legs for i, _, _, legs in read}
         self.symbols = {i: symbol_of(kind) for i, kind, _ in rows if symbol_of(kind)}
         self.parts = {i: (kind, amount(kind, rest)) for i, kind, rest in rows if symbol_of(kind) is None}
         # 電源の記号は、名前でなく電圧をくらべる。同じ電圧の記号は 1 つと数える
@@ -78,7 +80,10 @@ class Drawing:
         if name in self.symbols:
             return self.symbols[name]
         kind = self.parts.get(name, ("", None))[0]
-        return name if is_two_way(kind) else f"{name}.{ref.partition('.')[2].upper()}" if "." in ref else name
+        return name if is_two_way(kind) else f"{name}.{self._leg(name, ref.partition('.')[2].upper())}" if "." in ref else name
+
+    def _leg(self, name, leg):
+        return self.legs.get(name, {}).get(leg, leg)
 
     def keys(self, plain=()):
         """ネットの集まり。1 本だけのネットは、つながっていないのと同じなので入れない。`plain` の部品は、ピンの向きを見ない。"""

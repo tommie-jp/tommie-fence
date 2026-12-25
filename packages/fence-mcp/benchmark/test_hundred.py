@@ -113,6 +113,12 @@ class CopyTest(unittest.TestCase):
         want = Drawing(LAMP, nets(LAMP_NETS))
         self.assertEqual(copies.marks_of(want, want, [])["total"], 100)
 
+    def test_crossing_in_the_picture_may_be_copied_once(self):
+        old = ["図の崩れ 線の十字: wire(1,1-2,2) と R1", "図の崩れ 名札の衝突: R1 と R2"]
+        self.assertEqual(copies.beyond_picture(["図の崩れ 線の十字: wire(3,3-U1.+) と wire(4,4-5,5)", "図の崩れ 名札の衝突: R1 と R2"], old), [])
+        extra = "図の崩れ 線の十字: R5 と R6"
+        self.assertEqual(copies.beyond_picture([old[0], extra, "図の崩れ 名札の衝突: C1 と C2"], old), [extra, "図の崩れ 名札の衝突: C1 と C2"])
+
     def test_wrong_value_and_lost_wire(self):
         want, got = Drawing(LAMP, nets(LAMP_NETS)), Drawing(LAMP.replace("300", "30"), nets(LAMP_NETS[:5]))
         total = copies.marks_of(want, got, [])["total"]
@@ -131,12 +137,25 @@ class CopyTest(unittest.TestCase):
         for got in others:
             self.assertEqual(copies.marks_of(want, got, [])["total"], 100)
 
+    def test_kicad_symbols_of_plain_parts(self):
+        ways = [(["R1: resistor 1,1 1,3 4.7k", "C1: ecap 2,1 2,3 10u", "D1: led 3,1 3,3 red", "Q1: npn 5,5 2SC1815", "VR1: potentiometer 7,1 7,3 10k", "MIC1: mic 9,1 9,3", "G1: ground 9,9"],
+                 [["R1.2", "C1.1", "D1.1"], ["D1.2", "Q1.collector", "VR1.wiper"], ["Q1.base", "VR1.1", "MIC1.1"], ["Q1.emitter", "G1"]]),
+                (["R1: kicad 1,1 Device/R 4.7k", "C1: kicad 2,1 Device/C_Polarized 10u", "D1: kicad 3,1 r90 Device/LED red", "Q1: kicad 5,5 Transistor_BJT/2SC1815",
+                  "VR1: kicad 7,1 Device/R_Potentiometer 10k", "MIC1: kicad 9,1 Device/Microphone", "G1: kicad 9,9 power/GND"],
+                 [["R1.2", "C1.1", "D1.A"], ["D1.K", "Q1.C", "VR1.2"], ["Q1.B", "VR1.3", "MIC1.+"], ["Q1.E", "G1.1"]])]
+        want, got = (leveled(Drawing("```circuit\nparts:\n" + "".join(f"  {part}\n" for part in parts) + "```", nets(rows))) for parts, rows in ways)
+        self.assertEqual(copies.marks_of(want, got, []), {**copies.marks_of(want, want, [])})
+        self.assertEqual(Drawing("```circuit\nparts:\n  Q1: kicad 5,5 Transistor_BJT/2SC1815 2SC2655\n```", []).parts["Q1"], ("npn", "2SC2655"))
+
     def test_two_triangles_are_one_dual_op_amp(self):
         def one(parts, *rows):
             return leveled(Drawing(f"```circuit\nparts:\n{parts}  V1: vcc 1,1 5V\n  R1: resistor 1,1 1,3 1k\n  R2: resistor 2,1 2,3 1k\n```", nets(rows)))
         both = "  U1A: opamp 5,5 LM358\n  U1B: opamp 9,5 LM358\n"
         want = one(both, ["U1A.out", "U1B.+", "R1.1"], ["U1B.-", "R2.1"], ["V1", "R2.2"])
         dip = one("  U1: dip8 5,5 LM358\n", ["U1.OUT1", "U1.IN2+", "R1.1"], ["U1.6", "R2.1"], ["V1", "R2.2", "U1.V+"])  # 電源のピンは比べない
+        symbols = one("  U1A: kicad 5,5 Amplifier_Operational/LM358\n  U1B: kicad 9,5 Amplifier_Operational/LM358\n  U1C: kicad 12,5 Amplifier_Operational/LM358\n",
+                      ["U1A.OUT1", "U1B.IN2+", "R1.1"], ["U1B.IN2-", "R2.1"], ["V1", "R2.2", "U1C.V+"])
+        self.assertEqual(copies.marks_of(want, symbols, [])["total"], 100)
         swapped = one(both, ["U1A.out", "U1B.-", "R1.1"], ["U1B.+", "R2.1"], ["V1", "R2.2"])
         alone = one("  U1A: opamp 5,5 LM358\n", ["U1A.out", "R1.1"], ["V1", "R2.2"])
         self.assertEqual(copies.marks_of(want, dip, [])["total"], 100)

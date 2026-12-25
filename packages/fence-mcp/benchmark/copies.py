@@ -4,6 +4,7 @@
 写真と手描きは、本物ではなく合成 (pictures/worn.py)。後ろの 3 つは同じ 4 回路なので、見かけの違いだけをくらべられる。
 ic.kicad-* などは、IC の入った部品 20 個あまりの 3 回路。IC はどの記号で写しても同じ点にする (chips.py)。
 """
+import collections
 import io
 import pathlib
 import re
@@ -31,6 +32,20 @@ def marks_of(want, got, flaws):
             "problems": [*([] if nets == 1 else [f"つながりが {nets:.0%} しか合わない"]), *wrong, *flaws]}
 
 
+def beyond_picture(flaws, old):
+    """画像に無かった崩れ。線の交差と十字の結び目は、画像にある数までは写しただけなので、線の区切り方が違っても引かない。"""
+    def shape(flaw):
+        return next((word for word in ("線の十字", "junction4") if word in flaw), None)
+    left = collections.Counter(filter(None, map(shape, old)))
+    fresh = []
+    for flaw in flaws:
+        if left[shape(flaw)] > 0:
+            left[shape(flaw)] -= 1
+        else:
+            fresh.append(flaw)
+    return new_flaws(fresh, [flaw for flaw in old if shape(flaw) is None])
+
+
 def grade(name):
     def marks(run):
         fence = extract_fence(run["answer"])
@@ -40,7 +55,7 @@ def grade(name):
         if not ok:
             return {"total": 0, "problems": errors, "fence": fence}
         _, answer, old_flaws, _ = readable(FIGURES[name])
-        return {**marks_of(leveled(Drawing(FIGURES[name], answer)), leveled(Drawing(fence, netlist)), new_flaws(flaws, old_flaws)), "fence": fence}
+        return {**marks_of(leveled(Drawing(FIGURES[name], answer)), leveled(Drawing(fence, netlist)), beyond_picture(flaws, old_flaws)), "fence": fence}
     return marks
 
 
