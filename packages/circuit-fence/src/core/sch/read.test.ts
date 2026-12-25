@@ -193,6 +193,8 @@ describe('他人の書いたファイル', () => {
   const pins = (count: number): string => many(count, (index) => pin(index + 1, 3.81));
   test.each([
     ['重ねた長い線と丸', many(4000, (index) => wire(0, 0, 9000 + index, 0)) + many(4900, (index) => dot(index + 1, 0)), LIBRARY],
+    ['上限まで重ねた同じ線と丸', many(10_000, () => wire(0, 0, 9000, 0)) + many(5000, (index) => dot(index + 1, 0)), LIBRARY],
+    ['長い線の上の名札とつながない印', many(4000, (index) => wire(0, 0, 9000 + index, 0)) + many(2000, (index) => `(label "A${index}" (at ${index + 1} 0 0)) (no_connect (at ${index + 1} 0))`), LIBRARY],
     ['ピンの多い記号をたくさん', many(1900, (index) => part('Mine:R2', `R${index}`, '1', index, 0)), LIBRARY.replace(pin(1, 3.81), pins(4000))],
     ['読めない電源の印のピン', many(1900, (index) => part('power:GND', `#P${index}`, 'GND', index, 0)), LIBRARY.replace('(pin power_in', `(pin) ${pins(9000)} (pin power_in`)],
     ['数の長い値', part('Mine:R2', 'R1', `${'1'.repeat(400_000)}x`, 10.16, 20.32), LIBRARY],
@@ -202,5 +204,10 @@ describe('他人の書いたファイル', () => {
     const start = performance.now();
     readKicadSchematic(sheet(body, 20250114, library));
     expect(performance.now() - start).toBeLessThan(4_000);
+  });
+
+  test('線が細かく切れすぎる図面は、つながりを数える前に断る', () => {
+    const body = many(300, (index) => wire(0, 0, 900 + index, 0)) + many(300, (index) => dot(index + 1, 0));
+    expect(readKicadSchematic(sheet(body, 20250114, LIBRARY)).errors[0]?.message).toContain('細かく切れすぎます (50000 本まで)');
   });
 });

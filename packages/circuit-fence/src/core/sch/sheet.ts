@@ -87,6 +87,9 @@ export type Sheet = {
 /** 同じ場所かを見る鍵 (0.1 µm まで)。 */
 export const spotKey = ([x, y]: Mm): string => `${Math.round(x * 1e4)},${Math.round(y * 1e4)}`;
 
+/** 同じ場所か。鍵の字を作らないので、線と点を総当たりする所で使う。 */
+export const isSameSpot = (a: Mm, b: Mm): boolean => Math.round(a[0] * 1e4) === Math.round(b[0] * 1e4) && Math.round(a[1] * 1e4) === Math.round(b[1] * 1e4);
+
 const ESCAPES: Readonly<Record<string, string>> = { slash: '/', backslash: '\\', lt: '<', gt: '>', colon: ':', dblquote: '"', space: ' ', tab: ' ', return: ' ', brace: '{' };
 /** ネットの名前の字。KiCad は `/` を `{slash}` と書いて保存する (同じ名前として扱う)。 */
 export const netText = (text: string): string => text.replace(/\{(\w+)\}/g, (all, name: string) => (Object.hasOwn(ESCAPES, name) ? ESCAPES[name] ?? all : all));

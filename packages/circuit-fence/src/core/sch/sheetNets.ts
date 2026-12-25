@@ -1,4 +1,4 @@
-import { cutSpots, isOn, placedPins, powerNetOf } from './placed.ts';
+import { cutSpots, distinctWires, isOn, placedPins, powerNetOf } from './placed.ts';
 import { spotKey } from './sheet.ts';
 import type { Mm, Sheet } from './sheet.ts';
 
@@ -38,9 +38,10 @@ export function sheetNets(sheet: Sheet, options: { readonly hasHidden?: boolean 
   };
   const union = (one: string, other: string): void => { parent.set(find(one), find(other)); };
 
-  for (const [from, to] of sheet.wires) union(spotKey(from), spotKey(to));
+  const wires = distinctWires(sheet);
+  for (const [from, to] of wires) union(spotKey(from), spotKey(to));
   const cuts = new Map(cutSpots(sheet).map((at) => [spotKey(at), at]));
-  for (const [key, at] of cuts) for (const wire of sheet.wires) if (isOn(wire, at)) union(key, spotKey(wire[0]));
+  for (const [key, at] of cuts) for (const wire of wires) if (isOn(wire, at)) union(key, spotKey(wire[0]));
 
   const [names, touched] = [new Set<string>(), new Set([...sheet.wires.flat().map(spotKey), ...cuts.keys()])];
   const name = (at: Mm, text: string): void => {

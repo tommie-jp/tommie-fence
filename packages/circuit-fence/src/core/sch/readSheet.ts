@@ -5,7 +5,7 @@ import type { Result } from '../types.ts';
 import { readBusLabels } from './buses.ts';
 import { oldSheetProblem } from './legacy.ts';
 import { isOn, placedPins } from './placed.ts';
-import { netText, spotKey } from './sheet.ts';
+import { isSameSpot, netText, spotKey } from './sheet.ts';
 import type { Dropped, LibPin, LibSymbol, Mm, Sheet, SheetLabel, SheetSymbol } from './sheet.ts';
 
 /** `.kicad_sch` の字を図面の中間の形に読む (52 の docs/215)。**他人の書いたファイル**なので、数に上限を置く。 */
@@ -132,7 +132,7 @@ export function readSheet(text: string): Result<Sheet> {
   const symbolsOf = new Map(library.map((node) => librarySymbol(node, text)).map((one) => [one.libId, one]));
   const placed = symbols.filter((node) => childOf(node, 'lib_id') !== undefined).map((node) => placedSymbol(node, wordAt(child(root, 'uuid'), 1) ?? ''));
   const pinSpots = new Set(seen.buses.length === 0 ? [] : placed.flatMap((one) => { const found = symbolsOf.get(one.shape); return found === undefined ? [] : placedPins(found, one).map(({ at }) => spotKey(at)); }));
-  const isWired = (at: Mm): boolean => pinSpots.has(spotKey(at)) || segments.some((wire) => wire.some((end) => spotKey(end) === spotKey(at)) || isOn(wire, at));
+  const isWired = (at: Mm): boolean => pinSpots.has(spotKey(at)) || segments.some((wire) => wire.some((end) => isSameSpot(end, at)) || isOn(wire, at));
   const aliases = new Map(childrenOf(root, 'bus_alias').slice(0, SHEET_LIMITS.library).map((node) => [wordAt(node, 1) ?? '', wordsOf(child(node, 'members'))]));
   const { labels: kept, dropped, unread, renamed } = readBusLabels(seen.labels, seen.buses, seen.junctions, { aliases, isWired });
   return ok({

@@ -1,5 +1,5 @@
 import { isOn } from './placed.ts';
-import { spotKey } from './sheet.ts';
+import { isSameSpot, spotKey } from './sheet.ts';
 import type { Mm, SheetLabel } from './sheet.ts';
 
 /**
@@ -43,7 +43,7 @@ export function busMembers(text: string, aliases: BusAliases = new Map()): reado
     .map((name) => ({ key: `{${name}`, name: `${prefix}${name}` }));
 }
 
-const isTouching = (segment: Segment, at: Mm): boolean => segment.some((end) => spotKey(end) === spotKey(at)) || isOn(segment, at);
+const isTouching = (segment: Segment, at: Mm): boolean => segment.some((end) => isSameSpot(end, at)) || isOn(segment, at);
 
 /** つながったバスごとの番号。 */
 function groupsOf(buses: readonly Segment[], junctions: readonly Mm[]): readonly number[] {

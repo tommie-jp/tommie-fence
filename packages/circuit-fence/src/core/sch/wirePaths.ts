@@ -1,6 +1,6 @@
 import { fail, ok } from '../errors.ts';
 import type { Result } from '../types.ts';
-import { cutSpots, isOn } from './placed.ts';
+import { cutSpots, distinctWires, isOn } from './placed.ts';
 import type { Mm, Sheet } from './sheet.ts';
 import { spotKey } from './sheet.ts';
 
@@ -42,7 +42,7 @@ export const TOO_CUT = `図面の線が、丸と名札で細かく切れすぎ�
  * 後から断ると、断るだけのファイルに何秒もかかる。
  */
 export function isTooCut(sheet: Sheet): boolean {
-  const wires = [...new Map(sheet.wires.map((one) => [one.map(spotKey).sort().join('|'), one])).values()];
+  const wires = distinctWires(sheet);
   const cuts = cutSpots(sheet);
   let count = wires.length;
   return wires.some((wire) => {
@@ -56,12 +56,10 @@ export function isTooCut(sheet: Sheet): boolean {
  * 線の途中で終わる別の線もつながない** (KiCad にネットリストを書かせて確かめた)。
  */
 function cutWires(sheet: Sheet): readonly Step[] | null {
-  const { wires } = sheet;
   const cuts = cutSpots(sheet);
-  // 重ねて引いた線は 1 本に数える。
   const steps = new Map<string, Step>();
   let count = 0;
-  for (const wire of new Map(wires.map((one) => [one.map(spotKey).sort().join('|'), one])).values()) {
+  for (const wire of distinctWires(sheet)) {
     const [start, end] = wire;
     const far = (p: Mm): number => (p[0] - start[0]) ** 2 + (p[1] - start[1]) ** 2;
     const stops = [start, ...cuts.filter((spot) => isOn(wire, spot)).sort((a, b) => far(a) - far(b)), end];

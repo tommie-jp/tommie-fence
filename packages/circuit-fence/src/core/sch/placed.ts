@@ -1,4 +1,4 @@
-import { netText, spotKey } from './sheet.ts';
+import { isSameSpot, netText, spotKey } from './sheet.ts';
 import type { LibPin, LibSymbol, Mm, Sheet, SheetSymbol } from './sheet.ts';
 import { sheetOffset } from './units.ts';
 
@@ -53,7 +53,13 @@ export function cutSpots(sheet: Sheet): readonly Mm[] {
   ].map(spotKey));
   const ends = new Map<string, number>();
   for (const wire of sheet.wires) for (const key of new Set(wire.map(spotKey))) ends.set(key, (ends.get(key) ?? 0) + 1);
-  const touching = (at: Mm): number => (ends.get(spotKey(at)) ?? 0) + sheet.wires.filter((wire) => isOn(wire, at) && !wire.some((end) => spotKey(end) === spotKey(at))).length;
-  const labels = sheet.labels.map(({ at }) => at).filter((at) => !taken.has(spotKey(at)) || touching(at) > 1);
+  const isShared = (at: Mm): boolean => {
+    let count = ends.get(spotKey(at)) ?? 0;
+    return count > 1 || sheet.wires.some((wire) => isOn(wire, at) && !wire.some((end) => isSameSpot(end, at)) && (count += 1) > 1);
+  };
+  const labels = sheet.labels.map(({ at }) => at).filter((at) => !taken.has(spotKey(at)) || isShared(at));
   return [...new Map([...labels, ...sheet.junctions].map((at) => [spotKey(at), at])).values()];
 }
+
+/** 重ねて引いた線は 1 本に数える。 */
+export const distinctWires = ({ wires }: Pick<Sheet, 'wires'>): Sheet['wires'] => [...new Map(wires.map((one) => [one.map(spotKey).sort().join('|'), one])).values()];
