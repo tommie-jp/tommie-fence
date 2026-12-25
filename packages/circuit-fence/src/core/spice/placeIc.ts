@@ -4,9 +4,9 @@ import { lookupIcPinout } from '../icLayouts.ts';
 import { KICAD, kicadUnitOf } from '../kicadPart.ts';
 import { DIP_SWITCHES, IC, lookupPartType } from '../parts.ts';
 import type { FenceError, MultiTerminalPart, PartSpec } from '../types.ts';
-import { AMPS, PLAIN_AMP, TIMERS, TIMER_PINS, comparator, isComparator, opAmp, regulator, regulatorOf, timer555 } from './ics.ts';
+import { AMPS, PLAIN_AMP, TIMERS, TIMER_PINS, ampFamilyOf, comparator, isComparator, opAmp, regulator, regulatorOf, timer555 } from './ics.ts';
 import type { AmpChip, AmpModel, ComparatorModel, Subcircuit } from './ics.ts';
-import { kicadAmpKind, kicadAmpOf, kicadTimerOf, letterOf, unitsOf } from './kicadIc.ts';
+import { kicadAmpKind, kicadAmpOf, kicadTimerOf, letterOf, sharedSetting, unitsOf } from './kicadIc.ts';
 import type { KicadAmp } from './kicadIc.ts';
 import { KIND_OF } from './models.ts';
 import type { SpiceSetting } from './spec.ts';
@@ -145,12 +145,14 @@ function placeAmps(deck: IcDeck, part: MultiTerminalPart, { nodeOf, chip, name, 
 /** `gbw=` を書いたオペアンプの数と、名前に付ける印。 */
 const withGbw = (amp: AmpModel, gbw: number | undefined): { readonly amp: AmpModel; readonly mark: string } =>
   (gbw === undefined ? { amp, mark: '' } : { amp: { ...amp, gbw }, mark: `_${String(gbw).replace(/[^A-Za-z0-9]/g, '_')}` });
+export const GBW_PROBLEM = 'gbw は 0 より大きい値にします';
 const STANDARD_AMP = 'は、型番のモデルが無いので標準のオペアンプで回します (';
 
 /** KiCad の記号のオペアンプ・比較器。型番の決まっていない記号 (`Simulation_SPICE/OPAMP`) は、標準のオペアンプで回す。 */
 function placeKicadAmps(deck: IcDeck, part: MultiTerminalPart, read: KicadAmp, setting: SpiceSetting): void {
   const { chip, model, written, isPlain, nodeOf } = read;
   if (isComparator(chip.amp)) return placeAmps(deck, part, { nodeOf, chip, name: `CMP_${model}`, words: ` (${spelled(part, model)}) ${OWN}` }, setting);
+  if ((setting.numbers.gbw ?? 1) <= 0) return deck.refuse(part, GBW_PROBLEM);
   const { amp, mark } = withGbw(chip.amp, setting.numbers.gbw);
   const words = isPlain ? `${part.kicadValue === undefined ? '' : ` (${safeToken(written)})`} ${STANDARD_AMP}` : ` (${spelled(part, model)}) ${OWN}`;
   placeAmps(deck, part, { nodeOf, chip: { ...chip, amp }, name: `OPA_${model}${mark}`, words }, setting);
@@ -190,21 +192,29 @@ export function supplyProblem(id: string, { numbers: { vp, vn } }: SpiceSetting)
   return vp > vn ? null : `vp= は vn= より高い電圧にします (${id}: vp=5 vn=-5)`;
 }
 
+/** 値の型番が、モデルのある比較器か。 */
+export function isComparatorName(value: string | null): boolean {
+  const known = value === null ? null : ampFamilyOf(value);
+  return known !== null && isComparator(known.amp);
+}
+
 /** `opamp` の記号。電源の電圧を `spice:` に書いたときだけ、振り切れるモデルになる。書いていなければ false (理想のモデルは呼ぶ側)。 */
 export function placeOpampSymbol(deck: IcDeck, part: MultiTerminalPart, [inp, inn, out]: readonly [string, string, string], setting: SpiceSetting): boolean {
   if (setting.numbers.vp === undefined && setting.numbers.vn === undefined) return false;
   const supply = supplyProblem(part.id, setting) === null ? supplyOf(deck, part, setting) : null;
   if (supply === null) return true;
-  const model = part.value === null ? null : [8, 14].map((count) => lookupPinout(part.value, count)?.model).find((name) => name !== undefined && Object.hasOwn(AMPS, name)) ?? null;
-  const known = model === null ? undefined : AMPS[model]?.amp;
-  if (known !== undefined && isComparator(known)) {
-    deck.refuse(part, `${safeToken(part.value ?? '')} は比較器なので、オペアンプの記号では回せません (dip8 か kicad の記号で描きます)`);
+  const known = part.value === null ? null : ampFamilyOf(part.value);
+  const nodes: AmpNodes = { inp, inn, vp: supply.vp, vn: supply.vn, out };
+  if (known !== null && isComparator(known.amp)) { // 比較器は、電源を貰えばオープンコレクタの出力で回せる
+    if (setting.numbers.gbw !== undefined) deck.refuse(part, `${known.name} は比較器なので、gbw= は効きません`);
+    placeAmp(deck, part, nodes, `CMP_${known.name}`, known.amp);
+    deck.assume(`${part.id} (${spelled(part, known.name)}) ${OWN}${ampWords(known.amp)})`, part.line);
     return true;
   }
-  const { amp, mark } = withGbw(known ?? PLAIN_AMP, setting.numbers.gbw);
-  placeAmp(deck, part, { inp, inn, vp: supply.vp, vn: supply.vn, out }, `OPA_${known === undefined ? 'PLAIN' : model}${mark}`, amp);
-  const label = part.value === null ? '' : ` (${known === undefined || model === null ? safeToken(part.value) : spelled(part, model)})`;
-  deck.assume(`${part.id}${label} ${known === undefined ? STANDARD_AMP : OWN}${ampWords(amp)})`, part.line);
+  const { amp, mark } = withGbw(known === null ? PLAIN_AMP : known.amp as AmpModel, setting.numbers.gbw);
+  placeAmp(deck, part, nodes, `OPA_${known?.name ?? 'PLAIN'}${mark}`, amp);
+  const label = part.value === null ? '' : ` (${known === null ? safeToken(part.value) : spelled(part, known.name)})`;
+  deck.assume(`${part.id}${label} ${known === null ? STANDARD_AMP : OWN}${ampWords(amp)})`, part.line);
   return true;
 }
 
@@ -235,8 +245,8 @@ export function placeIc(deck: IcDeck, part: MultiTerminalPart, parts: readonly P
   if (part.type === 'regulator' && part.value === null) return deck.refuse(part, `型番が要ります (7805 や LM317)。${leaveOutHint(part.id)}`);
   const linear = part.type === 'regulator' ? { model: part.value ?? '', anchors: REGULATOR_ANCHORS } : kicadRegulatorOf(part);
   if (linear !== null && placeRegulator(deck, part, linear.model, linear.anchors.map((anchor) => pinNode(part.id, anchor)))) return;
-  // ユニットに分かれた IC では、電圧をどのユニットに書いてもよい。
-  const setting = units.map(settingOf).find(({ numbers }) => numbers.vp !== undefined || numbers.vn !== undefined) ?? settingOf(part);
+  const setting = sharedSetting(units, settingOf);
+  if (typeof setting === 'string') return deck.refuse(part, setting);
   const strayed = (names: readonly string[]): boolean => {
     if (names.length > 0) deck.refuse(part, `モデルに無い足に線がつながっています: ${names.join(' / ')} (外すか、${leaveOutHint(part.id)})`);
     return names.length > 0;
@@ -268,10 +278,10 @@ export function placeIc(deck: IcDeck, part: MultiTerminalPart, parts: readonly P
 }
 
 /** IC に書ける鍵。`vp=` `vn=` は、電源のユニットを別に描く KiCad のオペアンプだけ、`gbw=` は型番の決まっていない記号だけ。 */
-export function icKeys(part: PartSpec): readonly string[] {
+export function icKeys(part: PartSpec, parts: readonly PartSpec[]): readonly string[] {
   if (!canLeaveOut(part.type)) return [];
   if (part.type === 'opamp') return ['state', 'gbw', 'vp', 'vn'];
-  const amp = part.type === KICAD && part.kind === 'multi-terminal' ? kicadAmpKind(part) : null;
+  const amp = part.type === KICAD && part.kind === 'multi-terminal' ? kicadAmpKind(part, parts) : null;
   return ['state', ...(amp === 'plain' ? ['gbw'] : []), ...(amp === null ? [] : ['vp', 'vn'])];
 }
 

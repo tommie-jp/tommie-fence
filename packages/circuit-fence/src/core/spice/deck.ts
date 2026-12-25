@@ -17,7 +17,7 @@ import { analysisLine, isTimed, needsInput, needsOutput, sweepsTemperature, swep
 import { TEMPERATURE, scaled } from './spec.ts';
 import type { NumberKey, SpiceAnalysis, SpiceSetting, SpiceSpec } from './spec.ts';
 import { MAX_CORNERS, waveText } from './wave.ts';
-import { icKeys, placeIc, placeOpampSymbol, stateProblem, supplyProblem } from './placeIc.ts';
+import { GBW_PROBLEM, icKeys, isComparatorName, placeIc, placeOpampSymbol, stateProblem, supplyProblem } from './placeIc.ts';
 import type { PinNode, SettingOf } from './placeIc.ts';
 import { ON_OHMS, placeThrowSwitch, throwProblem, throwSwitchOf } from './throwSwitch.ts';
 
@@ -66,10 +66,10 @@ const AC_SOURCES = ['sine', 'square', 'triangle'];
 const DC_SOURCES = ['vsource', 'battery', 'solar'];
 
 /** 種類ごとに書ける鍵。ここに無い鍵は断る (効かない鍵を黙って読み飛ばさない)。 */
-function allowedKeys(part: PartSpec): readonly string[] {
+function allowedKeys(part: PartSpec, parts: readonly PartSpec[]): readonly string[] {
   if (throwSwitchOf(part) !== null) return ['state'];
   const device = kicadDeviceOf(part);
-  if (device === null) return keysOfType(part.type) ?? icKeys(part);
+  if (device === null) return keysOfType(part.type) ?? icKeys(part, parts);
   // KiCad の部品は、どれも `state=off` で外せる (スイッチだけは、開くの意味)。
   return [...new Set([...keysOfType(device.type) ?? ['r'], 'state'])];
 }
@@ -108,7 +108,7 @@ export function checkSpice(circuit: Circuit, spec: SpiceSpec): readonly FenceErr
       errors.push(fenceError(`spice の ${safeToken(id)}: その ID の部品がありません`, setting.line, null, id));
       continue;
     }
-    const allowed = allowedKeys(part);
+    const allowed = allowedKeys(part, circuit.parts);
     for (const key of usedKeys(setting)) {
       if (allowed.includes(key)) continue;
       const hint = allowed.length === 0 ? '書ける鍵はありません' : `書けるのは ${allowed.map((name) => `${name}=`).join(' / ')}`;
@@ -425,9 +425,9 @@ function addMultiTerminal(deck: Deck, part: MultiTerminalPart, parts: readonly P
   const [a = '', b = '', c = '', e = ''] = pins as readonly string[];
   if (part.type === 'opamp') {
     const gbw = setting.numbers.gbw ?? DEFAULT_GBW;
-    if (gbw <= 0) return deck.refuse(part, 'gbw は 0 より大きい値にします');
+    if (gbw <= 0) return deck.refuse(part, GBW_PROBLEM);
     if (placeOpampSymbol(deck, part, [a, b, c], setting)) return;
-    deck.assume(`${part.id}${part.value === null ? '' : ` (${safeToken(part.value)})`} は理想に近いオペアンプで代用します (利得 100 dB・GBW ${gbw / 1e6} MHz・出力は電源で振り切れない。振り切れさせるなら spice: に ${part.id}: vp=5 vn=0 と電源の電圧を書きます)`, part.line);
+    deck.assume(`${part.id}${part.value === null ? '' : ` (${safeToken(part.value)})`} は理想に近いオペアンプで代用します (利得 100 dB・GBW ${gbw / 1e6} MHz・出力は電源で振り切れない。${isComparatorName(part.value) ? '比較器なので、オープンコレクタの出力にする' : '振り切れさせる'}なら spice: に ${part.id}: vp=5 vn=0 と電源の電圧を書きます)`, part.line);
     deck.add('X', part.id, `${a} ${b} ${c} ${deck.opamp(gbw)}`);
     deck.conducts.push([c, '0']);
     deck.stiff.push([c, '0']);
@@ -669,8 +669,8 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null, given: read
   const used = [...new Set(names.values())].filter((name) => name === '0' || deck.lines.some((line) => nodesOf(line).includes(name)));
   addLeaks(deck, used);
 
-  if (outNet !== null && analysis !== null && analysis.kind !== 'op' && circuit.parts.some((part) => settingOf(part).state === 'off') && !used.includes(node(outNet))) {
-    deck.refused.push(fenceError(`見る場所 ${safeToken(outNet)} には、計算する部品がつながっていません (外した部品だけにつながっています)`, spec.line));
+  if (outNet !== null && analysis !== null && analysis.kind !== 'op' && !used.includes(node(outNet))) {
+    deck.refused.push(fenceError(`見る場所 ${safeToken(outNet)} には、計算する部品がつながっていません (線の先は、外した部品か、開いたスイッチか、名札だけです)`, spec.line));
   }
 
   const elementOf = (id: string): string | undefined => deck.elements.find(({ part }) => part === id)?.element;

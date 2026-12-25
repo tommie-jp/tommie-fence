@@ -464,7 +464,8 @@ spice:
 - メーカーなどの `.model` は、`fence_simulate` の `models` で渡す (`BAS16` → `.model BAS16 D(IS=2.52n …)`。数は SPICE の読み方)
 - 波の電源の図の値は振幅 (0-p)。`tran` と `fft` では `freq=` が必須
 - `ground` が要る
-- **計算できる IC** (代表値の簡単なモデル): `LM358` `LM324` `TL071` `TL072` `TL074` `TL081` `TL082` `TL084` `LM741` `NE5532` `NJM4556A` `MCP6001` `MCP6002` `MCP6004`、比較器の `LM393` `LM339` (出力はオープンコレクタなので、引き上げの抵抗が要る)、`NE555` `TLC555` (`dip8` `dip14` `ic` `kicad` で描く。電源の足もつなぐ)、
+- **計算できる IC** (代表値の簡単なモデル): `LM358` `LM324` `TL071` `TL072` `TL082` `LM741` `NE5532` `NJM4556A` `MCP6002`、比較器の `LM393` (出力はオープンコレクタなので、引き上げの抵抗が要る)、`NE555` `TLC555` (`dip8` `dip14` `ic` `kicad` で描く。電源の足もつなぐ)。
+  `TL074` `TL081` `TL084` `MCP6001` `MCP6004` `LM339` `LM555` は `kicad` だけ (`dip14` などでは断る)、
   `regulator` の `7805` `7812` `78L05` など 78xx・78Lxx と `LM317` (`gnd` の足が ADJ)
 - KiCad の記号 (`kicad`) も、抵抗・容量・ダイオード・トランジスタ・MOSFET・スイッチ・`Simulation_SPICE/` の `NPN` `OPAMP` `VSIN` などは計算できる。値は記号の後ろ (`R1: kicad 5,3 Device/R 1k`)、開閉は `spice:` (`SW1: state=on`)
 - ほかの IC・ロジック・マイコン・機器が 1 つでもあれば断る。**外して周りだけを計算するなら `U1: state=off`** (足は開いたまま)。マイコンの出力の代わりは、電源か `square` を描いてつなぐ

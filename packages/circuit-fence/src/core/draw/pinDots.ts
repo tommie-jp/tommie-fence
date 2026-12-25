@@ -20,12 +20,28 @@ function headingOf([fromX, fromY]: readonly [number, number], [toX, toY]: readon
   return String((Math.round(Math.atan2(toY - fromY, toX - fromX) * (180 / Math.PI)) + 360) % 360);
 }
 
+/** 線の端を、場所の中で見分ける名前。同じ部品の重なったピンは、つながっている (KiCad と同じ)。 */
+const ownerOf = (end: Endpoint, key: string): string => (end.kind === 'pin' ? `${end.part}@${key}` : `@${key}`);
+
 export function pinDotsOf(circuit: Circuit, placed: readonly PlacedWire[], spotOf: (address: Address) => Spot): readonly Spot[] {
+  const isPoint = ({ points }: PlacedWire): boolean => points.every((point) => headingOf(points[0] ?? point, point) === null);
+  // **場所が同じだけではつながっていない。** 長さの無い線で結んだ物だけを、1 つの点に数える。
+  const roots = new Map<string, string>();
+  const rootOf = (owner: string): string => {
+    const next = roots.get(owner);
+    return next === undefined ? owner : rootOf(next);
+  };
+  for (const { wire, points } of placed.filter(isPoint)) {
+    const key = keyOf(...(points[0] ?? [0, 0]));
+    const [a, b] = [rootOf(ownerOf(wire.from, key)), rootOf(ownerOf(wire.to, key))];
+    if (a !== b) roots.set(a, b);
+  }
+
   const arms = new Map<string, { readonly spot: Spot; readonly names: Set<string> }>();
-  const armsAt = ([x, y]: readonly [number, number]): Set<string> => {
-    const key = keyOf(x, y);
-    const names = arms.get(key)?.names ?? new Set<string>();
-    if (!arms.has(key)) arms.set(key, { spot: { x, y }, names });
+  const armsAt = (owner: string, [x, y]: readonly [number, number]): Set<string> => {
+    const root = rootOf(owner);
+    const names = arms.get(root)?.names ?? new Set<string>();
+    if (!arms.has(root)) arms.set(root, { spot: { x, y }, names });
     return names;
   };
   const ends = placed.flatMap(({ wire, points }) => {
@@ -33,20 +49,19 @@ export function pinDotsOf(circuit: Circuit, placed: readonly PlacedWire[], spotO
     const path = points.filter((point, index) => index === 0 || headingOf(points[index - 1] ?? point, point) !== null);
     const [first, last] = [path[0], path.at(-1)];
     if (first === undefined || last === undefined) return [];
-    return [{ end: wire.from, at: first, next: path[1] }, { end: wire.to, at: last, next: path.at(-2) }];
+    return [{ end: wire.from, at: first, next: path[1] }, { end: wire.to, at: last, next: path.at(-2) }]
+      .map((one) => ({ ...one, owner: ownerOf(one.end, keyOf(...one.at)) }));
   });
-  // ピンのある点だけを見る。
-  for (const { end, at } of ends) if (end.kind === 'pin') armsAt(at).add(`${end.part}.${end.pin}`);
-  // 番地で書いた線と部品は、長さの無い線でピンにつないであるときだけ同じ点に数える (場所が同じだけではつながっていない)。
-  const joined = new Set(placed.filter(({ points }) => points.every((point) => headingOf(points[0] ?? point, point) === null)).map(({ points }) => keyOf(...(points[0] ?? [0, 0]))));
-  const counts = (end: Endpoint, key: string): boolean => arms.has(key) && (end.kind === 'pin' || joined.has(key));
-  for (const { end, at, next } of ends) {
+  // ピンのある点だけを見る (番地だけの分岐は `cellsOf` が数える)。
+  for (const { end, at, owner } of ends) if (end.kind === 'pin') armsAt(owner, at).add(`${end.part}.${end.pin}`);
+  const hasPin = (owner: string): boolean => arms.has(rootOf(owner));
+  for (const { at, next, owner } of ends) {
     const heading = next === undefined ? null : headingOf(at, next);
-    if (heading !== null && counts(end, keyOf(...at))) armsAt(at).add(heading);
+    if (heading !== null && hasPin(owner)) armsAt(owner, at).add(heading);
   }
   for (const part of circuit.parts) {
     const cells = part.kind === 'two-terminal' ? [part.from, part.to] : part.kind === 'one-terminal' ? [part.at] : [];
-    for (const { x, y } of cells.map(spotOf)) if (joined.has(keyOf(x, y)) && arms.has(keyOf(x, y))) armsAt([x, y]).add(part.id);
+    for (const { x, y } of cells.map(spotOf)) if (hasPin(`@${keyOf(x, y)}`)) armsAt(`@${keyOf(x, y)}`, [x, y]).add(part.id);
   }
   return [...arms.values()].filter(({ names }) => names.size >= JUNCTION_ENDS).map(({ spot }) => spot);
 }

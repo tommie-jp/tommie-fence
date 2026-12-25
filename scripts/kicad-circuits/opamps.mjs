@@ -4,7 +4,12 @@
 // 計算のモデルを持たない型番が多い。それらは、つながりと、計算を断ることだけを見る。
 import { family } from './family.mjs';
 
-const amps = (names, pins, source, kicad) => family('Amplifier_Operational', names, { kind: 'opamp', pins, source, ...(kicad === undefined ? {} : { kicad }) });
+/** 計算のモデルを持つ型番 (パッケージの字は落とした綴り)。同じ値を `opamp` の記号に書いた図と、数を比べる。 */
+const MODELLED = /^(LM2904|SA5532|TL08[124]|TL074|LM2902|LM324|MCP6001)/;
+const amps = (names, pins, source, kicad) => family('Amplifier_Operational', names, (name) => {
+  const [model] = MODELLED.exec(name) ?? [];
+  return { kind: 'opamp', ...(model === undefined ? {} : { native: 'opamp', model }), pins, source, ...(kicad === undefined ? {} : { kicad }) };
+});
 
 // 並び。`BAL` はオフセットの調整、`COMP` は位相の補償、`DIS` は止める入力。
 const DUAL = '1:OUT1 2:IN1- 3:IN1+ 4:V- 5:IN2+ 6:IN2- 7:OUT2 8:V+';

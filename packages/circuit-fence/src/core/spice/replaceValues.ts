@@ -1,6 +1,7 @@
 import { fenceError, safeToken } from '../errors.ts';
 import { isKicadPart, kicadValueType } from '../kicadValue.ts';
 import { normalizeNewlines } from '../newlines.ts';
+import { ORIENTATIONS } from '../parser/compact.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import type { FenceError, PartSpec } from '../types.ts';
 import { lookupPartType } from '../parts.ts';
@@ -8,6 +9,9 @@ import { valueKeyOf } from './deck.ts';
 import { readScaled } from '../values.ts';
 
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** 参照と値の間に入る向きの語。 */
+const TURNS = `(?:\\s+(?:${ORIENTATIONS.map(escaped).join('|')}))*`;
 
 /** 差し替える値の持ち方。KiCad の記号では、値は参照 (`ref`) の後ろに書く。差し替えられない部品は null。 */
 function holderOf(part: PartSpec): { readonly type: string; readonly value: string | null; readonly ref: string | null } | null {
@@ -49,8 +53,8 @@ export function replaceValues(
     }
     const lines = source.split('\n');
     const index = part.line - 1;
-    // KiCad の記号では、番地と参照の間に向きの語が入ることがある。
-    const head = [part.written, ...part.spelling].map(escaped).join('\\s+') + (held.ref === null ? '' : `(?:\\s+\\S+)*?\\s+${escaped(held.ref)}`);
+    // KiCad の記号では、番地と参照の間にも、参照と値の間にも、向きの語が入ることがある。
+    const head = [part.written, ...part.spelling].map(escaped).join('\\s+') + (held.ref === null ? '' : `(?:\\s+\\S+)*?\\s+${escaped(held.ref)}${held.value === null ? '' : TURNS}`);
     // 前後の字 (引用符・注記・フロー形式の括弧) には触らない。
     const shape = new RegExp(`(\\b${escaped(id)}["']?\\s*:\\s*["']?${head})${held.value === null ? '' : `\\s+${escaped(held.value)}`}(?=$|[\\s"',}])`);
     lines[index] = (lines[index] ?? '').replace(shape, (_, kept: string) => `${kept} ${value}`);

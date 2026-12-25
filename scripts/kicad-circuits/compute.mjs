@@ -23,6 +23,7 @@ const NATIVE_PINS = {
   npn: { C: 'C', B: 'B', E: 'E' }, pnp: { C: 'C', B: 'B', E: 'E' },
   nmos: { D: 'D', G: 'G', S: 'S' }, pmos: { D: 'D', G: 'G', S: 'S' },
   regulator: { IN: 'IN', GND: 'GND', OUT: 'OUT' },
+  spdt: { in: 'COM', 1: 'NO', 2: 'NC' },
 };
 const ANGLE_OF = { left: 0, right: 180, top: 270, bottom: 90 };
 const PLACE = 9;
@@ -46,6 +47,13 @@ function twinOf({ kind, native, model = '' }, { ends }, spice) {
     const nets = (index) => ({ '+': 'IN', '-': `FB${index + 1}`, out: `OUT${index + 1}` });
     const ids = Array.from({ length: count }, (_, index) => `U${index + 1}`);
     return { blocks: ids.map((id, index) => placeNative(id, native, model, (pin) => nets(index)[pin])), spice: ids.map((id) => `${id}: vp=12 vn=-12`) };
+  }
+  if (kind === 'comparator') {
+    const outs = Object.entries(ends).filter(([role]) => /OUT/.test(role)).map(([role, net]) => [role.replace('OUT', ''), net]);
+    return {
+      blocks: outs.map(([mark, net], index) => placeNative(`U${index + 1}`, native, model, (pin) => (pin === 'out' ? net : ends[`${mark}IN${pin}`]))),
+      spice: outs.map((_, index) => `U${index + 1}: vp=12 vn=0`),
+    };
   }
   const lines = spice === '' ? [] : [`U1: ${spice}`];
   if (kind === 'timer') return { blocks: [placeNative('U1', 'ic', 'NE555', (pin) => ends[pin])], spice: lines };

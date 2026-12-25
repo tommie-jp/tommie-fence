@@ -123,6 +123,19 @@ const opamp = ({ roles }) => {
   };
 };
 
+/** 比較器。1 つめは + が高く (引き上げの抵抗で 5 V)、残りは − が高い (0 V の近く)。 */
+const comparator = ({ roles }) => {
+  const channels = [...roles.keys()].filter((name) => /OUT/.test(name)).map((out) => out.replace('OUT', ''));
+  const nets = { VCC: V12, GND: 'GND' };
+  channels.forEach((mark, index) => Object.assign(nets, { [`${mark}OUT`]: `OUT${index + 1}`, [`${mark}IN+`]: index === 0 ? 'IN' : 'GND', [`${mark}IN-`]: index === 0 ? 'GND' : 'IN' }));
+  return {
+    nets,
+    around: [['V1', 'vsource', '0.1', 'IN', 'GND'], ...channels.map((_mark, index) => [`R${index + 1}`, 'resistor', '10k', V5, `OUT${index + 1}`])],
+    // L は 0.5 mA を吸うときの電圧 (データシートの 4 mA で 0.15 V から、比例で 0.019 V)。
+    sim: [{ analysis: 'op', spice: '', see: channels.map((_mark, index) => (index === 0 ? ['v.OUT1', 5, 0.01] : [`v.OUT${index + 1}`, 0.019, 0.01])) }],
+  };
+};
+
 const crystal = ({ roles }) => ({
   nets: { A: 'X1', B: 'X2', ...(roles.has('GND') ? { GND: 'GND' } : {}) },
   around: [['C1', 'capacitor', '22p', 'X1', 'GND'], ['C2', 'capacitor', '22p', 'X2', 'GND']],
@@ -152,7 +165,7 @@ const box = ({ roles }) => {
 
 export const KINDS = {
   through: ({ roles }) => throughPart(undefined)({ first: [...roles.keys()][0], last: [...roles.keys()][1] }),
-  divider, lowpass, resonance, led, rectifier, zener, regulator, adjustable, negative, timer, opamp, crystal, box,
+  divider, lowpass, resonance, led, rectifier, zener, regulator, adjustable, negative, timer, opamp, comparator, crystal, box,
   ldo: supply,
   contact: throughPart([
     { analysis: 'op', spice: 'state=on', see: [['v.OUT', 5, 0.001]] },
@@ -168,7 +181,11 @@ export const KINDS = {
   nmos: transistor({ top: 'D', control: 'G', bottom: 'S', isHigh: false }),
   pmos: transistor({ top: 'D', control: 'G', bottom: 'S', isHigh: true }),
   clamp: ({ first, last }) => ({ nets: { [first]: 'LINE', [last]: 'GND' }, around: [['R1', 'resistor', '1k', 'IN', 'LINE']] }),
-  selector: () => ({ nets: { COM: 'OUT', NO: V5, NC: 'GND' }, around: [['R1', 'resistor', '1k', 'OUT', 'GND']] }),
+  // 番号で書けば、KiCad の記号でも `spdt` でも同じ端を指す。
+  selector: () => ({ nets: { COM: 'OUT', NO: V5, NC: 'GND' }, around: [['R1', 'resistor', '1k', 'OUT', 'GND']], sim: [
+    { analysis: 'op', spice: 'state=1', see: [['v.OUT', 5, 0.001]] },
+    { analysis: 'op', spice: 'state=off', see: [['v.OUT', 0, 0.001]] },
+  ] }),
   point: () => ({ nets: { T: 'MID' }, around: [['R1', 'resistor', '1k', V5, 'MID'], ['R2', 'resistor', '1k', 'MID', 'GND']], sim: [{ analysis: 'op', spice: '', see: [['v.MID', 2.5, 0.001]] }] }),
 };
 

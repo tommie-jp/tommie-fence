@@ -5,6 +5,7 @@ import type { MultiTerminalPart, PartSpec } from '../types.ts';
 import { PLAIN_AMP, TIMER_PINS, ampFamilyOf, timerFamilyOf } from './ics.ts';
 import type { AmpChip } from './ics.ts';
 import type { PinNode, SettingOf } from './placeIc.ts';
+import type { SpiceSetting } from './spec.ts';
 
 /**
  * KiCad の記号で描いたオペアンプ・比較器・555 を、**記号のピンの名前で**モデルにつなぐ。
@@ -46,6 +47,27 @@ const writtenOf = (units: readonly MultiTerminalPart[]): { readonly value: strin
   value: units.find(({ kicadValue }) => kicadValue !== undefined)?.kicadValue,
   name: units[0]?.value?.split('/')[1] ?? '',
 });
+
+/**
+ * 同じ箱のユニットに書いた設定を 1 つにまとめる (`vp=` も `gbw=` も、どのユニットに書いてもよい)。
+ * 値の型番や数がユニットで食い違えば、どちらも選ばずに理由を返す。
+ */
+export function sharedSetting(units: readonly MultiTerminalPart[], settingOf: SettingOf): SpiceSetting | string {
+  const written = units.filter(({ kicadValue }) => kicadValue !== undefined);
+  const other = written.find(({ kicadValue }) => kicadValue !== written[0]?.kicadValue);
+  const differs = (a: string, b: string, what: string): string => `${a} と ${b} で${what}が違います (同じ IC のユニットなので、そろえるか 1 つにだけ書きます)`;
+  if (other !== undefined) return differs(written[0]?.id ?? '', other.id, '値の型番');
+  const from = new Map<string, readonly [id: string, value: number]>();
+  for (const unit of units) {
+    for (const [key, value] of Object.entries(settingOf(unit).numbers)) {
+      if (value === undefined) continue;
+      const known = from.get(key);
+      if (known !== undefined && known[1] !== value) return differs(known[0], unit.id, ` ${key}= `);
+      from.set(key, known ?? [unit.id, value]);
+    }
+  }
+  return { line: null, numbers: Object.fromEntries([...from].map(([key, [, value]]) => [key, value])) };
+}
 
 type Named = { readonly name: string; readonly anchor: string; readonly id: string };
 
@@ -101,9 +123,9 @@ export function kicadAmpOf(units: readonly MultiTerminalPart[], pinNode: PinNode
   };
 }
 
-/** 記号が、電源の電圧を書けるオペアンプか比較器か。`plain` は型番の決まっていない記号。 */
-export function kicadAmpKind(part: MultiTerminalPart): 'plain' | 'known' | null {
-  const { value, name } = writtenOf([part]);
+/** 記号が、電源の電圧を書けるオペアンプか比較器か。`plain` は型番の決まっていない記号。型番は同じ箱のどのユニットに書いてもよい。 */
+export function kicadAmpKind(part: MultiTerminalPart, parts: readonly PartSpec[]): 'plain' | 'known' | null {
+  const { value, name } = writtenOf(unitsOf(part, parts, () => ({ line: null, numbers: {} })));
   if (PLAIN_SYMBOL.test(part.value ?? '')) return 'plain';
   return ampFamilyOf(value ?? name) === null ? null : 'known';
 }

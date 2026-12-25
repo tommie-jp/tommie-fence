@@ -1,7 +1,7 @@
 import { EMPTY_CARD_TABLE } from 'fence-kit';
 import type { KicadSymbolText } from 'fence-kit';
 import { describe, expect, test } from 'vitest';
-import { compileCircuit } from '../index.ts';
+import { compileCircuit, replaceValues } from '../index.ts';
 
 /** GitHub の KiCad の回路図でよく使う記号を、書き替えずに計算する (52 の docs/208)。 */
 
@@ -236,4 +236,74 @@ describe('切り替えスイッチと 3 端子のジャンパ', () => {
 
 test('抵抗の値に u を書ける', () => {
   expect(one('Device/R', { 1: 'A', 2: 'GND' }, 'r=500u').lines).toContain('R_U1 A 0 0.0005');
+});
+
+describe('ユニットに分かれた IC の設定', () => {
+  const NETS_A = { 1: 'OA', 2: 'NA', 3: 'PA' };
+  const NETS_B = { 7: 'OB', 6: 'NB', 5: 'PB' };
+  const dual = (a: string, b: string, ...settings: readonly string[]) =>
+    spiceOf([['U1A', `Amplifier_Operational/TL082${a}`, NETS_A], ['U1B', `Amplifier_Operational/TL082${b}`, NETS_B], ['R8', 'Device/R 1k', { 1: 'OA', 2: 'GND' }]], settings);
+
+  test('値の型番がユニットで食い違えば、選ばずに断る', () => {
+    expect(dual(' NE5532', ' LM358', 'U1A: vp=5 vn=0').refused).toMatch(/U1A と U1B で値の型番が違います/);
+    expect(dual(' NE5532', ' NE5532', 'U1A: vp=5 vn=0').deck).toContain('OPA_NE5532');
+  });
+
+  test('型番も電圧も、どのユニットに書いてもよい', () => {
+    const { errors, refused, deck } = dual('', ' NE5532', 'U1A: vp=5 vn=0');
+    expect(errors + refused).toBe('');
+    expect(deck).toContain('OPA_NE5532');
+    expect(dual('', '', 'U1A: vp=5 vn=0', 'U1B: vp=9 vn=0').refused).toMatch(/U1A と U1B で vp= が違います/);
+  });
+
+  test('型番の決まっていない OPAMP でも、gbw=0 は断る', () => {
+    expect(one('Simulation_SPICE/OPAMP', { 1: 'INP', 2: 'INN', 3: 'VP', 4: 'GND', 5: 'OUT' }, 'gbw=0').refused).toContain('gbw は 0 より大きい値');
+  });
+});
+
+describe('opamp の記号に書いた型番', () => {
+  const symbolOf = (value: string, setting: string) => {
+    const { errors, spice } = compileCircuit(`parts:\n  U1: opamp 3,3 ${value}\n  a: port 1,1\n  b: port 1,5\n  o: port 6,3\n  R1: resistor 6,3 6,5 1k\n  G1: ground 6,5\nwires:\n  - a -- U1.+\n  - b -- U1.-\n  - U1.out -- 6,3\nspice:\n  U1: ${setting}\n`
+      .replace('a -- U1', '1,1 -- U1').replace('b -- U1', '1,5 -- U1'), { spice: true });
+    const text = (list: readonly { readonly message: string }[] = []): string => list.map(({ message }) => message).join('\n');
+    return { errors: text(errors), deck: spice?.deck ?? '', refused: text(spice?.refused), assumed: text(spice?.assumed) };
+  };
+
+  test.each([['TL081', 'OPA_TL081'], ['MCP6001', 'OPA_MCP6001'], ['TL074', 'OPA_TL074'], ['LM2904', 'OPA_LM358'], ['LM339', 'CMP_LM339'], ['LM393', 'CMP_LM393']])('部品カードの無い %s も、電源の電圧を書けばそのモデルになる', (value, name) => {
+    expect(symbolOf(value, 'vp=5 vn=0').deck).toContain(` ${name}`);
+  });
+
+  test('比較器に gbw= は効かないと断り、電源が無ければ書き方を言う', () => {
+    expect(symbolOf('LM393', 'vp=5 vn=0 gbw=3M').refused).toContain('gbw= は効きません');
+    expect(symbolOf('LM393', 'gbw=1M').assumed).toContain('オープンコレクタ');
+  });
+});
+
+describe('値の差し替え', () => {
+  test('向きの語が参照と値の間にあっても替わり、向きは残る', () => {
+    const { source, errors } = replaceValues('parts:\n  R1: kicad 5,3 Device/R r90 mirror 10k\n  R2: kicad 9,3 Device/R r90\n', { R1: '22k', R2: '1k' });
+    expect(errors).toEqual([]);
+    expect(source).toBe('parts:\n  R1: kicad 5,3 Device/R r90 mirror 22k\n  R2: kicad 9,3 Device/R 1k r90\n');
+  });
+});
+
+test('開いたスイッチの先だけを見る場所にしたら、0 V を答えにせずに断る', () => {
+  const source = (state: string): string => `parts:
+  V1: sine 1,1 1,5 1
+  G1: ground 1,5
+  SW1: spdt 3,1
+  R1: resistor 6,3 6,5 1k
+  out: port 8,1
+wires:
+  - 1,1 -- SW1.com
+  - SW1.out1 -- 8,1
+  - SW1.out2 |- 6,3
+  - 6,5 -- 1,5
+spice:
+  analysis: ac dec 10 1 1k
+  SW1: state=${state}
+`;
+  const refusedOf = (state: string): string => compileCircuit(source(state), { spice: true }).spice?.refused.map(({ message }) => message).join() ?? '';
+  expect(refusedOf('out2')).toContain('見る場所 out');
+  expect(refusedOf('out1')).toBe('');
 });

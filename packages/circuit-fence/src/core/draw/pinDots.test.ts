@@ -30,6 +30,14 @@ describe('分岐の黒丸 (ピンの所)', () => {
     expect(dotsOf('  Q1: npn 3,3', '  - Q1.C -- 3,2.67\n  - 3,2.67 -- 3,1\n  - 3,2.67 -- 5,2.67')).toHaveLength(1);
   });
 
+  test('別の部品のピンが同じ場所に来ただけなら、つながっていないので打たない', () => {
+    // R1 の下のピンと R2 の上のピンが、どちらも 3,3.375。長さの無い線で結べば打つ。
+    const parts = '  R1: kicad 3,3 Device/R\n  R2: kicad 3,3.75 Device/R';
+    const wires = '  - R1.2 -- 1,3.38\n  - R2.1 -- 5,3.38';
+    expect(dotsOf(parts, wires)).toEqual([]);
+    expect(dotsOf(parts, `${wires}\n  - R1.2 -- R2.1`)).toHaveLength(1);
+  });
+
   test('KiCad の記号のピンでも打つ', () => {
     expect(dotsOf('  R1: kicad 3,3 Device/R', '  - R1.1 -- 3,1\n  - R1.1 -| 5,1')).toHaveLength(1);
   });
