@@ -5,6 +5,7 @@ import unittest
 import asks
 import copies
 import edits
+from chips import leveled
 from hundred import Case, fence_in_log, mark, marked, new_flaws, play, table
 from run import can_see, with_picture, AIS, PICTURE
 from same import Drawing, amount, placed, same_nets, same_parts
@@ -117,9 +118,41 @@ class CopyTest(unittest.TestCase):
         total = copies.marks_of(want, got, [])["total"]
         self.assertTrue(70 < total < 95, total)
 
+    def test_unit_in_place_of_the_point(self):
+        for kind, short, plain in (("zener", "6V2", "6.2V"), ("capacitor", "4u7", "4.7u"), ("speaker", "8Ω", "8"), ("resistor", "4k7", "4.7k")):
+            self.assertEqual(amount(kind, f"1,1 1,3 {short}"), amount(kind, f"1,1 1,3 {plain}"), short)
+
+    def test_ic_scores_the_same_in_any_symbol(self):
+        ways = [("  U1: ic 5,5 NE555\n", ["U1.DISCH", "R1.1"], ["U1.GND", "R2.2"]),
+                ("  U1: dip8 5,5 NE555P\n", ["U1.7", "R1.1"], ["U1.1", "R2.2"]),
+                ("  U1: kicad 5,5 Timer/NE555P\n", ["U1.DISCH", "R1.1"], ["U1.GND", "R2.2"]),
+                ("  U1:\n    type: device\n    at: 5,5\n    label: NE555\n    pins: [DIS, GND]\n", ["U1.DIS", "R1.1"], ["U1.GND", "R2.2"])]
+        want, *others = [leveled(Drawing(f"```circuit\nparts:\n{part}  R1: resistor 1,1 1,3 1k\n  R2: resistor 2,1 2,3 1k\n```", nets(rows))) for part, *rows in ways]
+        for got in others:
+            self.assertEqual(copies.marks_of(want, got, [])["total"], 100)
+
+    def test_two_triangles_are_one_dual_op_amp(self):
+        def one(parts, *rows):
+            return leveled(Drawing(f"```circuit\nparts:\n{parts}  V1: vcc 1,1 5V\n  R1: resistor 1,1 1,3 1k\n  R2: resistor 2,1 2,3 1k\n```", nets(rows)))
+        both = "  U1A: opamp 5,5 LM358\n  U1B: opamp 9,5 LM358\n"
+        want = one(both, ["U1A.out", "U1B.+", "R1.1"], ["U1B.-", "R2.1"], ["V1", "R2.2"])
+        dip = one("  U1: dip8 5,5 LM358\n", ["U1.OUT1", "U1.IN2+", "R1.1"], ["U1.6", "R2.1"], ["V1", "R2.2", "U1.V+"])  # 電源のピンは比べない
+        swapped = one(both, ["U1A.out", "U1B.-", "R1.1"], ["U1B.+", "R2.1"], ["V1", "R2.2"])
+        alone = one("  U1A: opamp 5,5 LM358\n", ["U1A.out", "R1.1"], ["V1", "R2.2"])
+        self.assertEqual(copies.marks_of(want, dip, [])["total"], 100)
+        self.assertLess(copies.marks_of(want, swapped, [])["total"], 75)
+        self.assertIn("A だけ", " ".join(copies.marks_of(want, alone, [])["problems"]))
+
+    def test_potentiometer_ends_may_turn_but_not_the_wiper(self):
+        def pot(*rows):
+            return leveled(Drawing("```circuit\nparts:\n  VR1: potentiometer 1,1 1,3 10k\n  R1: resistor 2,1 2,3 1k\n  R2: resistor 3,1 3,3 1k\n```", nets(rows)))
+        want = pot(["VR1.1", "R1.1"], ["VR1.wiper", "R2.1"])
+        self.assertEqual(copies.marks_of(want, pot(["VR1.2", "R1.1"], ["VR1.wiper", "R2.1"]), [])["total"], 100)
+        self.assertLess(copies.marks_of(want, pot(["VR1.wiper", "R1.1"], ["VR1.1", "R2.1"]), [])["total"], 100)
+
     def test_every_picture_has_an_answer_and_opens_as_png(self):
         files = [case.image for case in copies.CASES if not isinstance(case.image, str)]
-        self.assertEqual(len(files), len(copies.LOOKS) * len(copies.WORN))
+        self.assertEqual(len(files), len(copies.LOOKS) * len(copies.WORN + copies.CHIPS))
         self.assertEqual({path.name for path in files}, {path.name for path in files[0].parent.iterdir() if path.suffix in (".png", ".jpg")})
         for path in files:
             self.assertTrue(copies.picture(path).startswith(b"\x89PNG"), path)

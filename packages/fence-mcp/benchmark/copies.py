@@ -2,11 +2,13 @@
 
 見かけは 4 とおり。道具が焼いた図 (copy-*)・KiCad の描いた図 (kicad-*)・紙面を傾けて撮った写真 (photo-*)・手描き (hand-*)。
 写真と手描きは、本物ではなく合成 (pictures/worn.py)。後ろの 3 つは同じ 4 回路なので、見かけの違いだけをくらべられる。
+ic.kicad-* などは、IC の入った部品 20 個あまりの 3 回路。IC はどの記号で写しても同じ点にする (chips.py)。
 """
 import io
 import pathlib
 import re
 
+from chips import leveled
 from hundred import Case, new_flaws, readable, tidy
 from same import Drawing, same_nets, same_parts
 from scoring import extract_fence
@@ -16,6 +18,7 @@ FIGURES = dict(re.findall(r"^## (\w+)\n+(```.*?^```)", (HERE / "cases" / "copies
 PLAIN = ("divider", "driver", "amplifier")
 LOOKS = {"kicad": ("KiCad の図", "png"), "photo": ("紙面の写真 (合成)", "jpg"), "hand": ("手描き (合成)", "jpg")}
 WORN = ("blinker", "regulator", "relay", "output")
+CHIPS = ("siren", "sound", "amp")
 FULL = {"読める": 10, "つながり": 45, "部品と値": 35, "見やすさ": 10}
 PROMPT = "添えた画像の回路図を、tommie-fence の circuit フェンスに書き起こして。部品の名前・値・つなぎ方は画像のとおりに。フェンスを全文で返して"
 
@@ -37,7 +40,7 @@ def grade(name):
         if not ok:
             return {"total": 0, "problems": errors, "fence": fence}
         _, answer, old_flaws, _ = readable(FIGURES[name])
-        return {**marks_of(Drawing(FIGURES[name], answer), Drawing(fence, netlist), new_flaws(flaws, old_flaws)), "fence": fence}
+        return {**marks_of(leveled(Drawing(FIGURES[name], answer)), leveled(Drawing(fence, netlist)), new_flaws(flaws, old_flaws)), "fence": fence}
     return marks
 
 
@@ -52,5 +55,5 @@ def picture(path):
 
 
 CASES = [Case(f"copy-{name}", f"{name} の画像を写す", (PROMPT,), grade(name), image=FIGURES[name]) for name in PLAIN]
-CASES += [Case(f"{look}-{name}", f"{name} を写す: {title}", (PROMPT,), grade(name), image=HERE / "pictures" / f"{name}-{look}.{suffix}")
-          for look, (title, suffix) in LOOKS.items() for name in WORN]
+CASES += [Case(f"{'ic.' if name in CHIPS else ''}{look}-{name}", f"{name} を写す: {title}", (PROMPT,), grade(name), image=HERE / "pictures" / f"{name}-{look}.{suffix}")
+          for look, (title, suffix) in LOOKS.items() for name in WORN + CHIPS]

@@ -1,4 +1,4 @@
-// SVG を PNG に焼く。使い方: [FONTCONFIG_FILE=…] node bake.mjs もとの.svg 出力.png 横幅 [--hand フォント名] [--move "字 右へ 下へ;…"] [--least 字の大きさ] [--trim]
+// SVG を PNG に焼く。使い方: [FONTCONFIG_FILE=…] node bake.mjs もとの.svg 出力.png 横幅 [--hand フォント名] [--move "字 右へ 下へ [字の大きさ];…"] [--least 字の大きさ] [--trim]
 // --hand は、字を手書きの字体に替え、1 つずつ少し傾けてずらす。--move は、線に重なって読めない字をずらす。--least は、これより小さい字をこの大きさにする。--trim は、まわりの余白を切る (KiCad の図は用紙ごと出るため)。
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
@@ -12,11 +12,12 @@ const jitter = (size) => { seed = (seed * 48271) % 2147483647; return ((seed / 2
 
 const byHand = (svg) => svg.replace(/<text x="([\d.-]+)" y="([\d.-]+)"([^>]*?)>/g, (_, x, y, attributes) => {
   const plain = attributes.replace(/font-family="[^"]*"/, `font-family="${font}"`).replace(/font-size="([\d.]+)"/, (_all, size) => `font-size="${(size * (1.15 + jitter(0.05))).toFixed(2)}"`);
-  return `<text x="${(Number(x) + jitter(1)).toFixed(2)}" y="${(Number(y) + jitter(1)).toFixed(2)}" transform="rotate(${jitter(5).toFixed(1)} ${x} ${y})"${plain}>`;
+  const turned = plain.match(/ transform="([^"]*)"/)?.[1]; // 縦書きのピン名は、もう回してある。傾きを重ねる
+  return `<text x="${(Number(x) + jitter(1)).toFixed(2)}" y="${(Number(y) + jitter(1)).toFixed(2)}" transform="${turned ? `${turned} ` : ''}rotate(${jitter(5).toFixed(1)} ${x} ${y})"${plain.replace(/ transform="[^"]*"/, '')}>`;
 });
-const moved = (svg) => move.split(';').filter(Boolean).map((one) => one.split(' ')).reduce((all, [word, right, down]) => all.replace(
+const moved = (svg) => move.split(';').filter(Boolean).map((one) => one.match(/^(.*?) (-?\d+) (-?\d+)(?: (\d+))?$/).slice(1)).reduce((all, [word, right, down, size]) => all.replace(
   new RegExp(`<text x="([\\d.-]+)" y="([\\d.-]+)"([^>]*>${word}<)`, 'g'),
-  (_, x, y, tail) => `<text x="${Number(x) + Number(right)}" y="${Number(y) + Number(down)}"${tail}`,
+  (_, x, y, tail) => `<text x="${Number(x) + Number(right)}" y="${Number(y) + Number(down)}"${size ? tail.replace(/font-size="[^"]*"/, `font-size="${size}"`) : tail}`,
 ), svg);
 const legible = (svg) => svg.replace(/font-size="([\d.]+)"/g, (_, size) => `font-size="${Math.max(Number(size), least)}"`);
 const drawn = legible(moved(readFileSync(from, 'utf8').replace(/<text[^>]*>[^<]*circuit-fence[^<]*<\/text>/, '').replaceAll('currentColor', '#1a1a1a')));

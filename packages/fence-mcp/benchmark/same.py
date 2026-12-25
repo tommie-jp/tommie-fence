@@ -8,10 +8,25 @@ import re
 
 from scoring import ohms, parts_of
 
-TWO_WAY = ("resistor", "capacitor", "inductor", "switch", "button", "crystal", "thermistor", "photoresistor", "speaker", "fuse")
+TWO_WAY = ("resistor", "capacitor", "inductor", "switch", "button", "crystal", "thermistor", "photoresistor", "speaker", "mic", "fuse")
 SCALES = {"p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "μ": 1e-6, "m": 1e-3}
 
 TURNS = ("+up", "+down", "mirror", "r90", "r180", "r270")  # 値と同じ所に書く、向きの語
+
+
+FIELD = r"(?:^|[\s{,])%s:\s*[\"'\[]?([^\"'\]}\n]+)"
+
+
+def flat(fence):
+    """`U1: {type: device, at: "5,5", …}` と、それを行に分けた書き方を、ほかの部品と同じ 1 行の書き方に直す。"""
+    def line(m):
+        told = {key: found[1].strip() for key in ("type", "at", "model", "label") if (found := re.search(FIELD % key, m[2], re.M))}
+        at = "".join(told.get("at", "").split())
+        spot = re.match(r"-?[\d.]+,-?[\d.]+", at)
+        name = re.split(r",\s*\w+:", told.get("model") or told.get("label", ""))[0]
+        return f"{m[1]}: {re.split(r'[,\s]', told['type'])[0]} {spot[0] if spot else ''} {name}\n" if "type" in told else m[0]
+    fence = re.sub(r"^([ \t]+[\w-]+):[ \t]*(\{[^\n]*\})[ \t]*\n", line, fence, flags=re.M)
+    return re.sub(r"^([ \t]{1,4}[\w-]+):[ \t]*\n((?:[ \t]{3,}(?!- )[^\n]*\n)+)", line, fence, flags=re.M)
 
 
 def is_two_way(kind):
@@ -29,9 +44,11 @@ def amount(kind, rest):
         return None  # 端子の後ろの語は、字の置き場や表示の名前
     if kind == "resistor":
         return ohms(rest)
-    words = [w for w in rest.split() if not re.fullmatch(r"-?[\d.]+,-?[\d.]+", w) and "=" not in w and w not in TURNS]
+    words = [re.sub(r"(?i)(ohms?|Ω)$", "", w) for w in rest.split() if not re.fullmatch(r"-?[\d.]+,-?[\d.]+", w) and "=" not in w and w not in TURNS]
     if not words:
         return None
+    between = re.fullmatch(r"(\d+)([pnuµμmRV])(\d+)", words[0])  # 6V2・4u7 のように、小数点の所に書く単位
+    words[0] = words[0] if between is None else f"{between[1]}.{between[3]}{between[2].strip('RV')}"
     found = re.fullmatch(r"\+?(\d+(?:\.\d+)?)([pnuµμm]?)[FHV]?", words[0])
     return float(f"{float(found[1]) * SCALES.get(found[2], 1):.6g}") if found else words[0].upper()
 
@@ -45,7 +62,7 @@ class Drawing:
     """1 枚の図の、くらべるための姿。"""
 
     def __init__(self, fence, netlist):
-        rows = parts_of(fence)
+        rows = parts_of(flat(fence))
         self.symbols = {i: symbol_of(kind) for i, kind, _ in rows if symbol_of(kind)}
         self.parts = {i: (kind, amount(kind, rest)) for i, kind, rest in rows if symbol_of(kind) is None}
         # 電源の記号は、名前でなく電圧をくらべる。同じ電圧の記号は 1 つと数える
