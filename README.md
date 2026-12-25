@@ -197,6 +197,7 @@ Each package is released on its own on the [releases page](https://github.com/to
 Version tags start with the package name, as in `circuit-fence-v0.3.1`.
 
 - The extension ships as a `.vsix`, the nine libraries as `npm pack` tarballs, each with `SHA256SUMS`
+- The MCP server ships as a desktop extension (`.mcpb`, with `SHA256SUMS`) and on npm ([how to install](#installing-from-npm))
 - Only the MCP server (`tommie-fence-mcp`) is on the npm registry.
   To use a library in another app, download its tarball and point at it with `file:`
 - The original [circuit-fence](https://github.com/tommie-jp/circuit-fence) and

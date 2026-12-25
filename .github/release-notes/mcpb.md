@@ -1,6 +1,33 @@
 <!-- markdownlint-disable-file MD041 -->
 
-## インストール (Claude Desktop)
+## インストール
+
+- **Claude Code など:** npm から入れる。下の「npm から入れる」
+- **Claude Desktop (Windows):** npm でも入るが、ファイル 1 つで入るデスクトップ拡張のほうが手軽。下の「デスクトップ拡張を入れる」
+
+### npm から入れる
+
+Node.js 20 以上が要る。npm の [`tommie-fence-mcp`](https://www.npmjs.com/package/tommie-fence-mcp) を MCP のクライアントに登録する。
+`npm install` は要らない。登録しておくと、アプリが `npx` でサーバーを取ってきて起こす。
+
+**Claude Code (Linux・WSL)**:
+
+```bash
+claude mcp add tommie-fence -- npx -y tommie-fence-mcp@{{VER}}
+```
+
+**Claude Code (Windows 11)** — PowerShell かコマンドプロンプトで打つ:
+
+```bat
+claude mcp add tommie-fence -- cmd /c npx -y tommie-fence-mcp@{{VER}}
+```
+
+- 上の行は、この版に固定する。版を決めずに使うときは `@{{VER}}` を外す
+- 前の版を登録してあれば、`claude mcp remove tommie-fence` で外してから打つ
+- npm には、この Release ができた後に出る。`@{{VER}}` が見つからないと言われたら、数分待つ
+- 設定ファイルに書く形は [README の「npm から入れる」](https://github.com/tommie-jp/tommie-fence/blob/{{TAG}}/README.ja.md#npm-から入れる)
+
+### デスクトップ拡張を入れる (Claude Desktop)
 
 Claude Desktop (Windows のアプリ) に入れるデスクトップ拡張。図は手元の機械の中で描き、外へは何も送らない。
 **Release の URL からは直に入れられない** ので、いったんファイルを落としてから入れる。
@@ -20,14 +47,14 @@ Claude Desktop (Windows のアプリ) に入れるデスクトップ拡張。図
 
 ### 入った版を確かめる
 
-同じ画面の下の **ローカル MCP サーバー** で `tommie-fence` を選び、**ログを表示** を押す。
-起きるたびに `fence-mcp {{VER}} (Node …)` の行が出る。会話の中で図を 1 枚描かせ、結果の末尾の
-「版:」の行が `fence-mcp {{VER}}` になっているかでも分かる。
+デスクトップ拡張なら、同じ画面の下の **ローカル MCP サーバー** で `tommie-fence` を選び、**ログを表示** を押す。
+起きるたびに `fence-mcp {{VER}} (Node …)` の行が出る。
+どの入れ方でも、会話の中で図を 1 枚描かせ、結果の末尾の「版:」の行が `fence-mcp {{VER}}` になっているかで分かる。
 
 ### 動く所
 
-Windows (x64)。macOS は当分サポートの対象外 (束に中身は入っているが、動くことは確かめていない)。Linux 版の Claude Desktop は無い。
-claude.ai のコネクタ (公開版) と Claude Code での使い方は
+デスクトップ拡張は Windows (x64)、npm は Linux と Windows 11。macOS は当分サポートの対象外 (束に中身は入っているが、動くことは確かめていない)。Linux 版の Claude Desktop は無い。
+claude.ai のコネクタ (公開版) などの使い方は
 [packages/fence-mcp/README.ja.md](https://github.com/tommie-jp/tommie-fence/blob/{{TAG}}/packages/fence-mcp/README.ja.md)。
 
 ## 同梱物のライセンス

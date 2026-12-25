@@ -188,6 +188,7 @@ code --install-extension tommie-fence-<版>.vsix
 版のタグは `circuit-fence-v0.3.1` のように、パッケージ名で始まる。
 
 - 拡張は `.vsix`、9 つのライブラリは `npm pack` の tarball。どちらも `SHA256SUMS` つき
+- MCP サーバーは、デスクトップ拡張の `.mcpb` (`SHA256SUMS` つき) と npm ([入れ方](#npm-から入れる))
 - npm レジストリに出しているのは、MCP サーバー (`tommie-fence-mcp`) だけ。
   ライブラリを別のアプリから使うときは、tarball を落として `file:` で指す
 - 元の [circuit-fence](https://github.com/tommie-jp/circuit-fence) と

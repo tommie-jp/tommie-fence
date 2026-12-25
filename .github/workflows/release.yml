@@ -168,10 +168,12 @@ jobs:
           grep -q '[^[:space:]]' notes.md
           # 入れ方・使い方を毎回添える (CHANGELOG には書かない。リリースのページで要るため)。
           if [ -n "$VSIX" ]; then extra=vsix; elif [ -n "$TGZ" ]; then extra=tgz; elif [ -n "$MCPB" ]; then extra=mcpb; else extra=; fi
-          if [ -n "$extra" ]; then
+          # 拡張とライブラリには、MCP サーバーを npm から入れる手順も添える (mcpb.md には自分の版で書いてある)。
+          case "$extra" in vsix|tgz) extra="$extra npm-mcp" ;; esac
+          for part in $extra; do
             sed -e "/markdownlint-disable/d" -e "s/{{VER}}/$VER/g" -e "s/{{PKG}}/$PKG/g" -e "s/{{TAG}}/$GITHUB_REF_NAME/g" \
-              "$GITHUB_WORKSPACE/.github/release-notes/$extra.md" >> notes.md
-          fi
+              "$GITHUB_WORKSPACE/.github/release-notes/$part.md" >> notes.md
+          done
 
       - name: Release を作る
         env:
