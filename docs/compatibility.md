@@ -2,7 +2,7 @@
 
 [English](compatibility.md) | [日本語](compatibility.ja.md)
 
-> **Draft.** These promises start with version 1.0.0 of each package. During 0.x, the way you write things may change.
+> These promises start with version 1.0.0 of each package. During 0.x, the way you write things may change.
 
 **A fence that draws in 1.x keeps drawing the same thing in every later 1.x.** Changes that would make you rewrite a fence wait
 for 2.0.
