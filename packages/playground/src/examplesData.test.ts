@@ -12,6 +12,9 @@ import { collectExamples } from '../scripts/examples.mjs';
 const out = mkdtempSync(join(tmpdir(), 'pg-examples-'));
 afterAll(() => rmSync(out, { recursive: true, force: true }));
 
+/** 例を全部写すので、ディスクの遅い CI (Windows) では既定の 5 秒を越えることがある (ms)。 */
+const SLOW_DISK = 30_000;
+
 describe('例の隣のデータ', () => {
   test('graph・scope・spectrum・vna の例が指すデータが、.md の隣に写る', async () => {
     await collectExamples(join(import.meta.dirname, '../..'), out);
@@ -20,5 +23,5 @@ describe('例の隣のデータ', () => {
     expect(existsSync(join(out, 'scope/00-rc-charging-ch.csv'))).toBe(true);
     expect(existsSync(join(out, 'spectrum/05-antenna-fm.csv'))).toBe(true);
     expect(existsSync(join(out, 'vna/00-series-100.s2p'))).toBe(true);
-  });
+  }, SLOW_DISK);
 });
