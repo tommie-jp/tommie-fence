@@ -1,3 +1,4 @@
+import { splitValue } from 'fence-kit';
 import { lookupPartType } from './parts.ts';
 import { SI_OHM } from './texUnits.ts';
 
@@ -37,15 +38,30 @@ const NUMBER = '(\\d+(?:\\.\\d+)?)';
 const BARE = /^\d+(?:\.\d+)?$/;
 
 /** 数 + SI 接頭辞 (+ 単位)。種類から単位を補えるのは、これに当てはまる値だけ。 */
-export type ScaledValue = { readonly digits: string; readonly prefix: string };
+export type ScaledValue = {
+  readonly digits: string;
+  readonly prefix: string;
+  /** 数の後ろに空白を置いて書いた字 (`"100k 1%"` の `1%`)。無ければ空。 */
+  readonly rest: string;
+};
+
+/** 許容差や定格の頭。素の数の後ろにこれが続くときだけ、数を量と読む (`3 x AA` や `5 VDC` は字のまま出す)。 */
+const RATING = /^[±\d]/u;
+
+/** 値の頭の量と残り。頭を量と読めない書き方なら null。 */
+function quantityHead(value: string): { readonly head: string; readonly rest: string } | null {
+  const split = splitValue(value);
+  return BARE.test(split.head) && split.rest !== '' && !RATING.test(split.rest) ? null : split;
+}
 
 export function readScaled(type: string, value: string): ScaledValue | null {
   const quantity = quantityOf(type);
-  if (quantity === null) return null;
+  const split = quantityHead(value);
+  if (quantity === null || split === null) return null;
   const symbol = quantity.symbol === null ? '' : `(?:${quantity.symbol})?`;
-  const found = new RegExp(`^${NUMBER}([kMGmunp]?)${symbol}$`).exec(value);
-  if (found !== null) return { digits: found[1] ?? '', prefix: found[2] ?? '' };
-  return isOhms(type) ? readInfixOhms(value) : null;
+  const found = new RegExp(`^${NUMBER}([kMGmunp]?)${symbol}$`).exec(split.head);
+  const read = found !== null ? { digits: found[1] ?? '', prefix: found[2] ?? '' } : isOhms(type) ? readInfixOhms(split.head) : null;
+  return read === null ? null : { ...read, rest: split.rest };
 }
 
 /**
@@ -57,7 +73,7 @@ const INFIX_OHMS = /^(\d+)([kMGR])(\d+)$/;
 
 const isOhms = (type: string): boolean => lookupPartType(type)?.unitSi === SI_OHM;
 
-function readInfixOhms(value: string): ScaledValue | null {
+function readInfixOhms(value: string): Omit<ScaledValue, 'rest'> | null {
   const found = INFIX_OHMS.exec(value);
   if (found === null) return null;
   const [, whole, letter, fraction] = found;
@@ -90,9 +106,11 @@ function ohmsProblem(type: string, value: string, quantity: Quantity): string | 
  *
  * 型番や定格 (`1N4148` `4k7`) のような、数として読んでいない値は見ない。
  */
-export function unitValueProblem(type: string, value: string): string | null {
+export function unitValueProblem(type: string, written: string): string | null {
   const quantity = quantityOf(type);
-  if (quantity === null) return null;
+  const split = quantityHead(written);
+  if (quantity === null || split === null) return null;
+  const value = split.head;
   if (type === 'speaker-piezo' && BARE.test(value)) return `値 ${value} に単位がありません (圧電スピーカーの値は静電容量 20n か型番です。${value} Ω のダイナミックスピーカーなら speaker と書きます)`;
   if (BARE.test(value)) return quantity.bare ? null : `値 ${value} に接頭辞がありません (${quantity.hint})`;
   const symbol = quantity.symbol === null ? '' : `(?:${quantity.symbol})?`;

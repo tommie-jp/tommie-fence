@@ -237,8 +237,8 @@ describe('レビューで出た穴', () => {
   test('refuses a value that YAML would eat, the way setField does', () => {
     const source = 'parts:\n  R1: resistor 1,1 3,1 10k\n';
 
-    // `#hi` はコメントとして飲まれ、`10 k` は行を壊し、`l=x` は札になる。
-    for (const value of ['#hi', '10 k', 'l=x']) {
+    // `#hi` はコメントとして飲まれ、改行は行を壊し、`l=x` は札になる。
+    for (const value of ['#hi', '10\nk', 'l=x']) {
       expect(insertPart(source, { id: 'R2', type: 'resistor', at: [cell('1,3'), cell('3,3')], value }).ok).toBe(false);
     }
   });

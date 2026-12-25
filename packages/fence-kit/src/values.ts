@@ -407,3 +407,16 @@ export function formatHertzShort(hz: number, separator = ' '): string {
   const value = Math.round((hz / scale) * 1000) / 1000;
   return `${value}${separator}${unit}`;
 }
+
+/** 数と単位の間の空白 (`0.1 uF` `4.7 k`)。単位の字の後ろで語が終わるときだけ (`3 AA` の `A` は単位ではない)。 */
+const SPACED_UNIT = /^(\d+(?:\.\d+)?) +([kKMGmunpµμ]?(?:F|Hz|H|V|A|Ω|Ω)|[kKMGmunpµμ])(?= |$)/u;
+
+/**
+ * 値の字を、頭の量と残りに分ける。`100k 1%` → `100k` と `1%`、`0.1 uF 50V` → `0.1uF` と `50V`。
+ * 空白の無い値は、そのまま頭になる。
+ */
+export function splitValue(text: string): { readonly head: string; readonly rest: string } {
+  const packed = text.trim().replace(/\s+/g, ' ').replace(SPACED_UNIT, '$1$2');
+  const at = packed.indexOf(' ');
+  return at < 0 ? { head: packed, rest: '' } : { head: packed.slice(0, at), rest: packed.slice(at + 1) };
+}

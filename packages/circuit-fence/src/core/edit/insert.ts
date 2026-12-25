@@ -8,6 +8,7 @@ import { KICAD } from '../kicadPart.ts';
 import type { PartTypeName } from '../parts.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import { fieldProblem } from './field.ts';
+import { spellWord } from '../parser/words.ts';
 import type { Endpoint } from '../types.ts';
 import { diffOf, fail, isOnGrid, locatePart } from './shared.ts';
 import { flipPart, turnPart } from './turn.ts';
@@ -199,7 +200,7 @@ export function insertPart(source: string, spec: NewPart): RewriteResult {
     `${spec.id}:`,
     spec.type,
     ...at.map(formatAddress),
-    ...(value === undefined ? [] : [value]),
+    ...(value === undefined ? [] : [spellWord(value)]),
   ].join(' ');
 
   const key = keyLineOf(lines, 'parts');

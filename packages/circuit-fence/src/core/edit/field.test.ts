@@ -85,8 +85,8 @@ describe('setField', () => {
     expect(setField(RC, 'U1', 'label', 'x').ok).toBe(false);
   });
 
-  test('refuses a value with a space or an equals sign in it', () => {
-    expect(setField(RC, 'R1', 'value', '10 k').ok).toBe(false);
+  test('quotes a value with a space, and refuses an equals sign in it', () => {
+    expect(set(RC, 'R1', 'value', '100k 1%').source).toContain('"100k 1%"');
     expect(setField(RC, 'R1', 'value', 'l=x').ok).toBe(false);
   });
 

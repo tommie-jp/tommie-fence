@@ -108,13 +108,13 @@ describe('ラベルの字', () => {
 
 describe('値の字', () => {
   test('adds the unit of the kind to a number with a prefix', () => {
-    expect(valueText('10k', '\\Omega', { digits: '10', prefix: 'k' }).text).toBe('10 kΩ');
-    expect(valueText('100n', '\\mathrm{F}', { digits: '100', prefix: 'n' }).text).toBe('100 nF');
-    expect(valueText('5', '\\mathrm{V}', { digits: '5', prefix: '' }).text).toBe('5 V');
+    expect(valueText('10k', '\\Omega', { digits: '10', prefix: 'k', rest: '' }).text).toBe('10 kΩ');
+    expect(valueText('100n', '\\mathrm{F}', { digits: '100', prefix: 'n', rest: '' }).text).toBe('100 nF');
+    expect(valueText('5', '\\mathrm{V}', { digits: '5', prefix: '', rest: '' }).text).toBe('5 V');
   });
 
   test('writes micro as µ, not as the letter u', () => {
-    expect(valueText('1u', '\\mathrm{F}', { digits: '1', prefix: 'u' }).text).toBe('1 µF');
+    expect(valueText('1u', '\\mathrm{F}', { digits: '1', prefix: 'u', rest: '' }).text).toBe('1 µF');
   });
 
   test('leaves a value it could not read as a number as written', () => {

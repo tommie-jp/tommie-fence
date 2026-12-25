@@ -235,7 +235,7 @@ function readMultiTerminal(head: PartHead, rest: string[]): Result<PartSpec> {
       continue;
     }
     const isSecond = isKicad && value !== null;
-    if (isSecond ? kicadValue !== null : value !== null) return fail(shape, line);
+    if (isSecond ? kicadValue !== null : value !== null) return fail(`${shape}${SPACED_VALUE}`, line);
     if (token.includes(',')) return fail(commaInValue(token), line, token);
     const longest = isKicad && !isSecond ? LIMITS.kicadRefLength : LIMITS.valueLength;
     if ([...token].length > longest) return fail(`値が長すぎます (${longest} 文字まで)`, line);
@@ -304,7 +304,7 @@ function readTwoTerminal(head: PartHead, rest: string[]): Result<PartSpec> {
     const at = token.indexOf('=');
     if (at < 0) {
       if (value !== null) {
-        return fail(`${safeToken(written)} は「種類 番地 番地 [値] [l=字] [i=字] [v=字]」で書きます`, line);
+        return fail(`${safeToken(written)} は「種類 番地 番地 [値] [l=字] [i=字] [v=字]」で書きます${SPACED_VALUE}`, line);
       }
       if (token.includes(',')) return fail(commaInValue(token), line, token);
       const checked = checkLabelLength(token, '値', line);
@@ -356,6 +356,9 @@ function readTwoTerminal(head: PartHead, rest: string[]): Result<PartSpec> {
     written,
   });
 }
+
+/** 値の語が 2 つあるときに添える。 */
+const SPACED_VALUE = '。空白のある値は "100k 1%" のように引用符で囲みます';
 
 /**
  * 値の欄の `,`。**値に `,` は書かない** (`1,000` は `1k`)。`,` を含む語は番地の形なので、

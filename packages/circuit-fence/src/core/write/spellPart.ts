@@ -1,4 +1,5 @@
 import { isMapForm, isTurned } from '../parts.ts';
+import { spellWord } from '../parser/words.ts';
 import { yamlScalar } from './yamlScalar.ts';
 import type { Turn } from '../parts.ts';
 import type { PartSpec } from '../types.ts';
@@ -34,7 +35,7 @@ const turnWords = (turn: Turn): readonly string[] => {
 
 /** `l=` / `i=` / `v=` の札。**矢を返す印 (`<`) は電流と電圧だけ**。 */
 const tag = (key: string, text: string | null, reversed = false): readonly string[] =>
-  (text === null ? [] : [`${key}${reversed ? '<' : ''}=${text}`]);
+  (text === null ? [] : [`${key}${reversed ? '<' : ''}=${spellWord(text)}`]);
 
 /**
  * 電源レールの電圧。中身は符号付き (`+5V`) で持つが、**書くときは符号を付けない**
@@ -55,7 +56,7 @@ export function spellPart(part: PartSpec): string {
   if (part.kind === 'two-terminal') {
     return [
       ...head,
-      ...(part.value === null ? [] : [part.value]),
+      ...(part.value === null ? [] : [spellWord(part.value)]),
       ...tag('l', part.label),
       ...tag('i', part.current, part.currentReversed),
       ...tag('v', part.voltage, part.voltageReversed),
@@ -76,8 +77,8 @@ export function spellPart(part: PartSpec): string {
     ...head,
     ...(part.orientation === null ? [] : [part.orientation]),
     ...turnWords(part.turn),
-    ...(part.value === null ? [] : [part.value]),
-    ...(part.kicadValue === undefined ? [] : [part.kicadValue]),
+    ...(part.value === null ? [] : [spellWord(part.value)]),
+    ...(part.kicadValue === undefined ? [] : [spellWord(part.kicadValue)]),
   ].join(' ');
 }
 

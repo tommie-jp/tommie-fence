@@ -205,8 +205,8 @@ const prefixText = (prefix: string): string => (prefix === 'u' ? 'µ' : prefix);
  * 読めなかった値 (型番の `1N4148`、定格の `3A`) は書かれたまま出す (単位を勝手に足すと嘘になる)。
  */
 export function valueText(value: string, unitTex: string | null, scaled: ScaledValue | null): FigureText {
-  if (unitTex === null || scaled === null || needsTextFont(value)) return plainText(value);
-  return plainText(`${scaled.digits} ${prefixText(scaled.prefix)}${unitText(unitTex)}`);
+  if (unitTex === null || scaled === null) return plainText(value);
+  return plainText(`${scaled.digits} ${prefixText(scaled.prefix)}${unitText(unitTex)}${scaled.rest === '' ? '' : ` ${scaled.rest}`}`);
 }
 
 /** 電源レールの電圧の字 (`+5V` / `-5V`)。マイナスはハイフンではなく負の符号にする。 */

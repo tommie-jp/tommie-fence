@@ -1,6 +1,6 @@
 import { lookupBoardPart } from './parts/boards.ts';
 import { lookupDiscrete } from './parts/discretes.ts';
-import { parseMicrohenries, parseOhms, parsePicofarads } from './values.ts';
+import { parseMicrohenries, parseOhms, parsePicofarads, splitValue } from './values.ts';
 
 /**
  * 突き合わせ (`compare.ts`) のうち、**部品の種類と値を知っているから言えること**。
@@ -135,7 +135,7 @@ const MILLI_OR_MEGA = /\dm(?:Ω|\d|$)/;
 const isUnclear = (type: string, text: string): boolean => VALUE_READERS[type] === parseOhms && MILLI_OR_MEGA.test(text.normalize('NFKC'));
 
 const readValue = ({ type, value }: ComparedPart): number | null => {
-  const head = value?.trim().split(/\s+/, 1)[0] ?? '';
+  const head = splitValue(value ?? '').head;
   const kind = headOf(type);
   return head === '' || !Object.hasOwn(VALUE_READERS, kind) || isUnclear(kind, head) ? null : VALUE_READERS[kind]!(head);
 };

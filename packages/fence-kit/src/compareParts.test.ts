@@ -117,7 +117,7 @@ describe('値', () => {
   });
 
   test('書き方が違うだけの同じ値は、違いに数えない', () => {
-    for (const [one, other] of [['4.7k', '4k7'], ['4700', '4.7kΩ'], ['0.01u', '10n'], ['0.1uF', '100n'], ['1M', '1000k'], ['330', '330Ω']] as const) {
+    for (const [one, other] of [['4.7k', '4k7'], ['4700', '4.7kΩ'], ['0.01u', '10n'], ['0.1uF', '100n'], ['0.1 uF 50V', '100n'], ['100k 1%', '100k'], ['1M', '1000k'], ['330', '330Ω']] as const) {
       expect(compared(valued(LED, one), valued(BOARD, other)).values, `${one} と ${other}`).toEqual([]);
     }
   });

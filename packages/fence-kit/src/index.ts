@@ -36,7 +36,7 @@ export { BOARD_HALO_OPACITY, BOARD_INK_OPACITY, BOLD_FAMILY, num, svgText, TEXT_
 export {
   DEFAULT_TOLERANCE, HERTZ_HINT, capacitorCode, formatHertz, formatHertzShort, hertzUnit, inductorCode, isBareNumber,
   parseHertz, parsePrefixedHertz,
-  parseMicrohenries, parseOhms, parsePicofarads, parseResistor, partValueProblem, resistorBandColors, resistorBands,
+  parseMicrohenries, parseOhms, parsePicofarads, parseResistor, partValueProblem, resistorBandColors, resistorBands, splitValue,
 } from './values.ts';
 export {
   MONO_FAMILY, MONO_WIDEN, monoBandHeight, monoBaseline, monoLinesSize, monoTableLines, monoTableSize, monoText,

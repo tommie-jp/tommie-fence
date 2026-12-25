@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   capacitorCode, inductorCode, parseMicrohenries, parseOhms, parsePicofarads, parseResistor,
-  partValueProblem, resistorBandColors, resistorBands,
+  partValueProblem, resistorBandColors, resistorBands, splitValue,
 } from './values.ts';
 
 describe('parseOhms', () => {
@@ -210,5 +210,17 @@ describe('partValueProblem — 読めない値を既定で埋めない', () => {
   test('leaves the other parts alone', () => {
     expect(partValueProblem('led', 'red')).toBeNull();
     expect(partValueProblem('potentiometer', '10k B')).toBeNull();
+  });
+});
+
+describe('splitValue', () => {
+  test.each([
+    ['100k 1%', '100k', '1%'],
+    ['0.1 uF 50V', '0.1uF', '50V'],
+    [' 10k ', '10k', ''],
+    ['3 AA', '3', 'AA'],
+    ['', '', ''],
+  ])('%s', (text, head, rest) => {
+    expect(splitValue(text)).toEqual({ head, rest });
   });
 });

@@ -74,7 +74,8 @@ export function partFields(source: string, handle: string): PartFields | null {
   };
 }
 
-const WHITESPACE = /\s/;
+/** 引用符で囲んでも書けない空白 (改行・改行しない空白など)。半角と全角の空白は `spellPart` が囲む。 */
+const ODD_SPACE = /[^\S \u3000]/u;
 
 /**
  * 欄に書ける字か。書けないなら理由、書けるなら null。
@@ -88,7 +89,9 @@ const WHITESPACE = /\s/;
  */
 export function fieldProblem(text: string): string | null {
   if (text === '') return null;
-  if (WHITESPACE.test(text)) return '空白を含む字は書けません (1 綴りで書きます)';
+  if (ODD_SPACE.test(text)) return '改行やタブなどの空白は書けません (半角の空白を使います)';
+  if (text.trim() !== text) return '頭と終わりに空白は書けません';
+  if (text.includes('"') && (text.startsWith('"') || /[ \u3000]/u.test(text))) return '空白のある字と、" で始まる字に、" は書けません (囲む引用符と紛れます)';
   if (text.includes('#')) return '# を含む字は書けません (そこから後ろがコメントとして消えます)';
   if (text.includes('=')) return '= を含む字は書けません (l= の札と紛れます)';
   if ([...text].length > LIMITS.valueLength) return `長すぎます (${LIMITS.valueLength} 文字まで)`;
