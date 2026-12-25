@@ -249,6 +249,17 @@ describe.each(ENGINES)('%s', (_, engine) => {
       expect(await lowest('98.85%')).toBeGreaterThan(4.5);
       expect(await lowest('98.4%')).toBeLessThan(1);
     });
+
+    test.each([[5, '10n', 'tran 5u 20m'], [12, '100n', 'tran 50u 200m'], [5, '100p', 'tran 100n 200u']])('正帰還の発振 (%d V・C %s) は、釣り合ったまま止まらずに始まり、周期は 2RC ln 2 と応答の遅れから出した値に合う', async (vcc, farads, analysis) => {
+      const parts = ['U1: dip8 5,5 LM393', 'RA: resistor 3,1 3,3 100k', 'RB: resistor 3,3 3,9 100k', 'RF: resistor 3,3 12,3 100k', 'RT: resistor 8,3 12,2 100k', 'CT: capacitor 8,3 8,9 '
+        + farads, 'RL: resistor 12,1 12,3 1k', 'out: port 12,3'];
+      const value = await run(vcc, parts, ['3,1 -- 1,1', 'U1.8 -- 1,1', 'U1.4 -- 5,9', 'U1.3 -- 3,3', 'U1.2 -- 8,3', 'U1.1 -- 12,3', '12,2 -- 12,3'], analysis);
+      const [seconds, delay] = [Number.parseFloat(farads) * (farads.endsWith('p') ? 1e-12 : 1e-9) * 1e5, 1.3e-6];
+      // しきい値は電源の 1/3 と 2/3。応答が遅れる間に行き過ぎた分だけ、戻りも長い。
+      const half = delay + seconds * Math.log(3 - Math.exp(-delay / seconds));
+      near(value('out.hertz'), 1 / (2 * half), 0.05);
+      near(value('out.high'), 50, 0.05);
+    });
   });
 
   describe('三端子レギュレーター', () => {

@@ -253,7 +253,8 @@ export function placeIc(deck: IcDeck, part: MultiTerminalPart, parts: readonly P
   const isTimer = chip !== null && Object.hasOwn(TIMERS, chip.model);
   if (chip === null || (amps === null && !isTimer)) {
     const more = part.type === KICAD && units.length > 1 ? ` (${units.map(({ id }) => letterOf(id)).join('・')} の全部に)` : '';
-    const value = part.kicadValue === undefined ? '' : `値 ${safeToken(part.kicadValue)} の`;
+    // 番地と値だけでは、どの記号の話か分からない (自作ライブラリの `R` など)。
+    const value = part.type !== KICAD ? '' : `記号 ${safeToken(part.value ?? '')}${part.kicadValue === undefined ? '' : `、値 ${safeToken(part.kicadValue)}`} の `;
     deck.refuse(part, `この種類は書き出せません (${value}SPICE のモデルがありません${canLeaveOut(part.type) ? `。${leaveOutHint(part.id)}${more}` : ''})`);
     return;
   }

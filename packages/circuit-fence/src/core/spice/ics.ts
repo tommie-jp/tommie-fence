@@ -172,24 +172,31 @@ export function opAmp(name: string, amp: AmpModel, quiet = ''): Subcircuit {
   ]);
 }
 
-/** 出力が入れ替わる入力の幅 (V)。データシートの利得 200 V/mV で 15 V 動く幅から。 */
-const COMPARATOR_WIDTH = 75e-6;
+/** 直流で出力が入れ替わる入力の幅 (V)。実物 (データシートの利得 200 V/mV で 75 µV) より広い。狭いか、角のある式にすると、比較器を何個もつないだ回路の直流が解けない。 */
+const COMPARATOR_WIDTH = 2e-3;
 /** 遅れを作る容量と抵抗のうち、抵抗 (大きさは自由)。 */
 const DELAY_OHMS = 1e3;
 
 /**
  * 比較器 1 回路。`−` 側が高いと、出力が `vn` へ電流を吸う。低いときは何も流さない (引き上げの抵抗が要る)。
  * 遅れは、容量の電圧が半分を越えるまでの時間で作る。
+ *
+ * 時間波形では、H か L かを `SW` 1 つで決める (555 と同じ)。式だけで組むと、発振回路が H と L の間で釣り合ったまま止まり、
+ * 平らな線を答えにしてしまう。直流 (`st` = 1 の間) は、式でなめらかにつなぐ。
  */
 export function comparator(name: string, { ohms, limit, delay, quiescent }: ComparatorModel, quiet = ''): Subcircuit {
   return subcircuit(name, ['inp', 'inn', 'vp', 'vn', 'out'], [
-    `Bc c 0 V=${unit(`0.5-V(inp,inn)/${COMPARATOR_WIDTH}`)}`,
+    'Vst st 0 PWL(0 1 1n 0)', 'Vone one 0 1',
+    'Sq one q inn inp FLIP OFF',
+    `Rq q 0 10k${quiet}`,
+    `Bc c 0 V=V(st)*(0.5-0.5*tanh(V(inp,inn)/${COMPARATOR_WIDTH}))+(1-V(st))*V(q)`,
     `Rd c d ${DELAY_OHMS}${quiet}`,
     `Cd d 0 ${Number((delay / (Math.LN2 * DELAY_OHMS)).toPrecision(4))}`,
     `Bout out vn I=${unit('2*V(d)-1')}*max(V(out,vn),0)/(${ohms}+max(V(out,vn),0)/${limit})`,
     `Rout out vn 1e9${quiet}`,
     `Cout out vn ${PIN_FARADS}`,
     `Biq vp vn I=${quiescent}*${unit('V(vp,vn)')}`,
+    '.model FLIP SW(VT=0 VH=10u RON=1 ROFF=1e9)',
   ]);
 }
 
