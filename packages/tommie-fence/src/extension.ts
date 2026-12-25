@@ -10,6 +10,7 @@ import { NEIGHBOR_READERS, dataForUri, graphDataFrom, scopeDataFrom, spectrumDat
 import { cardReader, cardSourceFor } from './cards/cardHooks.ts';
 import { registerCards } from './cards/vscodeCards.ts';
 import { registerFindKicad } from './kicad/find.ts';
+import { registerKicadFiles } from './kicad/files.ts';
 
 /**
  * デスクトップ版の入口。web 版との違いは、文書の隣のファイル (`data:`) と部品カードを読めることだけ。
@@ -41,6 +42,8 @@ export function activate(context: vscode.ExtensionContext) {
   });
   // KiCad の公式の記号を言葉から探して、図に足す (52 の docs/197 の期 C)。Node で索引を引くのでデスクトップだけ。
   registerFindKicad(context, reloadCards);
+  // KiCad の回路図を取り込む・書き出す (52 の docs/215 の段 7)。ファイルを書くのでデスクトップだけ。
+  registerKicadFiles(context, reloadCards);
   return activateWith({
     imageAfterFence: imageAfterFenceOptions(context, refresh),
     readers: NEIGHBOR_READERS,

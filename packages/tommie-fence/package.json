@@ -224,6 +224,16 @@
         "command": "tommie-fence.insertKicadSymbol",
         "title": "%command.insertKicadSymbol%",
         "category": "tommie-fence"
+      },
+      {
+        "command": "tommie-fence.importKicadSchematic",
+        "title": "%command.importKicadSchematic%",
+        "category": "tommie-fence"
+      },
+      {
+        "command": "tommie-fence.exportKicadSchematic",
+        "title": "%command.exportKicadSchematic%",
+        "category": "tommie-fence"
       }
     ],
     "menus": {
@@ -250,6 +260,21 @@
         {
           "command": "tommie-fence.insertKicadSymbol",
           "when": "editorLangId == markdown && !isWeb"
+        },
+        {
+          "command": "tommie-fence.importKicadSchematic",
+          "when": "!isWeb"
+        },
+        {
+          "command": "tommie-fence.exportKicadSchematic",
+          "when": "editorLangId == markdown && !isWeb"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "tommie-fence.importKicadSchematic",
+          "when": "resourceExtname == .kicad_sch && !isWeb",
+          "group": "7_modification@9"
         }
       ]
     },

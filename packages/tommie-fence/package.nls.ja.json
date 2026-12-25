@@ -3,6 +3,8 @@
   "command.openMap": "図を掴んで動かす (Fence Editor)",
   "command.movePart": "circuit の部品を番地で動かす",
   "command.insertKicadSymbol": "KiCad の記号を探して挿入",
+  "command.importKicadSchematic": "KiCad の回路図を取り込む",
+  "command.exportKicadSchematic": "回路図を KiCad の回路図に書き出す",
   "command.movePoint": "circuit の節点を番地で動かす",
   "config.noteFrame": "掴んで動かす升目で、notes: text を枠で囲む (既定は囲まない)。",
   "config.problemsErc": "Problems パネルに ERC (そのとおりに組んでも動かないところ) も出す。既定は出さない — 組んでいる途中の基板は、ピン 1 本ごとに「つながっていません」が出るため。",

@@ -122,3 +122,7 @@ The command **Find a KiCad Symbol and Insert It** (desktop only) searches the fu
 it asks before downloading the library (about 12 MB, a fixed version, from gitlab.com) and keeps it in the user cache directory;
 if KiCad is installed, it can use that instead. The symbol you pick is copied into `.tommie-fence/kicad/` in the workspace.
 Nothing you type is sent anywhere.
+
+**Import a KiCad Schematic** and **Export the Circuit as a KiCad Schematic** (desktop only) convert between `.kicad_sch` files and
+circuit fences. Import writes a `.md` next to the schematic (in the first workspace folder if the schematic is outside the workspace) and copies its symbols into `.tommie-fence/kicad/`; symbols copied from
+the official library keep their license (CC-BY-SA 4.0 with the KiCad exception). Neither command overwrites a file you saved in KiCad.

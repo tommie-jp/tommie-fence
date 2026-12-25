@@ -3,6 +3,8 @@
   "command.openMap": "Open the Fence Editor",
   "command.movePart": "Move a Circuit Part by Address",
   "command.insertKicadSymbol": "Find a KiCad Symbol and Insert It",
+  "command.importKicadSchematic": "Import a KiCad Schematic",
+  "command.exportKicadSchematic": "Export the Circuit as a KiCad Schematic",
   "command.movePoint": "Move a Circuit Node by Address",
   "config.noteFrame": "In the Fence Editor, draw a frame around notes: text (off by default).",
   "config.problemsErc": "Also list ERC findings (places that would not work as built) in the Problems panel. Off by default: a board still being wired reports every unconnected leg.",

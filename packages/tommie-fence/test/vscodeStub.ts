@@ -70,6 +70,9 @@ export const window = {
     throw new Error('テストではパネルを開かない');
   },
   showWarningMessage() {},
+  createOutputChannel(name: string) {
+    return { name, appendLine() {}, show() {}, dispose() {} };
+  },
   showErrorMessage() {},
   get activeTextEditor() {
     return state.activeTextEditor;

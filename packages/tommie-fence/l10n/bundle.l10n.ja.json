@@ -37,5 +37,16 @@
   "This symbol is copied next to your documents. Save the file in a trusted workspace folder, then run this again": "この記号は文書の近くへ写して使います。信頼したワークスペースのフォルダにファイルを保存してから実行します",
   "Copying {0}": "{0} を写しています",
   "Added {0} ({1})": "{0} ({1}) を足しました",
-  "Added {0} ({1}). Its pin names come from KiCad: check them against the datasheet": "{0} ({1}) を足しました。ピンの名前は KiCad のままなので、データシートで確かめます"
+  "Added {0} ({1}). Its pin names come from KiCad: check them against the datasheet": "{0} ({1}) を足しました。ピンの名前は KiCad のままなので、データシートで確かめます",
+  "Show details": "詳しく見る",
+  "{0} ({1} notices)": "{0} (お知らせ {1} 件)",
+  "KiCad schematic": "KiCad の回路図",
+  "Import": "取り込む",
+  "Export": "書き出す",
+  "Open a workspace folder first. The figure and its symbols are written there": "先にワークスペースのフォルダを開きます。図と記号をそこへ書きます",
+  "Imported {0}": "{0} を取り込みました",
+  "Exported {0}": "{0} に書き出しました",
+  "Put the cursor in the circuit fence to export, then run this again": "書き出す回路図のフェンスにカーソルを置いてから実行します",
+  "{0} already exists. Choose it with its extension to overwrite it": "{0} が既にあります。上書きするなら、拡張子まで書いて選びます",
+  "Choose a folder on this machine": "この機械の中のフォルダを選びます"
 }
