@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-25
+
 ### Added
 
 - `fence_simulate` で、KiCad の `Simulation_SPICE/` の `VPWL` `IPWL` `ISIN` `IPULSE` `ESOURCE` `GSOURCE` `SWITCH` `TLINE` `VOLTMETER_DIFF` を回せる。

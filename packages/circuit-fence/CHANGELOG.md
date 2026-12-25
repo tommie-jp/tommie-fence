@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.88.0] - 2026-12-25
+
 ### Added
 
 - **KiCad の計算用の記号を、もっと計算できる**: `Simulation_SPICE/` の `VPWL` `IPWL` (折れ線)、`ISIN` `IPULSE`、`ESOURCE` `GSOURCE` (制御電源)、
