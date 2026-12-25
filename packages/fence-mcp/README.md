@@ -174,7 +174,7 @@ Claude Desktop (`claude_desktop_config.json`) and others:
 
 - On Windows, start it through `cmd`: `claude mcp add tommie-fence -- cmd /c npx -y tommie-fence-mcp` for Claude Code, or
   `"command": "cmd"` with `"args": ["/c", "npx", "-y", "tommie-fence-mcp"]` in the file
-- On Windows, 0.33.1 may draw Latin letters and digits in PNGs in a serif font (fixed in the next version; see "Text in PNGs"). For Claude Desktop, the desktop extension below is easier
+- On Windows, 0.33.1 may draw Latin letters and digits in PNGs in a serif font (fixed in 0.34.0; see "Text in PNGs"). For Claude Desktop, the desktop extension below is easier
 - Which files `path` may read is described under "Which files can be read (local version)"
 - To pin a version, write `tommie-fence-mcp@<version>`
 
@@ -713,7 +713,7 @@ If `FONTCONFIG_FILE` is already set, it is used as is.
 
 **On Windows, a `FONTCONFIG_FILE` set after start-up has no effect.** Text then comes out in another font,
 so whoever starts the server has to pass it. The desktop extension
-and the npm package (after 0.33.1) do this themselves ([mcpb/fonts.conf](mcpb/fonts.conf)). When starting from the repository,
+and the npm package (from 0.34.0) do this themselves ([mcpb/fonts.conf](mcpb/fonts.conf)). When starting from the repository,
 register `dist/start.cjs` instead of `dist/server.cjs` to get the same settings. To use other fonts, set `FONTCONFIG_FILE`
 in the `env` of the MCP client to your own configuration.
 SVG output is not affected.
