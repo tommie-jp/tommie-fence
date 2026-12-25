@@ -10,7 +10,8 @@ Write them yourself, or let an AI write them.
 
 **[Try it in your browser (playground)](https://tommie-jp.github.io/tommie-fence/)** — nothing to install, no sign-up.
 
-> **This is an alpha release.** It mostly works, but the finer behaviour is still unstable.
+> **This is a beta release.** It is ready to use, but the syntax may still change before 1.0
+> ([compatibility](docs/compatibility.md)).
 > The reference documents and the messages from the fences are mostly in Japanese.
 
 ## What you write

@@ -5,7 +5,8 @@ Write text in Markdown, get electronics diagrams. Nine kinds of fence draw
 more in the Markdown preview. For the schematic and the boards, an editor lets
 you drag the parts while the fence text stays the source of truth.
 
-> **Alpha.** It mostly works, but the finer behaviour is still unstable.
+> **Beta.** It is ready to use, but the syntax may still change before 1.0
+> ([compatibility](https://github.com/tommie-jp/tommie-fence/blob/main/docs/compatibility.md)).
 > 日本語の説明は [README.ja.md](https://github.com/tommie-jp/tommie-fence/blob/main/README.ja.md) にあります。
 
 ![An RC low-pass, drawn from a circuit fence](https://raw.githubusercontent.com/tommie-jp/tommie-fence/main/packages/circuit-fence/examples/out/01-rc-lowpass.png)
