@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.90.0] - 2026-12-25
+
 ### Added
 
 - 部品にもほかの線にも届かない線の端と、相手のいない記号 (`port` `vcc` `vee` `ground`) を並べる口 `openEndsOf`。
