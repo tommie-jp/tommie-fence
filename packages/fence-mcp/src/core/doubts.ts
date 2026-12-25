@@ -1,9 +1,10 @@
-import { looksOfCircuit, scenesOfCircuit } from 'circuit-fence/src/core';
-import type { PinCell } from 'circuit-fence/src/core';
+import { looksOfCircuit, openEndsOf, scenesOfCircuit } from 'circuit-fence/src/core';
+import type { CircuitLooks, PinCell } from 'circuit-fence/src/core';
 import { checkScene } from 'fence-check';
 import type { CardTable } from 'fence-kit';
 import { chargeDoubtsOf } from './charge.ts';
 import { deadLedLines, deadLedsOf } from './deadLeds.ts';
+import { missingPins } from './neededPins.ts';
 import type { PinRow } from './pins.ts';
 import { reversedLedsOf, reversedLines, supplyShortsOf } from './polarity.ts';
 import type { NetRow, Ran } from './ran.ts';
@@ -84,15 +85,45 @@ function overlapDoubts(source: string, netlist: readonly NetRow[], cards?: CardT
   });
 }
 
+/** 電源のピンを描かない記号。電源の記号を 1 つ置いて「ここに電源をつなぐ」と見せる図がある。 */
+const PINLESS = /^(opamp|not|buffer|x?n?(and|or))$/;
+const SYMBOLS: Readonly<Record<string, string>> = { ground: 'GND', vcc: '電源', vee: '電源' };
+
+/** 何も無い番地で終わる線と、どこにもつながっていない記号。番地の数え間違いか、線の書き忘れ。 */
+function openDoubts(source: string, kinds: CircuitLooks['kinds'], isPowerTold: boolean, cards?: CardTable): string[] {
+  const { ends, symbols } = openEndsOf(source, cards);
+  // 電源のピンの空いた IC があれば、そちらが先 (記号は、そのピンに触れて置いてあることが多い)。
+  const isTold = (type: string): boolean => (type === 'ground' ? isPowerTold : /^v(cc|ee)$/.test(type) && (isPowerTold || kinds.some((one) => PINLESS.test(one.type))));
+  return [
+    ...ends.map(({ wire, at }) => `線 ${wire} の端 ${at} に、つなぐ相手がいません (部品のピンも、ほかの線も来ていません)。番地を数え違えていないか確かめます。`
+      + 'わざと開いておく端なら、そばに text の注釈で「開放」のように書くか、points: で番地に名前を付けます'),
+    ...symbols.filter(({ type }) => !isTold(type)).map(({ id, type, at }) =>
+      `${id} (${at} の${SYMBOLS[type] ?? '端子'}の記号) がどこにもつながっていません。つなぐ相手から ${at} まで線を引きます。使わないなら消します`),
+  ];
+}
+
+/** 使っている回路の、空いた入力 (DIP のオペアンプとゲート)。 */
+function inputDoubts(pins: readonly PinRow[], kinds: CircuitLooks['kinds'], wired: ReadonlySet<string>): string[] {
+  return pins.flatMap(({ part, pins: cells }) => {
+    const type = kinds.find(({ id }) => id === part)?.type ?? '';
+    if (!/^(ic|dip\d+|sip\d+)$/.test(type)) return [];
+    const names = cells.map(({ name }) => name);
+    const missing = missingPins(type, names, (name) => wired.has(`${part}.${name}`));
+    const spots = cells.filter(({ name }) => missing.includes(name)).map(({ name, at }) => `${part}.${name} (${at})`);
+    return spots.length === 0 ? [] : [`${spots.join('、')} がどこにもつながっていません。使っている回路の入力なので、空けたままにできません。配線にピンの名前を書いてつなぎます`];
+  });
+}
+
 /** 図 1 枚の、確かめる所。無ければ空。 */
 export function doubtsOf(source: string, { netlist, erc }: Pick<Ran, 'netlist' | 'erc'>, pins: readonly PinRow[], cards?: CardTable): string[] {
   const wired = new Set(netlist.flatMap(({ refs }) => refs));
   const looks = looksOfCircuit(source, cards);
   const leds = looks?.leds ?? [];
+  const power = pins.flatMap((row) => powerDoubts(row, wired));
   const kinds = looks?.kinds ?? [];
   const reversed = reversedLedsOf(netlist, kinds, source);
   const dead = deadLedsOf({ nets: netlist, leds: leds.map((id) => ({ id, anode: '1', cathode: '2' })), through: new Set(looks?.through) });
-  return [...supplyShortsOf(netlist, kinds).map(({ said }) => said), ...shortDoubts(erc, netlist), ...overlapDoubts(source, netlist, cards), ...pins.flatMap((row) => powerDoubts(row, wired)), ...sharedDoubts(leds, netlist), ...reversedLines(reversed),
+  return [...supplyShortsOf(netlist, kinds).map(({ said }) => said), ...shortDoubts(erc, netlist), ...overlapDoubts(source, netlist, cards), ...openDoubts(source, kinds, power.length > 0, cards), ...power, ...inputDoubts(pins, kinds, wired), ...sharedDoubts(leds, netlist), ...reversedLines(reversed),
     ...deadLedLines(dead.filter(({ id }) => !reversed.some((led) => led.id === id))),
     ...chargeDoubtsOf(netlist, new Set(looks?.capacitors))];
 }

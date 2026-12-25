@@ -10,7 +10,7 @@ const reversed = (doubts: readonly string[]): string[] => doubts.filter((one) =>
 const shorts = (doubts: readonly string[]): string[] => doubts.filter((one) => one.includes('と GND が短絡'));
 
 describe('LED の逆向き (回路図)', () => {
-  const lamp = (led: string, ...more: string[]): string => circuit(['VCC: vcc 1,1 5V', 'R1: resistor 1,1 1,3 330', `D1: led ${led} red`, 'G1: ground 1,5', ...more], ['1,5 -- 2,5']);
+  const lamp = (led: string, ...more: string[]): string => circuit(['VCC: vcc 1,1 5V', 'R1: resistor 1,1 1,3 330', `D1: led ${led} red`, 'G1: ground 1,5', 'G9: ground 2,5', ...more], ['1,5 -- 2,5']);
 
   it('カソードが電源、アノードが GND なら、入れ替え方まで言う', () => {
     const doubts = doubtsIn('circuit', lamp('1,5 1,3'));

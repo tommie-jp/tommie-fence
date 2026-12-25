@@ -39,7 +39,10 @@ output, standard error and the exit status over all the examples, including the 
 - **Places on a schematic that may not work as drawn.** An IC whose supply or ground pin is not connected,
   a part shorted by the wiring, LEDs in parallel that share one resistor, **an LED placed backwards**, and
   **a supply shorted to ground**, each with how to fix it (`figures[].doubts`). The last two are also reported on
-  breadboards and perfboards. An LED fed by a signal or AC is left alone. When there is one, the text ends by saying that the figure is not finished. A ground symbol placed
+  breadboards and perfboards. An LED fed by a signal or AC is left alone. **Missing and
+  misplaced wires** are reported on schematics and breadboards: a wire that ends on an empty address or column, a transistor
+  with one pin open, an open input on an op amp or gate that is in use. Name the spot under `points:`, or point a note at it,
+  to say it is open on purpose. When there is one, the text ends by saying that the figure is not finished. A ground symbol placed
   on the address of an IC pin touches it in the picture but does not connect to it. Some figures only show
   labels, so neither `ok` nor the count of notices changes
 - **Tips that make a schematic easier to read.** Three of them — parts too far apart, a supply drawn as a

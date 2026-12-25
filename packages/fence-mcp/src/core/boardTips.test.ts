@@ -131,8 +131,11 @@ describe('ブレッドボード図の、動かないかもしれない所', () =
   });
 
   it('崩れの多い図は、つなぎ方が正しくても完成と言わない', () => {
-    const wires = [...FEED, '+t5 -- a5 red', 'a12 -- -t12 black', ...[6, 7, 8, 9].map((col) => `c${col} -- g${col + 14}`)];
-    expect(textOf(board(['R1: resistor b5 b10 330', 'D1: led d10(A) d12(K) red'], wires))).toMatch(/図の崩れが \d+ 件あり、配線を目で追えません/);
+    // 溝をまたぐ抵抗の組を、斜めの線で輪につなぐ。
+    const cols = [6, 7, 8, 9];
+    const wires = [...FEED, '+t5 -- a5 red', 'a12 -- -t12 black', ...cols.flatMap((col) => [`c${col} -- g${col + 14}`, `g${col} -- c${col + 14}`])];
+    const loops = cols.flatMap((col) => [`RA${col}: resistor e${col} f${col} 1k`, `RB${col}: resistor e${col + 14} f${col + 14} 1k`]);
+    expect(textOf(board(['R1: resistor b5 b10 330', 'D1: led d10(A) d12(K) red', ...loops], wires))).toMatch(/図の崩れが \d+ 件あり、配線を目で追えません/);
   });
 
   it('555 のコンデンサーを充電する道が無い図を言い、抵抗をつなげば言わない', () => {

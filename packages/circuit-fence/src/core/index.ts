@@ -209,6 +209,8 @@ export { createCircuitEditor } from './edit/fenceEditor.ts';
 export { scenesOfCircuit } from './model/scene.ts';
 export { pinCellsOf } from './model/pinCells.ts';
 export { looksOfCircuit } from './model/looks.ts';
+export { openEndsOf } from './model/openEnds.ts';
+export type { OpenEnds } from './model/openEnds.ts';
 export type { CircuitLooks } from './model/looks.ts';
 export type { PartPinCells, PinCell } from './model/pinCells.ts';
 export type { LookSource } from './edit/fenceEditor.ts';
