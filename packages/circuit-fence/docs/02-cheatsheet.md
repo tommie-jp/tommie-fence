@@ -38,14 +38,14 @@ spice:             # 任意。計算のための値 (図には出ない)
 | 形 | 書き方 | 例 |
 | --- | --- | --- |
 | 2 端子 | `ID: 種類 番地 番地 [値] [l=字] [i=字] [v=字]` | `R1: resistor 1,1 3,1 10k` |
-| 1 端子 | `ID: 種類 番地` | `G1: ground 3,3` |
+| 1 端子 | `ID: 種類 番地 [値] [向き]` | `G1: ground 3,3` `VCC: vcc 1,1 5V` |
 | 多端子 | `ID: 種類 番地 [向き] [型番]` | `U1: opamp 5,3 +up` |
 | 機器 | マップ形式 (下記) | `type: device` |
 
 - **向きのある部品は、先に書いた番地が + 側 (アノード)**。例外なし
 - **向き**は回転 `r90` / `r180` / `r270` (時計回り) と左右反転 `mirror`。
   併記できる (`Q1: npn 1,1 r90 mirror`)。順は問わない。2 端子は番地の順が
-  向きなので書かない。回せるのは多端子と `ground`、反転できるのは多端子。
+  向きなので書かない。回せるのは多端子と `ground` (`vcc` `vee` は `r90` `r270` だけ)、反転できるのは多端子。
   例外は 3 つ — `dip4`〜`dip40` と `ground` は反転できず (字が鏡文字・左右対称)、
   `transformer` `transformer-ct` `transformer-ct2` は反転だけ (回すと巻線と鉄心がばらける)
 - オペアンプだけ ± の上下 `+up` / `+down` を持つ。回転とは別の鍵なので併記できる
@@ -115,7 +115,7 @@ parts:
 - 三端子レギュレータ `regulator` (ピンは `in` `gnd` `out`。番号でも可)
 - ピンを働きで並べた IC `ic` (型番が要る: `NE555` `TLC555` `CD4511B` `74HC163` `74HC154` `62256` と 74HC の `74HC161` `74HC595` `74HC164` `74HC165` `74HC194` `74HC138` `74HC139` `74HC157` `74HC153` `74HC151` `74HC573` `74HC574` `74HC273` `74HC245` `74HC283` `74HC85` `74HC393` `74HC4040` `74HC4060` `74HC74` `74HC174` `74HC193` `74HC4051` `74HC4052`、4000 系の `CD4040B` `CD4013B`、アナログの `SA612` (ミキサ) `LM386` (パワーアンプ)。電源が上・GND が下・入力が左・出力が右。
   ピンは箱の中心から半マス刻み。向きは書けない。基板には無い)
-- KiCad の記号 `kicad` (値に記号の参照「ライブラリ/記号」が要る: `U1: kicad 5,4 Timer/NE555P`。**内蔵の記号と、`.tommie-fence/kicad/` へ写した記号** (`part-card vendor-kicad ライブラリ/記号`) が描ける。内蔵:
+- KiCad の記号 `kicad` (記号の参照「ライブラリ/記号」が要る: `U1: kicad 5,4 Timer/NE555P`。値はその後ろに書く: `R1: kicad 5,3 Device/R 10k`。**内蔵の記号と、`.tommie-fence/kicad/` へ写した記号** (`part-card vendor-kicad ライブラリ/記号`) が描ける。内蔵:
   `Device/R` `Device/C` `Device/C_Polarized` `Device/L` `Device/D` `Device/D_Zener` `Device/D_Schottky` `Device/LED` `Diode/1N4148` `Transistor_BJT/2N3904` `Transistor_BJT/2N3906` `Transistor_BJT/PN2222A` `Transistor_BJT/2SC1815` `Transistor_BJT/2SA1015` `Transistor_FET/2N7000` `Transistor_FET/2N7002` `Transistor_FET/BS170` `Transistor_FET/BSS84` `Transistor_FET/IRF540N` `Transistor_FET/IRF9540N` `Regulator_Linear/L7805` `Regulator_Linear/L7905` `Timer/NE555P` `Amplifier_Operational/LM358` `Amplifier_Operational/LM324` `Amplifier_Operational/LM741` `Amplifier_Operational/NE5532` `Amplifier_Operational/NJM4556A` `Amplifier_Operational/TL071` `Amplifier_Operational/TL072` `Amplifier_Audio/LM386` `Comparator/LM393` `74xx/74HC00` `74xx/74HC02` `74xx/74HC04` `74xx/74HC14` `74xx/74HC74` `74xx/74HC85` `74xx/74HC86` `74xx/74HC123` `74xx/74HC138` `74xx/74HC164` `74xx/74HC165` `74xx/74HC193` `74xx/74HC240` `74xx/74HC244` `74xx/74HC245` `74xx/74HC273` `74xx/74HC595` `74xx/74HC4051` `74xx/74HC4060` `74xx/74LS00` `MCU_Microchip_ATmega/ATmega328P-P` `Analog_ADC/MCP3008` `Driver_Motor/L293D` `Transistor_Array/ULN2003A` `Isolator/ISO7721D` `Sensor/DHT11`。
   形は KiCad のまま、線と字は自前。**KiCad の 2.54 mm が番地の 0.25** (既定の `pitch`) なので、ピンは 0.25 刻みの番地に乗る。
   ピンは番号 (`U1.3` `U1.A1`。束ねた `[1,15]` はどの番号でも) か名前 (`U1.OUT`。対応する部品カードがあればその名前、無ければ KiCad の名前)。
@@ -457,16 +457,16 @@ spice:
 | `sp dec 20 1M 1G` | S パラメータ (口は 50 Ω。`V1: z0=75` で替える) |
 
 - **SPICE の行は書かない** (`.ac` も `1Meg` も断る)。`1M` は 1 メガ。時間は `1u` `5ms`
-- 鍵: 波の電源 `freq=` `offset=` `phase=` `ac=` (`square` は `duty=25%`)、`switch` `button` `state=on/off` (必須)、
+- 鍵: 波の電源 `freq=` `offset=` `phase=` `ac=` (`square` は `duty=25%`)、`switch` `button` `state=on/off` (必須)、`spdt` `slide-switch` `state=out1` (共通の端とつながるピン。必須)、
   `potentiometer` `pos=50%`、半導体 `model=2SC1815`、`opamp` `gbw=3M` `vp=5 vn=0` (電源の電圧。書くと出力が振り切れる)、`transformer` `lp=2u ls=8u k=0.99` (必須)、`speaker` など `r=8`、
   容量 `ic=5V`・コイル `ic=10mA` (時間波形の始めの値。書くと動作点を求めずに始める)
 - `out:` に電流計の ID を書くと、`dc` でその電流を見る (特性曲線)。`tran` では、置いた電流計の電流も波形になる
 - メーカーなどの `.model` は、`fence_simulate` の `models` で渡す (`BAS16` → `.model BAS16 D(IS=2.52n …)`。数は SPICE の読み方)
 - 波の電源の図の値は振幅 (0-p)。`tran` と `fft` では `freq=` が必須
 - `ground` が要る
-- **計算できる IC** (代表値の簡単なモデル): `LM358` `LM324` `TL071` `TL072` `LM741` `NE5532` `NJM4556A` `NE555` `TLC555` (`dip8` `dip14` `ic` `kicad` で描く。電源の足もつなぐ)、
+- **計算できる IC** (代表値の簡単なモデル): `LM358` `LM324` `TL071` `TL072` `TL074` `TL081` `TL082` `TL084` `LM741` `NE5532` `NJM4556A` `MCP6001` `MCP6002` `MCP6004`、比較器の `LM393` `LM339` (出力はオープンコレクタなので、引き上げの抵抗が要る)、`NE555` `TLC555` (`dip8` `dip14` `ic` `kicad` で描く。電源の足もつなぐ)、
   `regulator` の `7805` `7812` `78L05` など 78xx・78Lxx と `LM317` (`gnd` の足が ADJ)
-- KiCad の記号 (`kicad`) も、抵抗・容量・ダイオード・トランジスタ・MOSFET・スイッチなどは計算できる。値は記号に書けないので `spice:` に書く (`R1: r=1k`、`SW1: state=on`)
+- KiCad の記号 (`kicad`) も、抵抗・容量・ダイオード・トランジスタ・MOSFET・スイッチ・`Simulation_SPICE/` の `NPN` `OPAMP` `VSIN` などは計算できる。値は記号の後ろ (`R1: kicad 5,3 Device/R 1k`)、開閉は `spice:` (`SW1: state=on`)
 - ほかの IC・ロジック・マイコン・機器が 1 つでもあれば断る。**外して周りだけを計算するなら `U1: state=off`** (足は開いたまま)。マイコンの出力の代わりは、電源か `square` を描いてつなぐ
 
 ## 想定どおりのお知らせ (`expect:`)

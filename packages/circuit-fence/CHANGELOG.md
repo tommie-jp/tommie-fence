@@ -5,6 +5,26 @@
 
 ## [Unreleased]
 
+### Added
+
+- **KiCad の記号の後ろに値を書ける** (`R1: kicad 5,3 Device/R 10k`、`Q1: kicad 8,5 Device/Q_NPN_BCE 2SC1815`)。図では記号の名前の代わりに値を刷り、
+  計算でも使う。値の差し替え (`fence_simulate` の `values` `sweep`) も、KiCad の記号に使えるようになった
+- **計算できる KiCad の記号を増やした**: `Simulation_SPICE/` の `D` `NPN` `PNP` `NMOS` `PMOS` `NJFET` `PJFET` `VDC` `IDC` `VSIN` `VPULSE` `OPAMP` `Potentiometer`、
+  `Switch/SW_SPDT`、3 端子のジャンパ、古いライブラリの `Device/Q_NPN_BCE` など
+- **計算できる IC を増やした**: `TL074` `TL081` `TL082` `TL084`、`MCP6001` `MCP6002` `MCP6004`、比較器の `LM393` `LM339` (出力はオープンコレクタ)。
+  `LM555` `SE555` `NA555` `SA555` は `NE555` のモデルで回す
+- **`spdt` と `slide-switch` を計算できる**。`spice:` の `state=` に、共通の端とつながるピンを書く (`SW1: state=out1`)
+- **電源の印 (`vcc` `vee`) を横に倒せる** (`r90` `r270`)
+- 抵抗の値に `u` を使える (`500u`)
+
+### Changed
+
+- 計算できない KiCad の記号を断る文に、記号の名前を添えるようにした
+
+### Fixed
+
+- **ピンの所で 3 本以上が集まる分岐に、黒丸が付いていなかった** (多端子のピンに線が 2 本集まる所)
+
 ## [0.86.0] - 2026-12-25
 
 ### Added

@@ -7,6 +7,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- `fence_simulate` で回せる物を増やした: KiCad の `Simulation_SPICE/` の記号・`SW_SPDT`・3 端子のジャンパ、`spdt` と `slide-switch`、
+  `TL074` `TL081` `TL082` `TL084` `MCP6001` `MCP6002` `MCP6004` と、比較器の `LM393` `LM339`
+- KiCad の記号の後ろに値を書ける (`R1: kicad 5,3 Device/R 10k`)。`values` と `sweep` での差し替えも効く
+
+### Fixed
+
+- ピンの所で 3 本以上が集まる分岐にも、黒丸を打つ
+
 ## [0.26.0] - 2026-12-25
 
 ### Added

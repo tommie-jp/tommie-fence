@@ -43,6 +43,7 @@ const NPN = ['# ノート', '', '```circuit', 'parts:', '  Q1: npn 5,2', '  R1: 
 
 /** 向きを書けない記号 (上下がその記号の意味そのもの)。 */
 const VCC = ['# ノート', '', '```circuit', 'parts:', '  VCC: vcc 5,2', '```', ''].join('\n');
+const ANT = VCC.replace('VCC: vcc', 'ANT: antenna');
 
 const SECOND = ['', '```circuit', 'parts:', '  L1: inductor 1,2 3,2 1m', '```', ''].join('\n');
 const THIRD = ['', '```circuit', 'parts:', '  D1: diode 1,3 3,3', '```', ''].join('\n');
@@ -874,14 +875,14 @@ describe('消す・回す', () => {
   });
 
   test('says why a symbol that cannot be turned was left alone', async () => {
-    const doc = docOf(A, VCC);
+    const doc = docOf(A, ANT);
     const host = hostOf([doc], at(doc, 4));
     const session = sessionOf(host);
     session.view();
 
-    await session.handle({ kind: 'turn', part: 'VCC', quarters: 1 });
+    await session.handle({ kind: 'turn', part: 'ANT', quarters: 1 });
 
-    expect(doc.getText()).toBe(VCC);
+    expect(doc.getText()).toBe(ANT);
     expect(last(host, 'status')?.text).toContain('回せません');
   });
 

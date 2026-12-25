@@ -158,6 +158,7 @@ style:
 | 04 | `vee` | 電源レール (下向きの矢印 + 名前) | `VEE: vee 4,3` |
 | 109 | `antenna` | アンテナ | `ANT: antenna 1,1` |
 
+`vcc` / `vee` は `r90` `r270` で横に倒せる。
 `port` と `antenna`、`vcc` / `vee` は **ID がそのまま図に出て、乗っているネットの名前にもなる**
 (`ground` は名前を出さず、ネットは `GND` になる)。
 
@@ -1011,12 +1012,13 @@ style:
 
 #### KiCad の記号 — `kicad`
 
-**KiCad の公式ライブラリの記号を、そのままの形で描く。** 値に記号の参照 (`ライブラリ/記号`) を書く。
+**KiCad の公式ライブラリの記号を、そのままの形で描く。** 記号の参照 (`ライブラリ/記号`) を書く。そのあとに部品の値も書ける。
 
 ```text
 parts:
   U1: kicad 5,4 Timer/NE555P
   U2A: kicad 9,7 Amplifier_Operational/LM358
+  R1: kicad 7,4 r90 Device/R 10k   # 値は記号の後ろ
 wires:
   - U1.OUT -- 6.5,4
 ```
@@ -1044,6 +1046,9 @@ wires:
 - **配線は、番地ではなくピンの名前か番号で書く** (`2,5 -- U1.IN`)。ピンの場所の番地で線を終えても、つながらない
   (図ではつながって見えるので、お知らせで言う。ほかの多端子の部品でも同じ)。
   名前に点が入るピン (マイコンの `P1.0` など) も、そのまま `U1.P1.0` と書ける
+- **値は記号の参照の後ろに書く** (`R1: kicad 5,3 Device/R 10k`、`Q1: kicad 8,5 Device/Q_NPN_BCE 2SC1815`)。図では、記号の名前の代わりに値を刷る。
+  `Device/` の抵抗・容量・コイル・水晶は、`resistor` `capacitor` などと同じ読み方と単位の決まり (`47u` は通り、素の `47` の容量は断る)。
+  ほかの記号の値は型番として、書いた字のまま出す
 - **`spice:` で計算できる記号がある** (下の「[KiCad の記号を計算する](#kicad-の記号を計算する)」)
 - **ユニットに分かれた記号は、ID の末尾の大文字でユニットを選ぶ** (ゲートの `U1A: nand` と同じ)。
   `U2A` が 1 つ目、`U2B` が 2 つ目。27 個目からは 2 文字 (`U2AA`、`U2AB`)。電源ピンは最後のユニット (LM358 は `U2C`、74HC00 は `U3E`) にある。
@@ -1166,6 +1171,7 @@ parts:
   Q3: npn 7,1 r180 mirror   # 上下反転
   U1: opamp 1,3 r90 +up     # ± の上下とも併記できる
   G1: ground 1,5 r90        # グラウンドも回せる
+  VCC: vcc 5,5 5V r90       # 電源の印は横にだけ倒せる
 ```
 
 **回転・`mirror`・± は、それぞれ 1 行に 1 つまで**。`r90 r180` のように同じ種類を
@@ -1187,7 +1193,8 @@ parts:
 | マイコンボード | ○ | ○ | ピンの名前は図に**差し込む**ので裏返らない |
 | `transformer` `transformer-ct` `transformer-ct2` | ✗ | ○ | 回すと巻線と鉄心がばらけて、図として読めない |
 | `ground` | ○ | ✗ | 左右対称なので、反転しても図が変わらない |
-| `port` / `antenna` / `vcc` / `vee` | ✗ | ✗ | 上下がその記号の意味そのもの (`port` の白丸には向きが無い。信号の向きは `in` / `out` / `inout` で書く) |
+| `vcc` / `vee` | `r90` `r270` だけ | ✗ | `r180` にすると、もう一方の印と見分けがつかなくなる |
+| `port` / `antenna` | ✗ | ✗ | 上下がその記号の意味そのもの (`port` の白丸には向きが無い。信号の向きは `in` / `out` / `inout` で書く) |
 | 2 端子 | ✗ | ✗ | **番地の順が向き** |
 
 **効かない語は通さない**という決め方をしている。`ground` に `mirror` と書けて
@@ -1936,6 +1943,7 @@ Shift_JIS の外の記号は、Noto Sans CJK JP に**字形のある字だけ**�
 
 - **分岐の黒丸**: 端が 3 つ以上集まる交点に自動で打つ。
   2 つは通過か曲がりなので打たない。端が別の線の途中に乗った T 字にも打つ。
+  **多端子のピンの先も 1 本と数える** (ピンに線が 2 本集まれば、そこに打つ)。
 - **重なりの検出**: 同じ場所に 2 つ置いたら行番号つきで返す。
   どちらが間違いかは書いた人にしか分からないので、図には両方とも描く。
 - **ネットリスト**: 図の下に畳んで出る。ポートが乗っているネットは
@@ -2205,6 +2213,7 @@ spice:
 | 抵抗の仲間 / 容量 / `inductor` | `r=` / `c=` / `l=` (図の値が数でないとき。書くと、値の差し替えはできない) |
 | 容量 / `inductor` | `ic=5V` / `ic=10mA` (時間波形を始めるときの電圧・電流。単位は省けない) |
 | `switch` `button` `reed` | `state=on` か `state=off` (**必須**) |
+| `spdt` `slide-switch` (KiCad の `SW_SPDT` と 3 端子のジャンパも) | `state=` に、**共通の端とつながるピン**の名前か番号 (`state=out1`)。どこにもつながないなら `off` (**必須**) |
 | `potentiometer` | `pos=50%` (つまみを使うとき必須。0% が先に書いた番地の側) |
 | ダイオード・`npn` `pnp`・FET | `model=2SC1815` (図の値と違うモデルで回すとき) |
 | `opamp` | `gbw=3M` (既定は 1 MHz) `vp=5` `vn=0` (電源の電圧。両方書くと、出力が電源で振り切れる。下の「内蔵の IC」) |
@@ -2259,11 +2268,13 @@ BAS16 → .model BAS16 D(IS=2.52n N=1.752 RS=0.568 CJO=4p TT=20n)
 
 | 型番 | モデルにある物 |
 | --- | --- |
-| `LM358` `LM324` | GBW・スルーレート・出力の届く所 (+ 側は電源 − 1.5 V、− 側は 5 mV)・出力の電流の上限 (− 側の電源の近くでは 30 µA しか吸えない)・消費電流 |
-| `TL071` `TL072` | 同じ。出力の届く所は電源の内側 1.5 V |
+| `LM358` `LM324` (`LM2904` `LM2902` なども) | GBW・スルーレート・出力の届く所 (+ 側は電源 − 1.5 V、− 側は 5 mV)・出力の電流の上限 (− 側の電源の近くでは 30 µA しか吸えない)・消費電流 |
+| `TL071` `TL072` `TL074` `TL081` `TL082` `TL084` | 同じ。出力の届く所は電源の内側 1.5 V |
 | `LM741` | 同じ。出力の届く所は電源の内側 1 V。GBW は LM741 の表に無く、立ち上がり時間から出した 1.17 MHz |
 | `NE5532` `NJM4556A` | 同じ。出力の届く所は電源の内側 2 V と 1.5 V。`NE5532` の 2 V と、`NJM4556A` の電流の上限 0.1 A は表に無い数 |
-| `NE555` `TLC555` | しきい値 (電源の 1/3 と 2/3。`CONT` で動く)・`RESET`・放電の足・H と L の出力の電圧・消費電流 |
+| `MCP6001` `MCP6002` `MCP6004` | 同じ。出力は電源の内側 25 mV まで振れる。GBW 1 MHz、0.6 V/µs |
+| `LM393` `LM339` (`LM2903` `LM2901` なども) | 比較器。出力は**オープンコレクタ**で、L に引くだけ。**H にするには引き上げの抵抗が要る** |
+| `NE555` (`NA555` `SA555` `SE555` `LM555` も) `TLC555` | しきい値 (電源の 1/3 と 2/3。`CONT` で動く)・`RESET`・放電の足・H と L の出力の電圧・消費電流 |
 | `7805` などの 78xx、`78L05` などの 78Lxx | 出力の電圧・入力と負荷での変化・要る入出力の差 (2 V、78L は 1.7 V)・電流の上限・消費電流 |
 | `LM317` | OUT と ADJ の間の 1.25 V・ADJ の 50 µA・要る入出力の差・電流の上限 (`regulator` の `gnd` の足が ADJ) |
 
@@ -2278,6 +2289,7 @@ spice:
 - 使わないゲートと同じで、出力をつないでいないオペアンプは数えない。電源・入力・`RESET` の付け忘れと、モデルに無い足への配線は断る
 - **発振する 555 には直流の答えが無い。** 動作点の欄はしきい値でつり合った値で、意味を持たない。`tran` で回すと、周波数と H の割合を波形から測って返す。
   `op` と `dc` では前の状態を覚えず、`TRIG` が低いときだけ H とする
+- **比較器の発振も `tran` で見る。** H と L は時間波形の中でだけ切り替わる。動作点では、しきい値で釣り合った途中の電圧が出ることがある
 - **モデルに無い物**: 入力のバイアス電流・オフセット電圧・入力の電圧の範囲、温度、発熱と保護、雑音。レギュレーターは即座に追うので、過渡の速さや、
   出力のコンデンサーで発振するかは見られない
 - **実物と合わないと分かっている所**: NE555 の L の出力を 100 mA で使うとき (データシートの標準 2 V に対して 0.9 V)、100 kHz より上の 555 の周波数
@@ -2286,30 +2298,38 @@ spice:
 
 ### KiCad の記号を計算する
 
-`kicad` で描いた部品のうち、次の物は**今までの記号と同じモデルで計算する**。値は記号に書けないので、`spice:` に書く。
+`kicad` で描いた部品のうち、次の物は**今までの記号と同じモデルで計算する**。値は記号の後ろに書く (`spice:` の `r=` などでもよい)。
 
 ```text
-R1: kicad 5,3 Device/R_US
+R1: kicad 5,3 Device/R_US 1k
 Q1: kicad 8,5 Transistor_FET/AO3400A
+SW1: kicad 11,5 Switch/SW_SPDT
 spice:
-  R1: r=1k
+  SW1: state=A                # 共通の端とつながるピン
 ```
 
-| 記号 | 計算での扱い | `spice:` |
+| 記号 | 計算での扱い | 値か `spice:` |
 | --- | --- | --- |
-| `Device/` の `R` `C` `C_Polarized` `L` `Battery` `Battery_Cell` (`_Small` `_US` も) | 抵抗・容量・コイル・電池 | `r=` `c=` `l=` `v=` (**必須**) |
-| `Device/` の `D` `D_Schottky` `D_Zener` `LED` | ダイオードの仲間 | `model=` (ツェナーは `model=5V1` が必須、LED は `model=red`) |
-| `Device/R_Potentiometer` / `Device/Thermistor_NTC` | 可変抵抗 (0% が 1 番の側) / 抵抗 | `r=` `pos=` / `r=` |
+| `Device/` の `R` `C` `C_Polarized` `L` `Battery` `Battery_Cell` (`_Small` `_US` も) | 抵抗・容量・コイル・電池 | 値か、`r=` `c=` `l=` `v=` (**必須**) |
+| `Device/` の `D` `D_Schottky` `D_Zener` `LED` | ダイオードの仲間 | 値か `model=` (型番。ツェナーは電圧 `5.1V` が必須、LED は色 `red`) |
+| `Device/R_Potentiometer` / `Device/Thermistor_NTC` | 可変抵抗 (0% が 1 番の側) / 抵抗 | 値か `r=`、可変抵抗は `pos=` も |
 | `Switch/SW_Push` `Switch/SW_SPST` `Jumper/Jumper_2_Open` `Jumper/SolderJumper_2_Open` | スイッチ | `state=on` か `state=off` (**必須**。off は「外す」ではなく「開く」) |
+| `Switch/SW_SPDT` と、`Jumper/` の 3 端子 (`Jumper_3_Open` `SolderJumper_3_Bridged12` など) | 切り替えスイッチ | `state=` に、共通の端とつながるピンの名前か番号。`Bridged12` `Bridged123` は、書かなければ記号の姿のとおりにつなぐ |
 | `Device/` の `Fuse` `Polyfuse` `FerriteBead` `Buzzer` `Speaker`、`Motor/Motor_DC` | `r=` を書けば抵抗で代用 | `r=` |
-| `Diode/` のダイオード・ショットキー・ツェナー、`Transistor_BJT/` の NPN と PNP、`Transistor_FET/` の N と P の MOSFET | 型番のモデル。無ければ標準のモデル | `model=` |
+| 古いライブラリの `Device/Q_NPN_BCE` `Device/Q_PMOS_GSD` など | 値の型番のモデル。無ければ標準のモデル | 値か `model=` |
+| `Diode/` のダイオード・ショットキー・ツェナー、`Transistor_BJT/` の NPN と PNP、`Transistor_FET/` の N と P の MOSFET | 型番のモデル。無ければ標準のモデル | `model=` (値に別の型番を書けば、そちら) |
 | `Connector/TestPoint` (`_Small` `_Probe` も) | 計算では読み飛ばす (電流が流れないので、数は変わらない) | |
-| `Regulator_Linear/` の 78xx・78Lxx・LM317、`Timer/NE555P`、`Amplifier_Operational/` の LM358 など | 上の「内蔵の IC」 | |
+| `Regulator_Linear/` の 78xx・78Lxx・LM317、`Timer/` の 555、`Amplifier_Operational/` の LM358 など、`Comparator/` の LM393・LM339 | 上の「内蔵の IC」 | |
+| `Simulation_SPICE/` の `D` `NPN` `PNP` `NMOS` `PMOS` `NJFET` `PJFET` `Potentiometer` | 同じ名前の部品 | 値か `model=` / `r=` `pos=` |
+| `Simulation_SPICE/` の `VDC` `IDC` `VSIN` `VPULSE` | 直流の電圧源と電流源・`sine`・`square` | 値 (`5V`) か `v=` `i=`。波は `freq=` なども |
+| `Simulation_SPICE/OPAMP` | `opamp` の標準のモデル。電源のピンがあるので、出力は電源で振り切れる | `gbw=` |
 
 - **ピンは番号ではなく、KiCad の名前 (`A` `K`、`B` `C` `E`、`G` `D` `S`) で結ぶ。** パッケージで番号の並びが違っても取り違えない
 - **種類は記号の説明の字で決める。決めきれない物は、推測せずに断る** — ダーリントン、抵抗入り、2 個入り、JFET、TVS、可変容量など。
   外して計算するなら `state=off` と書く
-- 値の差し替え (`fence_simulate` の `values` `sweep`) は、KiCad の記号には使えない (`spice:` の値を書き替える)
+- `Simulation_SPICE/` の `NMOS_Substrate` `PMOS_Substrate` は、`Bulk` をソースと同じ所につないだときだけ計算する
+- `Simulation_SPICE/` のほかの記号 (`ISIN` `IPULSE` `VPWL`・制御電源・`SWITCH` `TLINE` など) は、中身が図から決まらないので断る
+- 値の差し替え (`fence_simulate` の `values` `sweep`) は、値を記号の後ろに書いた部品なら、今までの記号と同じに使える
 
 ## 想定どおりのお知らせ (`expect:`)
 
