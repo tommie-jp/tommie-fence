@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # リリースを一式で行う。版上げ・CHANGELOG の節・図の焼き直し・試験・コミット・
-# main への push・タグ・Release の確認・Latest の付け直しまで。
+# main への push・CI の待ち合わせ・タグ・Release の確認・Latest の付け直しまで。
 #
 # なぜ要るか: 手でやると、版の写し (doVersion.sh)、CHANGELOG の [Unreleased] の
 # 移し替え、刻印の入った図、タグを 4 本以上まとめて送ると release.yml が
@@ -24,13 +24,17 @@
 #     [Unreleased] が空なら「束ねるフェンスを上げた」の 1 行を足す
 #   - 前回 push の途中で止まったタグ (.git/release-tags) があれば、それも出す
 #
+# タグは、そのコミットの CI (Windows の試験を含む) が通ってから打つ。落ちたら止まるので、
+# たまたま落ちただけなら `gh run rerun <id> --failed` で通してから、--push-only で続ける。
+# 直しが要るなら、直しをコミットしてから --push-only (直したコミットにタグを打つ)。
+#
 # 最後に、一番新しい拡張の Release を Latest に付け直す。
 #
 set -euo pipefail
 
 cd "$(dirname "$0")"
 
-HELP_LINES='3,28p'
+HELP_LINES='3,32p'
 KEEP_PNG_LIST='.release-keep-png'   # 焼き直しても残す PNG (刻印が見える図) の一覧
 SKIP_PKGS='playground'              # リリースしないパッケージ
 EXT='tommie-fence'                  # 拡張 (ほかのパッケージを束ねる)
@@ -228,6 +232,16 @@ wait_release() {  # タグの release.yml が終わるまで待つ
   gh run watch "$id" --exit-status >/dev/null || die "$tag の Release が失敗しました (gh run view $id)"
 }
 
+ci_ok=''   # CI が通ったと確かめたコミット (同じコミットに打つタグは 1 度だけ待つ)
+need_ci() {  # $1 = コミットかタグ、$2 = 出すタグの名前
+  local sha
+  sha="$(git rev-parse "$1^{commit}")"
+  [ "$sha" != "$ci_ok" ] || return 0
+  echo "    CI を待つ ($(git rev-parse --short "$sha"))"
+  scripts/wait-ci.sh "$sha" || die "CI が通っていないので、$2 を出しません (タグはまだ push していません)。通したら ./doRelease.sh --push-only"
+  ci_ok="$sha"
+}
+
 for tag in "${tags[@]}"; do
   echo "==> タグ $tag"
   # 途中で止まったあとの再実行: 既に出したタグは飛ばし、Release の完了だけ待つ
@@ -243,7 +257,10 @@ for tag in "${tags[@]}"; do
       # (2026-11-02 に踏んだ。52 の docs/145)。
       have="$(git show "HEAD:packages/$pkg/package.json" | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")"
       [ "$have" = "$ver" ] || die "$tag を HEAD に打てません (packages/$pkg は $have)。版上げのコミットで git tag $tag <コミット> を打ってから ./doRelease.sh --push-only"
+      need_ci HEAD "$tag"   # 打つ前に確かめる。落ちたコミットを指すタグを手元に残さない
       git tag "$tag"
+    else
+      need_ci "refs/tags/$tag" "$tag"
     fi
     git push -q origin "refs/tags/$tag"   # 1 本ずつ (4 本以上まとめると release.yml が動かない)
   fi

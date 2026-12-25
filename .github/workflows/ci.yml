@@ -25,6 +25,8 @@ jobs:
       - run: scripts/apt-install.sh fonts-noto-cjk
       # その取得が止まったときの打ち切りとやり直し。
       - run: node --test scripts/retry.test.mjs scripts/apt-install.test.mjs
+      # Release のタグを打つ前に、CI の結果を待つ所 (doRelease.sh)。
+      - run: node --test scripts/wait-ci.test.mjs
       - run: node --test scripts/fence-labels.test.mjs
       - run: node scripts/fence-labels.mjs --check
       # 例の PNG は本文から指している物だけを追跡する (scripts/images.mjs)。
