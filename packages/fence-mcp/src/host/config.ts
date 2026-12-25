@@ -18,6 +18,12 @@ export type HttpConfig = {
   readonly allowedHosts: readonly string[];
   /** 手前に中継がいて、相手の住所を `X-Forwarded-For` で教えてくれる。 */
   readonly trustProxy: boolean;
+  /**
+   * 手前の中継が「誰のキーで来たか」を書いてくれるヘッダーの名前 (小文字。無ければ null)。`trustProxy` のときだけ読む。
+   * 回数と順番待ちを、住所ではなくこの名前で数える — AI の会社の同じ出口を分け合う別々の人を、1 人と数えないため。
+   * **中継がこのヘッダーを必ず上書きすること** (相手が自分で書いた値を通すと、名前を替えるだけで上限を抜けられる)。
+   */
+  readonly clientHeader: string | null;
   /** 相手 1 人が 1 分に使える回数。 */
   readonly ratePerMinute: number;
   /** AI が読む言葉の既定 (アドレスの `?lang=en` が先)。 */
@@ -44,6 +50,8 @@ export const HTTP_LIMITS = {
   toolWaiting: 32,
   /** 相手 1 人が同時に頼める計算 (`fence_simulate`) の数。計算の順番待ちは全員で 4 つなので、1 人で埋めさせない。 */
   simulatePerClient: 2,
+  /** 相手 1 人が同時に頼める道具の数 (計算も数える)。道具は 1 本のスレッドで順に動くので、1 人で列を埋めさせない。 */
+  toolsPerClient: 4,
   /** 道具のスレッドの便りがこれだけ途絶えたら、スレッドごと止める。 */
   toolStallMs: 20_000,
   /** 要求を受け取りきるまでの時間と、ヘッダーを受け取りきるまでの時間 (ゆっくり送り続ける相手を切る)。 */
@@ -62,6 +70,14 @@ function wholeNumber(name: string, raw: string, min: number, max: number): numbe
   return value;
 }
 
+/** ヘッダーの名前 (小文字に直す)。空なら null。 */
+function headerName(name: string, raw: string): string | null {
+  const value = raw.trim().toLowerCase();
+  if (value === '') return null;
+  if (!/^[a-z0-9-]{1,40}$/.test(value)) throw new ConfigError(`${name}: ヘッダーの名前を書きます (英数字と - だけ。書かれていたのは「${raw}」)`);
+  return value;
+}
+
 export function configOf(env: Readonly<Record<string, string | undefined>>): HttpConfig {
   // コンテナの置き場がよく使う PORT も読む (FENCE_MCP_PORT が先)。
   const port = env['FENCE_MCP_PORT'] ?? env['PORT'];
@@ -71,6 +87,7 @@ export function configOf(env: Readonly<Record<string, string | undefined>>): Htt
     port: port === undefined || port.trim() === '' ? DEFAULT_PORT : wholeNumber('FENCE_MCP_PORT', port, 0, 65_535),
     allowedHosts: (env['FENCE_MCP_ALLOWED_HOSTS'] ?? '').split(',').map((name) => name.trim().toLowerCase()).filter((name) => name !== ''),
     trustProxy: flag('FENCE_MCP_TRUST_PROXY', env['FENCE_MCP_TRUST_PROXY'] ?? ''),
+    clientHeader: headerName('FENCE_MCP_CLIENT_HEADER', env['FENCE_MCP_CLIENT_HEADER'] ?? ''),
     ratePerMinute: rate === undefined || rate.trim() === '' ? DEFAULT_RATE_PER_MINUTE : wholeNumber('FENCE_MCP_RATE_PER_MINUTE', rate, 1, 100_000),
     lang: serverLangOf(env),
     view: viewWanted(env),

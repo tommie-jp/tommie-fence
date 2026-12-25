@@ -57,8 +57,8 @@ markers:
 [docs/02-cheatsheet.md](docs/02-cheatsheet.md)、例は [examples/](examples/README.md)。
 
 ```bash
-npx vna-fence check  doc.md             # 読めたか、マーカーの読み値
-npx vna-fence render doc.md --out out   # SVG を書き出す
+npx --no-install vna-fence check  doc.md             # 読めたか、マーカーの読み値
+npx --no-install vna-fence render doc.md --out out   # SVG を書き出す
 ```
 
 npm には無い。Release の tgz を `file:` で指す。

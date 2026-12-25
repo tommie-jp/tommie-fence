@@ -8,6 +8,8 @@ export const SIM_LIMITS = {
   values: 3_000_000,
   /** 素子の数。 */
   elements: 300,
+  /** ネットリストの字数。折れ点を並べた電源 (方形波・三角波の `PWL`) を何十個も書くと、小さな図から数 MB になる。 */
+  deckChars: 400_000,
   /** 値の組の数と、組にする部品の数。 */
   combos: 64,
   sweepParts: 4,

@@ -6,7 +6,7 @@ import { bannerOf } from './core/banner.ts';
 import { ConfigError, rootOf, serverLangOf, simOf, viewWanted } from './host/env.ts';
 import { localKicad } from './host/kicad.ts';
 import { libraryNear } from './host/library.ts';
-import { readLocal } from './host/local.ts';
+import { localReader } from './host/local.ts';
 import { bakePng } from './host/png.ts';
 import { simulatorNear } from './host/simulator.ts';
 import { viewNear } from './host/view.ts';
@@ -52,7 +52,7 @@ console.error(bannerOf(library, `Node ${process.version}, ${process.platform} ${
 serveStdio(() => createServer({
   library,
   drawers: { png: bakePng },
-  local: (path, kind) => readLocal(path, kind, root),
+  local: localReader(root),
   kicad: localKicad,
   ...simulating,
   ...(view === undefined ? {} : { view }),

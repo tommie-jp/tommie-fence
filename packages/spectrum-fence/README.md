@@ -66,8 +66,8 @@ cheatsheet in [docs/02-cheatsheet.md](docs/02-cheatsheet.md), examples in
 [examples/](examples/README.md).
 
 ```bash
-npx spectrum-fence check notes/            # did it read, and what are the readings (writes nothing)
-npx spectrum-fence render notes/ --out out # write the SVGs
+npx --no-install spectrum-fence check notes/            # did it read, and what are the readings (writes nothing)
+npx --no-install spectrum-fence render notes/ --out out # write the SVGs
 ```
 
 `check` prints the marker readings as text. **Match the numbers before you

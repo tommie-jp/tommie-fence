@@ -2,6 +2,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { extractCircuitFences } from 'circuit-fence/src/core';
+import { guardTerminal } from 'fence-kit/cli';
 import { cliCards } from 'part-card/cli';
 import { engineOf } from '../engines/auto.ts';
 import { simulate } from '../simulate.ts';
@@ -40,6 +41,8 @@ async function main(): Promise<number> {
   return failed === 0 ? 0 : 1;
 }
 
+// ファイルの名前に入れた制御文字で、端末の表示を操らせない (出口の 1 か所で除く)。
+guardTerminal();
 main().then((code) => {
   process.exitCode = code;
 }, (error: unknown) => {

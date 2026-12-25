@@ -13,8 +13,24 @@ import { THEME_CSS } from './theme.ts';
  * (52 の docs/59)。
  */
 
-/** 送り先は親の頁。中は宿主の出す `srcdoc` なので、相手を絞る意味は無い。 */
-const api = { postMessage: (message: unknown): void => window.parent.postMessage(message, '*') };
+/**
+ * 中はホストの出す `srcdoc` で、出所はホストの頁と同じ。**ホストが枠を砂場 (sandbox) に入れていると出所は `null` になる**ので、
+ * そのときだけは出所で相手を絞れない。
+ */
+const HOST_ORIGIN = window.origin === 'null' ? null : window.origin;
+
+/** 送り先は親の頁。出所が分かるときは、その出所の頁にだけ渡す。 */
+const api = { postMessage: (message: unknown): void => window.parent.postMessage(message, HOST_ORIGIN ?? '*') };
+
+/**
+ * **親の頁から来た知らせだけを通す。** 知らせの中身 (図・一覧・帯) は中へそのまま流し込むので、
+ * この窓を掴んだよその頁 (開いた側の頁や、頁を枠に入れた側の頁) にも書かせると、図を差し替えたり、中を別の頁へ移したりできる。
+ * `map.ts` より先に、捕まえる段で聞いて、よそからの知らせはここで止める。VS Code の webview は外から窓を掴めないので、この入口だけが持つ。
+ */
+window.addEventListener('message', (event: MessageEvent<unknown>) => {
+  const fromHost = event.source === window.parent && (HOST_ORIGIN === null || event.origin === HOST_ORIGIN);
+  if (!fromHost) event.stopImmediatePropagation();
+}, true);
 
 (window as unknown as { acquireVsCodeApi: () => typeof api }).acquireVsCodeApi = () => api;
 

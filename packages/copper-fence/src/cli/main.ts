@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { errorText, extractCopperFences, renderCopper } from '../core/index.ts';
 import type { FenceError } from '../core/index.ts';
-import { collectFiles, readInput, reportNetlist } from 'fence-kit/cli';
+import { collectFiles, guardTerminal, readInput, reportNetlist, writeOutput } from 'fence-kit/cli';
 import { outputStem } from 'fence-kit';
 import { STAMP_TEXT } from '../core/version.ts';
 import { USAGE, parseArgs } from './args.ts';
@@ -71,7 +71,7 @@ function main(argv: readonly string[]): number {
           console.log(job.label);
         } else if (svg) {
           // 図が 1 つも組めなければ SVG は空。空のファイルを置くより、書かないほうがよい。
-          writeFileSync(job.outPath, `${svg}\n`);
+          writeOutput(job.outPath, `${svg}\n`);
           console.log(`${job.label} → ${job.outPath}`);
         } else {
           console.log(`${job.label} → 図を組めませんでした`);
@@ -91,4 +91,6 @@ function main(argv: readonly string[]): number {
   return failed === 0 ? 0 : 1;
 }
 
+// ファイルの名前に入れた制御文字で、端末の表示を操らせない (出口の 1 か所で除く)。
+guardTerminal();
 process.exitCode = main(process.argv.slice(2));

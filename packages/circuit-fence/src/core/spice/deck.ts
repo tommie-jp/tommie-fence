@@ -568,7 +568,9 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null, given: read
   if (deck.elements.length === 0 && deck.refused.length === 0) deck.refused.push(fenceError('回す部品がありません', null));
 
   // 素子がつながっている節点だけを見る (名札だけのネットは SPICE に現れない)。
-  const used = [...new Set(names.values())].filter((name) => name === '0' || deck.lines.some((line) => nodesOf(line).includes(name)));
+  // 行は 1 度だけ分ける (折れ点を並べた長い行を、節点の数だけ分け直さない)。
+  const wired = new Set(deck.lines.flatMap(nodesOf));
+  const used = [...new Set(names.values())].filter((name) => name === '0' || wired.has(name));
   addLeaks(deck, used);
 
   if (outNet !== null && analysis !== null && analysis.kind !== 'op' && !used.includes(node(outNet))) {

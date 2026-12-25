@@ -67,7 +67,7 @@ public version). The result text, the guides and the examples stay Japanese.
 | The public address | Register `https://fence-mcp.tommie.jp/mcp` as a connector in claude.ai or with any MCP client ([steps in claude.ai](../README.md#registering-it-as-a-connector-in-claudeai)) |
 | Plugin | `claude plugin marketplace add tommie-jp/tommie-fence`, then `claude plugin install tommie-fence@tommie-fence` |
 | Desktop extension | Install `tommie-fence-<version>.mcpb` from the settings of Claude Desktop ([how](../README.md#desktop-extension-mcpb); figures are drawn on your own machine) |
-| npm (**planned**, not published yet) | Once published: `claude mcp add tommie-fence -- npx -y tommie-fence-mcp` (Node.js 20 or later; [other clients](../README.md#local-use-stdio); figures are drawn on your own machine) |
+| npm (**planned**, not published yet) | The steps will be added when it is published. **Until then, do not install a package named `tommie-fence-mcp`** (the name is not registered yet. Node.js 20 or later; [other clients](../README.md#local-use-stdio); figures are drawn on your own machine) |
 | From the repository | "Local use" in [README.md](../README.md) |
 
 ## What the public version does not have

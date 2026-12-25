@@ -61,7 +61,24 @@ describe('VS Code の外で殻を開く', () => {
     undo!.dispatchEvent(new Event('click', { bubbles: true }));
 
     // `map.ts` の送り口が、親の頁への postMessage になっている。
-    expect(sent).toContainEqual([{ kind: 'undo' }, '*']);
+    // 渡す相手は、同じ出所の頁だけ (`'*'` にしない)。
+    expect(sent).toContainEqual([{ kind: 'undo' }, window.origin]);
+  });
+
+  test('lets through only what the host page says', async () => {
+    await open();
+    const body = document.querySelector('.cf-body');
+    const say = (html: string, from: Partial<MessageEventInit>): void => {
+      window.dispatchEvent(new MessageEvent('message', { data: { kind: 'map', html, picker: '', issues: '' }, ...from }));
+    };
+
+    // 親でない窓 (この窓を掴んだよその頁) と、出所の違う頁の知らせは中へ入れない。
+    say('<p class="planted">x</p>', { source: null, origin: window.origin });
+    say('<p class="planted">x</p>', { source: window.parent, origin: 'https://attacker.example' });
+    expect(body?.querySelector('.planted')).toBeNull();
+
+    say('<p class="from-host">x</p>', { source: window.parent, origin: window.origin });
+    expect(body?.querySelector('.from-host')).not.toBeNull();
   });
 
   test('puts the VS Code colors in the head', async () => {

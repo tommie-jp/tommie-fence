@@ -50,7 +50,7 @@ export type AccessEntry = {
 
 export type HttpOptions = {
   readonly host: PublicHost;
-  readonly config: Pick<HttpConfig, 'allowedHosts' | 'trustProxy' | 'ratePerMinute'> & Partial<Pick<HttpConfig, 'lang'>>;
+  readonly config: Pick<HttpConfig, 'allowedHosts' | 'trustProxy' | 'ratePerMinute'> & Partial<Pick<HttpConfig, 'lang' | 'clientHeader'>>;
   readonly log?: (entry: AccessEntry) => void;
   readonly now?: () => number;
   /** 道具を動かす口 (別のスレッド)。省けば受け口と同じスレッドで動かす。 */
@@ -62,6 +62,7 @@ export type HttpOptions = {
     readonly receiving?: number;
     readonly receivingPerClient?: number;
     readonly simulatePerClient?: number;
+    readonly toolsPerClient?: number;
   };
 };
 
@@ -94,15 +95,28 @@ function plain(res: ServerResponse, status: number, text: string, headers: Heade
   res.end(text);
 }
 
-/** 相手の住所。回数を数える鍵にだけ使い、ログには書かない。 */
-function clientOf(req: IncomingMessage, trustProxy: boolean): string {
+/** 中継が書いた名前の長さ。越える値は読まない (鍵の表を太らせない)。 */
+const CLIENT_NAME_CHARS = 80;
+
+/**
+ * 相手を見分ける鍵。回数と順番待ちを数えるのにだけ使い、ログには書かない。
+ * 中継が「誰のキーで来たか」を教えてくれるならその名前、無ければ住所。
+ */
+function clientOf(req: IncomingMessage, { trustProxy, clientHeader = null }: Pick<HttpOptions['config'], 'trustProxy' | 'clientHeader'>): string {
   if (trustProxy) {
+    if (clientHeader !== null) {
+      // 同じ名前のヘッダーが重なると、Node は `, ` でつないだ 1 つの字にして渡す。中継が最後に足した 1 つだけを読む。
+      const written = req.headers[clientHeader];
+      const name = (Array.isArray(written) ? written[written.length - 1] : written)?.split(',').pop()?.trim() ?? '';
+      // 住所の鍵とぶつからないよう、頭に印を付ける。
+      if (name !== '' && name.length <= CLIENT_NAME_CHARS) return `name:${name}`;
+    }
     // 手前の中継が最後に足した 1 つだけを信じる (その左は相手が自由に書ける)。
     const forwarded = req.headers['x-forwarded-for'];
     const last = (Array.isArray(forwarded) ? forwarded[forwarded.length - 1] : forwarded)?.split(',').pop()?.trim();
-    if (last !== undefined && last !== '') return last;
+    if (last !== undefined && last !== '') return clientKey(last);
   }
-  return req.socket.remoteAddress ?? 'unknown';
+  return clientKey(req.socket.remoteAddress ?? 'unknown');
 }
 
 type Body = { readonly ok: true; readonly text: string; readonly bytes: number } | { readonly ok: false };
@@ -170,7 +184,10 @@ function refusedBySdk(req: IncomingMessage): Refused {
 
 export function createListener({ host, config, log = () => undefined, now = Date.now, run, limits = HTTP_LIMITS }: HttpOptions): RequestListener {
   const limiter = createRateLimiter({ perMinute: config.ratePerMinute, now });
-  const runFor = run === undefined ? undefined : createFairRunner(run, limits.simulatePerClient ?? HTTP_LIMITS.simulatePerClient);
+  const runFor = run === undefined ? undefined : createFairRunner(run, {
+    tools: limits.toolsPerClient ?? HTTP_LIMITS.toolsPerClient,
+    simulate: limits.simulatePerClient ?? HTTP_LIMITS.simulatePerClient,
+  });
   const toolNames = new Set(toolsOf(host).map(({ name }) => name));
   const about = async (): Promise<string> => {
     const engine = await engineIn(host.simulator);
@@ -211,7 +228,7 @@ export function createListener({ host, config, log = () => undefined, now = Date
   };
 
   async function mcp(req: IncomingMessage, res: ServerResponse, entry: Entry, lang: ServerLang, trouble: Trouble): Promise<void> {
-    const who = clientKey(clientOf(req, config.trustProxy));
+    const who = clientOf(req, config);
     const first = limiter(who);
     if (!first.ok) {
       tooMany(res, first.retryAfterSeconds);

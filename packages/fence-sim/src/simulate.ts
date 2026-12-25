@@ -176,6 +176,10 @@ function write(source: string, { analysis, models, cards }: Pick<SimRequest, 'an
   }
   const notes = say(spice.assumed);
   if (spice.deck === null) return { ok: false, notes, problems: say(spice.refused) };
+  // 字数は、解析を書かない (書き出すだけの) ときも見る。返事にそのまま載るため。
+  if (spice.deck.length > limits.deckChars) {
+    return { ok: false, notes, problems: [`ネットリストが大きすぎます (${spice.deck.length} 字。${limits.deckChars} 字まで。波の電源の数を減らすか、tran の長さを短くします)`] };
+  }
   const main = { ...spice, deck: spice.deck };
   if (main.analysis === null) return { ok: true, notes, written: { main, rest: null } };
   const heavy = tooHeavy({ ...main, analysis: main.analysis }, limits);
@@ -183,6 +187,8 @@ function write(source: string, { analysis, models, cards }: Pick<SimRequest, 'an
   const rest = main.analysis.kind === 'op' ? null : compileCircuit(source, { ...options, analysis: 'op' }).spice?.deck ?? null;
   return { ok: true, notes, written: { main, rest } };
 }
+
+const TIMED_OUT = '時間切れ';
 
 /** 回し直す回数の上限。細い山は 1 回ごとに刻みが 10 分の 1 ほどになる。 */
 const REFINE_ROUNDS = 5;
@@ -213,7 +219,10 @@ async function runOnce({ main, rest }: Written, engine: Engine, deadline: number
     ok: false,
     problem: reason === 'timeout' ? `時間がかかりすぎたので、計算を打ち切りました (${message})` : reason === 'large' ? message : `計算が終わりませんでした: ${message}`,
   });
-  const run = (deck: string, plot?: PlotName): Promise<EngineResult> => engine.run(deck, { timeoutMs: left(), maxValues, ...(plot === undefined ? {} : { plot }) });
+  // 締め切りを過ぎたら、もう回さない (短い計算を何本も通して、上限の時間を越えさせない)。
+  const run = (deck: string, plot?: PlotName): Promise<EngineResult> => (Date.now() >= deadline
+    ? Promise.resolve<EngineResult>({ ok: false, reason: 'timeout', message: TIMED_OUT })
+    : engine.run(deck, { timeoutMs: left(), maxValues, ...(plot === undefined ? {} : { plot }) }));
   const kind = main.analysis?.kind;
   const ran = await run(deckToRun(main), kind === 'disto' ? 'disto1' : undefined);
   // 極も零点も無い回路の .pz は、中身の無い結果 (失敗) で返る。応答を見てから決める。

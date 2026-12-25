@@ -66,8 +66,8 @@ cheatsheet in [docs/02-cheatsheet.md](docs/02-cheatsheet.md), examples in
 [examples/](examples/README.md).
 
 ```bash
-npx graph-fence check notes/            # did it read, and what are the readings (writes nothing)
-npx graph-fence render notes/ --out out # write the SVGs
+npx --no-install graph-fence check notes/            # did it read, and what are the readings (writes nothing)
+npx --no-install graph-fence render notes/ --out out # write the SVGs
 ```
 
 `check` prints the readings (marks and peaks) as text. **Match the numbers

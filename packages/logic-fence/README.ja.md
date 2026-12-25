@@ -56,8 +56,8 @@ trigger: CLK rising at 0s     # 確かめる。そのレーンにその時刻の
 [docs/02-cheatsheet.md](docs/02-cheatsheet.md)、例は [examples/](examples/README.md)。
 
 ```bash
-npx logic-fence check notes/            # 読めたか・読み値を確かめる (書き出さない)
-npx logic-fence render notes/ --out out # SVG を書き出す
+npx --no-install logic-fence check notes/            # 読めたか・読み値を確かめる (書き出さない)
+npx --no-install logic-fence render notes/ --out out # SVG を書き出す
 node node_modules/logic-fence/dist/cli.cjs check notes/01.md   # tgz に依存するプロジェクトからの同じ呼び方
 ```
 

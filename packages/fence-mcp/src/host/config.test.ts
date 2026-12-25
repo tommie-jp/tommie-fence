@@ -4,7 +4,7 @@ import { ConfigError, DEFAULT_PORT, DEFAULT_RATE_PER_MINUTE, configOf } from './
 describe('configOf (公開版の設定)', () => {
   test('何も書かなければ、同じ機械の中からだけ届く', () => {
     expect(configOf({})).toEqual({
-      host: '127.0.0.1', port: DEFAULT_PORT, allowedHosts: [], trustProxy: false, ratePerMinute: DEFAULT_RATE_PER_MINUTE, lang: 'ja', view: true, sim: 'auto',
+      host: '127.0.0.1', port: DEFAULT_PORT, allowedHosts: [], trustProxy: false, clientHeader: null, ratePerMinute: DEFAULT_RATE_PER_MINUTE, lang: 'ja', view: true, sim: 'auto',
     });
   });
 
@@ -14,12 +14,13 @@ describe('configOf (公開版の設定)', () => {
       FENCE_MCP_PORT: '9000',
       FENCE_MCP_ALLOWED_HOSTS: 'MCP.example.com, fence.example.com ,',
       FENCE_MCP_TRUST_PROXY: '1',
+      FENCE_MCP_CLIENT_HEADER: ' X-Fence-Client ',
       FENCE_MCP_RATE_PER_MINUTE: '30',
       FENCE_MCP_LANG: 'en',
       FENCE_MCP_VIEW: '0',
       FENCE_MCP_SIM: 'off',
     })).toEqual({
-      host: '0.0.0.0', port: 9000, allowedHosts: ['mcp.example.com', 'fence.example.com'], trustProxy: true, ratePerMinute: 30, lang: 'en', view: false, sim: null,
+      host: '0.0.0.0', port: 9000, allowedHosts: ['mcp.example.com', 'fence.example.com'], trustProxy: true, clientHeader: 'x-fence-client', ratePerMinute: 30, lang: 'en', view: false, sim: null,
     });
   });
 
@@ -36,6 +37,7 @@ describe('configOf (公開版の設定)', () => {
     [{ FENCE_MCP_PORT: '80.5' }, 'FENCE_MCP_PORT'],
     [{ FENCE_MCP_RATE_PER_MINUTE: '0' }, 'FENCE_MCP_RATE_PER_MINUTE'],
     [{ FENCE_MCP_TRUST_PROXY: 'maybe' }, 'FENCE_MCP_TRUST_PROXY'],
+    [{ FENCE_MCP_CLIENT_HEADER: 'x fence' }, 'FENCE_MCP_CLIENT_HEADER'],
     [{ FENCE_MCP_LANG: 'fr' }, 'FENCE_MCP_LANG'],
     [{ FENCE_MCP_VIEW: 'maybe' }, 'FENCE_MCP_VIEW'],
     [{ FENCE_MCP_SIM: 'spice' }, 'FENCE_MCP_SIM'],

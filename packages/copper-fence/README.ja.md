@@ -56,8 +56,8 @@ parts:
 [examples/](examples/README.md)。
 
 ```bash
-npx copper-fence check  doc.md             # 読めたか・つながったか (ネットリストと ERC)
-npx copper-fence render doc.md --out out   # SVG を書き出す
+npx --no-install copper-fence check  doc.md             # 読めたか・つながったか (ネットリストと ERC)
+npx --no-install copper-fence render doc.md --out out   # SVG を書き出す
 ```
 
 Release の tgz を `file:` で指して使う (npm レジストリには出していない)。

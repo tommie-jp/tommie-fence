@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { extractBreadboardFences, scenesOfBreadboard } from 'breadboard-fence/src/core';
 import { extractCircuitFences, scenesOfCircuit } from 'circuit-fence/src/core';
 import { extractPerfboardFences, scenesOfPerfboard } from 'perfboard-fence/src/core';
 import { withCards } from 'fence-kit';
+import { guardTerminal, writeOutput } from 'fence-kit/cli';
 import type { CardTable, SceneFence } from 'fence-kit';
 import { cardIssueLines, findCardDir, loadCardDir } from 'part-card/node';
 import {
@@ -106,7 +107,7 @@ function reportAgainstBaseline(
   args: Args, files: BaselineFiles, rows: readonly FindingRow[], summary: Summary, failures: readonly FigureResult[],
 ): number {
   const diff: BaselineDiff = diffBaseline(rows, files.baseline, files.allow);
-  if (args.write && args.baseline !== null) writeFileSync(args.baseline, formatFindingsJson(shrunkBaseline(rows, files.baseline)));
+  if (args.write && args.baseline !== null) writeOutput(args.baseline, formatFindingsJson(shrunkBaseline(rows, files.baseline)));
   if (args.json) {
     const baseline = {
       known: diff.known.length, allowed: diff.allowed.length, resolved: diff.resolved,
@@ -191,6 +192,8 @@ async function main(argv: readonly string[]): Promise<number> {
   return 0;
 }
 
+// ファイルの名前に入れた制御文字で、端末の表示を操らせない (出口の 1 か所で除く)。
+guardTerminal();
 main(process.argv.slice(2)).then(
   (code) => { process.exitCode = code; },
   (error: unknown) => {

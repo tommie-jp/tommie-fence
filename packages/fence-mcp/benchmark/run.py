@@ -57,6 +57,19 @@ PRODUCTS = {"claude": "Claude Code", "claude-opus": "Claude Code", "claude-fable
             "codex": "Codex CLI", "gemini": "Gemini CLI", "grok": "Grok CLI"}
 
 
+# 公開版のアクセスキー (48 桁の 16 進)。記録に残さない
+KEY = re.compile(r"(?<![0-9a-f])[0-9a-f]{48}(?![0-9a-f])")
+
+
+def masked(text):
+    """記録・返事・集計に入る字から、公開版のアクセスキーを伏せる。
+
+    AI の CLI が、利用者の登録済みのコネクタ (キー付きの URL) を使うと、断られたときのエラー文に URL が全文で出る。
+    記録は人に見せたり貼ったりするので、書く前にここを通す。
+    """
+    return KEY.sub("<キー>", text)
+
+
 def model_of(ai, log):
     """記録に一番多く出てくるモデルの名前。Codex は記録に出さないので、指定した名前を返す。"""
     if ai == "codex":
@@ -222,7 +235,7 @@ def ask(ai, prompt, limit=TIMEOUT_SEC, image=None):
             out, err, code = (e.stdout or b"").decode(errors="replace"), f"{limit} 秒で打ち切り", -1
         except FileNotFoundError:
             out, err, code = "", f"{ai} の CLI がありません", -1
-    return {"answer": answer_of(out), "log": out, "stderr": err, "code": code,
+    return {"answer": masked(answer_of(out)), "log": masked(out), "stderr": masked(err), "code": code,
             "seconds": round(time.monotonic() - started)}
 
 

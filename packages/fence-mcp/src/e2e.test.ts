@@ -53,7 +53,11 @@ beforeAll(async () => {
   // 同じ実行の中の版の試験 (version.test.ts) が、上がる前の version.ts と上がった後の package.json を比べて落ちる。
   execFileSync(process.execPath, ['esbuild.mjs'], { cwd: home, stdio: 'pipe', env: { ...process.env, FENCE_MCP_NO_BUMP: '1' } });
   client = new Client({ name: 'fence-mcp-test', version: '0' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/server.cjs'], cwd: home, stderr: 'pipe' }));
+  // 読める範囲はリポジトリの全体にする (既定は起こしたフォルダの下だけで、ほかのパッケージの例は読めない)。
+  await client.connect(new StdioClientTransport({
+    command: process.execPath, args: ['dist/server.cjs'], cwd: home, stderr: 'pipe',
+    env: { ...(process.env as Record<string, string>), FENCE_MCP_ROOT: root },
+  }));
   webUrl = await startWeb();
   remote = new Client({ name: 'fence-mcp-test', version: '0' });
   await remote.connect(new StreamableHTTPClientTransport(new URL(`${webUrl}/mcp`)));
@@ -133,6 +137,11 @@ describe('束ねたサーバー (stdio)', () => {
     expect(tools.every(({ _meta }) => _meta === undefined)).toBe(true);
     const { resources } = await english.listResources();
     expect(resources.some(({ uri }) => uri.startsWith('ui://'))).toBe(false);
+
+    // 読める範囲を書いていなければ、起こしたフォルダの下だけ。外のファイルは、あっても読まない。
+    const outside = await english.callTool({ name: 'fence_check', arguments: { path: `${root}/packages/perfboard-fence/examples/00-led.md` } });
+    expect(outside.isError).toBe(true);
+    expect(JSON.stringify(outside.content)).toContain('FENCE_MCP_ROOT');
     await english.close();
 
     const refused = spawnSync(process.execPath, ['dist/server.cjs'], { cwd: home, env: { ...process.env, FENCE_MCP_LANG: 'fr' }, encoding: 'utf8' });

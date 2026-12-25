@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { basename, extname, join, resolve } from 'node:path';
 import {
   STAMP_TEXT, compileCircuit, extractCircuitFences, finishSvg, outputStem, shiftErrors,
 } from '../core/index.ts';
 import type { CompileResult } from '../core/index.ts';
-import { collectFiles, reportNetlist } from 'fence-kit/cli';
+import { collectFiles, guardTerminal, reportNetlist, writeOutput } from 'fence-kit/cli';
 import { withCardsUsed } from 'fence-kit';
 import { cliCards, strictCardsMessage } from 'part-card/cli';
 import { SPICE, USAGE, parseArgs } from './args.ts';
@@ -89,7 +89,7 @@ function runJob(job: Job, compiled: CompileResult): number {
   const svgPath = join(job.directory, `${job.stem}.svg`);
   // プレビューと同じ色・大きさを当ててから書き出す (仕上げの順番は core/render/finish.ts が持っている)。
   // auto のときの線は currentColor のままで、単体で開けば地の文字色 (黒) になる。字はもう入っているので注釈は差し込まない。
-  writeFileSync(svgPath, `${finishSvg(drawn, { notes: [], theme, width })}\n`);
+  writeOutput(svgPath, `${finishSvg(drawn, { notes: [], theme, width })}\n`);
   console.log(`${job.label} → ${svgPath}`);
   reportNetlist(netlist);
   reportErrors(errors);
@@ -107,7 +107,7 @@ function spiceJob(job: Job): number {
     return Math.max(errors.length, 1);
   }
   const path = join(job.directory, `${job.stem}.cir`);
-  writeFileSync(path, spice.deck);
+  writeOutput(path, spice.deck);
   console.log(`${job.label} → ${path}`);
   reportNotices(shiftErrors(spice.assumed, job.line));
   return 0;
@@ -178,4 +178,6 @@ function main(argv: readonly string[]): number {
   return failed === 0 ? 0 : 1;
 }
 
+// ファイルの名前に入れた制御文字で、端末の表示を操らせない (出口の 1 か所で除く)。
+guardTerminal();
 process.exitCode = main(process.argv.slice(2));

@@ -26,6 +26,12 @@
   ],
   "main": "./dist/extension.cjs",
   "browser": "./dist/extension.web.cjs",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "%capabilities.untrustedWorkspaces.description%"
+    }
+  },
   "l10n": "./l10n",
   "scripts": {
     "build": "node scripts/assets.mjs && node esbuild.mjs",

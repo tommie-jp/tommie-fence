@@ -56,17 +56,22 @@ export type FftInput = {
   readonly window: WindowName;
   /** `floor:` (dBV)。書かれていれば bin ごとに電力で足す。 */
   readonly floor: number | null;
+  /** 組み立ての手間の上限 (線の数 × 標本の数)。省けば `SYNTH_BUDGET`。掃引を積む (`hold:`) ときは、全部の掃引で分け合う。 */
+  readonly budget?: number;
 };
+
+/** 上限に収まる線の数。 */
+export const linesWithin = (budget: number, samples: number): number => Math.max(1, Math.floor(budget / samples));
 
 export type FftResult = { readonly points: readonly Point[]; readonly truncated: boolean };
 
 /** 掃引の中の bin だけを、dBV で返す。**−200 dB で頭打ち**。 */
 export function fftTrace(input: FftInput): FftResult {
-  const { signal, start, stop, samples, window, floor } = input;
+  const { signal, start, stop, samples, window, floor, budget = SYNTH_BUDGET } = input;
   const fs = sampleRate(stop);
   const weights = windowOf(window, samples);
   const gain = weights.reduce((sum, weight) => sum + weight, 0);
-  const read = linesOfSignal(signal, (fs / 2) * (1 - 1e-12), Math.floor(SYNTH_BUDGET / samples));
+  const read = linesOfSignal(signal, (fs / 2) * (1 - 1e-12), linesWithin(budget, samples));
   const windowed = synthesize(read.lines, fs, samples);
   for (let index = 0; index < samples; index += 1) windowed[index] = (windowed[index] ?? 0) * (weights[index] ?? 0);
   const { re, im } = fftArrays(windowed, new Float64Array(samples), 'forward');

@@ -3,7 +3,7 @@ import type { CardTable } from 'fence-kit';
 import type { SimRequest, SimResult } from 'fence-sim';
 import { BUSY_MESSAGE } from './core/simulate.ts';
 import type { Simulator } from './core/simulate.ts';
-import { createFairRunner } from './host/fairRunner.ts';
+import { CLIENT_BUSY_MESSAGE, createFairRunner } from './host/fairRunner.ts';
 import { createSimulator } from './host/simulator.ts';
 import { toolsOf } from './tools.ts';
 import type { Host, ToolResult } from './tools.ts';
@@ -121,7 +121,7 @@ describe('計算の順番待ち', () => {
   it('相手 1 人が同時に頼める数を切る。ほかの相手と、ほかの道具は通す', async () => {
     let finish = (): void => undefined;
     const held = new Promise<void>((resolve) => { finish = resolve; });
-    const runFor = createFairRunner(async () => { await held; return { content: [{ type: 'text', text: '回した' }] }; }, 1);
+    const runFor = createFairRunner(async () => { await held; return { content: [{ type: 'text', text: '回した' }] }; }, { tools: 10, simulate: 1 });
     const [first, second, other, check] = [
       runFor('a')('fence_simulate', {}, 'ja'), runFor('a')('fence_simulate', {}, 'ja'), runFor('b')('fence_simulate', {}, 'ja'), runFor('a')('fence_check', {}, 'ja'),
     ];
@@ -129,6 +129,19 @@ describe('計算の順番待ち', () => {
     finish();
     expect((await Promise.all([first, other, check])).map(said)).toEqual(['回した', '回した', '回した']);
     expect(said(await runFor('a')('fence_simulate', {}, 'ja'))).toBe('回した');
+  });
+
+  it('道具の全部の数も相手ごとに切る (計算でない道具も)', async () => {
+    let finish = (): void => undefined;
+    const held = new Promise<void>((resolve) => { finish = resolve; });
+    const runFor = createFairRunner(async () => { await held; return { content: [{ type: 'text', text: '動かした' }] }; }, { tools: 2, simulate: 2 });
+    const [first, second, third, other] = [
+      runFor('a')('fence_check', {}, 'ja'), runFor('a')('fence_render', {}, 'ja'), runFor('a')('fence_guide', {}, 'ja'), runFor('b')('fence_check', {}, 'ja'),
+    ];
+    expect(said(await third)).toBe(CLIENT_BUSY_MESSAGE);
+    finish();
+    expect((await Promise.all([first, second, other])).map(said)).toEqual(['動かした', '動かした', '動かした']);
+    expect(said(await runFor('a')('fence_guide', {}, 'ja'))).toBe('動かした');
   });
 
   it('待ちが上限を越えたら、待たせずに断る', async () => {

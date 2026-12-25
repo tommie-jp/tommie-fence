@@ -60,6 +60,13 @@ export type MapOptions = {
   readonly holdBind?: () => boolean;
 };
 
+/**
+ * この頁の出所。枠の中 (`srcdoc`) は同じ出所になる。**図の中身はこの出所の頁にだけ渡す** —
+ * 枠の中をよその頁へ移されたとき、`'*'` で送ると開いている文書の図がその頁へ渡ってしまう。
+ * 出所の決まらない頁 (`file://` で開いたときなど。出所は `null`) では絞れないので、そのときだけ絞らない。
+ */
+const HERE = window.location.origin === 'null' ? null : window.location.origin;
+
 export function openMap({ frame, cards, text, setText, fenceLine, onBind, onStatus, holdBind }: MapOptions): MapHandle {
   // **3 つの言語ぜんぶを渡す。** 文書に何が書いてあるかは開くまで分からず、
   // 1 つの `.md` に 2 つの言語が混ざっていることもある (52 の docs/43)。
@@ -75,7 +82,7 @@ export function openMap({ frame, cards, text, setText, fenceLine, onBind, onStat
       waiting.push(message);
       return;
     }
-    frame.contentWindow?.postMessage(message, '*');
+    frame.contentWindow?.postMessage(message, HERE ?? '*');
   };
 
   /** いま捌いているのが、人が殻の一覧でフェンスを選んだ知らせか。 */
@@ -92,12 +99,13 @@ export function openMap({ frame, cards, text, setText, fenceLine, onBind, onStat
 
   const onLoad = (): void => {
     ready = true;
-    for (const message of waiting.splice(0)) frame.contentWindow?.postMessage(message, '*');
+    for (const message of waiting.splice(0)) frame.contentWindow?.postMessage(message, HERE ?? '*');
   };
 
   // **中から来たものだけ聞く。** 頁には他にも postMessage の相手が居うる。
+  // 窓が同じでも、出所が違えば聞かない — 枠の中をよその頁へ移されても、その頁の言うことで文書を書き換えない。
   const onMessage = (event: MessageEvent<Incoming>): void => {
-    if (event.source !== frame.contentWindow) return;
+    if (event.source !== frame.contentWindow || (HERE !== null && event.origin !== HERE)) return;
     // 選び直しは handle の同期の部分で起きる (掴み直して onBind を呼ぶ)。
     const picked = event.data?.kind === 'fence' && typeof event.data.line === 'number' ? event.data.line : null;
     picking = picked !== null;

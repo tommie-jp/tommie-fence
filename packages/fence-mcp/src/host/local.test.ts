@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { readLocal } from './local.ts';
+import { NO_ROOT_MESSAGE, localReader, readLocal } from './local.ts';
 
 describe('path で読める範囲 (FENCE_MCP_ROOT)', () => {
   const home = mkdtempSync(join(tmpdir(), 'fence-mcp-local-'));
@@ -39,5 +39,16 @@ describe('path で読める範囲 (FENCE_MCP_ROOT)', () => {
 
   it('フォルダが無ければ、絞らずに読むのではなく断る', () => {
     expect(() => readLocal(join(root, 'a.md'), null, join(home, 'nai'))).toThrow('ファイルを扱えませんでした');
+  });
+});
+
+describe('手元版の入口の読み口 (localReader)', () => {
+  const root = mkdtempSync(join(tmpdir(), 'fence-mcp-reader-'));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it('範囲が決まっていれば、その下を読む。決まっていなければ、読まずに FENCE_MCP_ROOT を書くように言う', () => {
+    writeFileSync(join(root, 'a.md'), '# a\n');
+    expect(localReader(root)(join(root, 'a.md'), null).doc.name).toBe('a');
+    expect(() => localReader(null)(join(root, 'a.md'), null)).toThrow(NO_ROOT_MESSAGE);
   });
 });

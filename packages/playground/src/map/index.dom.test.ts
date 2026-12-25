@@ -55,8 +55,9 @@ const loaded = (frame: HTMLIFrameElement): void => {
   frame.dispatchEvent(new Event('load'));
 };
 
-const fromFrame = (frame: HTMLIFrameElement, data: unknown): void => {
-  window.dispatchEvent(new MessageEvent('message', { data, source: frame.contentWindow }));
+/** 枠の中から届く知らせ。中は `srcdoc` なので、出所は頁と同じ。 */
+const fromFrame = (frame: HTMLIFrameElement, data: unknown, origin = window.location.origin): void => {
+  window.dispatchEvent(new MessageEvent('message', { data, source: frame.contentWindow, origin }));
 };
 
 describe('マップを頁に開く', () => {
@@ -110,6 +111,21 @@ describe('マップを頁に開く', () => {
       expect(written.length + 1).toBeGreaterThan(0);
       handle.close();
     });
+  });
+
+  test('hands the figure only to a page of its own origin', () => {
+    const { frame, handle } = openOne();
+    const targets: unknown[] = [];
+    Object.defineProperty(frame, 'contentWindow', {
+      configurable: true,
+      value: { postMessage: (_message: unknown, target: unknown) => targets.push(target), close: () => {} },
+    });
+    loaded(frame);
+    handle.refresh();
+
+    expect(targets.length).toBeGreaterThan(0);
+    expect(new Set(targets)).toEqual(new Set([window.location.origin]));
+    handle.close();
   });
 
   test('ignores messages from anything but its own frame', async () => {
@@ -187,6 +203,17 @@ describe('殻を持たない種類 (vna) がいまのとき', () => {
     const { handle, bound } = openMixed(true);
     handle.refresh();
     expect(bound).toEqual([]);
+    handle.close();
+  });
+
+  test('ignores its own frame once the frame shows a page from another origin', () => {
+    const { frame, handle, bound } = openMixed(true);
+
+    // 枠の窓は同じでも、中をよその頁へ移された後の知らせは聞かない (文書を書き換えさせない)。
+    fromFrame(frame, { kind: 'fence', line: 5 }, 'https://attacker.example');
+    expect(bound).toEqual([]);
+    fromFrame(frame, { kind: 'fence', line: 5 });
+    expect(bound).toEqual([5]);
     handle.close();
   });
 

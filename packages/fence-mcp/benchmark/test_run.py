@@ -2,7 +2,7 @@ import pathlib
 import tempfile
 import unittest
 
-from run import AIS, CODEX_MODEL, PLANS, PRODUCTS, YEN_PER_USD, cost_of, model_of, signature, why_stopped, with_server
+from run import AIS, CODEX_MODEL, PLANS, PRODUCTS, YEN_PER_USD, cost_of, masked, model_of, signature, why_stopped, with_server
 
 
 class ModelTest(unittest.TestCase):
@@ -16,6 +16,17 @@ class ModelTest(unittest.TestCase):
     def test_every_ai_has_plan(self):
         self.assertEqual(set(AIS), set(PLANS))
         self.assertEqual(set(AIS), set(PRODUCTS))
+
+
+class MaskTest(unittest.TestCase):
+    def test_hides_the_access_key_but_not_other_hex(self):
+        key = "0123456789abcdef" * 3
+        said = masked(f"Client error '429' for url 'https://fence.example/mcp/{key}' / Bearer {key}")
+        self.assertNotIn(key, said)
+        self.assertIn("/mcp/<キー>'", said)
+        self.assertIn("Bearer <キー>", said)
+        # コミットのハッシュ (40 桁) と sha256 (64 桁) は、キーの形ではないので残す
+        self.assertEqual(masked("a" * 40 + " " + "b" * 64), "a" * 40 + " " + "b" * 64)
 
 
 class StoppedTest(unittest.TestCase):

@@ -205,10 +205,14 @@ The public version can also choose by address. A client that registers
 
 ## Which files can be read (local version)
 
-The local version reads the `.md`, `.markdown`, `.yaml` and `.yml` files it is given as `path`. By
-default the location is not restricted: it reads whatever the user who started it can read. To
-restrict it, set `FENCE_MCP_ROOT` to one folder. Only files inside it are read, and symbolic links
-that lead outside are refused.
+The local version reads the `.md`, `.markdown`, `.yaml` and `.yml` files it is given as `path`. It
+only reads files inside the folder the server was started in (the open project, for Claude Code),
+and symbolic links that lead outside are refused. This default keeps an AI that has read a hostile
+document from being talked into reading configuration files elsewhere on the machine. To change the
+range, set `FENCE_MCP_ROOT` to one folder (`"$HOME"` to allow the whole home folder). When an app
+starts the server in the filesystem root (`/`) or in the home folder, as can happen with a server
+registered by hand in a configuration file, there is no sensible range, so `path` is not read at
+all until `FENCE_MCP_ROOT` is set.
 
 ```sh
 claude mcp add tommie-fence -e FENCE_MCP_ROOT="$PWD" -- node /path/to/tommie-fence/packages/fence-mcp/dist/server.cjs

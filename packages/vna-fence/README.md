@@ -62,8 +62,8 @@ cheatsheet in [docs/02-cheatsheet.md](docs/02-cheatsheet.md) (Japanese), with
 examples under [examples/](examples/README.md).
 
 ```bash
-npx vna-fence check  doc.md             # did it read; the marker readings
-npx vna-fence render doc.md --out out   # write SVG
+npx --no-install vna-fence check  doc.md             # did it read; the marker readings
+npx --no-install vna-fence render doc.md --out out   # write SVG
 ```
 
 Point `file:` at the tarball from a Release (it is not on the npm registry).

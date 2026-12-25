@@ -11,5 +11,6 @@
   "config.imageAfterFence": "フェンスの直後に、画像 1 枚だけの段落があるときのプレビューでの出し方。フェンスを図にしない GitHub のために置いた、同じ図の写しであることがほとんど。",
   "config.imageAfterFence.collapse": "閉じた見出しの下に畳む (開けば見比べられる)。",
   "config.imageAfterFence.hide": "プレビューに出さない。",
-  "config.imageAfterFence.show": "書いたとおりに出す (図が 2 重に出る)。"
+  "config.imageAfterFence.show": "書いたとおりに出す (図が 2 重に出る)。",
+  "capabilities.untrustedWorkspaces.description": "開いた Markdown のフェンスから図を描き、隣のデータファイルも読みます。ワークスペースを信頼するまでは動きません。"
 }

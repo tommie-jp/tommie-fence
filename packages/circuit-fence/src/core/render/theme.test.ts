@@ -62,6 +62,15 @@ describe('recolorSvg', () => {
     expect(out).toContain(`fill="${light.grid}"`);
   });
 
+  test('never lets a colour break out of its attribute', () => {
+    // 色は入口で #rrggbb に絞ってあるが、出口でもエスケープする (ホストが Theme を自分で組んで渡しても、属性を抜けない)。
+    const evil = { ...light, ink: '#000" onload="alert(1)' };
+    const out = recolorSvg(svg('<path stroke="#000"/>'), evil);
+    expect(out).not.toContain('onload="alert(1)"');
+    expect(out).toContain('stroke="#000&quot; onload=&quot;alert(1)"');
+    expect(out).toContain('<svg fill="#000&quot; onload=&quot;alert(1)"');
+  });
+
   test('leaves none alone, which means "do not paint"', () => {
     expect(recolorSvg(svg('<path fill="none" stroke="none"/>'), light)).toContain('fill="none" stroke="none"');
   });

@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+### Security
+
+- 信頼していないワークスペース (制限モード) では動かないことを、`package.json` に明示した (`capabilities.untrustedWorkspaces`)。
+  今までも VS Code の既定で動いておらず、挙動は変わらない
+
 ## [0.161.0] - 2026-12-25
 
 ### Changed

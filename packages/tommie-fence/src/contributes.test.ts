@@ -33,6 +33,16 @@ const openingOf = (grammar: Grammar): RegExp => {
   return new RegExp((begins[0] ?? '').replaceAll('(?i:', '(?:').replaceAll('\\G', ''), 'i');
 };
 
+describe('信頼していないワークスペース', () => {
+  test('stays off until the workspace is trusted, and says why', () => {
+    // 図を描く計算も、隣のデータファイルの読みも、開いた文書の中身で動く。制限モードでは動かさない。
+    // 宣言を消すと VS Code の既定に任せることになる (今は同じ「動かさない」だが、黙って変わりうる)。
+    // `limited` にする前に、data: の読み口と描画の時間の上限を先に入れること。
+    expect(manifest.capabilities.untrustedWorkspaces.supported).toBe(false);
+    expect(manifest.capabilities.untrustedWorkspaces.description).toMatch(/^%.+%$/);
+  });
+});
+
 describe('3 つを 1 つに畳んだ contributes', () => {
   test('registers one custom editor, which is the whole point of folding', () => {
     // `customEditors` は中身で絞れない (`when` が無い) ので、一覧を 1 つに

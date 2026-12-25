@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TOO_LARGE, UNSETTLED, UNSETTLED_MESSAGE } from '../core/types.ts';
@@ -22,6 +22,8 @@ const PREFIX = 'fence-sim-';
 /** これより古いフォルダは、回している途中で止められたときの残り。 */
 const STALE_MS = 5 * 60_000;
 const GRACE_MS = 200;
+/** この利用者の番号 (Windows には無い)。 */
+const OWN_UID = typeof process.getuid === 'function' ? process.getuid() : null;
 
 /** `sh` (dash) の `ulimit` は 1 度に 1 つしか受けない。 */
 const LIMITED = 'ulimit -t "$1" && ulimit -f "$2" && shift 2 && exec "$@"';
@@ -75,9 +77,10 @@ export async function sweepStale(root = tmpdir(), now = Date.now()): Promise<voi
   const names = await readdir(root).catch(() => []);
   await Promise.all(names.filter((name) => name.startsWith(PREFIX)).map(async (name) => {
     const path = join(root, name);
-    const found = await stat(path).catch(() => null);
-    // ほかの利用者の物は消せずに失敗する。それでよい。
-    if (found !== null && now - found.mtimeMs > STALE_MS) await rm(path, { recursive: true, force: true }).catch(() => undefined);
+    // リンクはたどらない。自分が作った本物のフォルダだけを消す (共有の一時フォルダに、同じ名前で置かれた他人の物に触れない)。
+    const found = await lstat(path).catch(() => null);
+    if (found === null || !found.isDirectory() || (OWN_UID !== null && found.uid !== OWN_UID)) return;
+    if (now - found.mtimeMs > STALE_MS) await rm(path, { recursive: true, force: true }).catch(() => undefined);
   }));
 }
 

@@ -61,8 +61,8 @@ cheatsheet in [docs/02-cheatsheet.md](docs/02-cheatsheet.md), examples in
 [examples/](examples/README.md).
 
 ```bash
-npx scope-fence check notes/            # did it read, and what are the readings (writes nothing)
-npx scope-fence render notes/ --out out # write the SVGs
+npx --no-install scope-fence check notes/            # did it read, and what are the readings (writes nothing)
+npx --no-install scope-fence render notes/ --out out # write the SVGs
 ```
 
 `check` prints the readings (Measurements and cursors) as text. **Match the

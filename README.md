@@ -121,47 +121,22 @@ The tool descriptions can be switched to English ([language settings](packages/f
 
 #### Installing from npm (planned)
 
-> **Planned: the package is not on npm yet.** The steps below will work once it is published.
+> **Planned: the package is not on npm yet. Until it is, do not install a package named `tommie-fence-mcp` with `npx` or `npm install`.**
+> The name is not registered yet, so anything published under it today does not come from this project.
+> The registration steps (the `claude mcp add` line and the configuration file) will be added here when the package is published.
 
-**These steps register the MCP server with an AI app that runs on your own PC.**
-You do not need `npm install`: once registered, the app fetches and starts the server through `npx`.
+Once published, **you register the MCP server with an AI app that runs on your own PC.**
+You will not need `npm install`: once registered, the app fetches and starts the server through `npx`.
 
-| App | OS | Steps |
-| --- | --- | --- |
-| Claude Code (terminal, VS Code) | Linux, WSL | 1 below |
-| Claude Code (terminal, VS Code) | Windows 11 | 2 below |
-| Claude Desktop | Windows 11 | 3 below (the single-file [desktop extension](packages/fence-mcp/README.md#desktop-extension-mcpb) is easier) |
+| App | OS |
+| --- | --- |
+| Claude Code (terminal, VS Code) | Linux, WSL |
+| Claude Code (terminal, VS Code) | Windows 11 |
+| Claude Desktop | Windows 11 (the single-file [desktop extension](packages/fence-mcp/README.md#desktop-extension-mcpb) is easier) |
 
 - **You need:** Node.js 20 or later, installed on the OS the app runs on (inside WSL if you use WSL)
 - **It does not work in:** claude.ai in a browser or on a phone, which cannot start a server on your PC
 - **Tested so far:** the server starts on Linux. `npx` on Windows 11 is not tested yet. macOS is not supported for now
-- Other MCP clients should work too if you register `npx -y tommie-fence-mcp` as the command
-
-**1. Claude Code (Linux, WSL; planned)** — run this in a terminal.
-
-```bash
-# Planned (works once the package is on npm)
-claude mcp add tommie-fence -- npx -y tommie-fence-mcp
-```
-
-**2. Claude Code (Windows 11; planned)** — run this in PowerShell or the Command Prompt. `npx` is started through `cmd /c`.
-
-```bat
-claude mcp add tommie-fence -- cmd /c npx -y tommie-fence-mcp
-```
-
-**3. Claude Desktop (Windows 11; planned)** — add this to `claude_desktop_config.json` and restart the app.
-
-```json
-{
-  "mcpServers": {
-    "tommie-fence": {
-      "command": "cmd",
-      "args": ["/c", "npx", "-y", "tommie-fence-mcp"]
-    }
-  }
-}
-```
 
 ### Installing the VS Code extension
 

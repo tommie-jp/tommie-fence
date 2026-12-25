@@ -515,7 +515,7 @@ lang: en
 CLI の `check` / `render` は同じ表を標準出力に出す (基板のフェンスのネットリストの場所)。
 
 ```bash
-npx vna-fence check examples
+npx --no-install vna-fence check examples
 ```
 
 ## 言われること

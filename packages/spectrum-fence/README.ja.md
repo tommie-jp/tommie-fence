@@ -54,8 +54,8 @@ markers: [100M, 300M, 500M]
 [docs/02-cheatsheet.md](docs/02-cheatsheet.md)、例は [examples/](examples/README.md)。
 
 ```bash
-npx spectrum-fence check notes/            # 読めたか・読み値を確かめる (書き出さない)
-npx spectrum-fence render notes/ --out out # SVG を書き出す
+npx --no-install spectrum-fence check notes/            # 読めたか・読み値を確かめる (書き出さない)
+npx --no-install spectrum-fence render notes/ --out out # SVG を書き出す
 ```
 
 `check` はマーカーの読み値を字で出す。**図を見る前に数で突き合わせる**。

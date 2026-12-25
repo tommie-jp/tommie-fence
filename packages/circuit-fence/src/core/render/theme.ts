@@ -1,3 +1,4 @@
+import { escapeMarkup } from 'fence-kit';
 import { DEFAULT_NOTE_SIZE, NOTE_COLORS, notePt } from '../notes.ts';
 import type { StyleSpec } from '../types.ts';
 
@@ -120,9 +121,10 @@ export function recolorSvg(svg: string, theme: Theme): string {
     // (ink に白を書いた図では、回路も注釈も次の行で地の色に塗り直されて消えた)。
     .replace(/\b(stroke|fill)="([^"]+)"/g, (whole, attribute: string, color: string) => {
       const painted = paint.get(color);
-      return painted === undefined ? whole : `${attribute}="${painted}"`;
+      // 色は属性に書くので、ここでもエスケープする (今の色は入口で `#rrggbb` に絞ってあるが、出口の側でも属性を抜けさせない)。
+      return painted === undefined ? whole : `${attribute}="${escapeMarkup(painted)}"`;
     })
-    .replace(/^(\s*<svg\b)(?![^>]*\sfill=)/, `$1 fill="${theme.ink}"`);
+    .replace(/^(\s*<svg\b)(?![^>]*\sfill=)/, (_whole, head: string) => `${head} fill="${escapeMarkup(theme.ink)}"`);
 }
 
 /**

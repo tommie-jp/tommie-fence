@@ -11,5 +11,6 @@
   "config.imageAfterFence": "How the preview shows an image that sits right after a fence, alone in its paragraph. Such an image is usually a copy of the same figure for GitHub, which does not draw fences.",
   "config.imageAfterFence.collapse": "Fold it under a closed heading (open it to compare).",
   "config.imageAfterFence.hide": "Leave it out of the preview.",
-  "config.imageAfterFence.show": "Show it as written (the figure appears twice)."
+  "config.imageAfterFence.show": "Show it as written (the figure appears twice).",
+  "capabilities.untrustedWorkspaces.description": "Fences are drawn from the Markdown you open, and data files next to it are read. The extension stays off until you trust the workspace."
 }

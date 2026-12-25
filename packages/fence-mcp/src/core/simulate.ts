@@ -69,7 +69,7 @@ export function simulationReport(job: Job, result: SimResult) {
     rows: rows.map((row) => ({ values: { ...row.values }, measured: row.measured.map(rowOf) })),
     // 人に見せる番号に合わせて 1 始まり。
     ...(best === null ? {} : { best: best + 1 }),
-    ...(deck === null ? {} : { netlist: deck }),
+    ...(deck === null ? {} : { netlist: clipText(deck, LIMITS.resultChars, (length) => `* …ネットリストが長いので、ここで切りました (${length} 字のうち、先頭の約 ${LIMITS.resultChars} 字)`) }),
     ...(figure === null ? {} : { graph: figure }),
     ...(source === null ? {} : { source }),
     versions: usedVersions(result),

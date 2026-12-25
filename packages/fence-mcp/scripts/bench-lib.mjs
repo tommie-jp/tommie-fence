@@ -4,6 +4,19 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 export const PUBLIC_URL = 'https://fence-mcp.tommie.jp/mcp';
+
+/**
+ * 結果に載せる行き先。**キー付きの URL のキーは伏せる** (結果の表や JSON は、記録に残したり人に見せたりする)。
+ * 道の中の長い 16 進の並びを伏せ、`?` より後ろと、利用者の名前・パスワードは落とす。
+ */
+export function shownUrl(url) {
+  try {
+    const { origin, pathname } = new URL(url);
+    return `${origin}${pathname.replace(/[0-9a-f]{24,}/gi, '<キー>')}`;
+  } catch {
+    return '(読めない URL)';
+  }
+}
 export const SIZES = ['small', 'medium', 'large'];
 export const MAX_RUNS = 10;
 const DEFAULT_RUNS = 3;

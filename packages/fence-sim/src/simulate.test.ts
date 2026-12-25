@@ -204,6 +204,21 @@ describe('回せないときは理由を言う', () => {
     expect(result.problems[0]).toContain('結果が大きすぎます');
     expect((await simulate({ source: RISE }, never(), { ...SIM_LIMITS, elements: 1 })).problems[0]).toContain('部品が多すぎます');
   });
+
+  test('ネットリストの字数でも断り、回さず、ネットリストも返さない', async () => {
+    const engineSpy = never();
+    const result = await simulate({ source: RISE }, engineSpy, { ...SIM_LIMITS, deckChars: 50 });
+    expect(result.problems[0]).toContain('ネットリストが大きすぎます');
+    expect(result).toMatchObject({ ok: false, deck: null });
+    expect(engineSpy.decks).toEqual([]);
+  });
+
+  test('締め切りを過ぎたら、エンジンを呼ばずに時間切れと言う', async () => {
+    const engineSpy = fake({ ok: true, version: '44', vectors: [] });
+    const result = await simulate({ source: DIVIDER }, engineSpy, { ...SIM_LIMITS, totalMs: 0 });
+    expect(result.problems[0]).toContain('時間がかかりすぎた');
+    expect(engineSpy.decks).toEqual([]);
+  });
 });
 
 describe('電圧を振る', () => {

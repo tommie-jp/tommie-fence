@@ -179,9 +179,12 @@ Claude Desktop (`claude_desktop_config.json`):
 
 ## 読めるファイルの範囲 (手元版)
 
-手元版は、`path` で渡された `.md` `.markdown` `.yaml` `.yml` を読む。既定では場所を絞らない
-(起こした人の権限で読めるファイルなら読む)。絞るときは `FENCE_MCP_ROOT` にフォルダを 1 つ書く。
-その下のファイルだけを読み、シンボリックリンクで外へ出る道も断る。
+手元版は、`path` で渡された `.md` `.markdown` `.yaml` `.yml` を読む。読むのは、サーバーを起こしたフォルダ
+(Claude Code なら開いているプロジェクト) の下のファイルだけで、シンボリックリンクで外へ出る道も断る。
+AI が読み込んだ文書に唆されて、機械のどこかの設定ファイルを読まされないための既定。
+範囲を変えるときは `FENCE_MCP_ROOT` にフォルダを 1 つ書く (ホーム全体を読ませるなら `"$HOME"`)。
+アプリがサーバーをファイルシステムの根 (`/`) やホームで起こすとき (設定ファイルに手で登録したときに起きる) は、
+範囲が決まらないので `path` を読まない。そのときも `FENCE_MCP_ROOT` を書く。
 
 ```sh
 claude mcp add tommie-fence -e FENCE_MCP_ROOT="$PWD" -- node /path/to/tommie-fence/packages/fence-mcp/dist/server.cjs

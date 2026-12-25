@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync } from 'node:fs';
+import { existsSync, lstatSync, lutimesSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -183,6 +183,26 @@ test('途中で止められて残ったフォルダは、古い物だけを片�
     for (const name of ['fence-sim-old', 'other-old']) utimesSync(join(root, name), past, past);
     await sweepStale(root);
     expect(['fence-sim-old', 'fence-sim-new', 'other-old'].map((name) => existsSync(join(root, name)))).toEqual([false, true, true]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('片付けはリンクをたどらず、フォルダでない物にも触れない', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'sweep-test-'));
+  try {
+    const past = new Date(Date.now() - 3_600_000);
+    mkdirSync(join(root, 'victim'));
+    writeFileSync(join(root, 'victim', 'keep.txt'), 'x');
+    symlinkSync(join(root, 'victim'), join(root, 'fence-sim-link'));
+    writeFileSync(join(root, 'fence-sim-file'), 'x');
+    utimesSync(join(root, 'victim'), past, past);
+    lutimesSync(join(root, 'fence-sim-link'), past, past);
+    utimesSync(join(root, 'fence-sim-file'), past, past);
+    await sweepStale(root);
+    expect(lstatSync(join(root, 'fence-sim-link')).isSymbolicLink()).toBe(true);
+    expect(existsSync(join(root, 'fence-sim-file'))).toBe(true);
+    expect(existsSync(join(root, 'victim', 'keep.txt'))).toBe(true);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

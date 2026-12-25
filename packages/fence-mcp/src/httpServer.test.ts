@@ -8,6 +8,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { afterAll, describe, expect, it } from 'vitest';
 import { collectLibrary } from './host/library.ts';
 import { VERSION } from './core/version.ts';
+import { CLIENT_BUSY_MESSAGE } from './host/fairRunner.ts';
 import { createListener } from './httpServer.ts';
 import type { AccessEntry, HttpOptions } from './httpServer.ts';
 import { MODERN_PROTOCOL_VERSIONS } from './mcpHttp.ts';
@@ -29,16 +30,17 @@ const opened: Server[] = [];
 type Opened = { readonly url: string; readonly log: AccessEntry[]; readonly clock: { now: number } };
 
 /** 受け口を空いているポートで開く。時計は試験が進める (回数の上限は 1 分の窓で数える)。 */
-async function open(over: Partial<Pick<HttpOptions, 'limits' | 'host'>> & Partial<HttpOptions['config']> = {}): Promise<Opened> {
+async function open(over: Partial<Pick<HttpOptions, 'limits' | 'host' | 'run'>> & Partial<HttpOptions['config']> = {}): Promise<Opened> {
   const log: AccessEntry[] = [];
   const clock = { now: Date.parse('2026-12-16T00:00:00Z') };
-  const { limits, host: mine = host, ...config } = over;
+  const { limits, host: mine = host, run, ...config } = over;
   const server = createHttpServer(createListener({
     host: mine,
     config: { allowedHosts: [], trustProxy: false, ratePerMinute: 1000, ...config },
     log: (entry) => log.push(entry),
     now: () => clock.now,
     ...(limits === undefined ? {} : { limits }),
+    ...(run === undefined ? {} : { run }),
   }));
   opened.push(server);
   await new Promise<void>((resolve) => {
@@ -418,5 +420,53 @@ describe('ゆっくり送る相手と、中の失敗', () => {
     });
     expect(await res.text()).toContain('別の所');
     expect(calls).toEqual([['fence_guide', { kind: 'vna' }, 'en']]);
+  });
+});
+
+/** 条件が成り立つまで少し待つ。 */
+async function until(done: () => boolean): Promise<void> {
+  for (let tries = 0; tries < 400 && !done(); tries += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+  expect(done()).toBe(true);
+}
+
+const countOf = (text: string, word: string): number => text.split(word).length - 1;
+
+describe('道具の順番待ちを、相手 1 人に埋めさせない', () => {
+  it('相手 1 人が同時に頼める数を切り、まとめて送った分も 1 つずつ数える。ほかの相手は通す', async () => {
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    let started = 0;
+    const { url } = await open({
+      trustProxy: true,
+      limits: { bodyBytes: 100_000, inFlight: 16, toolsPerClient: 2 },
+      run: async () => {
+        started += 1;
+        await held;
+        return { content: [{ type: 'text', text: '動かした' }] };
+      },
+    });
+    const batch = post(url, [1, 2, 3, 4, 5].map((id) => callTool('fence_guide', {}, id)), { 'x-forwarded-for': '192.0.2.1' });
+    await until(() => started === 2);
+    const other = post(url, callTool('fence_guide', {}), { 'x-forwarded-for': '192.0.2.2' });
+    await until(() => started === 3);
+    release();
+    const text = await (await batch).text();
+    expect([countOf(text, '動かした'), countOf(text, CLIENT_BUSY_MESSAGE)]).toEqual([2, 3]);
+    expect(await (await other).text()).toContain('動かした');
+    // 返し終えたら、同じ相手もまた頼める。
+    expect(await (await post(url, callTool('fence_guide', {}), { 'x-forwarded-for': '192.0.2.1' })).text()).toContain('動かした');
+  });
+
+  it('中継が名前を教えるなら、同じ住所でも名前ごとに数える。中継を信じない設定では読まない', async () => {
+    const from = (url: string, name: string): Promise<Response> => post(url, callTool('fence_guide', {}), { 'x-forwarded-for': '192.0.2.1', 'x-fence-client': name });
+    const named = await open({ trustProxy: true, clientHeader: 'x-fence-client', ratePerMinute: 1 });
+    expect([(await from(named.url, 'alice')).status, (await from(named.url, 'alice')).status, (await from(named.url, 'bob')).status]).toEqual([200, 429, 200]);
+    // 相手が先に書いた名前に、中継が足したとき (上書きしない中継) は、最後の 1 つで数える。
+    expect((await from(named.url, 'mallory, bob')).status).toBe(429);
+    // 長すぎる名前と空の名前は読まず、住所で数える。
+    expect([(await from(named.url, 'x'.repeat(81))).status, (await from(named.url, '')).status]).toEqual([200, 429]);
+
+    const untrusted = await open({ trustProxy: false, clientHeader: 'x-fence-client', ratePerMinute: 1 });
+    expect([(await from(untrusted.url, 'alice')).status, (await from(untrusted.url, 'bob')).status]).toEqual([200, 429]);
   });
 });

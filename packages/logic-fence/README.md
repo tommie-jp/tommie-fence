@@ -65,8 +65,8 @@ cheatsheet in [docs/02-cheatsheet.md](docs/02-cheatsheet.md), examples in
 [examples/](examples/README.md).
 
 ```bash
-npx logic-fence check notes/            # did it read, and what are the readings (writes nothing)
-npx logic-fence render notes/ --out out # write the SVGs
+npx --no-install logic-fence check notes/            # did it read, and what are the readings (writes nothing)
+npx --no-install logic-fence render notes/ --out out # write the SVGs
 node node_modules/logic-fence/dist/cli.cjs check notes/01.md   # the same, from a project that depends on the tgz
 ```
 

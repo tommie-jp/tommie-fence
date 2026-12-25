@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { compileCircuit, finishSvg } from 'circuit-fence/src/core';
 import { withCards } from 'fence-kit';
+import { guardTerminal, writeOutput } from 'fence-kit/cli';
 import type { CardTable } from 'fence-kit';
 import { CARD_SUFFIX } from 'part-card/node';
 import { MAX_CARD_BYTES, cardTooLarge } from 'part-card';
@@ -90,7 +91,7 @@ async function writePreview(path: string, checked: CheckedCard, out: string | nu
       : figure.svg;
     if (svg === null) continue;
     const file = join(directory, `${stemOf(path)}-${figure.fence}.svg`);
-    writeFileSync(file, `${svg}\n`);
+    writeOutput(file, `${svg}\n`);
     written.push(file);
   }
   return written;
@@ -133,6 +134,8 @@ async function main(argv: readonly string[]): Promise<number> {
   return failed === 0 ? 0 : 1;
 }
 
+// ファイルの名前に入れた制御文字で、端末の表示を操らせない (出口の 1 か所で除く)。
+guardTerminal();
 void main(process.argv.slice(2)).then((code) => {
   process.exitCode = code;
 });

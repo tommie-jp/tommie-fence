@@ -42,7 +42,19 @@ function isUnder(root: string, file: string): boolean {
 
 export type LocalRead = { readonly doc: Doc; readonly context: Context };
 
-/** `root` を渡すと、そのフォルダの下のファイルだけを読む (`FENCE_MCP_ROOT`)。 */
+export const NO_ROOT_MESSAGE = 'path で読む範囲が決まっていません。サーバーを起こしたフォルダがファイルシステムの根かホームなので、'
+  + 'そこを範囲にすると機械のどこでも読むことになります。環境変数 FENCE_MCP_ROOT に、読ませるフォルダを 1 つ書いてください '
+  + '(文書の中身を markdown か source で渡せば、範囲を決めなくても使えます)';
+
+/** 手元版の入口が使う読み口。範囲が決まらない (`root` が null) ときは、読まずにそう言う。 */
+export function localReader(root: string | null): (path: string, kind: Kind | null) => LocalRead {
+  return (path, kind) => {
+    if (root === null) throw new InputError(NO_ROOT_MESSAGE);
+    return readLocal(path, kind, root);
+  };
+}
+
+/** `root` を渡すと、そのフォルダの下のファイルだけを読む。手元版の入口は必ず渡す (`FENCE_MCP_ROOT`、無ければ起こしたフォルダ)。 */
 export function readLocal(path: string, kind: Kind | null, root: string | null = null): LocalRead {
   let full = resolve(path);
   const extension = extname(full).toLowerCase();
@@ -62,7 +74,7 @@ export function readLocal(path: string, kind: Kind | null, root: string | null =
       throw new InputError(`ファイルを扱えませんでした: ${reason(error)}`);
     }
   }
-  if (limit !== undefined && !isUnder(limit, full)) throw new InputError(`${basename(full)}: 読めるのは ${root} の下のファイルだけです (FENCE_MCP_ROOT で決めています)`);
+  if (limit !== undefined && !isUnder(limit, full)) throw new InputError(`${basename(full)}: 読めるのは ${root} の下のファイルだけです (範囲は FENCE_MCP_ROOT で決めます。書いていなければ、サーバーを起こしたフォルダの下だけ)`);
 
   let text: string;
   try {

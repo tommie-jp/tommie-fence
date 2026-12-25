@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { errorText, extractLogicFences, renderLogic } from '../core/index.ts';
 import type { FenceError } from '../core/index.ts';
-import { collectFiles, readInput } from 'fence-kit/cli';
+import { collectFiles, guardTerminal, readInput, writeOutput } from 'fence-kit/cli';
 import { outputStem } from 'fence-kit';
 import { STAMP_TEXT } from '../core/version.ts';
 import { USAGE, parseArgs } from './args.ts';
@@ -63,7 +63,7 @@ function main(argv: readonly string[]): number {
         if (!writing) {
           console.log(job.label);
         } else {
-          writeFileSync(job.outPath, `${svg}\n`);
+          writeOutput(job.outPath, `${svg}\n`);
           console.log(`${job.label} → ${job.outPath}`);
         }
         // 基板のフェンスのネットリストの代わりに、カーソルの読み値と波形の要約を出す (AI はここを見て本文の表と数で突き合わせる)。
@@ -80,4 +80,6 @@ function main(argv: readonly string[]): number {
   return failed === 0 ? 0 : 1;
 }
 
+// ファイルの名前に入れた制御文字で、端末の表示を操らせない (出口の 1 か所で除く)。
+guardTerminal();
 process.exitCode = main(process.argv.slice(2));

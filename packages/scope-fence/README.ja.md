@@ -52,8 +52,8 @@ measure: [vpp, freq]
 [docs/02-cheatsheet.md](docs/02-cheatsheet.md)、例は [examples/](examples/README.md)。
 
 ```bash
-npx scope-fence check notes/            # 読めたか・読み値を確かめる (書き出さない)
-npx scope-fence render notes/ --out out # SVG を書き出す
+npx --no-install scope-fence check notes/            # 読めたか・読み値を確かめる (書き出さない)
+npx --no-install scope-fence render notes/ --out out # SVG を書き出す
 ```
 
 `check` は読み値 (Measurements とカーソル) を字で出す。**図を見る前に数で突き合わせる**。

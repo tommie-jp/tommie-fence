@@ -56,8 +56,8 @@ notes:
 [docs/02-cheatsheet.md](docs/02-cheatsheet.md)、例は [examples/](examples/README.md)。
 
 ```bash
-npx graph-fence check notes/            # 読めたか、読み値はいくつか (何も書かない)
-npx graph-fence render notes/ --out out # SVG を書き出す
+npx --no-install graph-fence check notes/            # 読めたか、読み値はいくつか (何も書かない)
+npx --no-install graph-fence render notes/ --out out # SVG を書き出す
 ```
 
 `check` は読み値 (mark と peak) を字で出す。**図を見る前に数を合わせる。**

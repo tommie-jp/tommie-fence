@@ -21,7 +21,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # 書き込める資格情報を作業場の git の設定に残さない (この後の段は依存のコードを動かす。Release を作る段だけが GH_TOKEN を受け取る)。
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # main に載っていないコミットのタグからは出さない (書き込める人や道具が、取り込み前のコミットにタグを打っても Release にならない)。
+      - name: タグのコミットが main に載っていることを確かめる
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)"
+          case "$status" in
+            identical|behind) ;;
+            *)
+              echo "タグ $GITHUB_REF_NAME のコミットは main に載っていない (main から見て $status)。main に取り込んでからタグを打つ" >&2
+              exit 1
+              ;;
+          esac
+
       - uses: actions/setup-node@v7
         with:
           # **24 で詰める。** `.vsix` は作業場で `npm install --install-links`

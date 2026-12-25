@@ -15,10 +15,9 @@ on:
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
+# 既定は読むだけ。Pages へ上げる権限は、上げる段 (deploy) にだけ渡す — 組む段 (build) は依存のコードを動かすので持たせない。
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # 上げるのは 1 度に 1 つ。走っている途中のものは打ち切ってよい
 # (最後に main にあるものが出れば足りる)。
@@ -61,6 +60,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

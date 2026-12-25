@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { ConfigError, flag, serverLangOf, simOf, viewWanted } from './env.ts';
+import { ConfigError, flag, rootOf, serverLangOf, simOf, viewWanted } from './env.ts';
 import { VIEW_FILE, viewNear } from './view.ts';
 
 describe('2 つの入口が共通で読む設定', () => {
@@ -36,6 +36,23 @@ describe('2 つの入口が共通で読む設定', () => {
     expect(flag('X', '', true)).toBe(true);
     expect(flag('X', 'TRUE')).toBe(true);
     expect(flag('X', 'No', true)).toBe(false);
+  });
+});
+
+describe('path で読める範囲の既定', () => {
+  test('書いていなければ起こしたフォルダ、書いてあればそのフォルダ', () => {
+    expect(rootOf({}, '/work/project', '/home/me')).toBe('/work/project');
+    expect(rootOf({ FENCE_MCP_ROOT: '  ' }, '/work/project', '/home/me')).toBe('/work/project');
+    expect(rootOf({ FENCE_MCP_ROOT: ' /home/me ' }, '/work/project', '/home/me')).toBe('/home/me');
+    expect(rootOf({}, process.cwd(), '/nowhere')).toBe(process.cwd());
+  });
+
+  test('起こしたフォルダが根かホームなら、範囲を決めない (書いてあれば、根やホームでも通す)', () => {
+    expect(rootOf({}, '/', '/home/me')).toBeNull();
+    expect(rootOf({}, '/home/me/', '/home/me')).toBeNull();
+    expect(rootOf({}, '/home/me/notes', '/home/me')).toBe('/home/me/notes');
+    expect(rootOf({ FENCE_MCP_ROOT: '/' }, '/', '/home/me')).toBe('/');
+    expect(rootOf({ FENCE_MCP_ROOT: '/home/me' }, '/', '/home/me')).toBe('/home/me');
   });
 });
 

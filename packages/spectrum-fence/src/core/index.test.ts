@@ -273,6 +273,24 @@ describe('renderSpectrum — 山と REF', () => {
   });
 });
 
+describe('renderSpectrum — hold: の重さ (FFT 型)', () => {
+  test('shares one budget over all the sweeps, and says so when it cuts lines', () => {
+    // 4 行のフェンスで 8〜35 秒かかっていた (掃引ごとに上限いっぱいまで組んでいた)。全部の掃引で 1 回ぶんに収める。
+    const source = ['device: ad3', 'sweep: 0-30MHz', 'hold:', '  - square 1kHz..32kHz/1kHz 1V'].join('\n');
+    const started = Date.now();
+    const result = renderSpectrum(source);
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(result.errors).toEqual([]);
+    expect(result.notices.map(({ message }) => message).join('\n')).toContain('hold: の掃引が多いので、掃引ごとの線を Nyquist より下の 256 本で打ち切りました');
+    expect(result.svg).toContain('data-basis="hold"');
+  });
+
+  test('does not cut, and says nothing, when the sweeps are light', () => {
+    const result = renderSpectrum(['device: ad3', 'sweep: 0-50kHz', 'hold:', '  - sine 1kHz..8kHz/1kHz 1V'].join('\n'));
+    expect(result.notices.map(({ message }) => message).join('\n')).not.toContain('打ち切りました');
+  });
+});
+
 describe('renderSpectrum — hold: (MAX HOLD)', () => {
   const source = [
     'title: 図 VC1 を回す',

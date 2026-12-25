@@ -13,6 +13,13 @@ describe('escapeMarkup', () => {
     expect(escapeMarkup('&lt;')).toBe('&amp;lt;');
   });
 
+  test('drops what XML cannot carry: noncharacters and unpaired surrogates, but keeps paired ones', () => {
+    // U+FFFE が 1 つ入るだけで、SVG が XML として読めず PNG に焼けなかった。
+    expect(escapeMarkup('a\uFFFEb\uFFFFc')).toBe('abc');
+    expect(escapeMarkup('a\uD83Db\uDC00c')).toBe('abc');
+    expect(escapeMarkup('𠮷野家 😀 <b>')).toBe('𠮷野家 😀 &lt;b&gt;');
+  });
+
   test('leaves ordinary text alone, Japanese included', () => {
     expect(escapeMarkup('抵抗 R1 10kΩ')).toBe('抵抗 R1 10kΩ');
   });

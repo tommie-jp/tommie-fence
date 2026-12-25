@@ -11,7 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { SIZES, casesOf } from './bench-lib.mjs';
+import { SIZES, casesOf, shownUrl } from './bench-lib.mjs';
 import { USAGE, errorKindOf, optionsOf, sessionOf, stepTableOf, summaryOf, thinkMs, verdictOf } from './load-lib.mjs';
 
 const packages = fileURLToPath(new URL('../..', import.meta.url));
@@ -82,7 +82,7 @@ function samplesOf(steps) {
 async function load(options) {
   const cases = casesOf(packages, SIZES);
   const { min, max } = options.thinkMs;
-  say(`${options.url} に、${options.users.join(' → ')} 人を ${options.durationMs / 1_000} 秒ずつ (考える時間 ${min / 1_000}〜${max / 1_000} 秒)`);
+  say(`${shownUrl(options.url)} に、${options.users.join(' → ')} 人を ${options.durationMs / 1_000} 秒ずつ (考える時間 ${min / 1_000}〜${max / 1_000} 秒)`);
   const steps = [];
   for (const users of options.users) {
     say(`  ${users} 人 …`);
@@ -95,11 +95,11 @@ async function load(options) {
   const passed = steps.filter(({ verdict }) => verdict.ok).map(({ users }) => users);
   const capacity = passed.length === 0 ? null : Math.max(...passed);
   if (options.json) {
-    console.log(JSON.stringify({ target: options.url, node: process.version, durationMs: options.durationMs, thinkMs: options.thinkMs, limits: options.limits, capacity, steps }, null, 2));
+    console.log(JSON.stringify({ target: shownUrl(options.url), node: process.version, durationMs: options.durationMs, thinkMs: options.thinkMs, limits: options.limits, capacity, steps }, null, 2));
     return;
   }
   console.log([
-    `fence-mcp の負荷 (${options.url})。1 段 ${options.durationMs / 1_000} 秒、考える時間 ${min / 1_000}〜${max / 1_000} 秒`,
+    `fence-mcp の負荷 (${shownUrl(options.url)})。1 段 ${options.durationMs / 1_000} 秒、考える時間 ${min / 1_000}〜${max / 1_000} 秒`,
     `限界: p95 ${options.limits.p95Ms} ms・失敗 ${(options.limits.errorRate * 100).toFixed(1)}%`, '',
     stepTableOf(steps), '',
     capacity === null ? '- どの段も限界を越えました' : `- 限界の内に収まった最大の人数: ${capacity} 人`,

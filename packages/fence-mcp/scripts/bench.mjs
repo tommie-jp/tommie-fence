@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { USAGE, casesOf, median, optionsOf, tableOf, waitFor } from './bench-lib.mjs';
+import { USAGE, casesOf, median, optionsOf, shownUrl, tableOf, waitFor } from './bench-lib.mjs';
 
 const home = fileURLToPath(new URL('..', import.meta.url));
 const packages = fileURLToPath(new URL('../..', import.meta.url));
@@ -71,11 +71,11 @@ async function bench({ url, sizes, runs, json }) {
     }
 
     const { version } = client.getServerVersion() ?? {};
-    const report = { target: url ?? 'stdio', version, node: process.version, runs, connect, roundTrip: median(roundTrips), warmUp, rows, failures };
+    const report = { target: url === undefined ? 'stdio' : shownUrl(url), version, node: process.version, runs, connect, roundTrip: median(roundTrips), warmUp, rows, failures };
     if (json) console.log(JSON.stringify(report, null, 2));
     else {
       console.log([
-        `fence-mcp ${version} (${url ?? '手元版'})。単位は ms、${runs} 回の中央値 (最小–最大)`, '',
+        `fence-mcp ${version} (${url === undefined ? '手元版' : shownUrl(url)})。単位は ms、${runs} 回の中央値 (最小–最大)`, '',
         tableOf(rows, sizes), '',
         `- つなぐまで: ${Math.round(connect)} ms`,
         `- 何もしない往復: ${report.roundTrip.toFixed(1)} ms (上の数に含まれる)`,

@@ -464,7 +464,7 @@ CLI の `check` / `render` は同じ表を標準出力に出す。**図を見る
 「見るべき値」の表と突き合わせる**。
 
 ```bash
-npx scope-fence check examples
+npx --no-install scope-fence check examples
 ```
 
 ## 言われること

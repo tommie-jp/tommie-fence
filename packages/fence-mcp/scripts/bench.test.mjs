@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { KINDS, PUBLIC_URL, SIZES, casesOf, fenceOf, median, optionsOf, tableOf, waitFor } from './bench-lib.mjs';
+import { KINDS, PUBLIC_URL, SIZES, casesOf, fenceOf, median, optionsOf, shownUrl, tableOf, waitFor } from './bench-lib.mjs';
 
 const packages = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -53,4 +53,12 @@ test('表は 1 種類 1 行で、測れなかった図は失敗と書く', () =>
   assert.equal(lines.length, 2 + KINDS.length);
   assert.equal(lines[2], '| circuit | 20 (10–30) |');
   assert.equal(lines.at(-1), '| logic | 失敗 |');
+});
+
+test('結果に載せる行き先は、キーを伏せる', () => {
+  const key = '0123456789abcdef'.repeat(3);
+  assert.equal(shownUrl(`https://fence-mcp.example/mcp/${key}`), 'https://fence-mcp.example/mcp/<キー>');
+  assert.equal(shownUrl(`https://user:pass@fence-mcp.example/mcp/${key}?lang=en&token=${key}`), 'https://fence-mcp.example/mcp/<キー>');
+  assert.equal(shownUrl('http://127.0.0.1:8788/mcp'), 'http://127.0.0.1:8788/mcp');
+  assert.equal(shownUrl('ここは URL ではない'), '(読めない URL)');
 });

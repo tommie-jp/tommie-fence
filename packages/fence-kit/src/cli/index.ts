@@ -11,3 +11,4 @@ export { parseCliArgs } from './args.ts';
 export type { ArgsResult, CliCommand, CliVerb } from './args.ts';
 export { readNeighbor } from './neighbor.ts';
 export type { NeighborLimits } from './neighbor.ts';
+export { guardTerminal, printable, writeOutput } from './output.ts';

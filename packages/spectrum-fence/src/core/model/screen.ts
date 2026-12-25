@@ -5,7 +5,7 @@ import { LIMITS } from '../limits.ts';
 import { labelsOf } from '../render/labels.ts';
 import type { FenceDocument, FenceError } from '../types.ts';
 import type { Device, LevelUnit } from './device.ts';
-import { SYNTH_BUDGET, fftTrace, resolutionOf } from './fftTrace.ts';
+import { SYNTH_BUDGET, fftTrace, linesWithin, resolutionOf } from './fftTrace.ts';
 import { heldTrace, snapshotsOf } from './hold.ts';
 import type { HoldRoom } from './hold.ts';
 import { fromUnit, toUnit, dbvFromDbm, formatSetting } from './level.ts';
@@ -91,12 +91,13 @@ type Held = { readonly held: readonly Point[]; readonly sweeps: number };
  */
 function holdOf(
   doc: FenceDocument, room: HoldRoom, live: readonly Point[],
-  compute: (waves: readonly WaveSpec[]) => readonly Point[], said: FenceError[],
+  compute: (waves: readonly WaveSpec[], sweeps: number) => readonly Point[], said: FenceError[],
 ): Held {
   if (doc.hold.length === 0) return { held: [], sweeps: 0 };
   const plan = snapshotsOf(doc.hold, room);
   said.push(...plan.said);
-  const held = heldTrace(plan.waves, doc.signal.length > 0 && live.length > 0 ? live : null, compute);
+  // 掃引の数も渡す (FFT 型は、手間の上限を全部の掃引で分け合う)。
+  const held = heldTrace(plan.waves, doc.signal.length > 0 && live.length > 0 ? live : null, (waves) => compute(waves, plan.waves.length));
   return { held, sweeps: plan.waves.length };
 }
 
@@ -126,7 +127,18 @@ function fftScreen(doc: FenceDocument, device: Device, c: Common, said: FenceErr
   const convert = (list: readonly Point[]): readonly Point[] => list.map((point) => ({ ...point, level: toUnit(point.level, c.unit) }));
   const live = convert(read?.points ?? []);
   const grid = { grid: [], rbw: null, cap: LIMITS.holdSweepsFft };
-  const hold = holdOf(doc, grid, live, (waves) => convert(fftTrace({ signal: waves, start, stop, samples, window, floor }).points), said);
+  // **積む掃引は、全部で 1 回ぶんの手間に収める。** 掃引ごとに上限いっぱいまで組むと、32 掃引で 4 行のフェンスが 8〜35 秒かかり、
+  // その間プレビューも検査も止まる (同期の計算なので、エディタごと固まる)。
+  let cut: number | null = null;
+  const hold = holdOf(doc, grid, live, (waves, sweeps) => {
+    const budget = Math.floor(SYNTH_BUDGET / sweeps);
+    const one = fftTrace({ signal: waves, start, stop, samples, window, floor, budget });
+    if (one.truncated) cut = linesWithin(budget, samples);
+    return convert(one.points);
+  }, said);
+  if (cut !== null) {
+    said.push(notice(`hold: の掃引が多いので、掃引ごとの線を Nyquist より下の ${cut} 本で打ち切りました (掃引の数か samples: を減らすと増えます)`, doc.hold[0]?.line ?? null));
+  }
   const points = doc.hold.length > 0 && doc.signal.length === 0 ? [] : live;
   const first = [device.label, `${hz(start)}${labelsOf(lang).through}${hz(stop)}`, `${samples} pt`, `${labelsOf(lang).resolution} ${formatHertzReading(df)}`, WINDOW_LABEL[window]];
   return {

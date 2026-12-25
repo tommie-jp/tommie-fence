@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { WindowName } from 'fence-kit';
-import { fftTrace, resolutionOf, sampleRate } from './fftTrace.ts';
+import { SYNTH_BUDGET, fftTrace, linesWithin, resolutionOf, sampleRate } from './fftTrace.ts';
 import { nearestPoint, peakPoint } from './markers.ts';
 import { wave } from './testWave.ts';
 
@@ -75,5 +75,20 @@ describe('fftTrace — AD の 4-3 (窓)', () => {
   test('leaks far from the peak with rect, not with hann', () => {
     const far = (window: WindowName): number => nearestPoint(between(window), 2e3)?.level ?? 0;
     expect(far('rect')).toBeGreaterThan(far('hann') + 40);
+  });
+});
+
+describe('fftTrace — 手間の上限を分け合う', () => {
+  test('a smaller budget keeps fewer lines, and says it cut them', () => {
+    const whole = fftTrace({ signal: [wave('square 1kHz 1V')], start: 0, stop: 30e6, samples: 8192, window: 'hann', floor: null });
+    const shared = fftTrace({ signal: [wave('square 1kHz 1V')], start: 0, stop: 30e6, samples: 8192, window: 'hann', floor: null, budget: SYNTH_BUDGET / 32 });
+    expect(linesWithin(SYNTH_BUDGET, 8192)).toBe(8192);
+    expect(linesWithin(SYNTH_BUDGET / 32, 8192)).toBe(256);
+    // 線が残るのは低い側だけ。高い側の山は消える。
+    const top = (points: readonly { readonly f: number; readonly level: number }[]): number => Math.max(...points.filter(({ f }) => f > 5e6).map(({ level }) => level));
+    expect([whole.truncated, shared.truncated]).toEqual([true, true]);
+    expect(top(shared.points)).toBeLessThan(top(whole.points) - 20);
+    // 1 本も残らない大きさにはしない。
+    expect(linesWithin(1, 8192)).toBe(1);
   });
 });

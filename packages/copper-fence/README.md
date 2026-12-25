@@ -63,8 +63,8 @@ in [docs/02-cheatsheet.md](docs/02-cheatsheet.md) (both Japanese), and one fixtu
 file under [examples/](examples/README.md).
 
 ```bash
-npx copper-fence check  doc.md             # did it read, what connects (netlist and ERC)
-npx copper-fence render doc.md --out out   # write SVG
+npx --no-install copper-fence check  doc.md             # did it read, what connects (netlist and ERC)
+npx --no-install copper-fence render doc.md --out out   # write SVG
 ```
 
 Point `file:` at the tarball from a Release (it is not on the npm registry).
