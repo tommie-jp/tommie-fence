@@ -80,6 +80,7 @@ function put<T>(map: Map<string, T[]>, key: string, value: T): void {
 }
 const say = (work: Work, message: string, line: number): void => { work.notices.push(fenceError(message, line)); };
 const lastName = (libId: string): string => libId.split(':').at(-1) ?? libId;
+const lastPart = (ref: string): string => ref.slice(ref.indexOf('/') + 1);
 const BARE = { turn: '', symbol: null, value: null, spice: null } as const;
 
 /** 使っている範囲の左上を寄せて、図面の座標を番地にする。番地に乗らない所は、丸めたことを言う。 */
@@ -190,7 +191,9 @@ function addPart(work: Work, found: LibSymbol, placed: SheetSymbol, pins: readon
   const params = paramsOf(placed.fields['Sim.Params']);
   // 値はどのユニットにも添える (無いと、フェンスは記号の名前を型番として出す)。
   const given = writtenValue(wanted, placed, params);
-  const value = given !== null && isWritable(given) ? given : null;
+  // 番号を付けて分けた記号 (`R2_2`) は、付けた番号が型番として図に出ないよう、元の名前を添える。
+  const plain = target.endsWith(`/${lastPart(wanted)}`) ? null : lastPart(wanted);
+  const value = given !== null && isWritable(given) ? given : given === null ? plain : null;
   if (given !== null && value === null) say(work, `${safeToken(reference)} の値 ${safeToken(given)} は、空白や記号があって書けないので省いた`, placed.line);
   work.parts.push({
     id, reference, type: 'kicad', at: [work.cellAt(placed.at)], turn: turnWords(turnOf(placed.angle, placed.mirror)),

@@ -87,9 +87,11 @@ describe('部品と電源の印と名札', () => {
 
   test('名前の違う形の記号を、同じ名前で上書きしない', () => {
     const other = LIBRARY.replace('Mine:R2', 'R2_1').replaceAll('R2_0_1', 'R2_1_0_1').replaceAll('R2_1_1"', 'R2_1_1_1"').replace('3.81', '5.08');
-    const body = `${part('Mine:R2', 'R1', '1k', 10.16, 20.32)} ${part('Mine:R2', 'R2', '1k', 20.32, 20.32, '(lib_name "R2_1")')}`;
-    const { symbols } = readKicadSchematic(sheet(body, 20250114, `${LIBRARY} ${other.slice(0, other.indexOf('(symbol "Mine:Two"'))}`));
+    const body = `${part('Mine:R2', 'R1', '1k', 10.16, 20.32)} ${part('Mine:R2', 'R2', 'R2', 20.32, 20.32, '(lib_name "R2_1")')}`;
+    const { source, symbols } = readKicadSchematic(sheet(body, 20250114, `${LIBRARY} ${other.slice(0, other.indexOf('(symbol "Mine:Two"'))}`));
     expect(Object.keys(symbols)).toEqual(['Mine/R2', 'Mine/R2_2']);
+    // 付けた番号は、図に出る型番にはしない。
+    expect(source).toMatch(/R2: kicad \S+ Mine\/R2_2 R2\n/);
   });
 });
 
