@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-26
+
 ### Added
 
 - **手元版を npm から入れられる** (`npx -y tommie-fence-mcp`)。リポジトリを取ってきて束ねなくても、Claude Code などの MCP の
