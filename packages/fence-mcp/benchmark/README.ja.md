@@ -124,7 +124,7 @@ npm run bench -- hundred --set edits --ai copilot --only edit-lamp
 AI を使わない 100 点満点の物が、ほかに 2 つある。
 
 - `npm run bench -- misses`: 正しい図をわざと 1 か所壊し、`fence_check` が気づくかを数える (気づく 70・正しい図に黙っている 20・場所を言う 10)
-- `npm run bench -- cir <場所>`: 回路図から書き出した計算を、隣の `sim/` にある人の書いた LTspice の `.cir` とくらべる (値 20・つながり 40・動作点 40)
+- `npm run bench -- cir <場所>`: 回路図から書き出した計算を、隣の `sim/` にある人の書いた LTspice の `.cir` とくらべる (値 20・つながり 40・動作点 40)。信号源の電圧と部品のモデルは `.cir` にそろえ、標準のモデルのままの点も横に出す
 
 ### MCP を直しながら測る
 

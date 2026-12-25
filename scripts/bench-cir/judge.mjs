@@ -66,6 +66,44 @@ export const wrongValues = (elements, valueOf) => elements.filter(({ kind, value
   return drawn === null || Math.abs(drawn - value) <= SAME * Math.abs(value) ? [] : [`${id} ${drawn} (.cir は ${value})`];
 });
 
+/**
+ * オペアンプの入力だけにつながる信号源は、手がかりの部品が無く、ネットの対応が決まらない。
+ * 片側が GND の電源のうち、どちらの側にも 1 つずつ残ったときだけ、同じ物と見る (図の信号源は `DC 0` と書き出される。直流の電源は数えない)。
+ */
+export function pairLoneInput(deck, { nodes, nodeOf, elements }) {
+  const netOf = new Map([...nodes].map(([net, node]) => [node, net]));
+  const taken = new Set(nodeOf.values());
+  const mine = [...new Set([...deck.matchAll(/^V\S*\s+(\S+)\s+0\s+DC\s+0\s*$/gim)].map(([, node]) => netOf.get(node)))].filter((net) => net !== undefined && !nodeOf.has(net));
+  const theirs = [...new Set(elements.filter(({ isDriven, nodes: [, low] }) => isDriven && low === '0').map(({ nodes: [high] }) => high))].filter((node) => !taken.has(node));
+  return mine.length === 1 && theirs.length === 1 ? new Map([...nodeOf, [mine[0], theirs[0]]]) : nodeOf;
+}
+
+/**
+ * 図の信号源のうち、`.cir` が振っている (波形・`.step`・`.dc`) 電源と同じ所にある物を、同じ電圧にする。
+ * 図の信号源は、動作点では 0 V と書き出される。入力が違うまま出口をくらべても、読み取りの正しさは分からない。
+ * 図に電圧の書いてある直流の電源は、`.cir` が振っていても直さない (電圧の読み違いを隠さない)。
+ */
+export function sameInputs(deck, { nodes, nodeOf, elements, volt }) {
+  const changed = [];
+  const netOf = new Map([...nodes].map(([net, node]) => [node, net]));
+  const made = deck.replaceAll(/^(V\S*)\s+(\S+)\s+(\S+)\s+DC\s+0(?=\s*$)/gim, (line, id, plus, minus) => {
+    const ends = [plus, minus].map((node) => nodeOf.get(netOf.get(node)));
+    const isDriven = elements.some((one) => one.isDriven && one.nodes.every((node) => ends.includes(node)) && one.nodes[0] !== one.nodes[1]);
+    const [high, low] = ends.map((node) => (node === undefined ? null : volt(node)));
+    if (!isDriven || high === null || low === null) return line;
+    changed.push(id);
+    return `${id} ${plus} ${minus} DC ${high - low}`;
+  });
+  return { deck: made, changed };
+}
+
+/** 図の `spice:` の欄に、部品ごとのモデルの名前を書き足す。 */
+export function withModels(source, modelOf) {
+  if (modelOf.size === 0) return source;
+  const rows = [...modelOf].map(([id, name]) => `  ${id}: model=${name}\n`).join('');
+  return /^spice:[ \t]*\n/m.test(source) ? source.replace(/^spice:[ \t]*\n/m, (head) => head + rows) : `${source.replace(/\n*$/, '\n')}spice:\n${rows}`;
+}
+
 /** 動作点のいちばん大きな差を、電源の電圧に対する割合で。くらべる節点が無ければ null。 */
 export function worstOf(pairs) {
   const span = Math.max(...pairs.map(({ cir }) => Math.abs(cir)), 0);

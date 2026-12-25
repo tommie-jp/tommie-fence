@@ -6,6 +6,11 @@
 //
 // `NN-題.md` の隣の `sim/NN-….cir` を相手にする。**部品 (R C L D Q J M) の名前が、過不足なくそろう組だけ**をくらべる
 // (名前が違う回路は、同じ回路かどうかを機械が決められない)。くらべた数と、くらべられなかった数も出す。
+//
+// 図の読み取りと書き出しを見るため、動作点は**同じ実験にそろえて**くらべる。
+//   - 図の信号源のうち `.cir` が振っている物 (波形・.step・.dc) は、図の側にも同じ電圧を入れる。図の直流の電源は直さない
+//   - 部品のモデルは `.cir` の `.model` を、図の側に `models` で渡す (`.cir` のモデルも仮定で、どちらが正しいとは言えない)
+// 標準のモデルのままの点も、横に出す。
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -13,7 +18,7 @@ import { compileCircuit } from '../../packages/circuit-fence/src/core/index.ts';
 import { testWasm } from '../../packages/fence-sim/src/engines/testing.ts';
 import { runMain } from '../kicad-sweep/settle.mjs';
 import { collectJobs, loadFences, markdownFiles } from '../profile/fences.mjs';
-import { matchNets, scoreOf, withoutMeters, worstOf, wrongValues } from './judge.mjs';
+import { matchNets, pairLoneInput, sameInputs, scoreOf, withModels, withoutMeters, worstOf, wrongValues } from './judge.mjs';
 import { numberOf, readCir } from './read.mjs';
 
 const USAGE = '使い方: npm run bench -- cir <Markdown のあるディレクトリ …> [--show=10]';
@@ -69,32 +74,58 @@ function withInputs(deck, nodes, nodeOf, given, netlist) {
   return lines;
 }
 
+/** `.cir` の `.model` を渡して書き出し直す。渡せる物が無ければ null、受け取られなければ理由。 */
+function madeWithModels({ cir, made, source }) {
+  const wanted = new Map(cir.elements.filter(({ kind, model }) => 'DQJM'.includes(kind) && cir.models.has(model)).map(({ id, model }) => [id, model]));
+  const chosen = new Map((made.spice?.elements ?? []).flatMap(({ part }) => (wanted.has(part.toUpperCase()) ? [[part, wanted.get(part.toUpperCase())]] : [])));
+  if (chosen.size === 0) return null;
+  const models = Object.fromEntries([...new Set(chosen.values())].map((name) => [name, cir.models.get(name)]));
+  const again = compileCircuit(withModels(source, chosen), { spice: true, analysis: 'op', models });
+  if (again.spice?.deck == null) return { why: again.spice?.refused?.[0]?.message ?? again.errors?.[0]?.message ?? '理由は分かりません' };
+  return { made: again };
+}
+
+/** 標準のモデルのままの点と、`.cir` のモデルを渡した点。渡せなければ、標準のモデルの点を使う。 */
+async function compareBoth(pair, engine) {
+  const plain = await compare(pair, engine);
+  if (plain.isRefused || plain.stuck !== undefined) return plain;
+  const given = madeWithModels(pair);
+  if (given === null) return { ...plain, plain: plain.total };
+  if (given.made === undefined) return { ...plain, plain: plain.total, said: [...plain.said, `.cir のモデルを渡せない: ${given.why}`], isModelRefused: true };
+  return { ...await compare({ ...pair, made: given.made }, engine), plain: plain.total, hasModels: true };
+}
+
 async function compare({ where, cir, made, source }, engine) {
   const { spice, netlist } = made;
   if (spice?.deck == null) return { where, isRefused: true };
-  const { nodeOf, compared, wrong } = matchNets(withoutMeters(netlist, source), cir.elements);
+  const { nodeOf: matched, compared, wrong } = matchNets(withoutMeters(netlist, source), cir.elements);
   const values = valuesOf(spice);
   const shared = cir.elements.filter(({ id, kind, value }) => 'RCL'.includes(kind) && value !== null && (values.get(id) ?? null) !== null);
   const badValues = wrongValues(shared, (id) => values.get(id) ?? null);
   const nodes = new Map(spice.nodes.map(({ net, node }) => [net, node]));
+  const nodeOf = pairLoneInput(spice.deck, { nodes, nodeOf: matched, elements: cir.elements });
   const theirs = await engine.run(cir.deck, LIMITS);
   const volt = (run, node) => (node === '0' ? 0 : run.vectors.find(({ name }) => name === `v(${node.toLowerCase()})`)?.real.at(-1) ?? null);
   let [worst, trouble] = [null, null];
   let isBroken = false;
+  let changed = [];
   // 正解の側が回らなければ、くらべようがない。点に入れず、数を出す。
   if (!theirs.ok) return { where, stuck: theirs.message.split('\n')[0] };
   else {
-    const inputs = withInputs(spice.deck, nodes, nodeOf, cir, netlist).map(({ at, mine, theirs: node }) => `Vbench${at} ${mine} 0 ${volt(theirs, node)}`);
-    const mine = await engine.run(spice.deck.replace(/^\.end\s*$/m, `${inputs.join('\n')}\n.end`), LIMITS);
+    const same = sameInputs(spice.deck, { nodes, nodeOf, elements: cir.elements, volt: (node) => volt(theirs, node) });
+    changed = same.changed;
+    const inputs = withInputs(same.deck, nodes, nodeOf, cir, netlist).map(({ at, mine, theirs: node }) => `Vbench${at} ${mine} 0 ${volt(theirs, node)}`);
+    const mine = await engine.run(same.deck.replace(/^\.end\s*$/m, `${inputs.join('\n')}\n.end`), LIMITS);
     if (!mine.ok) [isBroken, trouble] = [true, `図から書き出した物が回らない: ${mine.message.split('\n')[0]}`];
-    else {
+    // `uic` の `.cir` (発振器など) は、書いた人も動作点を使っていない。つり合いの点が答えではないので、くらべない。
+    else if (!cir.skipsOp) {
       worst = worstOf([...nodeOf].map(([net, node]) => ({ net, node, drawn: volt(mine, nodes.get(net) ?? ''), cir: volt(theirs, node) }))
         .filter(({ drawn, cir: other }) => drawn !== null && other !== null));
     }
   }
   const said = [...badValues, ...(wrong.length > 0 ? [`つながりが違う: ${wrong.join(', ')}`] : []),
     ...(worst !== null && worst.gap > 0.001 ? [`動作点の差 ${(worst.gap * 100).toFixed(1)}%: ${worst.net} が ${worst.drawn.toPrecision(3)} V (.cir は ${worst.cir.toPrecision(3)} V)`] : []), ...(trouble === null ? [] : [trouble])];
-  return { where, said, hasVolts: worst !== null, ...scoreOf({ compared: compared.length, wrong: wrong.length, valued: shared.length, badValues: badValues.length, worst, isBroken }) };
+  return { where, said, hasVolts: worst !== null, isDriven: changed.length > 0, isOpSkipped: cir.skipsOp, ...scoreOf({ compared: compared.length, wrong: wrong.length, valued: shared.length, badValues: badValues.length, worst, isBroken }) };
 }
 
 await runMain(async () => {
@@ -113,7 +144,7 @@ await runMain(async () => {
       while (next < pairs.length) {
         const at = next;
         next += 1;
-        results[at] = await compare(pairs[at], engine);
+        results[at] = await compareBoth(pairs[at], engine);
       }
     } finally {
       await engine.dispose();
@@ -130,6 +161,9 @@ await runMain(async () => {
   if (scored.length === 0) return;
   console.log(`**${mean(scored).toFixed(1)} 点** / 100 (点を付けた ${scored.length} 本の平均)`);
   console.log(`  90 点以上 ${scored.filter(({ total }) => total >= 90).length} 本・動作点までくらべた ${scored.filter(({ hasVolts }) => hasVolts).length} 本`);
+  const count = (key) => scored.filter((one) => one[key]).length;
+  console.log(`  そろえた条件: 信号源を .cir と同じ電圧に ${count('isDriven')} 本・.cir の部品のモデルを渡す ${count('hasModels')} 本 (渡せない ${count('isModelRefused')} 本)・uic なので動作点をくらべない ${count('isOpSkipped')} 本`);
+  console.log(`  標準のモデルのままなら ${mean(scored.map(({ plain }) => ({ total: plain }))).toFixed(1)} 点`);
   const low = [...scored].filter(({ said }) => said.length > 0).sort((a, b) => a.total - b.total).slice(0, Number(values.show));
   for (const { total, where, said } of low) console.log(`\n  ${total.toFixed(1)} 点  ${where}\n${said.slice(0, 5).map((one) => `      ${one}`).join('\n')}`);
 }, USAGE);
