@@ -372,7 +372,7 @@ describe('npm に出す中身', () => {
     expect(manifest.private).toBeUndefined();
     expect(own.private).toBe(true);
     // 公開版の入口と .map は入れない。
-    expect(readdirSync(join(stage, 'dist')).sort()).toEqual(['figure-view.html', 'library.json', 'server.cjs', 'sim-worker.mjs']);
+    expect(readdirSync(join(stage, 'dist')).sort()).toEqual(['figure-view.html', 'fonts.conf', 'library.json', 'server.cjs', 'sim-worker.mjs', 'start.cjs']);
     // 束の中の他者の物の表示。
     for (const file of ['LICENSE', 'THIRD_PARTY.md', 'licenses/kicad-symbols/NOTICE.md', 'licenses/kicad-symbols/LICENSE.md']) {
       expect(existsSync(join(stage, file)), file).toBe(true);

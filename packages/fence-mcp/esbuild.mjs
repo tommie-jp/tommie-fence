@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -40,11 +40,12 @@ const GIT_HASH = gitHash();
 const NATIVE = ['sharp'];
 
 /**
- * 入口は 2 つ。手元版 (stdio) と公開版 (Streamable HTTP)。CommonJS で出すのは、依存の yaml が CJS 実装を
+ * 入口は 3 つ。手元版 (stdio)・公開版 (Streamable HTTP)・npm から手元版を起こす役。CommonJS で出すのは、依存の yaml が CJS 実装を
  * 持ち込むため (circuit-fence の esbuild.mjs と同じ事情)。package.json は "type": "module" なので拡張子は .cjs。
  */
 const ENTRIES = [
   { entry: 'src/stdio.ts', outfile: 'dist/server.cjs', bin: true },
+  { entry: 'src/start.ts', outfile: 'dist/start.cjs', bin: true },
   { entry: 'src/http.ts', outfile: 'dist/http.cjs', bin: true },
   // 道具を動かすスレッド (公開版が使う)。`worker_threads` は入口をパスで受け取るので、別のファイルとして出す。
   { entry: 'src/toolWorker.ts', outfile: 'dist/tool-worker.cjs', bin: false },
@@ -113,6 +114,9 @@ try {
 } finally {
   rmSync(viewBuilder);
 }
+
+// フォントの設定 (start.cjs が Windows で渡す)。デスクトップ拡張と同じ物。
+copyFileSync(join(here, 'mcpb', 'fonts.conf'), join(here, 'dist', 'fonts.conf'));
 
 const library = collectLibrary(join(here, '..', '..'));
 mkdirSync(join(here, 'dist'), { recursive: true });

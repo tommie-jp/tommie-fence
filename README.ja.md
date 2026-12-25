@@ -126,7 +126,7 @@ npm の [`tommie-fence-mcp`](https://www.npmjs.com/package/tommie-fence-mcp) を
 
 - **要る物:** Node.js 20 以上 (アプリを動かす側の OS に入れる。WSL で使うなら WSL の中)
 - **使えない所:** ブラウザやスマートフォンの claude.ai。自分の PC のサーバーを起こせないため
-- **確かめた範囲:** サーバーが起きることを Linux で確かめた。Windows 11 の `npx` はまだ確かめていない。macOS は当分サポートの対象外
+- **確かめた範囲:** Linux と Windows 11 の `npx` で、サーバーが起きて図を描けることを確かめた (アプリに登録して使う所は、Windows ではまだ)。macOS は当分サポートの対象外
 - ほかの MCP クライアントでも、`npx -y tommie-fence-mcp` を起こすように登録すれば使える見込み
 
 **1. Claude Code (Linux・WSL)** — ターミナルで打つ。

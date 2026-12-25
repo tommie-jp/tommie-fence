@@ -151,8 +151,8 @@ Claude Desktop (`claude_desktop_config.json`) など:
 ```
 
 - Windows では `cmd` を通して起こす。Claude Code なら `claude mcp add tommie-fence -- cmd /c npx -y tommie-fence-mcp`、
-  設定ファイルなら `"command": "cmd"` と `"args": ["/c", "npx", "-y", "tommie-fence-mcp"]` (Windows の `npx` はまだ確かめていない)
-- Windows では PNG の字が別のフォントになることがある (「[PNG の字](#png-の字)」)。Claude Desktop なら、下の「デスクトップ拡張」が手軽
+  設定ファイルなら `"command": "cmd"` と `"args": ["/c", "npx", "-y", "tommie-fence-mcp"]`
+- Windows の 0.33.1 では、PNG の英数字が明朝体になることがある (次の版で直る。「[PNG の字](#png-の字)」)。Claude Desktop なら、下の「デスクトップ拡張」が手軽
 - `path` で読めるファイルの範囲は「[読めるファイルの範囲](#読めるファイルの範囲-手元版)」
 - 版を決めて使うときは `tommie-fence-mcp@<版>` と書く
 
@@ -639,9 +639,9 @@ PNG は sharp で焼く。回路図の字は、起動のときに fontconfig の
 `FONTCONFIG_FILE` を自分で決めてあれば、それをそのまま使う。
 
 **Windows では、起動した後に決めた `FONTCONFIG_FILE` が効かない。** 字が別のフォントになるので、
-起こす側が環境変数で渡す。デスクトップ拡張は自分で渡している ([mcpb/fonts.conf](mcpb/fonts.conf))。npm かリポジトリから
-起こすときは、MCP のクライアントの設定の `env` に、`sans-serif` を日本語のフォントへ向ける設定ファイルを
-`FONTCONFIG_FILE` で書く。SVG で受け取る分には関係ない。
+起こす側が環境変数で渡す。デスクトップ拡張と npm の版 (0.33.1 より後) は、自分で渡している ([mcpb/fonts.conf](mcpb/fonts.conf))。
+リポジトリから起こすときは、`dist/server.cjs` の代わりに `dist/start.cjs` を登録すると、同じ設定を渡して起こす。
+別のフォントにしたいときは、MCP のクライアントの設定の `env` に、自分の設定ファイルを `FONTCONFIG_FILE` で書く。SVG で受け取る分には関係ない。
 
 ## 作り
 
@@ -651,6 +651,7 @@ src/host/    ファイル・PNG に触る所
 src/tools.ts 道具の表 (名前・引数・説明)
 src/server.ts 表を MCP の SDK に登録する
 src/stdio.ts 手元版の入口
+src/start.ts npm の入口 (Windows では、フォントの設定を渡して手元版を起こす)
 src/http.ts  公開版の入口 (設定を読んで待ち受けを始めるだけ)
 src/httpServer.ts 公開版の受け口 (道・上限・回数・記録)
 src/toolWorker.ts 公開版で道具を動かすスレッド (立てる・止めるのは src/host/toolThread.ts)

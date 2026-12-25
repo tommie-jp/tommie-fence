@@ -133,7 +133,7 @@ You do not need `npm install`: once registered, the app fetches and starts the s
 
 - **You need:** Node.js 20 or later, installed on the OS the app runs on (inside WSL if you use WSL)
 - **It does not work in:** claude.ai in a browser or on a phone, which cannot start a server on your PC
-- **Tested so far:** the server starts on Linux. `npx` on Windows 11 is not tested yet. macOS is not supported for now
+- **Tested so far:** started through `npx`, the server runs and draws on Linux and Windows 11 (using it from an app on Windows is not tested yet). macOS is not supported for now
 - Other MCP clients should work too if you register `npx -y tommie-fence-mcp` as the command
 
 **1. Claude Code (Linux, WSL)** — run this in a terminal.

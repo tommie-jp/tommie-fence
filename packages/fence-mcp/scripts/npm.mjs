@@ -21,8 +21,8 @@ const pkgDir = join(here, '..');
 const root = join(pkgDir, '..', '..');
 
 const NAME = 'tommie-fence-mcp';
-/** 手元版が動くのに要る物 (`dist/` から)。デスクトップ拡張 (mcpb.mjs の SERVER_FILES) と同じ。 */
-const SERVER_FILES = ['server.cjs', 'library.json', 'figure-view.html', 'sim-worker.mjs'];
+/** 手元版が動くのに要る物 (`dist/` から)。デスクトップ拡張 (mcpb.mjs の SERVER_FILES) の物と、起こす役・フォントの設定。 */
+const SERVER_FILES = ['start.cjs', 'fonts.conf', 'server.cjs', 'library.json', 'figure-view.html', 'sim-worker.mjs'];
 /** 文書とライセンス (packages/ から見た場所 → 出す物の中の場所)。 */
 const DOCUMENTS = {
   'fence-mcp/README.md': 'README.md',
@@ -75,7 +75,7 @@ const manifest = {
   homepage: 'https://github.com/tommie-jp/tommie-fence/tree/main/packages/fence-mcp#readme',
   bugs: 'https://github.com/tommie-jp/tommie-fence/issues',
   engines,
-  bin: { [NAME]: 'dist/server.cjs' },
+  bin: { [NAME]: 'dist/start.cjs' },
   files: ['dist', 'licenses', 'README.ja.md', 'THIRD_PARTY.md'],
   dependencies,
 };

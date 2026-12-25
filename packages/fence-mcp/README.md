@@ -173,8 +173,8 @@ Claude Desktop (`claude_desktop_config.json`) and others:
 ```
 
 - On Windows, start it through `cmd`: `claude mcp add tommie-fence -- cmd /c npx -y tommie-fence-mcp` for Claude Code, or
-  `"command": "cmd"` with `"args": ["/c", "npx", "-y", "tommie-fence-mcp"]` in the file (`npx` on Windows is not tested yet)
-- On Windows, text in PNGs may come out in another font (see "Text in PNGs"). For Claude Desktop, the desktop extension below is easier
+  `"command": "cmd"` with `"args": ["/c", "npx", "-y", "tommie-fence-mcp"]` in the file
+- On Windows, 0.33.1 may draw Latin letters and digits in PNGs in a serif font (fixed in the next version; see "Text in PNGs"). For Claude Desktop, the desktop extension below is easier
 - Which files `path` may read is described under "Which files can be read (local version)"
 - To pin a version, write `tommie-fence-mcp@<version>`
 
@@ -713,8 +713,9 @@ If `FONTCONFIG_FILE` is already set, it is used as is.
 
 **On Windows, a `FONTCONFIG_FILE` set after start-up has no effect.** Text then comes out in another font,
 so whoever starts the server has to pass it. The desktop extension
-does this itself ([mcpb/fonts.conf](mcpb/fonts.conf)). When starting from npm or the repository, set
-`FONTCONFIG_FILE` in the `env` of the MCP client to a configuration that points `sans-serif` to a Japanese font.
+and the npm package (after 0.33.1) do this themselves ([mcpb/fonts.conf](mcpb/fonts.conf)). When starting from the repository,
+register `dist/start.cjs` instead of `dist/server.cjs` to get the same settings. To use other fonts, set `FONTCONFIG_FILE`
+in the `env` of the MCP client to your own configuration.
 SVG output is not affected.
 
 ## Layout
@@ -725,6 +726,7 @@ src/host/    the parts that touch files and PNG
 src/tools.ts the tool table (names, arguments, descriptions)
 src/server.ts registers the table with the MCP SDK
 src/stdio.ts the local entry point
+src/start.ts the npm entry point (on Windows it starts the local version with the font settings)
 src/http.ts  the public entry point (reads the settings and starts listening, nothing more)
 src/httpServer.ts the public listener (routes, limits, rate, log)
 src/toolWorker.ts the thread the tools run on in the public version (src/host/toolThread.ts starts and stops it)
