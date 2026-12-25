@@ -13,7 +13,7 @@ type Point = readonly [number, number];
 type Text = Extract<KicadGraphic, { kind: 'text' }>;
 
 /** 時計回りに 90 度回す回数ぶん。`-0` を作らない (`toEqual` と座標の字のため)。 */
-function turnPoint([x, y]: Point, turn: Turn): Point {
+export function turnPoint([x, y]: Point, turn: Turn): Point {
   const flipped = turn.mirror ? 0 - x : x;
   if (turn.rotate === 90) return [y, 0 - flipped];
   if (turn.rotate === 180) return [0 - flipped, 0 - y];

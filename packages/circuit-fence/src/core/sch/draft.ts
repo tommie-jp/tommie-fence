@@ -1,0 +1,56 @@
+import type { Mm } from './sheet.ts';
+
+/**
+ * フェンスの言葉に直した図 (52 の docs/215)。番地はもう字になっている。
+ * `draftSource` が字にする。**採点の道具は、ここを書き替えてから字にする** (回路ごとの手直しを製品の口に持ち込まない)。
+ */
+export type DraftPart = {
+  readonly id: string;
+  /** KiCad での名前 (`U1A` の `U1`)。 */
+  readonly reference: string;
+  readonly type: string;
+  readonly at: readonly string[];
+  /** 向きの語 (`r90 mirror`)。 */
+  readonly turn: string;
+  /** `kicad` の部品の記号 (`Device/R`)。 */
+  readonly symbol: string | null;
+  readonly value: string | null;
+  /** `spice:` に書く行の中身。 */
+  readonly spice: string | null;
+};
+
+export type Draft = {
+  readonly title: string | null;
+  readonly parts: readonly DraftPart[];
+  /** `R1.1 -- 5,3 -- R2.1`。 */
+  readonly wires: readonly string[];
+  readonly analysis: string | null;
+  readonly input: string | null;
+  /** 線が 3 つ以上の向きに分かれて見える所。採点の道具が、黒丸の抜けを数えるのに使う。 */
+  readonly branches: readonly Mm[];
+};
+
+/** KiCad の 1.27 mm の字が、フェンスの字の大きさとつり合う番地の間隔。 */
+const PITCH = 0.79;
+
+function partLine({ id, type, at, turn, symbol, value }: DraftPart): string {
+  const words = symbol === null ? [value, turn] : [turn, symbol, value];
+  return `  ${[`${id}:`, type, ...at, ...words].filter((word) => word !== null && word !== '').join(' ')}`;
+}
+
+/** YAML で字のまま読める題か。読めなければ引用符でくるむ。 */
+const titleText = (title: string): string => (/^[\p{L}\p{N}][\p{L}\p{N} _.()・ー-]*$/u.test(title) ? title : JSON.stringify(title));
+
+/** フェンスの中身 (YAML)。 */
+export function draftSource({ title, parts, wires, analysis, input }: Draft): string {
+  const settings = parts.flatMap(({ id, spice }) => (spice === null ? [] : [`  ${id}: ${spice}`]));
+  return `${[
+    ...(title === null || title === '' ? [] : [`title: ${titleText(title)}`]),
+    'parts:', ...parts.map(partLine),
+    // 空の `wires:` は書き方の誤りになる。
+    ...(wires.length === 0 ? [] : ['wires:', ...wires.map((wire) => `  - ${wire}`)]),
+    ...(settings.length > 0 || analysis !== null ? ['spice:'] : []),
+    ...(analysis === null ? [] : [`  analysis: ${analysis}`]), ...(input === null ? [] : [`  in: ${input}`]), ...settings,
+    'style:', `  pitch: ${PITCH}`,
+  ].join('\n')}\n`;
+}

@@ -2437,6 +2437,7 @@ circuit-fence --version
 circuit-fence render <ファイルかディレクトリ...> [--out <出力先>]
 circuit-fence check  <ファイルかディレクトリ...>
 circuit-fence spice  <ファイルかディレクトリ...> [--out <出力先>]   # SPICE のネットリスト (.cir)
+circuit-fence from-kicad <図.kicad_sch...> [--out <出力先>]           # KiCad の回路図 → フェンスの入った .md
 circuit-fence --version
 ```
 
@@ -2444,6 +2445,27 @@ circuit-fence --version
 1 枚につき `.svg` が出る。見出しとネットリストは標準出力に、読めなかった行と
 お知らせはプレビューと同じ文面で標準エラーに出る (ブレッドボードとユニバーサル基板のフェンスと同じ分け方。
 `2>/dev/null` でネットリストだけを取れる)。
+
+### `from-kicad` — KiCad の回路図を読む
+
+KiCad 6 以降の回路図 (`.kicad_sch`) を、`circuit` フェンスの入った `.md` にする。KiCad は要らない。
+
+```bash
+circuit-fence from-kicad amp.kicad_sch   # amp.md ができる
+```
+
+| KiCad の物 | フェンスでの書き方 |
+| --- | --- |
+| 部品 | `kicad` の部品。位置・向き・ユニットをそのまま写す。抵抗なども `Device/R` のまま (`resistor` には直さない) |
+| 電源の印 | `ground` `vcc` `vee` |
+| 名札 | `port` |
+| 線と丸 | `wires:`。KiCad と同じく、丸か名札の無い所では、線の途中に乗ったピンをつながない |
+| 計算の欄 (`Sim.Params`) | 部品の値と `spice:` |
+
+- 内蔵に無い記号は、出力先の `.tommie-fence/kicad/` に写す。図を描くときに自動で読まれる
+- 既にある `.md` と、中身の違う同じ名前の記号は、上書きしない
+- **写さない物は、必ずお知らせで言う**: 子のシート・バス・注釈・絵と、空白のある値 (`100k 1%`)
+- KiCad 5 までの `.sch` は読まない。KiCad で開いて保存し直す
 
 ### `check` — 図を描かずに確かめる
 

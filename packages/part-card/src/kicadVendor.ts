@@ -120,7 +120,7 @@ const NOTICE = `# KiCad の記号の写し
 export type KicadWritten = { readonly path: string; readonly state: 'new' | 'same' | 'changed' | 'kept' };
 
 /** 取った記号を `dir` (`.tommie-fence/kicad`) に書く。中身の違う写しが既にあれば、`force` のときだけ上書きする。 */
-export function writeKicadSymbol(dir: string, taken: Extract<KicadTaken, { ok: true }>, force: boolean): readonly KicadWritten[] {
+export function writeKicadSymbol(dir: string, taken: Pick<Extract<KicadTaken, { ok: true }>, 'library' | 'files'>, force: boolean): readonly KicadWritten[] {
   const folder = join(dir, `${taken.library}${KICAD_LIBRARY_SUFFIX}`);
   // 置き場の途中 (`.tommie-fence`・`kicad`・ライブラリ) と書くファイルがリンクなら、外へ書き出さない。**作る前に見る。**
   // 切れたリンクは「無い」に見えて、書くとリンク先に作ってしまうので、辿らずに (`lstat`) 見る。

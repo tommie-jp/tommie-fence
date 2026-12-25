@@ -22,10 +22,14 @@ export const EMIT_TEX = '--emit-tex';
 /** SPICE のネットリストを書き出す動詞。読み方は render と同じで、立てる旗だけが違う。 */
 export const SPICE = 'spice';
 
+/** KiCad の回路図を読む動詞。入力が Markdown でないので、読み取りごと別にする (`fromKicad.ts`)。 */
+export const FROM_KICAD = 'from-kicad';
+
 export const USAGE = `使い方:
   circuit-fence render <ファイルかディレクトリ...> [--out <出力先>]
   circuit-fence check  <ファイルかディレクトリ...>
   circuit-fence spice  <ファイルかディレクトリ...> [--out <出力先>]
+  circuit-fence from-kicad <図.kicad_sch...> [--out <出力先>]
   circuit-fence --version
 
   .md からは \`\`\`circuit フェンスを取り出し、.yaml はそのまま 1 枚の図として描きます。
@@ -37,6 +41,10 @@ export const USAGE = `使い方:
 
   spice は SPICE のネットリスト (.cir) を書き出します。解析と信号源は spice: の欄に書きます。
   書き出せない部品が 1 つでもあれば、その図は書き出さずに理由を出します (0 以外で終わります)。
+
+  from-kicad は KiCad 6 以降の回路図を読み、\`\`\`circuit フェンスの入った .md を書き出します。
+  位置・向き・線は KiCad のまま写します。内蔵に無い記号は、出力先の .tommie-fence/kicad/ に写します。
+  既にあるファイルは上書きしません。写さなかった物は、お知らせで言います。
 
   --version は処理系の版を出します。図の右下にも既定で刻みます (消すなら style: stamp: off)
   (字は処理系が埋めるので、手で書いて古びることがありません)。

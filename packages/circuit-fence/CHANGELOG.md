@@ -9,6 +9,9 @@
 
 - **`check` の ERC が、つながっていない隠れた電源のピンを言う。** 古い 74 シリーズなどの KiCad の記号は VCC と GND のピンを見せず、
   KiCad は同じ名前の電源に自動でつなぐ。フェンスはつながないので、何も言わずに KiCad と違うつながりになっていた。図は変わらない
+- **KiCad の回路図 (`.kicad_sch`) を読む `circuit-fence from-kicad`。** KiCad 6 以降の回路図を、位置・向き・線はそのままで
+  `circuit` フェンスの入った `.md` に写す。内蔵に無い記号は、隣の `.tommie-fence/kicad/` に写す。何枚ものシートは 1 枚目だけを読み、
+  写さなかった物はお知らせで言う。コアの口は `readKicadSchematic` (字から字への純関数)
 
 ### Security
 

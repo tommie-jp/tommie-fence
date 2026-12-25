@@ -195,6 +195,8 @@ export { attachSourceText, shiftErrors } from './errors.ts';
 export { renderNetlist } from './render/netlistHtml.ts';
 export { extractCircuitFences, outputStem } from './fences.ts';
 export type { FenceBlock } from './fences.ts';
+export { readKicadSchematic } from './sch/read.ts';
+export type { KicadReadOptions, KicadReadResult } from './sch/read.ts';
 export type { Net } from './model/nets.ts';
 export type { FenceError, NoteOverlay } from './types.ts';
 // 旧い番地の綴り (`a1f5`) を `x,y` に書き直す口 (52 の docs/126)。教科書の一括変換・

@@ -8,7 +8,8 @@ import type { CompileResult } from '../core/index.ts';
 import { collectFiles, guardTerminal, reportNetlist, writeOutput } from 'fence-kit/cli';
 import { withCardsUsed } from 'fence-kit';
 import { cliCards, strictCardsMessage } from 'part-card/cli';
-import { SPICE, USAGE, parseArgs } from './args.ts';
+import { FROM_KICAD, SPICE, USAGE, parseArgs } from './args.ts';
+import { fromKicad } from './fromKicad.ts';
 import { checkHeading, reportErrors, reportNotices, reportProblem } from './report.ts';
 
 type Job = {
@@ -114,6 +115,8 @@ function spiceJob(job: Job): number {
 }
 
 function main(argv: readonly string[]): number {
+  if (argv[0] === FROM_KICAD) return fromKicad(argv.slice(1));
+
   const parsed = parseArgs(argv);
   if (!parsed.ok) {
     reportProblem(`${parsed.message}\n\n${USAGE}`);
