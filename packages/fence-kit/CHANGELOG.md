@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.71.0] - 2026-12-25
+
 ### Added
 
 - `kicadUnitId` `kicadUnitLetters` — KiCad の記号のユニットの字 (`A` … `Z`、27 個目からは `AA` `AB`) を読み書きする
