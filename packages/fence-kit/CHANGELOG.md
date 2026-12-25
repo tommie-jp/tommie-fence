@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.73.0] - 2026-12-26
+
 ### Added
 
 - `fence_compare` の突き合わせで、圧電スピーカー (`speaker-piezo`) とクリスタルイヤホン (`earphone-crystal`) を向きの無い部品として見る

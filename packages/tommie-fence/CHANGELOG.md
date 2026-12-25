@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.162.0] - 2026-12-26
+
 ### Changed
 
 - **束ねるフェンスを上げた** (breadboard-fence 0.97.0 / circuit-fence 0.92.0 / copper-fence 0.18.0 / fence-kit 0.73.0 / graph-fence 0.14.1 /
