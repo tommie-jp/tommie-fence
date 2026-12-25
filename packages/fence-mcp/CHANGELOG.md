@@ -9,11 +9,12 @@
 
 ### Added
 
-- **手元版を npm から入れられる** (`npx -y tommie-fence-mcp`)。リポジトリを取ってきて束ねなくても、Claude Code などの MCP の
-  クライアントに 1 行で登録できる
+- 手元版を npm に `tommie-fence-mcp` の名前で出す用意をした (`npm run npm:stage` と、Release のあとに出すジョブ)。
+  **まだ公開していない。** 入れ方の案内は、公開したときに載せる
 - `fence_check` が、回路図の出力どうしの衝突を言う (KiCad の記号で描いた部品だけ)
 - `fence_check` が、線も部品も来ていない端子 (`port`) と電源・GND の記号を、同じ名前の相手がほかの所でつながっていても言う。
   端子は、線の無い図 (部品の端を重ねて描いた回路) でも言う
+- 手元版の `path` で、KiCad の回路図 (`.kicad_sch`) を読む。回路図のフェンスに直して確かめ、描く。`fence_check` は直したフェンスも返す (`converted`)
 
 ### Fixed
 

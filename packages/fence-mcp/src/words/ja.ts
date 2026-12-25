@@ -45,7 +45,7 @@ export const JA: Words = {
     files: `data: が読む隣のファイル。名前 → 中身 (${LIMITS.files} 個まで)。vna / scope / spectrum / graph で使う`,
     cards: `部品カード。名前 (74LS00.part.yaml) → 中身 (${LIMITS.cards} 枚まで)。表に無い型番にピンの名前を付ける。circuit / breadboard / perfboard で使う`,
     lang: '図の中の言葉 (既定は ja)',
-    path: '手元のファイル (.md か .yaml) のパス。隣の data: のファイルと部品カード (.tommie-fence/parts/) も読む。markdown / source の代わりに書く',
+    path: '手元のファイル (.md か .yaml か、KiCad の回路図 .kicad_sch) のパス。隣の data: のファイルと部品カード (.tommie-fence/parts/) も読む。markdown / source の代わりに書く',
   },
   check: {
     title: 'フェンスを確かめる',

@@ -66,7 +66,7 @@ describe('MCP のサーバー', () => {
     expect(Object.keys(check?.inputSchema.properties ?? {})).toEqual(['markdown', 'kind', 'source', 'name', 'files', 'cards', 'lang', 'layout']);
     const compare = tools.find(({ name }) => name === 'fence_compare');
     expect(Object.keys(compare?.inputSchema.properties ?? {})).toEqual(['markdown', 'name', 'cards', 'figures', 'base', 'same']);
-    expect(Object.keys(check?.outputSchema?.properties ?? {})).toEqual(['ok', 'notes', 'figures', 'layout', 'versions']);
+    expect(Object.keys(check?.outputSchema?.properties ?? {})).toEqual(['ok', 'notes', 'figures', 'layout', 'converted', 'versions']);
   });
 
   it('fence_check の構造化した結果は、名乗った形に合う (SDK が確かめる)', async () => {

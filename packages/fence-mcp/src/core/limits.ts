@@ -37,6 +37,8 @@ export const LIMITS = {
   phraseChars: 200,
   /** 手元のファイルを `path` で読むときの大きさ。 */
   pathBytes: 2_000_000,
+  /** KiCad の回路図を `path` で読んだとき、フェンスに直した中身を返す字数。越えたら、ファイルに書き出す道を言う。 */
+  convertedChars: 30_000,
   /** 1 回の呼び出しで返す図の枚数。 */
   images: 4,
   /**

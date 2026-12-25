@@ -49,7 +49,7 @@ export const EN: Words = {
     files: `Neighbouring files that data: reads, as name → contents (up to ${LIMITS.files}). Used by vna / scope / spectrum / graph`,
     cards: `Part cards, as name (74LS00.part.yaml) → contents (up to ${LIMITS.cards}). They give pin names to part numbers missing from the built-in table. Used by circuit / breadboard / perfboard`,
     lang: 'Language of the words inside the figure (default: en on this server)',
-    path: 'Path of a local file (.md or .yaml). Neighbouring data: files and part cards (.tommie-fence/parts/) are read too. Use it instead of markdown / source',
+    path: 'Path of a local file (.md, .yaml, or a KiCad schematic .kicad_sch). Neighbouring data: files and part cards (.tommie-fence/parts/) are read too. Use it instead of markdown / source',
   },
   check: {
     title: 'Check fences',

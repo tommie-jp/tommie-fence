@@ -38,6 +38,8 @@ export type Context = {
   readonly cards?: CardTable;
   /** 文書を読むときに分かったこと (部品カードの置き場の誤りなど)。結果の頭に添える。 */
   readonly notes?: readonly string[];
+  /** KiCad の回路図を `path` で読んだとき、フェンスに直した中身。`fence_check` が返す。 */
+  readonly converted?: string;
   /**
    * 図を読んだ**後で**分かること (渡されなかった `data:` のファイルなど)。`headLines` が、図を読み終えてから呼ぶ。
    */
@@ -225,8 +227,17 @@ export type CheckReport = {
   readonly figures: readonly FigureReport[];
   /** 崩れの検査 (`layout` を頼んだときだけ)。 */
   readonly layout?: LayoutReport;
+  /** KiCad の回路図を読んだとき、フェンスに直した中身。長すぎれば付けない。 */
+  readonly converted?: string;
   readonly versions: Versions;
 };
+
+/** フェンスに直した図面を、文面に足す行。 */
+function convertedLines(source: string | null, whole: string | undefined): readonly string[] {
+  if (whole === undefined) return [];
+  if (source === null) return ['', `フェンスに直した中身は長いので返しません (${whole.length} 字。${LIMITS.convertedChars} 字まで)。circuit-fence from-kicad でファイルに書き出します`];
+  return ['', 'KiCad の回路図を、次のフェンスに直しました:', '```circuit', source.trimEnd(), '```'];
+}
 
 /** 構造化した結果に載せる 1 件。CLI の字下げを落とす (文面は同じ)。 */
 const plain = (entry: string): string => entry.split('\n').map((line) => line.replace(/^ {2}/, '')).join('\n');
@@ -443,13 +454,15 @@ export function checkDocument(doc: Doc, context: Context = {}, options: CheckOpt
     LIMITS.resultChars,
     (length) => `…結果が長いので、ここで切りました (${length} 字のうち、先頭の約 ${LIMITS.resultChars} 字)。文書を分けて確かめてください`,
   );
+  const converted = context.converted !== undefined && context.converted.length <= LIMITS.convertedChars ? context.converted : null;
   return {
-    text: [said, ...(figures.length === 0 ? [] : ['', summaryLine(figures), ...count, ...verdict]), versionsLine(versions)].join('\n'),
+    text: [said, ...convertedLines(converted, context.converted), ...(figures.length === 0 ? [] : ['', summaryLine(figures), ...count, ...verdict]), versionsLine(versions)].join('\n'),
     report: {
       ok: figures.length > 0 && figures.every(({ ran }) => ran.failed === 0),
       notes: figures.length === 0 ? [...head, NO_FENCE] : [...verdict, ...head, ...count],
       figures: figures.map(figureReport),
       ...(layout === null ? {} : { layout: layout.report }),
+      ...(converted === null ? {} : { converted }),
       versions,
     },
   };

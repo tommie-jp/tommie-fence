@@ -239,7 +239,7 @@ const layoutOutput = z.object({
   notes,
 });
 
-const checkOutput = { ok: z.boolean(), notes, figures: z.array(z.object(figureShape)), layout: layoutOutput.optional(), versions };
+const checkOutput = { ok: z.boolean(), notes, figures: z.array(z.object(figureShape)), layout: layoutOutput.optional(), converted: z.string().optional().describe('The circuit fence made from a KiCad schematic given as path'), versions };
 
 const partPins = z.object({ part: z.string(), pins: z.array(z.string()) });
 

@@ -1,5 +1,8 @@
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { readKicadSchematic } from 'circuit-fence/src/core';
+import type { CardTable } from 'fence-kit';
+import { EMPTY_CARD_TABLE } from 'fence-kit';
 import { dataFrom as graphData } from 'graph-fence/data';
 import { cardIssueLines, findCardDir, loadCardDir } from 'part-card/node';
 import { dataFrom as scopeData } from 'scope-fence/data';
@@ -18,12 +21,14 @@ import type { DataSource } from '../core/ran.ts';
  * CLI と同じ読み方をする:
  *
  * - `.md` `.markdown` はフェンスを取り出す。`.yaml` `.yml` は丸ごと 1 枚の図 (種類を一緒に渡す)
+ * - `.kicad_sch` (KiCad の回路図) は、`circuit-fence from-kicad` と同じ読み方で回路図 1 枚に直す (52 の docs/215)
  * - `data:` は入力と同じディレクトリの通常のファイルだけ (読み方の守りは各フェンスの `data` が持つ)
  * - 部品カードは、入力から上へ辿って `.tommie-fence/parts/` を探す
  */
 
 const MARKDOWN = ['.md', '.markdown'];
 const YAML = ['.yaml', '.yml'];
+const SCHEMATIC = '.kicad_sch';
 
 const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -38,6 +43,29 @@ function dataFor(home: string): (kind: Kind) => DataSource | undefined {
 function isUnder(root: string, file: string): boolean {
   const way = relative(root, file);
   return way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way);
+}
+
+/** お知らせの `(12 行目)` は図面の行。文書の行と取り違えないよう、図面のほうだと言う。 */
+const lineWords = (line: number | null): string => (line === null || line <= 1 ? '' : ` (図面の ${line} 行目)`);
+
+/** KiCad の回路図を、フェンス 1 枚の文書にする。**ファイルは書かない** — 記号は、この 1 回の表にだけ足す。 */
+function readSchematic(name: string, text: string, own: CardTable | undefined): LocalRead {
+  const { source, symbols, errors, notices } = readKicadSchematic(text, { title: name.replace(/\p{C}+/gu, ' ') });
+  if (source === null) throw new InputError(`${name}: KiCad の回路図を読めませんでした: ${errors.map(({ message, line }) => `${message}${lineWords(line)}`).join('、')}`);
+  const count = Object.keys(symbols).length;
+  const base = own ?? EMPTY_CARD_TABLE;
+  return {
+    doc: { whole: true, name, kind: 'circuit', source },
+    context: {
+      ...(count === 0 && own === undefined ? {} : { cards: { ...base, kicad: { ...base.kicad, ...symbols } } }),
+      converted: source,
+      notes: [
+        ...notices.map(({ message, line }) => `お知らせ: ${message}${lineWords(line)}`),
+        ...(count === 0 ? [] : [`お知らせ: この図の記号 ${count} 個は、図面の中の物です。フェンスだけを文書に貼っても描けません。文書に残すなら、`
+          + 'VS Code の命令「KiCad の回路図を取り込む」か circuit-fence from-kicad を使います (記号も一緒に写します)']),
+      ],
+    },
+  };
 }
 
 export type LocalRead = { readonly doc: Doc; readonly context: Context };
@@ -59,9 +87,11 @@ export function readLocal(path: string, kind: Kind | null, root: string | null =
   let full = resolve(path);
   const extension = extname(full).toLowerCase();
   const whole = YAML.includes(extension);
-  if (!whole && !MARKDOWN.includes(extension)) {
-    throw new InputError(`${basename(full)}: 読めるのは .md .markdown .yaml .yml です`);
+  const isSchematic = extension === SCHEMATIC;
+  if (!whole && !isSchematic && !MARKDOWN.includes(extension)) {
+    throw new InputError(`${basename(full)}: 読めるのは .md .markdown .yaml .yml ${SCHEMATIC} です`);
   }
+  if (isSchematic && kind !== null && kind !== 'circuit') throw new InputError(`${basename(full)}: ${SCHEMATIC} は回路図 (circuit) として読みます`);
   if (whole && kind === null) throw new InputError(`${basename(full)}: .yaml は丸ごと 1 枚の図として読むので、kind も書きます`);
 
   // 範囲を絞るときは、隣のファイルと部品カードも辿った先から探す (どちらも範囲の外へ出さない)。
@@ -87,10 +117,13 @@ export function readLocal(path: string, kind: Kind | null, root: string | null =
   }
 
   const name = basename(full, extname(full));
-  const doc: Doc = whole && kind !== null ? { whole: true, name, kind, source: text } : { whole: false, name, markdown: text };
-
   const cardDir = findCardDir(full, limit);
   const cards = cardDir === null ? null : loadCardDir(cardDir);
+  if (isSchematic) {
+    const read = readSchematic(name, text, cards?.table);
+    return cards === null ? read : { ...read, context: { ...read.context, notes: [...cardIssueLines(cards), ...(read.context.notes ?? [])] } };
+  }
+  const doc: Doc = whole && kind !== null ? { whole: true, name, kind, source: text } : { whole: false, name, markdown: text };
   return {
     doc,
     context: {
