@@ -61,14 +61,14 @@ GitHub Pages に置いた 1 枚の頁。サーバーは要らない。
 
 ## MCP サーバー (fence-mcp)
 
-渡し方は 3 つある (npm からも入れられるようにする予定で、まだ公開していない)。詳しくは [packages/fence-mcp](../packages/fence-mcp/README.ja.md)。
+渡し方は 3 つある (手元版は npm からも、リポジトリからも入れられる)。詳しくは [packages/fence-mcp](../packages/fence-mcp/README.ja.md)。
 
 ### サポートする環境
 
 | 渡し方 | つなぐ相手 (クライアント) | 動かす OS | 要る物 |
 | --- | --- | --- | --- |
 | デスクトップ拡張 (`.mcpb`) | Claude Desktop | Windows 11 (x64) | 無し (Node と依存を束に入れてある) |
-| 手元版 (stdio) | Claude Code・Claude Desktop・ほかの stdio の MCP クライアント | Windows 11・Linux | Node.js 20 以上と、リポジトリでの `npm ci` |
+| 手元版 (stdio) | Claude Code・Claude Desktop・ほかの stdio の MCP クライアント | Windows 11・Linux | Node.js 20 以上 (npm の `tommie-fence-mcp` か、リポジトリで束ねた物。Windows の `npx` は未確認) |
 | 公開版 (Streamable HTTP) | claude.ai のコネクタ (同じアカウントの Claude Desktop・モバイルアプリにも出る)・Claude Code・ほかの HTTP の MCP クライアント | (使う側は問わない) | アクセスキー |
 
 公開版は自分で建てることもできる (Docker。サーバーは Linux で動かしている)。

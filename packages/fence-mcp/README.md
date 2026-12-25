@@ -150,9 +150,37 @@ named `out`. The syntax is in [circuit-fence](../circuit-fence/docs/01-syntax.md
 
 ## Local use (stdio)
 
-Needs Node.js 20 or later. The package is not on npm yet, so bundle it from the repository.
-It is planned under the name `tommie-fence-mcp`; **until it is published, do not install a package of that name with `npx`
-or `npm install`** (the name is not registered yet).
+Needs Node.js 20 or later. Register [`tommie-fence-mcp`](https://www.npmjs.com/package/tommie-fence-mcp) from npm with an MCP
+client. Figures are drawn on your machine.
+
+Claude Code:
+
+```sh
+claude mcp add tommie-fence -- npx -y tommie-fence-mcp
+```
+
+Claude Desktop (`claude_desktop_config.json`) and others:
+
+```json
+{
+  "mcpServers": {
+    "tommie-fence": {
+      "command": "npx",
+      "args": ["-y", "tommie-fence-mcp"]
+    }
+  }
+}
+```
+
+- On Windows, start it through `cmd`: `claude mcp add tommie-fence -- cmd /c npx -y tommie-fence-mcp` for Claude Code, or
+  `"command": "cmd"` with `"args": ["/c", "npx", "-y", "tommie-fence-mcp"]` in the file (`npx` on Windows is not tested yet)
+- On Windows, text in PNGs may come out in another font (see "Text in PNGs"). For Claude Desktop, the desktop extension below is easier
+- Which files `path` may read is described under "Which files can be read (local version)"
+- To pin a version, write `tommie-fence-mcp@<version>`
+
+### Bundling it from the repository
+
+To use the tip of main, bundle it from the repository.
 
 ```sh
 npm ci
@@ -387,13 +415,14 @@ Use 1.5 GB as a guide for `--memory`.
 
 ## Ways to hand it out
 
-Three ways to let someone try it (npm is prepared but not published yet).
+Four ways to let someone try it.
 
 | Way | What they do | What it holds |
 | --- | --- | --- |
 | The public address | Register one address ([steps in claude.ai](#registering-it-as-a-connector-in-claudeai)) | "Public version" above |
 | Plugin | Install one plugin | The public address and a skill that explains the workflow |
 | Desktop extension (.mcpb) | Install one file from the settings of Claude Desktop | The local version and all of its dependencies |
+| npm (`tommie-fence-mcp`) | Register one line, `npx -y tommie-fence-mcp` ([steps](#local-use-stdio)) | The local version. npm installs its dependencies |
 
 ### Plugin
 
@@ -494,9 +523,9 @@ artifacts (`tommie-fence-mcpb`). A versioned `.mcpb` is attached to a
 a schematic, a breadboard layout, a perfboard layout and a Smith chart (2026-12-17). **macOS is not
 supported for now.** The bundle still contains the macOS builds of `sharp`, but they are not tested.
 
-### npm (planned)
+### npm
 
-**Not published yet.** These are the steps for the publisher.
+These are the steps for the publisher.
 
 `packages/fence-mcp` is not published as is. [scripts/npm.mjs](scripts/npm.mjs) stages only what goes out, under the name
 `tommie-fence-mcp` (the local bundle, the documents and the notices for bundled works; not the public entry point). The original
@@ -512,9 +541,7 @@ Pushing a `fence-mcp-v<version>` tag makes [release.yml](../../.github/workflows
 creates the Release. It does so only while the repository variable `NPM_PUBLISH` is `true`. No key is stored: it authenticates with
 npm Trusted Publishing. Set this up once:
 
-1. Replace the "planned" notes in this README and the repository README with the install steps, stage as above, and run
-   `npm publish ./.build/npm/tommie-fence-mcp` by hand to take the name. Put the rewritten READMEs on main only after
-   publishing (earlier, they would tell readers to run an unregistered name with `npx`)
+1. Stage as above and run `npm publish ./.build/npm/tommie-fence-mcp` by hand to take the name
 2. In the package settings on npmjs.com, register `tommie-jp/tommie-fence` and `release.yml` as the Trusted Publisher,
    and allow `npm publish` (otherwise only `npm stage publish` is accepted)
 3. In the GitHub repository variables (Settings → Secrets and variables → Actions → Variables), add `NPM_PUBLISH` = `true`
@@ -682,7 +709,7 @@ If `FONTCONFIG_FILE` is already set, it is used as is.
 
 **On Windows, a `FONTCONFIG_FILE` set after start-up has no effect.** Text then comes out in another font,
 so whoever starts the server has to pass it. The desktop extension
-does this itself ([mcpb/fonts.conf](mcpb/fonts.conf)). When starting from the repository, set
+does this itself ([mcpb/fonts.conf](mcpb/fonts.conf)). When starting from npm or the repository, set
 `FONTCONFIG_FILE` in the `env` of the MCP client to a configuration that points `sans-serif` to a Japanese font.
 SVG output is not affected.
 

@@ -110,33 +110,56 @@ A line that cannot be read does not stop the editor: it stays as you wrote it an
 
 ### Installing the MCP server
 
-Two ways work today. Both draw the figures on your own PC.
+There are three ways. All of them draw the figures on your own PC.
 
 - **Claude Desktop (Windows 11):** the [desktop extension](packages/fence-mcp/README.md#desktop-extension-mcpb), a single file to install
-- **Claude Code and others:** [build it from the repository](packages/fence-mcp/README.md#local-use-stdio), with Node.js 20 or later
+- **Claude Code and others:** [install from npm](#installing-from-npm), one line to register; needs Node.js 20 or later
+- **To use the tip of main:** [build it from the repository](packages/fence-mcp/README.md#bundling-it-from-the-repository)
 
 There is also a public server you can use over the network, but only with an access key from its administrator
 ([all the ways to connect](packages/fence-mcp/docs/introduction.md#ways-to-try-it)).
 The tool descriptions can be switched to English ([language settings](packages/fence-mcp/README.md#language-and-view-settings)).
 
-#### Installing from npm (planned)
+#### Installing from npm
 
-> **Planned: the package is not on npm yet. Until it is, do not install a package named `tommie-fence-mcp` with `npx` or `npm install`.**
-> The name is not registered yet, so anything published under it today does not come from this project.
-> The registration steps (the `claude mcp add` line and the configuration file) will be added here when the package is published.
+Register [`tommie-fence-mcp`](https://www.npmjs.com/package/tommie-fence-mcp) from npm with an AI app that runs on your own PC.
+You do not need `npm install`: once registered, the app fetches and starts the server through `npx`.
 
-Once published, **you register the MCP server with an AI app that runs on your own PC.**
-You will not need `npm install`: once registered, the app fetches and starts the server through `npx`.
-
-| App | OS |
-| --- | --- |
-| Claude Code (terminal, VS Code) | Linux, WSL |
-| Claude Code (terminal, VS Code) | Windows 11 |
-| Claude Desktop | Windows 11 (the single-file [desktop extension](packages/fence-mcp/README.md#desktop-extension-mcpb) is easier) |
+| App | OS | Steps |
+| --- | --- | --- |
+| Claude Code (terminal, VS Code) | Linux, WSL | 1 below |
+| Claude Code (terminal, VS Code) | Windows 11 | 2 below |
+| Claude Desktop | Windows 11 | 3 below (the single-file [desktop extension](packages/fence-mcp/README.md#desktop-extension-mcpb) is easier) |
 
 - **You need:** Node.js 20 or later, installed on the OS the app runs on (inside WSL if you use WSL)
 - **It does not work in:** claude.ai in a browser or on a phone, which cannot start a server on your PC
 - **Tested so far:** the server starts on Linux. `npx` on Windows 11 is not tested yet. macOS is not supported for now
+- Other MCP clients should work too if you register `npx -y tommie-fence-mcp` as the command
+
+**1. Claude Code (Linux, WSL)** — run this in a terminal.
+
+```bash
+claude mcp add tommie-fence -- npx -y tommie-fence-mcp
+```
+
+**2. Claude Code (Windows 11)** — run this in PowerShell or the Command Prompt. `npx` is started through `cmd /c`.
+
+```bat
+claude mcp add tommie-fence -- cmd /c npx -y tommie-fence-mcp
+```
+
+**3. Claude Desktop (Windows 11)** — add this to `claude_desktop_config.json` and restart the app.
+
+```json
+{
+  "mcpServers": {
+    "tommie-fence": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "tommie-fence-mcp"]
+    }
+  }
+}
+```
 
 ### Installing the VS Code extension
 
@@ -174,7 +197,7 @@ Each package is released on its own on the [releases page](https://github.com/to
 Version tags start with the package name, as in `circuit-fence-v0.3.1`.
 
 - The extension ships as a `.vsix`, the nine libraries as `npm pack` tarballs, each with `SHA256SUMS`
-- Nothing is on the npm registry (only the MCP server is planned, as `tommie-fence-mcp`).
+- Only the MCP server (`tommie-fence-mcp`) is on the npm registry.
   To use a library in another app, download its tarball and point at it with `file:`
 - The original [circuit-fence](https://github.com/tommie-jp/circuit-fence) and
   [breadboard-fence](https://github.com/tommie-jp/breadboard-fence) repositories were archived on 2026-09-01.

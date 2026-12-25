@@ -128,9 +128,37 @@ CLI では `fence-check compare` が同じことをする ([fence-check](../fenc
 
 ## 手元で使う (stdio)
 
-Node.js 20 以上が要る。npm にはまだ公開していないので、リポジトリから束ねる。
-`tommie-fence-mcp` の名前で出す予定だが、**公開するまで、その名前のパッケージを `npx` や `npm install` で入れないこと**
-(名前がまだ登録されていない)。
+Node.js 20 以上が要る。npm の [`tommie-fence-mcp`](https://www.npmjs.com/package/tommie-fence-mcp) を、MCP のクライアントに登録する。
+図は手元の機械の中で描く。
+
+Claude Code:
+
+```sh
+claude mcp add tommie-fence -- npx -y tommie-fence-mcp
+```
+
+Claude Desktop (`claude_desktop_config.json`) など:
+
+```json
+{
+  "mcpServers": {
+    "tommie-fence": {
+      "command": "npx",
+      "args": ["-y", "tommie-fence-mcp"]
+    }
+  }
+}
+```
+
+- Windows では `cmd` を通して起こす。Claude Code なら `claude mcp add tommie-fence -- cmd /c npx -y tommie-fence-mcp`、
+  設定ファイルなら `"command": "cmd"` と `"args": ["/c", "npx", "-y", "tommie-fence-mcp"]` (Windows の `npx` はまだ確かめていない)
+- Windows では PNG の字が別のフォントになることがある (「[PNG の字](#png-の字)」)。Claude Desktop なら、下の「デスクトップ拡張」が手軽
+- `path` で読めるファイルの範囲は「[読めるファイルの範囲](#読めるファイルの範囲-手元版)」
+- 版を決めて使うときは `tommie-fence-mcp@<版>` と書く
+
+### リポジトリから束ねる
+
+main の途中の物を使うときは、リポジトリから束ねる。
 
 ```sh
 npm ci
@@ -345,13 +373,14 @@ docker run -d --name fence-mcp --restart unless-stopped --memory=1536m \
 
 ## 配り方
 
-相手に試してもらう道は 3 つ (npm は用意だけで、まだ公開していない)。
+相手に試してもらう道は 4 つ。
 
 | 道 | 相手がすること | 中身 |
 | --- | --- | --- |
 | 公開版のアドレス | アドレス 1 つを登録する ([claude.ai での手順](#claudeai-のコネクタに登録する)) | 上の「公開版」 |
 | プラグイン | プラグイン 1 つを入れる | 公開版のアドレスと、使い方のスキル |
 | デスクトップ拡張 (.mcpb) | Claude Desktop の設定から、ファイル 1 つを入れる | 手元版と、その依存の全部 |
+| npm (`tommie-fence-mcp`) | `npx -y tommie-fence-mcp` を 1 行登録する ([手順](#手元で使う-stdio)) | 手元版。依存は npm が入れる |
 
 ### プラグイン
 
@@ -440,9 +469,9 @@ Windows (x64) では、CI ([mcpb.yml](../../.github/workflows/mcpb.yml)) が同�
 Windows の Claude Desktop に入れて、回路図・ブレッドボード図・ユニバーサル基板図・スミスチャートが描けることを
 確かめた (2026-12-17)。**macOS は当分サポートの対象外。** 束には macOS 用の `sharp` も入れてあるが、動くことは確かめていない。
 
-### npm (予定)
+### npm
 
-**まだ公開していない。** ここは出す側の手順。
+ここは出す側の手順。
 
 `packages/fence-mcp` をそのまま出さず、[scripts/npm.mjs](scripts/npm.mjs) が `tommie-fence-mcp` という名前で出す物だけを揃える
 (手元版の束・文書・同梱物の表示。公開版の入口は入れない)。元の `package.json` は `private: true` のまま。
@@ -457,8 +486,7 @@ npm pack --dry-run ./.build/npm/tommie-fence-mcp    # 出る物の一覧を見�
 動くのは、リポジトリの変数 `NPM_PUBLISH` を `true` にしてあるときだけ。鍵は置かず、npm の Trusted Publishing で認証する。
 始めに 1 度だけ、次を用意する。
 
-1. この README とリポジトリの README の「予定」を入れ方の案内に書き換えてから、上の手順で揃え、`npm publish ./.build/npm/tommie-fence-mcp` を手で回して名前を取る。
-   書き換えた README を main に入れるのは、出したあと (先に載せると、未登録の名前を `npx` で起こす案内になる)
+1. 上の手順で揃え、`npm publish ./.build/npm/tommie-fence-mcp` を手で回して名前を取る
 2. npmjs.com のパッケージの設定の Trusted Publisher に、`tommie-jp/tommie-fence` と `release.yml` を登録し、
    `npm publish` を許す (選ばないと `npm stage publish` しか通らない)
 3. GitHub のリポジトリの変数 (Settings → Secrets and variables → Actions → Variables) に `NPM_PUBLISH` = `true` を足す
@@ -608,7 +636,7 @@ PNG は sharp で焼く。回路図の字は、起動のときに fontconfig の
 `FONTCONFIG_FILE` を自分で決めてあれば、それをそのまま使う。
 
 **Windows では、起動した後に決めた `FONTCONFIG_FILE` が効かない。** 字が別のフォントになるので、
-起こす側が環境変数で渡す。デスクトップ拡張は自分で渡している ([mcpb/fonts.conf](mcpb/fonts.conf))。リポジトリから直に
+起こす側が環境変数で渡す。デスクトップ拡張は自分で渡している ([mcpb/fonts.conf](mcpb/fonts.conf))。npm かリポジトリから
 起こすときは、MCP のクライアントの設定の `env` に、`sans-serif` を日本語のフォントへ向ける設定ファイルを
 `FONTCONFIG_FILE` で書く。SVG で受け取る分には関係ない。
 

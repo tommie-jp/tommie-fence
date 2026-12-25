@@ -82,7 +82,7 @@
   AI が読む言葉は `src/words/` の日本語と英語 (**道具を足したら 2 枚とも直す** — `words.test.ts` が数を見張る)。
   会話の中に図を出す画面は `src/view/` (DOM に触るのは `main.ts` だけ)。配る形はプラグイン (`plugin/`) と
   デスクトップ拡張 (`mcpb/manifest.json` — **道具を足したらここにも足す**。`mcpb.test.ts` が見張る) と
-  npm の `tommie-fence-mcp` (予定。まだ公開していない。`scripts/npm.mjs` が揃えた物だけを出す。**元の `package.json` は `private` のまま**)。
+  npm の `tommie-fence-mcp` (`scripts/npm.mjs` が揃えた物だけを出す。**元の `package.json` は `private` のまま**)。
   Release は `fence-mcp-vX.Y.Z` のタグで、`.mcpb` が付く (release.yml。0.2.8 から)。公開版のサーバーは Release と別に
   更新する (版の末尾は公開版を作るたびに上がる)
 - `.claude/skills/tommie-fence` — Claude Code がフェンスを書くときに読む手引き
