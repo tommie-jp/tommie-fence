@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { KICAD_LIMITS, isSafeKicadName } from 'fence-kit';
@@ -43,8 +43,9 @@ function convertOne(path: string, outDir: string | null): number {
     return 1;
   }
   const stem = basename(path, SCHEMATIC);
+  const title = stem.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ');
   const directory = outDir ?? dirname(resolve(path));
-  const { source, symbols, errors, notices } = readKicadSchematic(readFileSync(path, 'utf8'), { title: stem });
+  const { source, symbols, errors, notices } = readKicadSchematic(readFileSync(path, 'utf8'), { title });
   reportNotices(notices);
   if (source === null) {
     reportProblem(`${stem}: 読めませんでした`);
@@ -53,8 +54,13 @@ function convertOne(path: string, outDir: string | null): number {
   }
   const target = join(directory, `${stem}.md`);
   // 既にある `.md` は、読み手が書き足した物かもしれない。
-  writeFileSync(target, `# ${stem}\n\n${FENCE}circuit\n${source}${FENCE}\n`, { flag: 'wx' });
+  if (existsSync(target)) {
+    reportProblem(`${target} が既にあるので書きません (--out で出力先を分けてください)`);
+    return 1;
+  }
+  // 記号が先。途中で書けなくなったとき、記号の無い `.md` だけが残らないように。
   const failed = writeSymbols(directory, symbols);
+  writeFileSync(target, `# ${title}\n\n${FENCE}circuit\n${source}${FENCE}\n`, { flag: 'wx' });
   console.log(`${stem} → ${target}`);
   return failed;
 }

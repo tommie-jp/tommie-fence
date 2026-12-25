@@ -1,3 +1,5 @@
+import { fail, ok } from '../errors.ts';
+import type { Result } from '../types.ts';
 import type { Mm, Sheet } from './sheet.ts';
 import { spotKey } from './sheet.ts';
 
@@ -30,6 +32,8 @@ type Step = { readonly id: string; readonly from: Mm; readonly to: Mm };
 const HIDDEN_MM = 0.45;
 /** 1 行に並べる番地の数。長い線は途中で行を分ける。 */
 const MOST_STOPS = 7;
+/** 丸と名札で切った後の線の数の上限。長い線を重ね、上に丸を並べると、掛け算で増える。 */
+const MOST_STEPS = 50_000;
 const NEAR = 1e-6;
 
 /** 点が線の途中 (両端を除く) に乗っているか。 */
@@ -44,20 +48,24 @@ function isOn([a, b]: readonly [Mm, Mm], p: Mm): boolean {
  * 線を、丸と名札の所で切る。**KiCad は、丸か名札の無い所では、線の途中に乗ったピンも、
  * 線の途中で終わる別の線もつながない** (KiCad にネットリストを書かせて確かめた)。
  */
-function cutWires({ wires, labels, junctions }: Sheet): readonly Step[] {
+function cutWires({ wires, labels, junctions }: Sheet): readonly Step[] | null {
   const cuts = [...new Map([...labels.map(({ at }) => at), ...junctions].map((spot) => [spotKey(spot), spot])).values()];
-  const steps = wires.flatMap((wire) => {
+  // 重ねて引いた線は 1 本に数える。
+  const steps = new Map<string, Step>();
+  let count = 0;
+  for (const wire of new Map(wires.map((one) => [one.map(spotKey).sort().join('|'), one])).values()) {
     const [start, end] = wire;
     const far = (p: Mm): number => (p[0] - start[0]) ** 2 + (p[1] - start[1]) ** 2;
     const stops = [start, ...cuts.filter((spot) => isOn(wire, spot)).sort((a, b) => far(a) - far(b)), end];
-    return stops.slice(1).flatMap((to, index): Step[] => {
+    count += stops.length - 1;
+    if (count > MOST_STEPS) return null;
+    for (const [index, to] of stops.slice(1).entries()) {
       const from = stops[index] ?? to;
       const [a, b] = [spotKey(from), spotKey(to)];
-      return a === b ? [] : [{ id: [a, b].sort().join('|'), from, to }];
-    });
-  });
-  // 重ねて引いた線は 1 本に数える。
-  return [...new Map(steps.map((step) => [step.id, step])).values()];
+      if (a !== b) steps.set([a, b].sort().join('|'), { id: [a, b].sort().join('|'), from, to });
+    }
+  }
+  return [...steps.values()];
 }
 
 /** 場所 → そこから出ている線。 */
@@ -110,9 +118,11 @@ function walkAll(next: ReadonlyMap<string, readonly Step[]>, isStop: (key: strin
     ? [] : steps.flatMap((step) => (used.has(step.id) ? [] : [walk(step)])))));
 }
 
-export function wirePaths(sheet: Sheet, ends: WireEnds): { readonly wires: readonly string[]; readonly branches: readonly Mm[] } {
+export function wirePaths(sheet: Sheet, ends: WireEnds): Result<{ readonly wires: readonly string[]; readonly branches: readonly Mm[] }> {
   const { pins, marks, cellAt } = ends;
-  const next = stepsBySpot(cutWires(sheet));
+  const steps = cutWires(sheet);
+  if (steps === null) return fail(`図面の線が、丸と名札で細かく切れすぎます (${MOST_STEPS} 本まで)`, null);
+  const next = stepsBySpot(steps);
   const isStop = (key: string): boolean => pins.has(key) || marks.has(key) || (next.get(key) ?? []).length !== 2;
   const nameOf = (pin: SpotPin): string => `${pin.id}.${pin.number}`;
   const written = (spot: Mm): string => {
@@ -129,5 +139,5 @@ export function wirePaths(sheet: Sheet, ends: WireEnds): { readonly wires: reado
     ...others.filter((other) => !first.isOpen && !other.isOpen).map((other) => `${nameOf(first)} -- ${nameOf(other)}`),
     ...(marks.has(key) ? [`${cellAt(first.at)} -- ${nameOf(first)}`] : []),
   ]));
-  return { wires: [...paths, ...touching], branches: branchesOf(sheet.junctions, next, ends) };
+  return ok({ wires: [...paths, ...touching], branches: branchesOf(sheet.junctions, next, ends) });
 }

@@ -58,7 +58,9 @@ describe('KiCad の線をフェンスの線にする', () => {
   ])('分かれ目は、見える向きが 3 つ以上の所だけ: %s', (_name, wires, count) => {
     const read = readSheet(sheet(`${part('Mine:R2', 'R1', 'x', 50, 50)} ${wires} ${dot(50, 46.19)}`));
     if (!read.ok) throw new Error(read.error.message);
-    expect(toDraft(read.value).draft.branches).toHaveLength(count);
+    const made = toDraft(read.value);
+    if (!made.ok) throw new Error(made.error.message);
+    expect(made.value.draft.branches).toHaveLength(count);
   });
 });
 
@@ -141,5 +143,48 @@ describe('読めない物は、理由を言って断る', () => {
 
   test('ファイルに無い記号は、部品の名前を言う', () => {
     expect(readKicadSchematic(sheet(`${THREE} ${part('Mine:None', 'U9', 'x', 40, 20)}`)).notices[0]?.message).toContain('部品 U9 の記号 Mine:None を読めない');
+  });
+});
+
+describe('他人の書いたファイル', () => {
+  const EVIL = 'x\\n```\\n\\n<img src=x>\\n\\n```circuit';
+  const linesOf = (body: string, library?: string): readonly string[] =>
+    (readKicadSchematic(sheet(body, 20250114, library)).source ?? '').split('\n');
+
+  test.each([
+    ['部品の名前', part('Mine:R2', EVIL, '1k', 10.16, 20.32), LIBRARY],
+    ['値', part('Mine:R2', 'R1', EVIL, 10.16, 20.32), LIBRARY],
+    ['名札', `${THREE} (label "${EVIL}" (at 10.16 16.51 0))`, LIBRARY],
+    ['ピンの番号', `${THREE} ${wire(10.16, 16.51, 30.48, 16.51)}`, LIBRARY.replace('(number "1")', `(number "${EVIL}")`)],
+    ['計算の欄', part('Simulation_SPICE:VSIN', 'V1', '1', 10.16, 20.32, property('Sim.Params', `ac=\\"${EVIL}\\" f=1k`)), LIBRARY.replaceAll('Mine:R2', 'Simulation_SPICE:VSIN').replaceAll('"R2_', '"VSIN_')],
+  ])('%s に改行とフェンスの印があっても、フェンスの外へ書けない', (_name, body, library) => {
+    const lines = linesOf(body, library);
+    expect(lines.length).toBeGreaterThan(3);
+    expect(lines.filter((line) => /^\s*(```|<)/.test(line))).toEqual([]);
+    expect(lines.filter((line) => /^\S/.test(line) && !/^(parts|wires|spice|style):$/.test(line)).filter(Boolean)).toEqual([]);
+  });
+
+  test.each(['constructor', '__proto__', 'toString'])('部品の名前が %s でも落ちない', (name) => {
+    expect(sourceOf(part('Mine:R2', name, '1k', 10.16, 20.32))).toContain(`${name}: kicad`);
+  });
+
+  test('ライブラリの名前の # で、行の残りが注釈にならない', () => {
+    expect(sourceOf(part('#x:R2', 'R1', '1k', 10.16, 20.32)
+      .replace('(unit 1)', '(unit 1) (lib_name "Mine:R2")'))).toContain('_x/R2 1k');
+  });
+
+  const many = (count: number, make: (index: number) => string): string => Array.from({ length: count }, (_, index) => make(index)).join('\n');
+  const pins = (count: number): string => many(count, (index) => pin(index + 1, 3.81));
+  test.each([
+    ['重ねた長い線と丸', many(4000, (index) => wire(0, 0, 9000 + index, 0)) + many(4900, (index) => dot(index + 1, 0)), LIBRARY],
+    ['ピンの多い記号をたくさん', many(1900, (index) => part('Mine:R2', `R${index}`, '1', index, 0)), LIBRARY.replace(pin(1, 3.81), pins(4000))],
+    ['読めない電源の印のピン', many(1900, (index) => part('power:GND', `#P${index}`, 'GND', index, 0)), LIBRARY.replace('(pin power_in', `(pin) ${pins(9000)} (pin power_in`)],
+    ['数の長い値', part('Mine:R2', 'R1', `${'1'.repeat(400_000)}x`, 10.16, 20.32), LIBRARY],
+    ['変数の開き', part('Mine:R2', 'R1', '${'.repeat(300_000), 10.16, 20.32), LIBRARY],
+    ['空白の長い値', part('Mine:R2', 'R1', `1${' '.repeat(400_000)}x`, 10.16, 20.32), LIBRARY],
+  ])('%s でも、すぐに終わる', (_name, body, library) => {
+    const start = performance.now();
+    readKicadSchematic(sheet(body, 20250114, library));
+    expect(performance.now() - start).toBeLessThan(4_000);
   });
 });

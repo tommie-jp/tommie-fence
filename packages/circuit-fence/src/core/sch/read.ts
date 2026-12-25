@@ -24,7 +24,9 @@ export function readKicadSchematic(text: string, options: KicadReadOptions = {})
   const sheet = readSheet(text);
   if (!sheet.ok) return { source: null, symbols: {}, errors: [sheet.error], notices: [] };
   const { title, aliases } = options;
-  const { draft, symbols, notices } = toDraft(sheet.value, { ...(title === undefined ? {} : { title }), ...(aliases === undefined ? {} : { aliases }) });
+  const made = toDraft(sheet.value, { ...(title === undefined ? {} : { title }), ...(aliases === undefined ? {} : { aliases }) });
+  if (!made.ok) return { source: null, symbols: {}, errors: [made.error], notices: [] };
+  const { draft, symbols, notices } = made.value;
   if (draft.parts.length === 0) {
     return { source: null, symbols: {}, errors: [{ message: '図面に、写せる部品がありません', line: null }], notices };
   }

@@ -1,4 +1,4 @@
-import { childOf, childrenOf, isList, numberAt, parseSexpr, readKicadSymbol, wordAt } from 'fence-kit';
+import { KICAD_SYMBOL_LIMITS, childOf, childrenOf, isList, numberAt, parseSexpr, readKicadSymbol, wordAt } from 'fence-kit';
 import type { SList } from 'fence-kit';
 import { fail, ok } from '../errors.ts';
 import type { Result } from '../types.ts';
@@ -7,6 +7,11 @@ import type { Dropped, LibPin, LibSymbol, Mm, Sheet, SheetLabel, SheetSymbol } f
 
 /** `.kicad_sch` の字を図面の中間の形に読む (52 の docs/215)。**他人の書いたファイル**なので、数に上限を置く。 */
 export const SHEET_LIMITS = { symbols: 2_000, wires: 10_000, junctions: 5_000, labels: 2_000, library: 500 } as const;
+/** 欄 1 つの字数。読む側の正規表現が長い字で遅くならず、変数の展開で膨らまないように切る。 */
+const FIELD_LENGTH = 1_000;
+
+/** 図に写す字。改行と制御文字は空白にする — フェンスの行を割って、別の行や Markdown を書き足せてしまう。 */
+const plainText = (text: string): string => text.slice(0, FIELD_LENGTH).replace(/[\p{Cc}\u2028\u2029]+/gu, ' ');
 
 const NO_LIST: SList = { line: 1, items: [], from: 0, to: 0 };
 const child = (list: SList, head: string): SList => childOf(list, head) ?? NO_LIST;
@@ -16,7 +21,7 @@ const spotOf = (list: SList): Mm => [numberAt(child(list, 'at'), 1), numberAt(ch
 const pinNodes = (node: SList): readonly SList[] => [node, ...childrenOf(node, 'symbol')].flatMap((one) => childrenOf(one, 'pin'));
 
 /** 読み手が断った記号の、ピンの置き場だけ。 */
-const barePins = (node: SList): readonly LibPin[] => pinNodes(node).map((pin) => ({
+const barePins = (node: SList): readonly LibPin[] => pinNodes(node).slice(0, KICAD_SYMBOL_LIMITS.pins).map((pin) => ({
   number: wordAt(child(pin, 'number'), 1) || '1', electrical: wordAt(pin, 1) ?? '', unit: 0,
   x: numberAt(child(pin, 'at'), 1), y: numberAt(child(pin, 'at'), 2), angle: numberAt(child(pin, 'at'), 3),
 }));
@@ -42,13 +47,13 @@ function librarySymbol(node: SList, text: string): LibSymbol {
 }
 
 function fieldsOf(node: SList): Readonly<Record<string, string>> {
-  return Object.fromEntries(childrenOf(node, 'property').map((one) => [wordAt(one, 1) ?? '', wordAt(one, 2) ?? '']));
+  return Object.fromEntries(childrenOf(node, 'property').map((one) => [wordAt(one, 1) ?? '', plainText(wordAt(one, 2) ?? '')]));
 }
 
 /** KiCad は `${SIM.PARAMS}` のような変数を、同じ部品の欄の中身に開いて見せる。 */
 function filled(text: string, fields: Readonly<Record<string, string>>): string {
   const byName = new Map(Object.entries(fields).map(([key, value]) => [key.toLowerCase(), value]));
-  return text.replace(/\$\{([^}]+)\}/g, (all, name: string) => byName.get(name.toLowerCase()) ?? all);
+  return plainText(text.replace(/\$\{([^{}]+)\}/g, (all, name: string) => byName.get(name.toLowerCase()) ?? all));
 }
 
 function placedSymbol(node: SList): SheetSymbol {
@@ -68,7 +73,7 @@ const segmentsOf = (node: SList): readonly (readonly [Mm, Mm])[] => {
   return spots.slice(1).map((to, index) => [spots[index] ?? to, to]);
 };
 
-const labelOf = (node: SList): SheetLabel => ({ text: wordAt(node, 1) ?? '', at: spotOf(node), line: node.line });
+const labelOf = (node: SList): SheetLabel => ({ text: plainText(wordAt(node, 1) ?? ''), at: spotOf(node), line: node.line });
 
 const DROPPED: readonly (readonly [head: string, what: string])[] = [
   ['sheet', '子のシート'], ['bus', 'バス'], ['text', '注釈の字'], ['text_box', '注釈の字の箱'], ['image', '絵'], ['table', '表'],

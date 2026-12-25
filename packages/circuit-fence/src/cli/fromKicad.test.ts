@@ -36,7 +36,7 @@ describe('circuit-fence from-kicad', () => {
 
   test('既にある .md は上書きしない', () => {
     writeFileSync(join(folder, 'amp.md'), '手で書いた物');
-    expect(fromKicad([join(folder, 'amp.kicad_sch')])).toBe(2);
+    expect(fromKicad([join(folder, 'amp.kicad_sch')])).toBe(1);
     expect(readFileSync(join(folder, 'amp.md'), 'utf8')).toBe('手で書いた物');
   });
 

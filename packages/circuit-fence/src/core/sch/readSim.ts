@@ -1,5 +1,5 @@
 import type { SheetSymbol } from './sheet.ts';
-import { valueOf } from './readValue.ts';
+import { isWritable, valueOf } from './readValue.ts';
 
 /** KiCad の計算の欄 (`Sim.*`) を、部品の値と `spice:` の行に直す純関数 (52 の docs/215)。 */
 
@@ -21,12 +21,16 @@ export function writtenValue(target: string, { libId, value, fields }: SheetSymb
   return value === libId.split(':').at(-1) || /^\s*~?\s*$/.test(value) ? null : value;
 }
 
+/** 欄の値を `spice:` の語にする。書けない字 (空白や `#`) は書かない。 */
+function word(key: string, text: string | undefined): string {
+  const value = text === undefined ? null : valueOf(text);
+  return value !== null && isWritable(value) ? `${key}=${value}` : '';
+}
+
 /** `spice:` に書く物 (値だけでは決まらない分)。無ければ null。 */
 export function spiceWords(target: string, { excludeFromSim }: SheetSymbol, params: Params): string | null {
   if (excludeFromSim) return 'state=off';
-  if (/^Device\/R_Pot/.test(target)) return params.pos ? `pos=${Number(params.pos) * 100}%` : null;
+  if (/^Device\/R_Pot/.test(target)) return params.pos && Number.isFinite(Number(params.pos)) ? `pos=${Number(params.pos) * 100}%` : null;
   if (target !== 'Simulation_SPICE/VSIN') return null;
-  return [
-    params.f ? `freq=${valueOf(params.f)}` : '', Number(params.dc) ? `offset=${params.dc}` : '', params.ac ? `ac=${params.ac}` : '',
-  ].filter(Boolean).join(' ') || null;
+  return [word('freq', params.f), Number(params.dc) ? word('offset', params.dc) : '', word('ac', params.ac)].filter(Boolean).join(' ') || null;
 }

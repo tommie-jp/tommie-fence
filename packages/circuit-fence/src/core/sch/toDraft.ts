@@ -1,11 +1,11 @@
 import { isSafeKicadName, kicadPinNumbers, kicadUnitLetters } from 'fence-kit';
 import type { KicadSymbolText } from 'fence-kit';
 import { bundledKicadSymbol, isBundledKicadRef } from 'kicad-symbols';
-import { fenceError, safeToken } from '../errors.ts';
+import { fail, fenceError, ok, safeToken } from '../errors.ts';
 import { LIMITS } from '../limits.ts';
-import type { FenceError } from '../types.ts';
+import type { FenceError, Result } from '../types.ts';
 import type { Draft, DraftPart } from './draft.ts';
-import { netNames } from './names.ts';
+import { netNames, partIds } from './names.ts';
 import type { NetNames } from './names.ts';
 import { paramsOf, spiceWords, writtenValue } from './readSim.ts';
 import { isWritable } from './readValue.ts';
@@ -51,6 +51,10 @@ const FIRST_CELL = 3;
 /** 電源の印の名前を、値の欄ではなくピンの名前から取る版 (KiCad の `FixLegacyPowerSymbolMismatches`)。 */
 const POWER_BY_VALUE_SINCE = 20230221;
 const FLAG = 'PWR_FLAG';
+/** 図面に置いたピンの合計。ピンの多い記号をたくさん置いた図面で詰まらせない。 */
+const MOST_PINS = 50_000;
+/** 線の端に書けるピンの番号 (`3` `A1` `~`)。 */
+const PIN_NUMBER = /^[^\s"'`#:,{}[\]]+$/;
 const isGround = (net: string): boolean => /^(GND|0)$/.test(net);
 
 type PlacedPin = { readonly pin: LibPin; readonly at: Mm; readonly heading: number };
@@ -61,6 +65,7 @@ type Work = {
   readonly options: DraftOptions;
   readonly cellAt: (spot: Mm) => string;
   readonly names: NetNames;
+  readonly ids: ReadonlyMap<string, string>;
   readonly parts: DraftPart[];
   readonly notices: FenceError[];
   readonly symbols: Map<string, KicadSymbolText>;
@@ -99,7 +104,9 @@ function cellsOf(sheet: Sheet, notices: FenceError[]): (spot: Mm) => string {
 }
 
 function placedPins(found: LibSymbol, { at, angle, mirror, unit }: SheetSymbol): readonly PlacedPin[] {
-  return found.pins.filter((pin) => pin.unit === 0 || pin.unit === unit || found.units === 1).map((pin) => {
+  const here = found.pins.filter((pin) => pin.unit === 0 || pin.unit === unit || found.units === 1);
+  // 電源の印が使うのは 1 本目だけ。
+  return (found.isPower ? here.slice(0, 1) : here).map((pin) => {
     const [dx, dy] = sheetOffset([pin.x, pin.y], angle, mirror);
     const turn = pin.angle * Math.PI / 180;
     const [hx, hy] = sheetOffset([Math.cos(turn), Math.sin(turn)], angle, mirror);
@@ -139,8 +146,7 @@ function addPower(work: Work, found: LibSymbol, placed: SheetSymbol, at: Mm): vo
 
 /** フェンスの電源として書く部品。負の直流は、フェンスでは値を正にして向きで表す。 */
 function sourceOf({ options }: Work, { reference, libId, value }: SheetSymbol): SourceSpec | null {
-  const given = options.sources?.[reference];
-  if (given !== undefined) return given;
+  if (options.sources !== undefined && Object.hasOwn(options.sources, reference)) return options.sources[reference] ?? null;
   return libId === 'Simulation_SPICE:VDC' && Number(value) < 0 ? { type: 'vsource', value: String(-Number(value)), flip: true } : null;
 }
 
@@ -148,11 +154,14 @@ function addSource(work: Work, { reference }: SheetSymbol, source: SourceSpec, p
   const [first, second] = ['1', '2'].map((number) => pins.find(({ pin }) => pin.number === number)?.at);
   if (first === undefined || second === undefined) return false;
   const ends = source.flip === true ? [second, first] : [first, second];
-  work.parts.push({ ...BARE, id: reference, reference, type: source.type, at: ends.map(work.cellAt), value: source.value, spice: source.spice ?? null });
+  work.parts.push({ ...BARE, id: work.ids.get(reference) ?? reference, reference, type: source.type, at: ends.map(work.cellAt), value: source.value, spice: source.spice ?? null });
   work.numbers.set(reference, source.flip === true ? { 1: '2', 2: '1' } : { 1: '1', 2: '2' });
   for (const at of [first, second]) put(work.marks, spotKey(at), reference);
   return true;
 }
+
+/** `constructor` のような名前で、受け継いだ物を引かない。 */
+const aliasOf = (aliases: Readonly<Record<string, string>>, key: string): string | undefined => (Object.hasOwn(aliases, key) ? aliases[key] : undefined);
 
 const pinTable = (pins: readonly LibPin[]): string => pins.map(({ number, unit, x, y }) => [number, unit, x, y].join(' ')).sort().join('|');
 
@@ -162,10 +171,10 @@ const pinTable = (pins: readonly LibPin[]): string => pins.map(({ number, unit, 
  */
 function targetOf(work: Work, found: LibSymbol, { libId, reference }: SheetSymbol): { readonly wanted: string; readonly target: string } {
   const { aliases = {} } = work.options;
-  const [library = '', ...rest] = (aliases[reference] ?? aliases[libId] ?? (libId.includes(':') ? libId : `File:${libId}`)).split(/[:/]/);
+  const [library = '', ...rest] = (aliasOf(aliases, reference) ?? aliasOf(aliases, libId) ?? (libId.includes(':') ? libId : `File:${libId}`)).split(/[:/]/);
   // 参照は手元のファイルの名前にもなる。使えない字のある名前は、読めた記号の名前 (検査済み) に替える。
   const written = rest.join(':');
-  const wanted = `${library.replace(/[^\w.+#-]/g, '_')}/${isSafeKicadName(written) ? written : found.name}`;
+  const wanted = `${library.replace(/[^\w.+-]/g, '_')}/${isSafeKicadName(written) ? written : found.name}`;
   const own = isBundledKicadRef(wanted) ? bundledKicadSymbol(wanted) : null;
   if (own?.ok === true && pinTable(own.value.pins) === pinTable(found.pins)) return { wanted, target: wanted };
   const base = own === null ? wanted : `File_${wanted}`;
@@ -186,7 +195,9 @@ function targetOf(work: Work, found: LibSymbol, { libId, reference }: SheetSymbo
 
 function addPart(work: Work, found: LibSymbol, placed: SheetSymbol, pins: readonly PlacedPin[]): void {
   const { reference } = placed;
-  const id = found.units > 1 ? `${reference}${kicadUnitLetters(placed.unit)}` : reference;
+  const base = work.ids.get(reference) ?? reference;
+  if (base !== reference) say(work, `部品の名前 ${safeToken(reference)} は ID に使えないので、${safeToken(base)} にしました`, placed.line);
+  const id = found.units > 1 ? `${base}${kicadUnitLetters(placed.unit)}` : base;
   const { wanted, target } = targetOf(work, found, placed);
   const params = paramsOf(placed.fields['Sim.Params']);
   // 値はどのユニットにも添える (無いと、フェンスは記号の名前を型番として出す)。
@@ -200,7 +211,12 @@ function addPart(work: Work, found: LibSymbol, placed: SheetSymbol, pins: readon
     symbol: target, value, spice: spiceWords(wanted, placed, params),
   });
   for (const { pin, at, heading } of pins) {
-    put(work.pins, spotKey(at), { id, number: kicadPinNumbers(pin.number)[0], at, heading, isOpen: pin.electrical === 'no_connect' });
+    const [number] = kicadPinNumbers(pin.number);
+    if (!PIN_NUMBER.test(number)) {
+      say(work, `部品 ${safeToken(reference)} のピンの番号 ${safeToken(number)} は書けないので、つなぎません`, placed.line);
+      continue;
+    }
+    put(work.pins, spotKey(at), { id, number, at, heading, isOpen: pin.electrical === 'no_connect' });
   }
 }
 
@@ -240,19 +256,24 @@ function addLabels(work: Work): void {
 
 const unique = (notices: readonly FenceError[]): readonly FenceError[] => [...new Map(notices.map((one) => [`${one.line} ${one.message}`, one])).values()];
 
-export function toDraft(sheet: Sheet, options: DraftOptions = {}): DraftResult {
+export function toDraft(sheet: Sheet, options: DraftOptions = {}): Result<DraftResult> {
+  const count = sheet.symbols.reduce((sum, { shape }) => { const found = sheet.library.get(shape); return sum + (found === undefined || found.isPower ? 1 : found.pins.length); }, 0);
+  if (count > MOST_PINS) return fail(`図面のピンが多すぎます (${count} 本。${MOST_PINS} 本まで)`, null);
   const notices: FenceError[] = [];
+  const ids = partIds(sheet.symbols);
   const work: Work = {
-    sheet, options, cellAt: cellsOf(sheet, notices), names: netNames(sheet.symbols), parts: [], notices, symbols: new Map(),
+    sheet, options, cellAt: cellsOf(sheet, notices), ids, names: netNames(sheet.symbols, ids), parts: [], notices, symbols: new Map(),
     pins: new Map(), marks: new Map(), stems: new Set(), signs: new Set(), numbers: new Map(), grounds: 0,
   };
   for (const placed of sheet.symbols) addSymbol(work, placed);
   addLabels(work);
-  const { wires, branches } = wirePaths(sheet, { pins: work.pins, marks: new Set(work.marks.keys()), stems: work.stems, cellAt: work.cellAt });
+  const paths = wirePaths(sheet, { pins: work.pins, marks: new Set(work.marks.keys()), stems: work.stems, cellAt: work.cellAt });
+  if (!paths.ok) return paths;
+  const { wires, branches } = paths.value;
   const dropped = sheet.dropped.map(({ what, count, line }) => fenceError(`${what}は写しません (${count} 個)`, line));
-  return {
+  return ok({
     draft: { title: options.title ?? null, parts: work.parts, wires, analysis: null, input: null, branches },
     symbols: Object.fromEntries(work.symbols), notices: unique([...notices, ...dropped]),
     links: { names: work.names.table, numbers: work.numbers, signs: work.signs },
-  };
+  });
 }
