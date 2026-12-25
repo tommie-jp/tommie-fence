@@ -16,7 +16,7 @@ import type { PartSpec } from '../types.ts';
  *
  * - 2 端子 — `ID: 種類 番地 番地 [値] [l=字] [i=字] [v=字]`
  * - 1 端子 — `ID: 種類 番地 [電圧] [向き]` (電圧は電源レールだけ)
- * - 多端子 — `ID: 種類 番地 [向き] [値]`
+ * - 多端子 — `ID: 種類 番地 [向き] [値]` (KiCad の記号は、参照の後ろにもう 1 つ値)
  *
  * **番地は読んだ行と列ではなく、書かれた綴りを使う** (`spelling`)。
  * `points:` の名前で書いた番地 (`R2: resistor fb d3`) が、書き戻すときに
@@ -77,6 +77,7 @@ export function spellPart(part: PartSpec): string {
     ...(part.orientation === null ? [] : [part.orientation]),
     ...turnWords(part.turn),
     ...(part.value === null ? [] : [part.value]),
+    ...(part.kicadValue === undefined ? [] : [part.kicadValue]),
   ].join(' ');
 }
 

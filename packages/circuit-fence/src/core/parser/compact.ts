@@ -209,7 +209,8 @@ export function parseCompactPart(
  */
 function readMultiTerminal(head: PartHead, rest: string[]): Result<PartSpec> {
   const { id, type, written, line, points } = head;
-  const shape = `${safeToken(written)} は「種類 番地 [向き] [型番]」で書きます`;
+  const isKicad = type === 'kicad';
+  const shape = `${safeToken(written)} は「種類 番地 [向き] ${isKicad ? '記号 [値]' : '[型番]'}」で書きます`;
 
   const [atToken, ...extra] = rest;
   if (atToken === undefined) return fail(shape, line);
@@ -219,6 +220,7 @@ function readMultiTerminal(head: PartHead, rest: string[]): Result<PartSpec> {
 
   let turned: Turned = NO_TURNED;
   let value: string | null = null;
+  let kicadValue: string | null = null;
 
   for (const token of extra) {
     const next = withTurn(turned, token);
@@ -227,22 +229,21 @@ function readMultiTerminal(head: PartHead, rest: string[]): Result<PartSpec> {
       turned = next;
       continue;
     }
-    if (value !== null) return fail(shape, line);
+    const isSecond = isKicad && value !== null;
+    if (isSecond ? kicadValue !== null : value !== null) return fail(shape, line);
     if (token.includes(',')) return fail(commaInValue(token), line, token);
-    const longest = type === 'kicad' ? LIMITS.kicadRefLength : LIMITS.valueLength;
-    if ([...token].length > longest) {
-      return fail(`値が長すぎます (${longest} 文字まで)`, line);
-    }
-    value = token;
+    const longest = isKicad && !isSecond ? LIMITS.kicadRefLength : LIMITS.valueLength;
+    if ([...token].length > longest) return fail(`値が長すぎます (${longest} 文字まで)`, line);
+    if (isSecond) kicadValue = token;
+    else value = token;
   }
 
   // 働きで並べた IC は型番で並びを、KiCad の記号は参照で記号を引く。引けなければ描けないので断る (`models.ts`)。
   const refused = modelProblem(type, id, value);
   if (refused !== null) return fail(refused, line, value ?? written);
 
-
   return ok({
-    kind: 'multi-terminal', id, type, at: at.value, value,
+    kind: 'multi-terminal', id, type, at: at.value, value, ...(kicadValue === null ? {} : { kicadValue }),
     orientation: turned.orientation, turn: turned.turn, line,
     // **書かれた綴りをそのまま持つ。** `points:` の名前で書いた番地や種類の
     // 別名が、書き戻すときに化けないようにするため (52 の docs/54 の段 1)。

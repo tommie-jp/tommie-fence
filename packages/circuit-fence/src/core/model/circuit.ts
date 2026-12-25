@@ -13,6 +13,7 @@ import { NO_POINTS } from '../parser/compact.ts';
 import type { Points } from '../parser/compact.ts';
 import type { FenceDocument } from '../parser/parseFence.ts';
 import { describeChars, isDrawable, isSourceDrawable, unusableChars } from '../tex/escape.ts';
+import { checkKicadValue } from '../kicadValue.ts';
 import { unitValueProblem } from '../values.ts';
 import { isMathLabel, mathInnerOf, mathLabelTex } from '../tex/mathLabel.ts';
 import { cellOf, nameOfEndpoint } from '../types.ts';
@@ -703,7 +704,8 @@ export function wireContacts(circuit: Circuit): WireContact[] {
  */
 function checkPart(part: PartSpec, errors: FenceError[]): PartSpec {
   const oriented = part.kind === 'two-terminal' ? part : checkOrientation(part, errors);
-  const checked = oriented.kind === 'two-terminal' ? checkLabels(oriented, errors) : oriented;
+  const checked = oriented.kind === 'two-terminal' ? checkLabels(oriented, errors)
+    : checkKicadValue(oriented, errors, (text) => (isValueDrawable(text) ? null : valueProblem(text)));
   if (checked.kind === 'one-terminal' || checked.value === null) return checked;
   // **数には単位を要る** (素の数の C・L・水晶・電流源、大きい K)。字と同じく
   // 値だけ落として部品は残す — 黙って 47 F と描くよりは値の無い図のほうがよい。

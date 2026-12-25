@@ -2,10 +2,12 @@ import { kicadNameParts, kicadPlainName } from 'fence-kit';
 import type { KicadGraphic } from 'fence-kit';
 import { KICAD, kicadStepOf, kicadUnitOf } from '../kicadPart.ts';
 import type { KicadPlacedPin, KicadUnit } from '../kicadPart.ts';
+import { kicadValueType } from '../kicadValue.ts';
 import { toPoint } from '../model/address.ts';
 import { NOTE_INK } from '../notes.ts';
 import { escapeHtml } from '../render/html.ts';
 import { labelText, valueText } from '../tex/figureText.ts';
+import { unitOf as unitOfValue } from '../tex/partText.ts';
 import type { MultiTerminalPart } from '../types.ts';
 import type { Box, Canvas, CaptionRole } from './canvas.ts';
 import { clearShift } from './clearShift.ts';
@@ -319,7 +321,11 @@ export function drawKicad(canvas: Canvas, part: MultiTerminalPart, pitch: number
     putNode(canvas, text, size, { x: box.left, y }, `${vertical} ${clash ? 'east' : 'west'}`, wire, clearShift(own, taken, vertical === 'south' ? 1 : -1), undefined, role);
   };
   put(labelText(part.id, part.id), part.id, TEXT_SIZES.normal, box.top, 'south', pinXs(270), 'name');
-  // 汎用の記号 (`Device/R`) の名前は型番ではないので刷らない。
+  // 値があれば値だけを刷る。汎用の記号 (`Device/R`) の名前は型番ではないので刷らない。
   const [library, name = unit.ref] = unit.ref.split('/');
-  if (library !== 'Device') put(valueText(name, null, null), name, TEXT_SIZES.script, box.bottom, 'north', pinXs(90), 'value');
+  if (part.kicadValue !== undefined) {
+    const look = unitOfValue(kicadValueType(part) ?? '', part.kicadValue);
+    const text = valueText(part.kicadValue, look.tex, look.scaled);
+    put(text, text.text, TEXT_SIZES.script, box.bottom, 'north', pinXs(90), 'value');
+  } else if (library !== 'Device') put(valueText(name, null, null), name, TEXT_SIZES.script, box.bottom, 'north', pinXs(90), 'value');
 }

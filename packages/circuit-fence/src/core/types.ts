@@ -154,8 +154,10 @@ export type MultiTerminalPart = {
   readonly id: string;
   readonly type: string;
   readonly at: Address;
-  /** 型番など。単位は補わない。 */
+  /** 型番など。単位は補わない。KiCad の記号では、記号の参照 (`Device/R`)。 */
   readonly value: string | null;
+  /** KiCad の記号に添えた値 (`R1: kicad 5,3 Device/R 10k` の `10k`)。書いたときだけ持つ。 */
+  readonly kicadValue?: string;
   /**
    * オペアンプの ± の並び。**書かれた語のまま** (`+up`) 持つ。
    * circuitikz の綴りに直すのは TeX 生成の仕事なので、ここには入れない。
