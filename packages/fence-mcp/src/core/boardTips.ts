@@ -5,6 +5,7 @@ import { chargeDoubtsOf } from './charge.ts';
 import { deadLedLines, deadLedsOf } from './deadLeds.ts';
 import { isAutoName, isNoted, missingPins } from './neededPins.ts';
 import { reversedLedsOf, reversedLines, supplyShortsOf } from './polarity.ts';
+import { wordsOf } from './partWords.ts';
 import type { PolarNet, ReversedLed } from './polarity.ts';
 
 /**
@@ -395,9 +396,9 @@ export const boardDoubtsOf = (source: string, cards?: CardTable): string[] =>
         return from === undefined || own.some((short) => short.net === from) ? [] : [{ said, net: from }];
       });
       const shorts = [...own, ...others];
-      const reversed = reversedLedsOf(nets, wiring.parts, source);
+      const reversed = reversedLedsOf(nets, wiring.parts, wordsOf(source, cards));
       const loose = looseDoubts(wiring, source);
       return [...shorts.map(({ said }) => said), ...shortDoubts(wiring, shorts.map(({ net }) => net)), // 枚に分けた図のレールには、ほかの枚から電源が来る (`links:`)。
-        ...(sheets.length > 1 ? [] : railDoubts(wiring)), ...loose.map(({ said }) => said), ...danglingDoubts(wiring, source, loose.flatMap(({ across }) => across ?? [])), ...powerDoubts(wiring, source), ...sharedDoubts(wiring), ...reversedLines(reversed), ...deadDoubts(wiring, reversed),
+        ...(sheets.length > 1 ? [] : railDoubts(wiring)), ...loose.map(({ said }) => said), ...danglingDoubts(wiring, source, loose.flatMap(({ across }) => across ?? [])), ...powerDoubts(wiring, source), ...sharedDoubts(wiring), ...reversedLines(reversed, source), ...deadDoubts(wiring, reversed),
         ...chargeDoubtsOf(wiring.nets, new Set(wiring.parts.filter(({ type }) => type.startsWith('capacitor')).map(({ id }) => id)))];
     });

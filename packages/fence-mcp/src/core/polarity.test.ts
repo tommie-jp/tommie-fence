@@ -1,9 +1,12 @@
+import { buildCardTable } from 'fence-kit';
+import type { CardTable } from 'fence-kit';
+import { readCardText } from 'part-card';
 import { describe, expect, it } from 'vitest';
 import { checkDocument } from './check.ts';
-import { reversedLedsOf } from './polarity.ts';
+import { reversedLedsOf, supplyShortsOf } from './polarity.ts';
 
-const doubtsIn = (fence: string, source: string): string[] =>
-  checkDocument({ whole: false, name: 'x.md', markdown: ['```' + fence, source, '```'].join('\n') }).report.figures.flatMap(({ doubts }) => [...doubts]);
+const doubtsIn = (fence: string, source: string, cards?: CardTable): string[] =>
+  checkDocument({ whole: false, name: 'x.md', markdown: ['```' + fence, source, '```'].join('\n') }, cards === undefined ? {} : { cards }).report.figures.flatMap(({ doubts }) => [...doubts]);
 const circuit = (parts: readonly string[], wires: readonly string[] = ['1,9 -- 2,9']): string =>
   ['parts:', ...parts.map((part) => `  ${part}`), 'wires:', ...wires.map((wire) => `  - ${wire}`)].join('\n');
 const reversed = (doubts: readonly string[]): string[] => doubts.filter((one) => one.includes('向きが逆')).map((one) => one.split(' ', 1)[0]!);
@@ -153,5 +156,142 @@ describe('ユニバーサル基板の機器', () => {
     const started = performance.now();
     expect(reversedLedsOf(nets, parts)).toHaveLength(count);
     expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('2 色の LED で電池の向きを見せる組', () => {
+  const pair = (supply: string, one: string, other: string, title = ''): string => `${title}${circuit([supply, 'R1: resistor 2,1 2,3 1k', `D1: led 2,3 2,5 ${one}`, 'R2: resistor 3,1 3,3 1k', `D2: led 3,5 3,3 ${other}`, 'G1: ground 2,5'],
+    ['1,1 -- 2,1 -- 3,1', '1,5 -- 2,5 -- 3,5'])}`;
+
+  it('電池につないだ 2 色の組には言わない。向きを見せると書いてあれば、色や電源を問わない', () => {
+    expect(reversed(doubtsIn('circuit', pair('V1: battery 1,1 1,5 9V', 'red', 'green')))).toEqual([]);
+    expect(reversed(doubtsIn('circuit', pair('V1: vcc 1,1 5V', 'red', 'red', 'title: 電池の極性を見る\n')))).toEqual([]);
+  });
+
+  it('同じ色の 2 個や、電源の記号につないだ物は、入れ間違いと見る', () => {
+    expect(reversed(doubtsIn('circuit', pair('V1: battery 1,1 1,5 9V', 'red', 'red')))).toEqual(['D2']);
+    expect(reversed(doubtsIn('circuit', pair('V1: vcc 1,1 5V', 'red', 'green')))).toEqual(['D2']);
+  });
+
+  it('ブレッドボードでも同じ', () => {
+    const board = (other: string): string => ['board: half', 'parts:', '  R1: resistor b5 b9 1k', '  D1: led c9(A) c12(K) red', '  R2: resistor b15 b19 1k', `  D2: led c22(A) c19(K) ${other}`, '  BT1:', '    type: device', '    at: top', '    label: 電池 9V', '    pins: ["+", "-"]',
+      'wires:', ...['BT1.+ -- +t2 red', 'BT1.- -- -t3 black', '+t5 -- a5 red', 'a12 -- -t12 black', '+t15 -- a15 red', 'a22 -- -t22 black'].map((wire) => `  - ${wire}`)].join('\n');
+    expect(reversed(doubtsIn('bread', board('green')))).toEqual([]);
+    expect(reversed(doubtsIn('bread', board('red')))).toEqual(['D2']);
+  });
+});
+
+describe('ブリッジ整流の先の LED', () => {
+  const bridge = (led: string): string => circuit(['V1: sine 1,3 1,7 9V', 'D1: diode 3,3 5,2 1N4007', 'D2: diode 3,7 6,2 1N4007', 'D3: diode 5,8 3,3 1N4007', 'D4: diode 6,8 3,7 1N4007',
+    'C1: capacitor 7,2 7,8 100u', 'R1: resistor 9,3 9,5 1k', `DL: led ${led} red`], ['1,3 -- 3,3', '1,7 -- 3,7', '5,2 -- 6,2 -- 7,2 -- 9,2 -- 9,3', '5,8 -- 6,8 -- 7,8 -- 9,8 -- 9,7']);
+
+  it('逆向きだけを言う', () => {
+    expect(reversed(doubtsIn('circuit', bridge('9,7 9,5')))).toEqual(['DL']);
+    expect(reversed(doubtsIn('circuit', bridge('9,5 9,7')))).toEqual([]);
+  });
+
+  it('負の側に整流した先の、正しい LED には言わない', () => {
+    const negative = circuit(['V1: sine 1,3 1,7 9V', 'D1: diode 5,3 3,3 1N4007', 'C1: capacitor 7,3 7,7 100u', 'R1: resistor 9,3 9,5 1k', 'DL: led 9,7 9,5 red', 'G1: ground 1,7'],
+      ['1,3 -- 3,3', '5,3 -- 7,3 -- 9,3', '1,7 -- 7,7 -- 9,7']);
+    expect(reversed(doubtsIn('circuit', negative))).toEqual([]);
+  });
+});
+
+describe('KiCad の記号', () => {
+  const lamp = (anode: string, cathode: string): string => circuit(['V1: vcc 5,1 5V', 'R1: kicad 5,3 Device/R 330', 'D1: kicad 8,6 Device/LED', 'G1: ground 5,9'],
+    ['5,1 -- R1.1', `R1.2 -- D1.${anode}`, `D1.${cathode} -- 5,9`]);
+
+  it('KiCad の LED の逆向きも言い、直し方は回すと言う', () => {
+    expect(reversed(doubtsIn('circuit', lamp('A', 'K')))).toEqual([]);
+    const said = doubtsIn('circuit', lamp('K', 'A'));
+    expect(reversed(said)).toEqual(['D1']);
+    expect(said.join()).toContain('D1 の記号を 180 度回します');
+  });
+
+  it('KiCad のコイルの先と、負の電圧の IC の先には言わない', () => {
+    expect(reversed(doubtsIn('circuit', circuit(['V1: vcc 1,1 5V', 'S1: switch 1,1 1,3', 'L1: kicad 1,5 Device/L 10m', 'G1: ground 1,8', 'D1: led 3,6 3,4 red'],
+      ['1,3 -- L1.1', 'L1.2 -- 1,8', '1,3 -- 3,3 -- 3,4', '3,6 -- 3,8 -- 1,8'])))).toEqual([]);
+    expect(reversed(doubtsIn('circuit', circuit(['VIN: port 1,3', 'U1: kicad 4,3 Regulator_Linear/L7905', 'R1: resistor 9,3 9,5 330', 'D1: led 9,7 9,5 red', 'G1: ground 9,9'],
+      ['1,3 -- U1.IN', 'U1.OUT -- 9,3', 'U1.GND |- 9,9', '9,7 -- 9,9'])))).toEqual([]);
+  });
+});
+
+describe('手元の部品カード', () => {
+  const tableOf = (...lines: string[]): CardTable => {
+    const { card, issues } = readCardText([...lines, 'source: 試験用', ''].join('\n'));
+    expect(issues).toEqual([]);
+    return buildCardTable([{ card: card!, file: 'x.part.yaml' }]).table;
+  };
+
+  it('働きに負の電圧とあるレギュレーターと、CAP- のピンを持つ IC の先には言わない', () => {
+    const regulator = circuit(['VIN: port 1,3', 'U1: regulator 5,3 NREG5', 'R1: resistor 9,3 9,5 330', 'D1: led 9,7 9,5 red', 'G1: ground 9,9'], ['1,3 -- U1.in', 'U1.out -- 9,3', 'U1.gnd |- 9,9', '9,7 -- 9,9']);
+    const card = (role: string): CardTable => tableOf('models: [NREG5]', 'package: regulator/to220', 'kind: regulator', `role: ${role}`, 'pins: [GND, IN, OUT]');
+    expect(reversed(doubtsIn('circuit', regulator, card('負の 5V の電源')))).toEqual([]);
+    expect(reversed(doubtsIn('circuit', regulator, card('5V の電源')))).toEqual(['D1']);
+    const pump = circuit(['V1: vcc 1,1 5V', 'U1: dip8 5,5 INV1', 'C1: capacitor 2,5 2,7 10u', 'R1: resistor 10,4 10,6 330', 'D1: led 10,8 10,6 red', 'G1: ground 10,9'],
+      ['1,1 -- U1.V+', '2,5 -- U1.CAP+', '2,7 -- U1.CAP-', 'U1.VOUT -- 10,4', 'U1.GND -- 10,9', '10,8 -- 10,9']);
+    expect(reversed(doubtsIn('circuit', pump, tableOf('models: [INV1]', 'package: dip8', 'role: 電圧の変換', 'pins: [NC, CAP+, GND, CAP-, VOUT, LV, OSC, V+]')))).toEqual([]);
+  });
+
+  it('カードのトランジスターで落とす LED の逆向きを言う', () => {
+    const board = (led: string): string => ['board: half', 'parts:', '  Q1: transistor e10 e11 e12 MYFET', '  R1: resistor b20 b24 330', `  D1: led ${led} red`, 'wires:', '  - a10 -- -t10 black', '  - +t20 -- a20 red', '  - a27 -- a12'].join('\n');
+    const cards = tableOf('models: [MYFET]', 'package: transistor/to92', 'kind: nch-mos', 'role: スイッチ', 'pins: [S, G, D]');
+    expect(reversed(doubtsIn('bread', board('c27(A) c24(K)'), cards))).toEqual(['D1']);
+    expect(reversed(doubtsIn('bread', board('c24(A) c27(K)'), cards))).toEqual([]);
+  });
+});
+
+/** 2 回目のレビューで見つけた、正しいのに言われた図。 */
+describe('正しい図には言わない (KiCad・計器・電源の書き方)', () => {
+  const quiet = (fence: string, source: string): string[] => doubtsIn(fence, source).filter((one) => /向きが逆|と GND が短絡/.test(one));
+  const indicator = (one: string, other: string): string => ['board: half', 'parts:', '  R1: resistor b5 b9 1k', `  D1: ${one}`, '  R2: resistor b15 b19 1k', `  D2: ${other}`, '  BT1:', '    type: device', '    at: top', '    label: 電池 9V', '    pins: ["+", "-"]',
+    'wires:', ...['BT1.+ -- +t2 red', 'BT1.- -- -t3 black', '+t5 -- a5 red', 'a12 -- -t12 black', '+t15 -- a15 red', 'a22 -- -t22 black'].map((wire) => `  - ${wire}`)].join('\n');
+
+  it('0V と GND の両方のピンを持つ電源', () => {
+    const source = ['board: half', 'parts:', '  R1: resistor b5 b9 1k', '  D1: led c9(A) c12(K) red', '  PS:', '    type: device', '    at: top', '    label: 安定化電源', '    pins: [5V, 0V, GND]',
+      'wires:', ...['PS.5V -- +t2 red', 'PS.0V -- -t3 black', 'PS.GND -- -t4 black', '+t5 -- a5 red', 'a12 -- -t12 black'].map((wire) => `  - ${wire}`)].join('\n');
+    expect(quiet('bread', source)).toEqual([]);
+    expect(quiet('bread', source.replace('PS.GND -- -t4 black', 'PS.GND -- +t4 black'))).toHaveLength(1);
+  });
+
+  it('負の電圧を出す箱 (-VO のピンか、-5V と書いた名前)', () => {
+    const module = (label: string, pins: string, out: string): string => ['parts:', '  V1: vcc 1,1 5V', '  G0: ground 1,9', '  M1:', '    type: device', '    at: 4,3', `    label: ${label}`, `    pins: ${pins}`, '  G1: ground 11,4', '  R1: resistor 9,6 9,8 1k', '  D1: led 9,4 9,6 red',
+      'wires:', '  - 1,1 -- M1.1', '  - M1.2 -- 1,9', '  - 9,4 -- 11,4', `  - ${out} -- 9,8`].join('\n');
+    expect(quiet('circuit', module('A0515S', '[VIN, GND, +VO, COM, -VO]', 'M1.5'))).toEqual([]);
+    expect(quiet('circuit', module('-5V DC-DC', '[VIN, GND, VOUT]', 'M1.3'))).toEqual([]);
+    expect(quiet('circuit', module('5V DC-DC', '[VIN, GND, VOUT]', 'M1.3'))).toHaveLength(1);
+  });
+
+  it('向きを見せる 2 色の組の、いろいろな書き方', () => {
+    expect(quiet('bread', indicator('led/3mm c9(A) c12(K) red', 'led/3mm c22(A) c19(K) green'))).toEqual([]);
+    expect(quiet('bread', indicator('led c9(A) c12(K) red i=5mA', 'led c22(A) c19(K) green i=5mA'))).toEqual([]);
+    const drawn = (supply: string, one: string, other: string): string => circuit([supply, 'R1: resistor 2,1 2,3 1k', `D1: led 2,3 2,5 ${one}`, 'R2: resistor 3,1 3,3 1k', `D2: led 3,5 3,3 ${other}`], ['1,1 -- 2,1 -- 3,1', '1,5 -- 2,5 -- 3,5']);
+    expect(quiet('circuit', drawn('V1: solar 1,1 1,5', 'red', 'green'))).toEqual([]);
+    expect(quiet('circuit', drawn('V1: battery 1,1 1,5 9V', 'l=赤', 'l=緑'))).toEqual([]);
+  });
+
+  it('オペアンプの IN- は、電源の − ではない', () => {
+    const sink = (chip: string, minus: string, out: string): string => circuit(['V1: vcc 9,1 5V', 'R1: resistor 9,1 9,3 470', 'D1: led 9,3 9,6 red', 'VREF: port 1,4', `U1: ${chip}`], [`U1.${out} -- 9,6`, `U1.${minus} -- 9,3`]);
+    expect(quiet('circuit', sink('dip8 5,4 TL071', '2', '6'))).toEqual([]);
+    expect(quiet('circuit', sink('kicad 5,4 Amplifier_Operational/TL071', '2', '6'))).toEqual([]);
+  });
+
+  it('箱で描いた電圧計と電流計は、電源ではない', () => {
+    const meter = (id: string, at: string, label: string): string[] => [`${id}:`, '  type: device', `  at: ${at}`, `  label: ${label}`, '  pins: ["+", "-"]'];
+    expect(quiet('circuit', circuit(['V1: battery 1,2 1,8 6V', ...meter('M1', '4,5', '電圧計'), 'R1: resistor 3,2 7,2 330', 'D1: led 9,2 9,4 red', ...meter('M2', '9,6', '電流計')],
+      ['1,2 -- 3,2', 'M1.1 -- 3,2', 'M1.2 -- 7,2', '7,2 -- 9,2', '9,4 -- M2.1', 'M2.2 -- 1,8']))).toEqual([]);
+  });
+
+  it('同期整流で負の電圧を作る電源の先', () => {
+    expect(quiet('circuit', circuit(['V1: vcc 1,1 5V', 'Q1: pmos 3,3 IRF9540N', 'L1: inductor 5,5 5,8 47u', 'G1: ground 5,8', 'Q2: nmos 8,5 r90 2N7000', 'R1: resistor 13,5 13,7 330', 'D1: led 13,9 13,7 red', 'G3: ground 13,9', 'P1: port 1,3', 'P2: port 8,2'],
+      ['1,1 -- Q1.S', 'Q1.D -- 5,5', '5,5 -- Q2.D', 'Q2.S -- 13,5', '1,3 -- Q1.G', '8,2 -- Q2.G']))).toEqual([]);
+  });
+
+  it('KiCad の電源の印は、名前で働きが違う (PWR_FLAG は印だけ、AC は交流)', () => {
+    // 内蔵に無い記号なので、種類の読み分けは circuit-fence の looks が受け持つ。ここでは印の付いた GND を見る。
+    const nets = [{ refs: ['F1.1', 'G1', 'R1.2'] }, { refs: ['V1', 'R1.1'] }];
+    const parts = [{ id: 'F1', type: 'flag' }, { id: 'G1', type: 'ground' }, { id: 'V1', type: 'vcc', value: '+5V' }, { id: 'R1', type: 'resistor' }];
+    expect(supplyShortsOf(nets, parts)).toEqual([]);
+    expect(supplyShortsOf(nets, parts.map((part) => (part.id === 'F1' ? { ...part, type: 'vcc' } : part)))).toHaveLength(1);
   });
 });

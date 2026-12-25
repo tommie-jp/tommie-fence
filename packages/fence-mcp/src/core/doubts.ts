@@ -7,6 +7,7 @@ import { deadLedLines, deadLedsOf } from './deadLeds.ts';
 import { missingPins } from './neededPins.ts';
 import type { PinRow } from './pins.ts';
 import { reversedLedsOf, reversedLines, supplyShortsOf } from './polarity.ts';
+import { wordsOf } from './partWords.ts';
 import type { NetRow, Ran } from './ran.ts';
 
 /**
@@ -121,9 +122,9 @@ export function doubtsOf(source: string, { netlist, erc }: Pick<Ran, 'netlist' |
   const leds = looks?.leds ?? [];
   const power = pins.flatMap((row) => powerDoubts(row, wired));
   const kinds = looks?.kinds ?? [];
-  const reversed = reversedLedsOf(netlist, kinds, source);
+  const reversed = reversedLedsOf(netlist, kinds, wordsOf(source, cards));
   const dead = deadLedsOf({ nets: netlist, leds: leds.map((id) => ({ id, anode: '1', cathode: '2' })), through: new Set(looks?.through) });
-  return [...supplyShortsOf(netlist, kinds).map(({ said }) => said), ...shortDoubts(erc, netlist), ...overlapDoubts(source, netlist, cards), ...openDoubts(source, kinds, power.length > 0, cards), ...power, ...inputDoubts(pins, kinds, wired), ...sharedDoubts(leds, netlist), ...reversedLines(reversed),
+  return [...supplyShortsOf(netlist, kinds).map(({ said }) => said), ...shortDoubts(erc, netlist), ...overlapDoubts(source, netlist, cards), ...openDoubts(source, kinds, power.length > 0, cards), ...power, ...inputDoubts(pins, kinds, wired), ...sharedDoubts(leds, netlist), ...reversedLines(reversed, source),
     ...deadLedLines(dead.filter(({ id }) => !reversed.some((led) => led.id === id))),
     ...chargeDoubtsOf(netlist, new Set(looks?.capacitors))];
 }

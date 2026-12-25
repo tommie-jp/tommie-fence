@@ -3,6 +3,8 @@ import type { CardTable } from 'fence-kit';
 import { normalizeNewlines } from '../newlines.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import { partTypeOf, pinPlaces } from '../parts.ts';
+import { KICAD } from '../kicadPart.ts';
+import { kicadDeviceOf } from '../spice/kicadDevice.ts';
 import { cellOf } from '../types.ts';
 import type { PartSpec } from '../types.ts';
 import { DEFAULT_PITCH, formatAddress } from './address.ts';
@@ -31,7 +33,10 @@ export type CircuitLooks = {
   readonly leds: readonly string[];
   /** 電流が両向きに通る 2 端子の部品 (抵抗・コイル・スイッチなど) の ID。 */
   readonly through: readonly string[];
-  /** 全部の部品の種類と値 (書いた順)。電源の記号・端子・機器も入る。電源の記号の値は符号付きの電圧 (`+5V`)。 */
+  /**
+   * 全部の部品の種類と値 (書いた順)。電源の記号・端子・機器も入る。電源の記号の値は符号付きの電圧 (`+5V`)。
+   * KiCad の記号は、働きが分かれば今まである種類で言う (`Device/LED` → `led`)。
+   */
   readonly kinds: readonly { readonly id: string; readonly type: string; readonly value?: string }[];
   /** コンデンサーの ID。 */
   readonly capacitors: readonly string[];
@@ -52,6 +57,40 @@ const pinCountOf = (part: PartSpec): number => {
 const cellsOfPart = (part: PartSpec): readonly Address[] => (part.kind === 'two-terminal' ? [part.from, part.to] : [part.at]);
 
 const spanOf = (values: readonly number[]): number => Math.max(1, Math.max(...values) - Math.min(...values));
+
+/** 計算はできないが、名前で働きの分かる KiCad の記号。 */
+const KICAD_KINDS: readonly (readonly [RegExp, string])[] = [
+  [/^Device\/D_Photo/, 'photodiode'],
+  [/^Device\/L(_|$)/, 'inductor'],
+  [/^(Device\/(Polyf|F)use|Fuse\/)/, 'fuse'],
+  [/^Device\/FerriteBead/, 'ferrite-bead'],
+  [/^Device\/(Buzzer|Speaker)/, 'speaker'],
+  [/^Device\/Lamp/, 'lamp'],
+  [/^(Motor\/|Device\/ElectromagneticActor)/, 'motor'],
+  [/^Relay\//, 'relay'],
+  [/^(Transformer\/|Device\/Transformer)/, 'transformer'],
+  [/^Device\/Ammeter/, 'ammeter'],
+  [/^Device\/(Voltmeter|Galvanometer|Oscilloscope|FrequencyCounter|Ohmmeter)/, 'voltmeter'],
+  [/^Device\/Solar_Cell/, 'solar'],
+  [/^Device\/Microphone/, 'mic'],
+  [/^Device\/Earphone/, 'earphone'],
+  [/^Device\/Crystal/, 'crystal'],
+  [/^power\/(GND|Earth|VSS)/, 'ground'],
+  [/^power\/(-|VEE)/, 'vee'],
+  [/^power\/(\+|HT$|V(AA|BUS|CC|DD|DC|D$|MEM|PP|S$))/, 'vcc'],
+  // 交流の端子は、負にも振れる。
+  [/^power\/(AC$|LINE$|NEUT$|VAC$|PRI_)/, 'sine'],
+  // `PWR_FLAG` は検査のための印で、電圧を決めない。残りも、名前だけでは電圧が分からない。
+  [/^power\//, 'flag'],
+];
+
+function kindOf(part: PartSpec): string {
+  if (part.type !== KICAD) return part.type;
+  const known = kicadDeviceOf(part)?.type;
+  if (known !== undefined && !known.includes('/')) return known;
+  const ref = part.kind === 'multi-terminal' ? part.value ?? '' : '';
+  return KICAD_KINDS.find(([names]) => names.test(ref))?.[1] ?? part.type;
+}
 
 /** 部品が 1 つも読めなければ null。 */
 export function looksOfCircuit(input: string, cards?: CardTable): CircuitLooks | null {
@@ -77,7 +116,7 @@ export function looksOfCircuit(input: string, cards?: CardTable): CircuitLooks |
       through: circuit.parts.filter(({ kind, type }) => kind === 'two-terminal' && THROUGH.test(type)).map(({ id }) => id),
       kinds: circuit.parts.map((part) => {
         const value = part.kind === 'one-terminal' ? part.supply : part.value;
-        return { id: part.id, type: part.type, ...(value == null ? {} : { value }) };
+        return { id: part.id, type: kindOf(part), ...(value == null ? {} : { value }) };
       }),
       capacitors: circuit.parts.filter(({ type }) => type.startsWith('capacitor')).map(({ id }) => id),
       leds: circuit.parts.filter(({ type }) => type === 'led').map(({ id }) => id),

@@ -1,3 +1,4 @@
+import { EMPTY_CARD_TABLE } from 'fence-kit';
 import { describe, expect, test } from 'vitest';
 import { looksOfCircuit } from './looks.ts';
 
@@ -24,6 +25,19 @@ describe('looksOfCircuit', () => {
 
   test('tells the big boxes apart, because they take room by themselves', () => {
     expect(looksOfCircuit('parts:\n  U1: ic 5,5 74HC4040\n  U2: ic 12,5 NE555')?.boxPins).toEqual([16]);
+  });
+
+  test('names KiCad symbols by the ordinary type when their role is known', () => {
+    const source = 'parts:\n  D1: kicad 3,3 Device/LED\n  L1: kicad 6,3 Device/L 10m\n  U1: kicad 10,3 Timer/NE555P';
+    expect(looksOfCircuit(source)?.kinds.map(({ id, type }) => [id, type])).toEqual([['D1', 'led'], ['L1', 'inductor'], ['U1', 'kicad']]);
+  });
+
+  test('tells KiCad power symbols apart by their names', () => {
+    const typeOf = (name: string): string | undefined => {
+      const text = `(kicad_symbol_lib (version 20241209) (generator "x") (symbol "${name}" (power global) (symbol "${name}_1_1" (pin power_in line (at 0 0 90) (length 0) (name "") (number "1")))))`;
+      return looksOfCircuit(`parts:\n  P1: kicad 3,3 power/${name}`, { ...EMPTY_CARD_TABLE, kicad: { [`power/${name}`]: { text } } })?.kinds[0]?.type;
+    };
+    expect(['+5V', '-5V', 'GND', 'AC', 'PWR_FLAG', 'VCC', 'VCOM'].map(typeOf)).toEqual(['vcc', 'vee', 'ground', 'sine', 'flag', 'vcc', 'flag']);
   });
 
   test('has nothing to say about a fence without parts', () => {

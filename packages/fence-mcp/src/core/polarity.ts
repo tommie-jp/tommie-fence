@@ -5,6 +5,10 @@
  * 回路図・ブレッドボード・ユニバーサル基板が同じ見方を使う。**言い過ぎると正しい図を直させてしまう** ので、
  * 電圧の分からない物 (信号・交流) につながる LED には何も言わない。
  */
+import { BOTH, CONTROL, GROUND, NEGATIVE, NEGATIVE_MAKER, ONE_WAY, PLUS, PROBE, SENSE, SOURCE, TRANSISTOR, isAmplifierInput, isNegative, isZero, levelOf, levelOfName } from './pinLevels.ts';
+import type { Level, PolarPart } from './pinLevels.ts';
+import { colorIn, withMeters } from './partWords.ts';
+
 export type PolarNet = {
   readonly refs: readonly string[];
   readonly name?: string;
@@ -12,64 +16,17 @@ export type PolarNet = {
   readonly rails?: readonly ('+' | '-')[];
 };
 
-export type PolarPart = { readonly id: string; readonly type: string; readonly value?: string };
-
-/**
- * ピンの電圧の見当。`either` は高くも低くもなる物 (IC の出力など)、`wave` は負にも振れるかもしれない信号、
- * `charge` はコンデンサーの先 (直流の道が別にあれば、そちらで決まる)。
- */
-type Level = 'plus' | 'minus' | 'either' | 'wave' | 'charge';
-
-const PLUS = /^(\+|B\+|(VCC|V)\+|(A|D|P)?V(CC|DD)\d*|VIN|VBUS|VSYS|VBAT|\d+V\d*|\+\d+(\.\d+)?V)$/i;
-const GROUND = /^((A|D|P)?GND\d*|VSS|[-−]|B-|IN-|RTN|0V)$/i;
-const NEGATIVE = /^(V-|VCC-|VEE|-\d+(\.\d+)?V\d*)$/i;
-/** 負の電圧を作る IC の型番と、負電圧の回路にしか無いピン。出力のピンの名前からは、負と分からない。 */
-const NEGATIVE_MAKER = /\b(79[LM]?\d\d|(LM)?337|(ICL|TC|MAX|LMC|SI)?7660|LTC?1044|MAX1044|MAX232)[A-Z]*\b|\bCAP-/i;
-/** 電流のほとんど流れない、オペアンプの入力。LED を光のセンサーに使うと、ここにつなぐ。 */
-const SENSE = /^V?(IN)?[A-D\d]?(IN)?[A-D\d]?[+-]$/i;
-/** 測るだけで、電圧を作らないピン (オシロスコープの入力)。 */
-const PROBE = /^([1-4][+-]|CH?[1-4][+-]?)$/i;
-const WAVE = /^(W[12]|AWG\d*|WAVEGEN\d*)$/i;
-const LOGIC = /^(GP|GPIO|DIO|IO|D|P[A-D]?)\d+$/i;
-
-/** 電流が両向きに通る 2 ピンの部品。ツェナーなどは逆にも流すので、こちらに入れる。 */
-const BOTH = /^(resistor|inductor|switch|button|reed|fuse|ferrite-bead|lamp|speaker|buzzer|motor|short|thermistor|photoresistor|varistor|ammeter|potentiometer|slide-switch|spdt|zener|diac|triac|thyristor)/;
-const ONE_WAY = /^(led|diode|schottky)$/;
-/** 主電流の通らない、トランジスターの操作のピン。 */
-const CONTROL = /^(B|G|base|gate)$/i;
-const TRANSISTOR = /^(transistor|npn|pnp|phototransistor|[np]mos|[np]jfet|[np]igbt)/;
+/** 逆につないだことや、2 つの向きを見せる図だと、フェンスの字に書いてある。 */
+const SHOWS_BOTH_WAYS = /逆接|逆向き|逆につな|極性|正負|[2２二]\s?色|polarity|bi-?colou?r|reversed?\b/i;
 /** 電流を切ったときに逆向きの電圧を出す物。その先の LED は、逆向きに見えても光る。 */
 const COIL = /^(inductor|motor|relay)$/;
-const RESISTIVE = /^(resistor|led|diode|schottky|fuse|ammeter)/;
-const SOURCE = /^(battery|solar|vsource)$/;
-/** 電流をほとんど流さないので、無い物と見る。 */
-const IDLE = /^(voltmeter|detector|photodiode|crystal|varicap|mic|earphone|antenna)$/;
+/** コイルを探すときに通る物。同期整流のように、トランジスターの先にコイルのある電源もある。 */
+const TOWARD_COIL = /^(resistor|led|diode|schottky|fuse|ammeter|transistor|[np]mos|npn|pnp)/;
 
 const splitRef = (ref: string): readonly [string, string] => {
   const dot = ref.indexOf('.');
   return dot < 0 ? [ref, ''] : [ref.slice(0, dot), ref.slice(dot + 1)];
 };
-
-const levelOfName = (name: string): Level | null =>
-  (PLUS.test(name) ? 'plus' : GROUND.test(name) || NEGATIVE.test(name) ? 'minus' : null);
-
-const isZero = (value: string | undefined): boolean => /^[-+−]?0(\.0+)?\s*V?$/i.test(value ?? '');
-const isNegative = (value: string | undefined): boolean => /^[-−]/.test(value ?? '') && !isZero(value);
-const isDc = (value: string | undefined): boolean => /^[+-]?\d+(\.\d+)?\s*m?V?$/i.test(value ?? '');
-
-/** そのピンが電圧を決めるか。決めない物 (抵抗の端など) は null。 */
-function levelOf({ type, value }: PolarPart, id: string, pin: string): Level | null {
-  if (type === 'vcc') return isNegative(value) || isZero(value) ? 'minus' : 'plus';
-  if (type === 'vee' || type === 'ground') return 'minus';
-  if (type === 'port') return levelOfName(id) ?? (LOGIC.test(id) ? 'either' : 'wave');
-  if (SOURCE.test(type)) return type === 'vsource' && !isDc(value) ? 'wave' : /^[1+]$/.test(pin) ? 'plus' : 'minus';
-  if (TRANSISTOR.test(type) || BOTH.test(type) || ONE_WAY.test(type) || IDLE.test(type)) return null;
-  if (type === 'opamp') return pin === 'out' ? 'either' : null;
-  if (/^(capacitor|ecap)/.test(type)) return 'charge';
-  if (/^(transformer|sine|square|triangle|isource|tline)/.test(type)) return 'wave';
-  if (PROBE.test(pin)) return null;
-  return WAVE.test(pin) ? 'wave' : levelOfName(pin) ?? 'either';
-}
 
 type Mapped = {
   readonly nets: readonly PolarNet[];
@@ -91,8 +48,6 @@ function pinsByPart(nets: readonly PolarNet[]): Mapped['netsOf'] {
   return found;
 }
 
-const UNKNOWN: Omit<PolarPart, 'id'> = { type: '' };
-
 /**
  * ネットの電圧。**決める力の強い物だけを残す**: 電源と GND、レールの印と付けた名前、IC の出力、信号の順。
  * GND にはコンデンサーも信号源の片側もつながるし、IC の出力には見出しの端子が付く。
@@ -100,7 +55,7 @@ const UNKNOWN: Omit<PolarPart, 'id'> = { type: '' };
 function levelsOf(net: PolarNet, partOf: ReadonlyMap<string, PolarPart>): ReadonlySet<Level> {
   const own = new Set(net.refs.flatMap((ref) => {
     const [id, pin] = splitRef(ref);
-    return levelOf(partOf.get(id) ?? { id, ...UNKNOWN }, id, pin) ?? [];
+    return levelOf(partOf.get(id), id, pin) ?? [];
   }));
   const firm = [...own].filter((level) => level === 'plus' || level === 'minus');
   if (firm.length > 0) return new Set(firm);
@@ -112,11 +67,13 @@ function levelsOf(net: PolarNet, partOf: ReadonlyMap<string, PolarPart>): Readon
 /** GND と別の、負の電源のネットがあるか。あれば GND も電流の出どころになる。 */
 const hasNegative = ({ nets, partOf }: Mapped): boolean => nets.some(({ refs }) => {
   const pins = refs.map((ref) => ({ part: partOf.get(splitRef(ref)[0]), pin: splitRef(ref)[1] }));
-  return pins.some(({ part, pin }) => part?.type === 'vee' || (part?.type === 'vcc' && isNegative(part.value)) || NEGATIVE_MAKER.test(part?.value ?? '') || NEGATIVE.test(pin))
+  return pins.some(({ part, pin }) => part?.type === 'vee' || (part?.type === 'vcc' && isNegative(part.value)) || NEGATIVE_MAKER.test(part?.value ?? '') || NEGATIVE_MAKER.test(pin) || NEGATIVE.test(pin))
     && !pins.some(({ part, pin }) => part?.type === 'ground' || GROUND.test(pin));
 });
 
 type Way = 'up' | 'down';
+
+const isAlternating = (levels: ReadonlySet<Level> | undefined): boolean => levels?.has('wave') === true && !levels.has('either');
 
 const ANODE = /^(1|A|\+)$/;
 
@@ -137,8 +94,14 @@ function reach({ partOf, levels, netsOf }: Mapped, start: PolarNet, way: Way, ow
       if (id === own || !(BOTH.test(type) || ONE_WAY.test(type) || TRANSISTOR.test(type))) continue;
       const isMain = (at: string): boolean => !TRANSISTOR.test(type) || !CONTROL.test(at);
       if (!isMain(pin)) continue;
-      if (isStrict && ONE_WAY.test(type) && ANODE.test(pin) !== (way === 'down')) continue;
-      for (const next of netsOf.get(id) ?? []) if (isMain(next.pin)) seen.add(next.net);
+      const isAlong = ONE_WAY.test(type) && ANODE.test(pin) === (way === 'down');
+      if (isStrict && ONE_WAY.test(type) && !isAlong) continue;
+      for (const next of netsOf.get(id) ?? []) {
+        if (next.net === net || !isMain(next.pin)) continue;
+        // 交流も、整流ダイオードを順向きに越えた先では、向きが決まる。
+        if (isAlong && type !== 'led' && isAlternating(levels.get(next.net))) found.add(way === 'up' ? 'plus' : 'minus');
+        else seen.add(next.net);
+      }
     }
   }
   return found;
@@ -153,9 +116,11 @@ function besideOf({ partOf, levels, netsOf }: Mapped, start: PolarNet, own: stri
   const seen = new Set([start]);
   for (const net of seen) {
     if (isFirm(levels.get(net))) continue;
-    for (const [id] of net.refs.map(splitRef)) {
-      if (id === own || !through.test(partOf.get(id)?.type ?? '')) continue;
-      for (const next of netsOf.get(id) ?? []) seen.add(next.net);
+    for (const [id, pin] of net.refs.map(splitRef)) {
+      const type = partOf.get(id)?.type ?? '';
+      const isMain = (at: string): boolean => !TRANSISTOR.test(type) || !CONTROL.test(at);
+      if (id === own || !through.test(type) || !isMain(pin)) continue;
+      for (const next of netsOf.get(id) ?? []) if (isMain(next.pin)) seen.add(next.net);
     }
   }
   return seen;
@@ -166,14 +131,15 @@ function isSpecial(mapped: Mapped, ends: readonly PolarNet[], own: string): bool
   const { partOf, levels } = mapped;
   const pinsOf = (net: PolarNet): readonly { readonly type: string; readonly pin: string }[] =>
     (isFirm(levels.get(net)) ? [] : net.refs.map(splitRef).map(([id, pin]) => ({ type: partOf.get(id)?.type ?? '', pin })));
-  const nearCoil = ends.some((end) => [...besideOf(mapped, end, own, RESISTIVE)].some((net) =>
-    pinsOf(net).some(({ type, pin }) => COIL.test(type) && (type !== 'relay' || /^A[12]$/.test(pin)))));
+  const nearCoil = ends.some((end) => [...besideOf(mapped, end, own, TOWARD_COIL)].some((net) =>
+    pinsOf(net).some(({ type, pin }) => COIL.test(type) && (type !== 'relay' || /^(A[12]|\d+)$/.test(pin)))));
   const isSensor = ends.some((end) => pinsOf(end).some(({ type, pin }) => (type === 'opamp' ? /^[+-]$/.test(pin) : /^(dip|sip|ic|kicad)/.test(type) && SENSE.test(pin))));
   return nearCoil || isSensor;
 }
 
 /** 逆向きに入っている LED。正しい向きの道が 1 つも無く、逆の向きの道がある物だけ。`source` は、負の電源を作る IC を探すフェンスの字。 */
-export function reversedLedsOf(nets: readonly PolarNet[], parts: readonly PolarPart[], source = ''): ReversedLed[] {
+export function reversedLedsOf(nets: readonly PolarNet[], written: readonly PolarPart[], source = ''): ReversedLed[] {
+  const parts = withMeters(written, nets.flatMap(({ refs }) => refs.map((ref) => splitRef(ref)[0])), source);
   const partOf = new Map(parts.map((part) => [part.id, part]));
   const mapped: Mapped = { nets, partOf, levels: new Map(nets.map((net) => [net, levelsOf(net, partOf)])), netsOf: pinsByPart(nets) };
   const isSplit = NEGATIVE_MAKER.test(source) || hasNegative(mapped);
@@ -194,6 +160,19 @@ export function reversedLedsOf(nets: readonly PolarNet[], parts: readonly PolarP
     const meets = (a: ReadonlySet<PolarNet>, b: ReadonlySet<PolarNet>): boolean => [...a].some((net) => b.has(net));
     return lamps.some((other) => other.id !== id && meets(up, wide(other.cathode, other.id)) && meets(down, wide(other.anode, other.id)));
   };
+  /**
+   * 電池の向きを 2 色で見せる組。電池や機器は逆につなげるが、電源の記号と IC の出力は向きが決まっている。
+   * 同じ色の 2 個や 3 個以上の並びは、1 個を逆に入れた間違いと見る。
+   */
+  const isIndicator = (id: string, anode: PolarNet, cathode: PolarNet): boolean => {
+    const pair = lamps.filter(({ type }) => type === 'led');
+    if (pair.length !== 2 || !isWideTwin(id, anode, cathode)) return false;
+    if (SHOWS_BOTH_WAYS.test(source)) return true;
+    const colors = pair.map((lamp) => colorIn(source, lamp.id));
+    // ユニバーサル基板の部品の一覧に、基板の外の機器は入らない。ネットにだけ居る。
+    const isSwappable = nets.some(({ refs }) => refs.some((ref) => /^(battery|solar|vsource|device|)$/.test(partOf.get(splitRef(ref)[0])?.type ?? '')));
+    return colors.every((color) => color !== undefined) && colors[0] !== colors[1] && isSwappable && !parts.some(({ type }) => type === 'vcc' || type === 'vee');
+  };
   return lamps.filter(({ type }) => type === 'led').flatMap(({ id, anode, cathode }) => {
     const back = [reach(mapped, cathode, 'up', id, false), reach(mapped, anode, 'down', id, false)] as const;
     if (!gives(back[0]) || !takes(back[1]) || back.some((levels) => levels.has('wave'))) return [];
@@ -201,29 +180,32 @@ export function reversedLedsOf(nets: readonly PolarNet[], parts: readonly PolarP
     // 両側とも電源まで直流で届くか。届かなければ、コンデンサーの先や、正負に振れる出力の先かもしれない。
     const isSettled = back[0].has('plus') && back[1].has('minus');
     if (!isSettled && (back.some((levels) => levels.has('charge')) || isWideTwin(id, anode, cathode))) return [];
-    return isTwin(id, anode, cathode) || isSpecial(mapped, [anode, cathode], id) ? [] : [{ id, anode, cathode }];
+    return isTwin(id, anode, cathode) || isIndicator(id, anode, cathode) || isSpecial(mapped, [anode, cathode], id) ? [] : [{ id, anode, cathode }];
   });
 }
 
-export const reversedLines = (leds: readonly ReversedLed[]): string[] => leds.map(({ id, anode, cathode }) =>
+/** KiCad の記号は番地が 1 つなので、回して直す。 */
+const isKicad = (source: string, id: string): boolean => source.split('\n').some((line) => line.trimStart().startsWith(`${id}: kicad `));
+
+export const reversedLines = (leds: readonly ReversedLed[], source = ''): string[] => leds.map(({ id, anode, cathode }) =>
   `${id} の向きが逆で、電流が流れません。カソードが電源の + の側 (${cathode.refs.join(', ')})、アノードが GND の側 (${anode.refs.join(', ')}) に来ています。`
-  + `${id} の 2 つの番地を入れ替えます (光らないことを見せる図なら、このままにします)`);
+  + `${id} ${isKicad(source, id) ? 'の記号を 180 度回します' : 'の 2 つの番地を入れ替えます'} (光らないことを見せる図なら、このままにします)`);
 
 /** 電源と GND が同じネットにある所。電池や電源の機器の両端の短絡は、それぞれの検査が別に言う。 */
 export function supplyShortsOf(nets: readonly PolarNet[], parts: readonly PolarPart[]): { readonly net: PolarNet; readonly said: string }[] {
   const partOf = new Map(parts.map((part) => [part.id, part]));
   // 電源を描いた図のレールは、印でなく来ている線で決まる (+ のレールを、正負の電源の GND に使う図がある)。
   const isDrawn = nets.some(({ refs }) => refs.map(splitRef).some(([id, pin]) => {
-    const { type } = partOf.get(id) ?? UNKNOWN;
+    const type = partOf.get(id)?.type ?? '';
     return SOURCE.test(type) || type === 'vcc' || (type === 'device' && (levelOfName(pin) !== null || PROBE.test(pin)));
   }));
   return nets.flatMap((net) => {
-    const pins = net.refs.map((ref) => ({ ref, id: splitRef(ref)[0], pin: splitRef(ref)[1] })).map((one) => ({ ...one, part: partOf.get(one.id) ?? { id: one.id, ...UNKNOWN } }));
+    const pins = net.refs.map((ref) => ({ ref, id: splitRef(ref)[0], pin: splitRef(ref)[1] })).map((one) => ({ ...one, part: partOf.get(one.id) ?? { id: one.id, type: '' } }));
     // VSS や VEE は GND のことも多い。電圧を書いた物だけを、別の電源と見る。
     const symbol = pins.find(({ part: { type, value } }) => (type === 'vcc' && !isZero(value)) || (type === 'vee' && isNegative(value)));
     const hasGround = pins.some(({ part }) => part.type === 'ground');
     // 同じ機器や IC の、電源のピンと GND のピン。
-    const boxed = pins.find(({ id, pin, part: { type } }) => !BOTH.test(type) && !SOURCE.test(type) && type !== 'opamp' && !PROBE.test(pin)
+    const boxed = pins.find(({ id, pin, part }) => !BOTH.test(part.type) && !SOURCE.test(part.type) && part.type !== 'opamp' && !PROBE.test(pin) && !isAmplifierInput(part, pin)
       && pins.some((other) => other.id === id && ((PLUS.test(pin) && GROUND.test(other.pin)) || (/^OUT\+$/i.test(pin) && /^OUT-$/i.test(other.pin)))));
     const isRail = !isDrawn && new Set(net.rails).size === 2;
     const name = symbol !== undefined && hasGround ? `${symbol.id}${symbol.part.value === undefined ? '' : ` (${symbol.part.value})`}` : boxed !== undefined ? boxed.ref : isRail ? '+ のレール' : null;
