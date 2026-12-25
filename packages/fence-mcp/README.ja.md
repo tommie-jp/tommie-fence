@@ -515,6 +515,7 @@ AI を通さずに見るなら MCP Inspector。`npm run inspector` が、Inspect
 AI の CLI (Claude Code・GitHub Copilot・Codex など) に同じお題を流し、できた図を機械で採点している。
 題・採点の決まり・結果は [benchmark/](benchmark/README.ja.md)、描かれた図は [結果の一覧](benchmark/reports/README.md)。
 目的は AI の順位付けではなく、AI がつまずく所 (手引き・例・エラー文) を見つけて直すこと。
+ほかの種類も合わせた今の点は [ベンチマークのまとめ](../../docs/benchmarks.ja.md) にある。
 
 ## 速さを測る
 

@@ -68,6 +68,7 @@ MCP サーバー (AI のアプリに道具を足すしくみ) をつなぐと、
 
 回数が少ないので、この差で順位は決められない。目的も順位付けではなく、AI がつまずく所を見つけて直すこと。
 
+- **[ベンチマークのまとめ](docs/benchmarks.ja.md)** (検査の見逃し・KiCad の記号・描く速さも。今の点と動かし方)
 - [お題・採点の決まり・全部の結果](packages/fence-mcp/benchmark/README.ja.md) (回路図や、シミュレーションを使うお題もある)
 - [AI が描いた図の一覧](packages/fence-mcp/benchmark/reports/README.md)
 

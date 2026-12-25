@@ -72,6 +72,7 @@ Averages over the five board-drawing tasks (2026-12-24, out of 80, two runs per 
 With so few runs, these differences do not rank the AIs. Ranking is not the aim either: the benchmark is there to find and
 fix the places where AIs stumble.
 
+- **[All benchmarks on one page](docs/benchmarks.ja.md)** (Japanese; also covers missed mistakes, KiCad symbols and drawing speed)
 - [Tasks, scoring rules and all results](packages/fence-mcp/benchmark/README.ja.md) (Japanese; also covers schematics and simulation tasks)
 - [Figures the AIs drew](packages/fence-mcp/benchmark/reports/README.md) (Japanese)
 
