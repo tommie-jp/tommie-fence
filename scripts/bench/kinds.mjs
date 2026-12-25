@@ -41,6 +41,7 @@ export const KINDS = [
   { name: 'bundle', group: 'draw', script: 'profile:bundle', inAll: true, about: '束の大きさと内訳' },
   { name: 'build', group: 'draw', script: 'profile:build', about: 'ビルドの段ごとの時間とメモリ (全パッケージの試験も回すので長い)' },
   { name: 'misses', group: 'check', script: 'bench:misses', inAll: true, about: '正しい図をわざと 1 か所壊し、fence_check が気づくかを数える' },
+  { name: 'erc', group: 'check', script: 'bench:erc', about: '壊した図に KiCad の ERC が言うことを正解にして、fence_check を採点する (Docker が要る)' },
   { name: 'tools', group: 'check', script: 'bench:tools', inAll: true, about: 'MCP の道具を 1 つずつ採点する (--only=compare で選ぶ)' },
   { name: 'cir', group: 'check', script: 'bench:cir', about: '図から書き出した計算を、人の書いた LTspice の .cir とくらべる (教科書の場所を書く)' },
   { name: 'kicad', group: 'kicad', script: 'kicad:sweep', inAll: true, about: '約 23,000 個を全部描いて、崩れを探す' },

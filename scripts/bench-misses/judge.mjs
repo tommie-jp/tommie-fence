@@ -30,8 +30,8 @@ const FIELDS = ['errors', 'notices', 'erc', 'doubts'];
 /** 欄は `notices` でも、見た目だけの話。 */
 const LOOKS = /斜めに入ります/;
 
-/** 行番号は、線を抜くとずれるので外す。 */
-const plain = (entry) => entry.replaceAll(/\d+ ?行目?|行 ?\d+|:\d+(?=[: ])/g, '#');
+/** 行番号と、番号だけのネットの名前 (`N3`) は、線を抜くとずれるので外す。 */
+const plain = (entry) => entry.replaceAll(/\d+ ?行目?|行 ?\d+|:\d+(?=[: ])/g, '#').replaceAll(/ネット N\d+/g, 'ネット N#');
 
 export const saidOf = (figure) => FIELDS.flatMap((field) => figure[field].filter((entry) => !LOOKS.test(entry)).map((entry) => `${field}: ${plain(entry)}`));
 
