@@ -1,4 +1,9 @@
-"""画像の回路図を写す題。図の PNG だけを見せて、circuit フェンスに書き起こさせる (1 題 100 点)。"""
+"""画像の回路図を写す題。図だけを見せて、circuit フェンスに書き起こさせる (1 題 100 点)。
+
+見かけは 4 とおり。道具が焼いた図 (copy-*)・KiCad の描いた図 (kicad-*)・紙面を傾けて撮った写真 (photo-*)・手描き (hand-*)。
+写真と手描きは、本物ではなく合成 (pictures/worn.py)。後ろの 3 つは同じ 4 回路なので、見かけの違いだけをくらべられる。
+"""
+import io
 import pathlib
 import re
 
@@ -6,7 +11,11 @@ from hundred import Case, new_flaws, readable, tidy
 from same import Drawing, same_nets, same_parts
 from scoring import extract_fence
 
-FIGURES = dict(re.findall(r"^## (\w+)\n+(```.*?^```)", pathlib.Path(__file__).with_name("cases").joinpath("copies.md").read_text(), re.M | re.S))
+HERE = pathlib.Path(__file__).parent
+FIGURES = dict(re.findall(r"^## (\w+)\n+(```.*?^```)", (HERE / "cases" / "copies.md").read_text(), re.M | re.S))
+PLAIN = ("divider", "driver", "amplifier")
+LOOKS = {"kicad": ("KiCad の図", "png"), "photo": ("紙面の写真 (合成)", "jpg"), "hand": ("手描き (合成)", "jpg")}
+WORN = ("blinker", "regulator", "relay", "output")
 FULL = {"読める": 10, "つながり": 45, "部品と値": 35, "見やすさ": 10}
 PROMPT = "添えた画像の回路図を、tommie-fence の circuit フェンスに書き起こして。部品の名前・値・つなぎ方は画像のとおりに。フェンスを全文で返して"
 
@@ -32,4 +41,16 @@ def grade(name):
     return marks
 
 
-CASES = [Case(f"copy-{name}", f"{name} の画像を写す", (PROMPT,), grade(name), image=fence) for name, fence in FIGURES.items()]
+def picture(path):
+    """見せる画像の PNG。AI の CLI に渡す名前は .png なので、写真の JPEG も PNG に直す。"""
+    if path.suffix == ".png":
+        return path.read_bytes()
+    from PIL import Image
+    out = io.BytesIO()
+    Image.open(path).save(out, "PNG")
+    return out.getvalue()
+
+
+CASES = [Case(f"copy-{name}", f"{name} の画像を写す", (PROMPT,), grade(name), image=FIGURES[name]) for name in PLAIN]
+CASES += [Case(f"{look}-{name}", f"{name} を写す: {title}", (PROMPT,), grade(name), image=HERE / "pictures" / f"{name}-{look}.{suffix}")
+          for look, (title, suffix) in LOOKS.items() for name in WORN]

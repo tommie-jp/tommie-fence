@@ -27,14 +27,14 @@ FLAW = 2     # 見やすさの誤り 1 つで引く点
 
 @dataclasses.dataclass(frozen=True)
 class Case:
-    """1 題。`asks` が 2 つ以上なら、前の回に返った図を渡して続ける。`image` は、焼いて見せる図。"""
+    """1 題。`asks` が 2 つ以上なら、前の回に返った図を渡して続ける。`image` は見せる図で、フェンスの字なら焼き、ファイルならそのまま見せる。"""
     name: str
     title: str
     asks: tuple
     grade: object
     start: str = None
     prompt_of: object = None
-    image: str = None
+    image: object = None
 
 
 def tidy(flaws, full):
@@ -153,10 +153,13 @@ def mark(case, rounds):
             "problems": [f"{at} 回目: {said}" for at, one in enumerate(done, 1) for said in one["problems"]]}
 
 
-def baked(fence):
-    """見せる図の PNG。題も注記も無い図を焼く。"""
+def baked(image):
+    """見せる図の PNG。フェンスの字なら、題も注記も無い図を焼く。"""
+    if isinstance(image, pathlib.Path):
+        from copies import picture
+        return picture(image)
     from run import call_tool
-    return base64.b64decode(next(c["data"] for c in call_tool("fence_render", {"markdown": fence})["content"] if c["type"] == "image"))
+    return base64.b64decode(next(c["data"] for c in call_tool("fence_render", {"markdown": image})["content"] if c["type"] == "image"))
 
 
 def table(rows):
@@ -168,6 +171,13 @@ def table(rows):
         out = f"。点に入れなかった題 {len(mine) - len(totals)}" if len(mine) > len(totals) else ""
         lines.append(f"**{ai}: {sum(totals) / len(totals):.1f} 点** / 100 ({len(totals)} 題、90 点以上は {sum(t >= 90 for t in totals)} 題、0 点は {sum(t == 0 for t in totals)} 題{out})"
                      if totals else f"{ai}: 1 題も動かなかった")
+        # 題の名前の頭 (copy・kicad・photo・hand など) ごとの平均。見かけの違いをくらべる
+        kinds = {}
+        for row in rows:
+            if row["ai"] == ai and row["total"] is not None:
+                kinds.setdefault(row["case"].split("-")[0], []).append(row["total"])
+        if len(kinds) > 1:
+            lines.append("  " + "・".join(f"{kind} {sum(some) / len(some):.1f} ({len(some)} 題)" for kind, some in kinds.items()))
     return "\n".join(lines)
 
 

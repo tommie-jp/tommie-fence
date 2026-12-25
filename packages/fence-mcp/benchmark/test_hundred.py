@@ -117,6 +117,13 @@ class CopyTest(unittest.TestCase):
         total = copies.marks_of(want, got, [])["total"]
         self.assertTrue(70 < total < 95, total)
 
+    def test_every_picture_has_an_answer_and_opens_as_png(self):
+        files = [case.image for case in copies.CASES if not isinstance(case.image, str)]
+        self.assertEqual(len(files), len(copies.LOOKS) * len(copies.WORN))
+        self.assertEqual({path.name for path in files}, {path.name for path in files[0].parent.iterdir() if path.suffix in (".png", ".jpg")})
+        for path in files:
+            self.assertTrue(copies.picture(path).startswith(b"\x89PNG"), path)
+
 
 class FlowTest(unittest.TestCase):
     def test_each_ask_gets_the_last_answer(self):
