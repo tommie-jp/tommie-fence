@@ -35,6 +35,8 @@ export type LibSymbol = {
   /** 電源のピンの名前。無ければ null。 */
   readonly powerName: string | null;
   readonly pins: readonly LibPin[];
+  /** 番号の無いピンに付けた、仮の番号。 */
+  readonly madeNumbers: readonly string[];
   readonly units: number;
   /** 読めた記号。読めなければ null で、理由が `error` に入る。 */
   readonly symbol: KicadSymbol | null;

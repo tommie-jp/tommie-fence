@@ -250,6 +250,13 @@ function addPart(work: Work, found: LibSymbol, placed: SheetSymbol, pins: readon
   if (base !== reference) say(work, `部品の名前 ${safeToken(reference)} は ID に使えないので、${safeToken(base)} にしました`, placed.line);
   const id = found.units > 1 ? `${base}${kicadUnitLetters(placed.unit)}` : base;
   const { wanted, target } = targetOf(work, found, placed);
+  const written = placed.shape.slice(placed.shape.indexOf(':') + 1);
+  if (written !== found.name) say(work, `記号の名前 ${safeToken(written)} は参照に使えないので、${safeToken(found.name)} にしました`, 1);
+  if (found.madeNumbers.length > 0) {
+    const [first = '', last = ''] = [found.madeNumbers[0], found.madeNumbers.at(-1)];
+    say(work, `記号 ${safeToken(found.name)} の番号の無いピンに、仮の番号 ${first === last ? first : `${first}〜${last}`} を付けました`, 1);
+    work.numbers.set(reference, Object.fromEntries(found.madeNumbers.map((number) => [number, ''])));
+  }
   const params = paramsOf(placed.fields['Sim.Params']);
   // 値はどのユニットにも添える (無いと、フェンスは記号の名前を型番として出す)。
   const given = writtenValue(wanted, placed, params);
