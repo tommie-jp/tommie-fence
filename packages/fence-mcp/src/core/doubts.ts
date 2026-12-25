@@ -5,9 +5,10 @@ import type { CardTable } from 'fence-kit';
 import { chargeDoubtsOf } from './charge.ts';
 import { deadLedLines, deadLedsOf } from './deadLeds.ts';
 import { missingPins } from './neededPins.ts';
+import { namesakeLines, signalLines } from './signalDoubts.ts';
 import { timerDoubts } from './timerDoubts.ts';
 import type { PinRow } from './pins.ts';
-import { reversedLedsOf, reversedLines, supplyShortsOf } from './polarity.ts';
+import { clampedLines, reversedLedsOf, reversedLines, supplyShortsOf } from './polarity.ts';
 import { wordsOf } from './partWords.ts';
 import type { NetRow, Ran } from './ran.ts';
 
@@ -134,7 +135,7 @@ export function doubtsOf(source: string, { netlist, erc }: Pick<Ran, 'netlist' |
   const kinds = looks?.kinds ?? [];
   const reversed = reversedLedsOf(netlist, kinds, wordsOf(source, cards));
   const dead = deadLedsOf({ nets: netlist, leds: leds.map((id) => ({ id, anode: '1', cathode: '2' })), through: new Set(looks?.through) });
-  return [...supplyShortsOf(netlist, kinds).map(({ said }) => said), ...shortDoubts(erc, netlist), ...overlapDoubts(source, netlist, cards), ...openDoubts(source, kinds, power.length > 0, cards), ...power, ...(/^wires:/m.test(source) ? [] : lonelySupplies(netlist, kinds)), ...inputDoubts(pins, kinds, wired), ...timerDoubts(netlist, kinds, pins.filter((row) => row.pins.some(({ name }) => name === 'DISCH')).map(({ part }) => part)), ...sharedDoubts(leds, netlist), ...reversedLines(reversed, source),
+  return [...supplyShortsOf(netlist, kinds).map(({ said }) => said), ...shortDoubts(erc, netlist), ...overlapDoubts(source, netlist, cards), ...openDoubts(source, kinds, power.length > 0, cards), ...power, ...(/^wires:/m.test(source) ? [] : lonelySupplies(netlist, kinds)), ...inputDoubts(pins, kinds, wired), ...timerDoubts(netlist, kinds, pins.filter((row) => row.pins.some(({ name }) => name === 'DISCH')).map(({ part }) => part)), ...signalLines(netlist, kinds), ...namesakeLines(netlist, kinds, pins), ...sharedDoubts(leds, netlist), ...clampedLines(netlist, kinds), ...reversedLines(reversed, source),
     ...deadLedLines(dead.filter(({ id }) => !reversed.some((led) => led.id === id))),
     ...chargeDoubtsOf(netlist, new Set(looks?.capacitors))];
 }

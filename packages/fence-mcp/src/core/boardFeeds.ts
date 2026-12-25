@@ -132,6 +132,13 @@ function dividerDoubts({ parts, nets }: BoardWiring, isWired: IsWired): string[]
     if (ends.length === 2 && open.length === 1 && joined.length === 1) {
       return [`${id}.${open[0]!.name}${open[0]!.hole === null ? '' : ` (${open[0]!.hole})`} がどこにもつながっていません。残りの 2 本は同じ所につながっているので、${id} に電流が流れません。空いた端をつなぎます`];
     }
+    // 摺動子が電源に直につながっていると、回し切ったときに、GND の端との間が短絡する。
+    const railOf = (name: string): string | undefined => nets.find(({ refs }) => refs.includes(`${id}.${name}`))?.strips.find((strip) => strip.includes('rail:'))?.at(-2);
+    const isDriven = parts.some((part) => part.pins.some(({ name }) => isSource(part, name) && signOf(name) === '+' && nets.some(({ refs }) => refs.includes(`${part.id}.${name}`) && refs.includes(`${id}.${middle?.name ?? ''}`))));
+    const earthed = ends.find(({ name }) => railOf(name) === '-');
+    if (middle !== undefined && ends.length === 2 && isDriven && railOf(middle.name) === '+' && earthed !== undefined) {
+      return [`${id}.${middle.name} (摺動子) が + のレールに、${id}.${earthed.name} が − のレールに、直につながっています。回し切ると電源が短絡します。電源は両端 (${ends.map(({ name }) => name).join(' と ')}) へ、出力を ${middle.name} から取ります`];
+    }
     if (ends.length !== 2 || open.length !== 1 || seen.length === 0 || !used?.strips.some((strip) => strip.includes('rail:'))) return [];
     if (!seen.every((ref) => SENSING.test(ref.slice(ref.indexOf('.') + 1)))) return [];
     const { name, hole } = open[0]!;

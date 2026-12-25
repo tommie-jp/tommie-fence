@@ -5,9 +5,10 @@ import { chargeDoubtsOf } from './charge.ts';
 import { deadLedLines, deadLedsOf } from './deadLeds.ts';
 import { feedDoubts } from './boardFeeds.ts';
 import { isAutoName, isNoted, missingPins } from './neededPins.ts';
-import { reversedLedsOf, reversedLines, supplyShortsOf } from './polarity.ts';
+import { clampedLines, reversedLedsOf, reversedLines, supplyShortsOf } from './polarity.ts';
 import { wordsOf } from './partWords.ts';
 import type { PolarNet, ReversedLed } from './polarity.ts';
+import { signalLines } from './signalDoubts.ts';
 import { timerDoubts } from './timerDoubts.ts';
 
 /**
@@ -288,6 +289,16 @@ function danglingDoubts({ parts, wires, nets }: BoardWiring, source: string, tol
   });
 }
 
+/**
+ * 両端が同じ列にある線。中でもうつながっているので、どちらかの端の番地が違う。ほかの線も来ている列では、線を継ぐ途中の
+ * 無害な 1 本のことがあるので言わない (片付けるのは `tidy` の役目)。
+ */
+function selfWires({ wires }: BoardWiring): string[] {
+  const onStrip = (strip: string): number => wires.filter(({ from, to }) => from.strip === strip || to.strip === strip).length;
+  return wires.filter(({ from, to }) => from.kind === 'hole' && to.kind === 'hole' && from.strip === to.strip && onStrip(from.strip) === 1)
+    .map((wire) => `線 ${written(wire)} の両端は、中でつながった同じ列にあります。つなぐ先の列を数え違えていないか確かめます。要らない線なら消します`);
+}
+
 const THROUGH = /^(resistor|inductor|capacitor|switch|fuse|lamp|thermistor|photoresistor)/;
 
 /** 片側しか電源に届いていない LED。片方のピンが空いているだけの物は `looseDoubts` が言う。 */
@@ -340,6 +351,6 @@ export const boardDoubtsOf = (source: string, cards?: CardTable): string[] =>
       const reversed = reversedLedsOf(nets, wiring.parts, wordsOf(source, cards));
       const loose = looseDoubts(wiring, source);
       return [...shorts.map(({ said }) => said), ...shortDoubts(wiring, shorts.map(({ net }) => net)), // 枚に分けた図のレールには、ほかの枚から電源が来る (`links:`)。
-        ...(sheets.length > 1 ? [] : feedDoubts(wiring, isWiredIn(wiring, source), loose.flatMap(({ refs }) => refs))), ...loose.map(({ said }) => said), ...danglingDoubts(wiring, source, loose.flatMap(({ across }) => across ?? [])), ...powerDoubts(wiring, source), ...timerDoubts(wiring.nets, wiring.parts, wiring.parts.filter(({ pins }) => pins.some(({ name }) => name === 'DISCH')).map(({ id }) => id)), ...sharedDoubts(wiring), ...reversedLines(reversed, source), ...deadDoubts(wiring, reversed),
+        ...(sheets.length > 1 ? [] : feedDoubts(wiring, isWiredIn(wiring, source), loose.flatMap(({ refs }) => refs))), ...loose.map(({ said }) => said), ...danglingDoubts(wiring, source, loose.flatMap(({ across }) => across ?? [])), ...powerDoubts(wiring, source), ...timerDoubts(wiring.nets, wiring.parts, wiring.parts.filter(({ pins }) => pins.some(({ name }) => name === 'DISCH')).map(({ id }) => id)), ...signalLines(wiring.nets, wiring.parts), ...selfWires(wiring), ...sharedDoubts(wiring), ...clampedLines(wiring.nets, wiring.parts), ...reversedLines(reversed, source), ...deadDoubts(wiring, reversed),
         ...chargeDoubtsOf(wiring.nets, new Set(wiring.parts.filter(({ type }) => type.startsWith('capacitor')).map(({ id }) => id)))];
     });

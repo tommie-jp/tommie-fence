@@ -3,9 +3,10 @@ import { partsOfPerfboard } from 'perfboard-fence/src/core';
 import { chargeDoubtsOf } from './charge.ts';
 import { deadLedLines, deadLedsOf } from './deadLeds.ts';
 import { sharedDoubts } from './doubts.ts';
-import { reversedLedsOf, reversedLines, supplyShortsOf } from './polarity.ts';
+import { clampedLines, reversedLedsOf, reversedLines, supplyShortsOf } from './polarity.ts';
 import { wordsOf } from './partWords.ts';
 import type { NetRow } from './ran.ts';
+import { signalLines } from './signalDoubts.ts';
 
 /**
  * ユニバーサル基板の図の、組んでも動かないかもしれない所。つなぎ忘れと部品の短絡はコアの検査 (ERC) が言うので、
@@ -33,6 +34,8 @@ export function perfDoubtsOf(source: string, netlist: readonly NetRow[], cards?:
     ...(shorts.length > 0 ? [] : supplyShortsOf(netlist, parts).map(({ said }) => said)),
     ...sharedDoubts(leds, netlist),
     ...reversedLines(reversed, source),
+    ...clampedLines(netlist, parts),
+    ...signalLines(netlist, parts),
     ...deadLedLines(dead.filter(({ id, refs }) => refs.length > 1 && !reversed.some((led) => led.id === id))),
     ...chargeDoubtsOf(netlist, new Set(idsOf((type) => type.startsWith('capacitor')))),
   ];

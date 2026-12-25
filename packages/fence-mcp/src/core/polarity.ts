@@ -28,6 +28,8 @@ const splitRef = (ref: string): readonly [string, string] => {
   return dot < 0 ? [ref, ''] : [ref.slice(0, dot), ref.slice(dot + 1)];
 };
 
+const ANODE = /^(1|A|\+)$/;
+
 type Mapped = {
   readonly nets: readonly PolarNet[];
   readonly partOf: ReadonlyMap<string, PolarPart>;
@@ -48,20 +50,49 @@ function pinsByPart(nets: readonly PolarNet[]): Mapped['netsOf'] {
   return found;
 }
 
+/** 変圧器の同じ巻線の、反対の端。直流はそのまま通る。 */
+const isWinding = (type: string, one: string, other: string): boolean => type.startsWith('transformer') && one !== other && /^[AB]/.test(one) && one[0] === other[0];
+
+/** 昇圧コイルの端。巻線の反対の端が電源の + にあり、トランジスターが引くので、GND より上にしか振れない。 */
+function isBoosted(net: PolarNet, partOf: ReadonlyMap<string, PolarPart>, netsOf: Mapped['netsOf']): boolean {
+  const pins = net.refs.map(splitRef);
+  const isPulled = pins.some(([id, pin]) => TRANSISTOR.test(partOf.get(id)?.type ?? '') && /^(C|D|collector|drain)$/i.test(pin));
+  const isPlus = ({ refs }: PolarNet): boolean => refs.map(splitRef).some(([id, pin]) => !/^(transformer|capacitor)/.test(partOf.get(id)?.type ?? '') && levelOf(partOf.get(id), id, pin) === 'plus');
+  return isPulled && pins.some(([id, pin]) => (netsOf.get(id) ?? []).some((far) => isWinding(partOf.get(id)?.type ?? '', pin, far.pin) && isPlus(far.net)));
+}
+
 /**
  * ネットの電圧。**決める力の強い物だけを残す**: 電源と GND、レールの印と付けた名前、IC の出力、信号の順。
  * GND にはコンデンサーも信号源の片側もつながるし、IC の出力には見出しの端子が付く。
  */
-function levelsOf(net: PolarNet, partOf: ReadonlyMap<string, PolarPart>): ReadonlySet<Level> {
+function levelsOf(net: PolarNet, partOf: ReadonlyMap<string, PolarPart>, netsOf: Mapped['netsOf']): ReadonlySet<Level> {
+  const boosted = isBoosted(net, partOf, netsOf);
   const own = new Set(net.refs.flatMap((ref) => {
     const [id, pin] = splitRef(ref);
-    return levelOf(partOf.get(id), id, pin) ?? [];
+    return boosted && partOf.get(id)?.type.startsWith('transformer') === true ? [] : levelOf(partOf.get(id), id, pin) ?? [];
   }));
   const firm = [...own].filter((level) => level === 'plus' || level === 'minus');
   if (firm.length > 0) return new Set(firm);
-  const named = net.name === undefined ? null : levelOfName(net.name);
+  const named = net.name === undefined ? null : /^(PWR|POWER)$/i.test(net.name) ? 'plus' : levelOfName(net.name);
   const marked = [...(net.rails ?? []).map((sign): Level => (sign === '+' ? 'plus' : 'minus')), ...(named === null ? [] : [named])];
   return marked.length > 0 ? new Set(marked) : own.has('either') ? new Set(['either']) : own;
+}
+
+/** ダイオードと並んで、同じ向きに入っている LED。ダイオードが先に電流を流すので、どちら向きの電圧でも光らない。 */
+export function clampedLines(nets: readonly PolarNet[], parts: readonly PolarPart[]): string[] {
+  const at = pinsByPart(nets);
+  const lamps = parts.filter(({ type }) => ONE_WAY.test(type)).flatMap(({ id, type }) => {
+    const pins = at.get(id) ?? [];
+    const [anode, cathode] = [pins.find(({ pin }) => ANODE.test(pin))?.net, pins.find(({ pin }) => !ANODE.test(pin))?.net];
+    return anode === undefined || cathode === undefined || anode === cathode ? [] : [{ id, type, anode, cathode }];
+  });
+  return lamps.filter(({ type }) => type === 'led').flatMap(({ id, anode, cathode }) => {
+    const clamp = lamps.find((one) => one.type !== 'led' && one.anode === anode && one.cathode === cathode);
+    // 部品の形を並べて見せる図では、抵抗も無しに同じレールの間へ並べる。
+    const isLimited = [anode, cathode].some(({ refs }) => refs.some((ref) => /^resistor/.test(parts.find(({ id: own }) => own === splitRef(ref)[0])?.type ?? '')));
+    if (!isLimited) return [];
+    return clamp === undefined ? [] : [`${id} と ${clamp.id} が同じ向きで並んでいます。${clamp.id} が先に (0.6 V ほどで) 電流を流すので、${id} は光りません。${clamp.id} が逆電圧から守るための物なら、${id} の 2 つの番地を入れ替えます`];
+  });
 }
 
 /** GND と別の、負の電源のネットがあるか。あれば GND も電流の出どころになる。 */
@@ -75,7 +106,21 @@ type Way = 'up' | 'down';
 
 const isAlternating = (levels: ReadonlySet<Level> | undefined): boolean => levels?.has('wave') === true && !levels.has('either');
 
-const ANODE = /^(1|A|\+)$/;
+/**
+ * オペアンプや IC の出力が決めているネット。その先 (帰還の抵抗や入力の端子) をたどっても、向きは分からない。
+ * 電源を描いていないオペアンプは、正負の電源かもしれないので、先もたどる。
+ */
+const isDriven = (net: PolarNet, partOf: ReadonlyMap<string, PolarPart>): boolean => net.refs.map(splitRef).some(([id, pin]) => {
+  const type = partOf.get(id)?.type ?? '';
+  return type === 'opamp' ? pin === 'out' && [...partOf.values()].some((part) => part.type === 'vcc' || SOURCE.test(part.type)) : /^(dip|sip|ic)/.test(type) && /^V?([1-4A-D]?OUT|OUT[1-4A-D]?)$/i.test(pin);
+});
+
+/** 整流ダイオードのカソードと、平滑のコンデンサーだけで決まるネット。+ にしか充電されない。 */
+const isRectified = (net: PolarNet, partOf: ReadonlyMap<string, PolarPart>): boolean => {
+  const pins = net.refs.map(splitRef).map(([id, pin]) => ({ type: partOf.get(id)?.type ?? '', pin }));
+  return pins.some(({ type, pin }) => /^(diode|schottky)$/.test(type) && !ANODE.test(pin)) && pins.some(({ type }) => /^(capacitor|ecap)/.test(type))
+    && pins.every(({ type, pin }) => (/^(diode|schottky)$/.test(type) ? !ANODE.test(pin) : /^(capacitor|ecap|resistor|led|voltmeter|voltage-probe)/.test(type) || PROBE.test(pin)));
+};
 
 /**
  * `start` から、電流の来る方 (`up`) か行く方 (`down`) へたどって着く電圧。電源のネットで止まる。
@@ -86,18 +131,22 @@ function reach({ partOf, levels, netsOf }: Mapped, start: PolarNet, way: Way, ow
   const seen = new Set([start]);
   // 見つけたネットを後ろへ足しながら回る (Set は、回っている間に足した物も回る)。
   for (const net of seen) {
+    if (isRectified(net, partOf)) {
+      found.add('plus');
+      continue;
+    }
     const here = levels.get(net) ?? new Set();
     for (const level of here) found.add(level);
-    if (here.has('plus') || here.has('minus')) continue;
+    if (here.has('plus') || here.has('minus') || isDriven(net, partOf)) continue;
     for (const [id, pin] of net.refs.map(splitRef)) {
       const type = partOf.get(id)?.type ?? '';
-      if (id === own || !(BOTH.test(type) || ONE_WAY.test(type) || TRANSISTOR.test(type))) continue;
+      if (id === own || !(BOTH.test(type) || ONE_WAY.test(type) || TRANSISTOR.test(type) || type.startsWith('transformer'))) continue;
       const isMain = (at: string): boolean => !TRANSISTOR.test(type) || !CONTROL.test(at);
       if (!isMain(pin)) continue;
       const isAlong = ONE_WAY.test(type) && ANODE.test(pin) === (way === 'down');
       if (isStrict && ONE_WAY.test(type) && !isAlong) continue;
       for (const next of netsOf.get(id) ?? []) {
-        if (next.net === net || !isMain(next.pin)) continue;
+        if (next.net === net || !isMain(next.pin) || (type.startsWith('transformer') && !isWinding(type, pin, next.pin))) continue;
         // 交流も、整流ダイオードを順向きに越えた先では、向きが決まる。
         if (isAlong && type !== 'led' && isAlternating(levels.get(next.net))) found.add(way === 'up' ? 'plus' : 'minus');
         else seen.add(next.net);
@@ -141,7 +190,8 @@ function isSpecial(mapped: Mapped, ends: readonly PolarNet[], own: string): bool
 export function reversedLedsOf(nets: readonly PolarNet[], written: readonly PolarPart[], source = ''): ReversedLed[] {
   const parts = withMeters(written, nets.flatMap(({ refs }) => refs.map((ref) => splitRef(ref)[0])), source);
   const partOf = new Map(parts.map((part) => [part.id, part]));
-  const mapped: Mapped = { nets, partOf, levels: new Map(nets.map((net) => [net, levelsOf(net, partOf)])), netsOf: pinsByPart(nets) };
+  const netsOf = pinsByPart(nets);
+  const mapped: Mapped = { nets, partOf, levels: new Map(nets.map((net) => [net, levelsOf(net, partOf, netsOf)])), netsOf };
   const isSplit = NEGATIVE_MAKER.test(source) || hasNegative(mapped);
   const gives = (levels: ReadonlySet<Level>): boolean => levels.has('plus') || levels.has('either') || (isSplit && levels.has('minus'));
   const takes = (levels: ReadonlySet<Level>): boolean => levels.has('minus') || levels.has('either');

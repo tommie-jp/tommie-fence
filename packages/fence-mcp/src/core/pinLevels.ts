@@ -47,7 +47,9 @@ export const levelOfName = (name: string): Level | null =>
 
 export const isZero = (value: string | undefined): boolean => /^[-+−]?0(\.0+)?\s*V?$/i.test(value ?? '');
 export const isNegative = (value: string | undefined): boolean => /^[-−]/.test(value ?? '') && !isZero(value);
-const isDc = (value: string | undefined): boolean => /^[+-]?\d+(\.\d+)?\s*m?V?$/i.test(value ?? '');
+/** `5` `5V` のほか、`電池9V` のように言葉を添えた物。交流や波形の言葉があれば、直流とは見ない。 */
+const isDc = (value: string | undefined): boolean => /^[+-]?\d+(\.\d+)?\s*m?V?$/i.test(value ?? '')
+  || (/\d(\.\d+)?\s*V$/i.test(value ?? '') && /電池|電源|直流|battery|DC/i.test(value ?? '') && !/交流|AC|Hz|sin|p-?p|rms/i.test(value ?? ''));
 
 export const isAmplifierInput = ({ type, value }: PolarPart, pin: string): boolean =>
   (CHIP.test(type) && /^V?(\d?IN|IN[A-D\d]?|[A-D]IN)[+-]$/i.test(pin)) || (type === 'kicad' && AMPLIFIER.test(value ?? '') && /[+-]$/.test(pin) && !/^V/i.test(pin));
@@ -61,6 +63,7 @@ export function levelOf(part: PolarPart | undefined, id: string, pin: string): L
   if (SOURCE.test(type)) return type === 'vsource' && !isDc(value) ? 'wave' : /^[1+]$/.test(pin) ? 'plus' : 'minus';
   if (TRANSISTOR.test(type) || BOTH.test(type) || ONE_WAY.test(type) || IDLE.test(type)) return null;
   if (type === 'opamp') return pin === 'out' ? 'either' : null;
+  if (type === 'device' && /^OUT[+-]$/i.test(pin)) return pin.endsWith('+') ? 'plus' : 'minus';
   if (/^(capacitor|ecap)/.test(type)) return 'charge';
   if (/^(transformer|sine|square|triangle|isource|tline)/.test(type)) return 'wave';
   if (PROBE.test(pin) || isAmplifierInput({ id, type, ...(value === undefined ? {} : { value }) }, pin)) return null;
