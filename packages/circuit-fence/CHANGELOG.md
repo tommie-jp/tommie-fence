@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.89.0] - 2026-12-25
+
 ### Added
 
 - **内蔵の KiCad の記号に、計算できる汎用の記号 36 個を足した** (58 → 94 個)。`Simulation_SPICE/` の `ESOURCE` `VDC` `VPWL` `OPAMP` などと、

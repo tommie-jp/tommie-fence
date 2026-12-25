@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-25
+
 ### Added
 
 - **KiCad の `Simulation_SPICE/` の記号 (`ESOURCE` `VDC` `VPWL` など) を、公開版でも使える。** 計算できる汎用の記号 36 個を内蔵に足した (58 → 94 個)
