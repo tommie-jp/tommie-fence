@@ -19,7 +19,7 @@ import { FLAG, isOn, placedPins, powerNetOf } from './placed.ts';
 import type { PlacedPin } from './placed.ts';
 import { sheetNets } from './sheetNets.ts';
 import { gridOf, turnOf, turnWords } from './units.ts';
-import { wirePaths } from './wirePaths.ts';
+import { TOO_CUT, isTooCut, wirePaths } from './wirePaths.ts';
 import type { SpotPin } from './wirePaths.ts';
 
 /**
@@ -370,6 +370,7 @@ export function toDraft(given: Sheet, options: DraftOptions = {}): Result<DraftR
   const count = whole.symbols.reduce((sum, { shape }) => { const found = whole.library.get(shape); return sum + (found === undefined || found.isPower ? 1 : found.pins.length); }, 0);
   if (count > MOST_PINS) return fail(`図面のピンが多すぎます (${count} 本。${MOST_PINS} 本まで)`, null);
   const sheet = withoutFlagStubs(whole);
+  if (isTooCut(sheet)) return fail(TOO_CUT, null);
   const notices: FenceError[] = [];
   const ids = partIds(sheet.symbols, ({ shape }) => (sheet.library.get(shape)?.units ?? 1) > 1);
   const { pitch, cellMm, cellAt } = cellsOf(sheet);

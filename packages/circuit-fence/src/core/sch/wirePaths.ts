@@ -35,6 +35,21 @@ const HIDDEN_MM = 0.45;
 const MOST_STOPS = 7;
 /** 丸と名札で切った後の線の数の上限。長い線を重ね、上に丸を並べると、掛け算で増える。 */
 const MOST_STEPS = 50_000;
+export const TOO_CUT = `図面の線が、丸と名札で細かく切れすぎます (${MOST_STEPS} 本まで)`;
+
+/**
+ * 切った後の線が多すぎないか。**つながりを数える前に見る** — 数えるほうは線と丸の数の掛け算を何度もするので、
+ * 後から断ると、断るだけのファイルに何秒もかかる。
+ */
+export function isTooCut(sheet: Sheet): boolean {
+  const wires = [...new Map(sheet.wires.map((one) => [one.map(spotKey).sort().join('|'), one])).values()];
+  const cuts = cutSpots(sheet);
+  let count = wires.length;
+  return wires.some((wire) => {
+    for (const spot of cuts) if (isOn(wire, spot)) count += 1;
+    return count > MOST_STEPS;
+  });
+}
 
 /**
  * 線を、丸と名札の所で切る。**KiCad は、丸か名札の無い所では、線の途中に乗ったピンも、
@@ -114,7 +129,7 @@ function walkAll(next: ReadonlyMap<string, readonly Step[]>, isStop: (key: strin
 export function wirePaths(sheet: Sheet, ends: WireEnds): Result<{ readonly wires: readonly string[]; readonly branches: readonly Mm[] }> {
   const { pins, marks, cellAt } = ends;
   const steps = cutWires(sheet);
-  if (steps === null) return fail(`図面の線が、丸と名札で細かく切れすぎます (${MOST_STEPS} 本まで)`, null);
+  if (steps === null) return fail(TOO_CUT, null);
   const next = stepsBySpot(steps);
   const isStop = (key: string): boolean => pins.has(key) || marks.has(key) || (next.get(key) ?? []).length !== 2;
   const nameOf = (pin: SpotPin): string => `${pin.id}.${pin.number}`;
