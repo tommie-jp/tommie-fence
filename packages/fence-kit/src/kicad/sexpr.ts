@@ -7,7 +7,15 @@
 
 /** 木の節。素の語と引用符の字は、どちらも string (KiCad は見出しの語を引用符で書かない)。 */
 export type SNode = string | SList;
-export type SList = { readonly line: number; readonly items: readonly SNode[] };
+export type SList = {
+  readonly line: number;
+  readonly items: readonly SNode[];
+  /** 原文での場所 (開き括弧から、閉じ括弧の次まで)。記号を逐語で切り出すのに使う。 */
+  readonly from: number;
+  readonly to: number;
+};
+
+type Open = { line: number; items: SNode[]; from: number; to: number };
 
 export type SexprResult =
   | { readonly ok: true; readonly value: SList }
@@ -27,7 +35,7 @@ export function parseSexpr(text: string): SexprResult {
     return { ok: false, error: `S 式が大きすぎます (${KICAD_LIMITS.bytes} 字まで)`, line: 1 };
   }
   const root: SNode[] = [];
-  const stack: { readonly items: SNode[]; readonly line: number }[] = [];
+  const stack: { readonly items: SNode[]; readonly node: Open }[] = [];
   let current = root;
   let line = 1;
   TOKEN.lastIndex = 0;
@@ -44,13 +52,14 @@ export function parseSexpr(text: string): SexprResult {
       line += 1;
     } else if (match[2] !== undefined) {
       if (stack.length >= KICAD_LIMITS.depth) return { ok: false, error: `括弧が深すぎます (${KICAD_LIMITS.depth} 段まで)`, line };
-      const items: SNode[] = [];
-      current.push({ line, items });
-      stack.push({ items: current, line });
-      current = items;
+      const node: Open = { line, items: [], from: TOKEN.lastIndex - 1, to: text.length };
+      current.push(node);
+      stack.push({ items: current, node });
+      current = node.items;
     } else if (match[3] !== undefined) {
       const outer = stack.pop();
       if (outer === undefined) return { ok: false, error: '閉じ括弧 ) が多すぎます', line };
+      outer.node.to = TOKEN.lastIndex;
       current = outer.items;
     } else if (match[4] !== undefined) {
       current.push(unescape(match[4]));
@@ -61,7 +70,7 @@ export function parseSexpr(text: string): SexprResult {
   }
 
   const open = stack.at(-1);
-  if (open !== undefined) return { ok: false, error: '括弧 ( が閉じていません', line: open.line };
+  if (open !== undefined) return { ok: false, error: '括弧 ( が閉じていません', line: open.node.line };
   const first = root[0];
   if (!isList(first) || root.length !== 1) return { ok: false, error: 'S 式は 1 つの括弧で始まり、そこで終わります', line: 1 };
   return { ok: true, value: first };

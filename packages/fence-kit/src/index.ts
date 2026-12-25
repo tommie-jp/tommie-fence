@@ -205,7 +205,7 @@ export { readRating, ratingWords, withRatings } from './parts/ratings.ts';
 export type { PartRatings, RatingRead, RatingTag } from './parts/ratings.ts';
 export { OUTSIDE_LIMITS, isOutsidePlace, outsideNotesSize, readOutsideNote, renderOutsideNotes } from './outsideNotes.ts';
 export type { OutsideBand, OutsideNote, OutsidePlace, OutsideRead, OutsideSize } from './outsideNotes.ts';
-export { KICAD_LIMITS, parseSexpr } from './kicad/sexpr.ts';
+export { KICAD_LIMITS, childOf, childrenOf, isList, numberAt, parseSexpr, wordAt } from './kicad/sexpr.ts';
 export type { SexprResult, SList, SNode } from './kicad/sexpr.ts';
 export { KICAD_LIBRARY_LIMIT, extractKicadSymbol, kicadParentOf, scanKicadLibrary } from './kicad/library.ts';
 export type { KicadExtract, KicadLibraryScan } from './kicad/library.ts';

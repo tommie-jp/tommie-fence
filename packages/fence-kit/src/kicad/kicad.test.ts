@@ -35,7 +35,7 @@ const source = (name: string): string | null => ({ BASE, CHILD })[name] ?? null;
 describe('S 式を木にする', () => {
   test('括弧・素の語・引用符の字を読み、行番号を持つ', () => {
     const parsed = parseSexpr('(a "b c"\n  (d 1.5))');
-    expect(parsed).toEqual({ ok: true, value: { line: 1, items: ['a', 'b c', { line: 2, items: ['d', '1.5'] }] } });
+    expect(parsed).toEqual({ ok: true, value: { line: 1, from: 0, to: 19, items: ['a', 'b c', { line: 2, from: 11, to: 18, items: ['d', '1.5'] }] } });
   });
 
   test.each([
@@ -45,6 +45,17 @@ describe('S 式を木にする', () => {
     ['a', 'S 式は 1 つの括弧で始まり、そこで終わります', 1],
   ])('壊れた S 式 %j は行番号つきで断る', (text, error, line) => {
     expect(parseSexpr(text)).toEqual({ ok: false, error, line });
+  });
+
+  test('節は、原文のどこからどこまでかを持つ (逐語で切り出せる)', () => {
+    const text = '(a\n  (b "x (y)" 1)  (c))';
+    const parsed = parseSexpr(text);
+    if (!parsed.ok) throw new Error(parsed.error);
+    const [, b, c] = parsed.value.items;
+    if (typeof b !== 'object' || typeof c !== 'object') throw new Error('節でない');
+    expect(text.slice(parsed.value.from, parsed.value.to)).toBe(text);
+    expect(text.slice(b.from, b.to)).toBe('(b "x (y)" 1)');
+    expect(text.slice(c.from, c.to)).toBe('(c)');
   });
 
   test('深すぎる括弧は断る (他人のファイルで止まらない)', () => {
