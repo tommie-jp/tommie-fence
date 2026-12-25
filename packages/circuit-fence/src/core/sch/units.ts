@@ -1,3 +1,4 @@
+import type { KicadGraphic } from 'fence-kit';
 import { turnPoint } from '../kicadTurn.ts';
 import type { Turn } from '../parts.ts';
 import type { Mm } from './sheet.ts';
@@ -58,3 +59,14 @@ export function kicadTurnOf(turn: Turn): KicadTurn {
 
 /** 部品の行に書く向きの語 (`r90 mirror`)。回していなければ空。 */
 export const turnWords = ({ rotate, mirror }: Turn): string => [rotate === 0 ? '' : `r${rotate}`, mirror ? 'mirror' : ''].filter(Boolean).join(' ');
+
+/** 記号の絵を囲む点 (記号の中の座標)。字は数えない。 */
+export function graphicSpots(graphic: KicadGraphic): readonly Mm[] {
+  switch (graphic.kind) {
+    case 'text': return [];
+    case 'circle': return [[graphic.centre[0] - graphic.radius, graphic.centre[1] - graphic.radius], [graphic.centre[0] + graphic.radius, graphic.centre[1] + graphic.radius]];
+    case 'rectangle': return [graphic.from, graphic.to];
+    case 'arc': return [graphic.start, graphic.mid, graphic.end];
+    default: return graphic.points;
+  }
+}

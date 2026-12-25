@@ -1,14 +1,14 @@
 import { withCards } from 'fence-kit';
 import type { CardTable } from 'fence-kit';
 import { fenceError, safeToken } from '../errors.ts';
-import { DEFAULT_PITCH } from '../model/address.ts';
 import { buildCircuit } from '../model/circuit.ts';
 import { normalizeNewlines } from '../newlines.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import type { FenceError } from '../types.ts';
 import { pairedDifferences } from './confirm.ts';
 import { fromCircuit } from './fromCircuit.ts';
-import type { CheckedEnd, KicadRefs } from './fromCircuit.ts';
+import type { CheckedEnd, FromCircuit, KicadRefs } from './fromCircuit.ts';
+import { NATIVE_SYMBOLS } from './nativeSymbols.ts';
 import { readSheet } from './readSheet.ts';
 import { spotKey } from './sheet.ts';
 import { sheetNets } from './sheetNets.ts';
@@ -65,12 +65,19 @@ export function writeKicadSchematic(fence: string, options: KicadWriteOptions = 
     if (readErrors.length + modelErrors.length > 0) return failed([...readErrors, ...modelErrors]);
     if (circuit.parts.length === 0) return failed([fenceError('部品がありません', null)]);
 
-    const made = fromCircuit(circuit, doc.title, doc.style.pitch ?? DEFAULT_PITCH);
-    if (!made.ok) return failed(made.errors);
-    const { sheet, refs, ends, loose } = made.value;
-    const text = writeSheet(sheet, options.project ?? 'circuit');
-    const wrong = differences(text, ends);
-    if (wrong.length > 0) return failed(wrong.map((message) => fenceError(message, null)));
+    const attempt = (hasNative: boolean): { readonly value: FromCircuit; readonly text: string } | { readonly errors: readonly FenceError[] } => {
+      const made = fromCircuit(circuit, doc.title, doc.style, hasNative);
+      if (!made.ok) return made;
+      const text = writeSheet(made.value.sheet, options.project ?? 'circuit');
+      const wrong = differences(text, made.value.ends);
+      return wrong.length > 0 ? { errors: wrong.map((message) => fenceError(message, null)) } : { value: made.value, text };
+    };
+    // 標準の記号はピンの場所が図と違うので、ほかの端と重なることがある。そのときは、図と同じ場所にピンのある箱で書く。
+    const first = attempt(true);
+    const made = 'errors' in first && circuit.parts.some(({ type }) => NATIVE_SYMBOLS.has(type)) ? attempt(false) : first;
+    // 両方だめなら、書いた人の図に近い 1 回目の理由を言う。
+    if ('errors' in made) return failed('errors' in first ? first.errors : made.errors);
+    const { text, value: { refs, loose } } = made;
     return {
       text, refs, errors: [],
       notices: [

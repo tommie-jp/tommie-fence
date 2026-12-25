@@ -49,8 +49,8 @@ describe('circuit-fence to-kicad', () => {
   });
 
   test('書き出せない図は理由を言い、何も書かない', () => {
-    expect(run('parts:\n  R1: resistor 1,1 3,1 1k\n')).toBeGreaterThan(0);
-    expect(said.join()).toContain('まだ KiCad に書き出せません');
+    expect(run('parts:\n  R1: kicad 5,5 Device/R 1k\n  C1: kicad 5,5 Device/C 1u\n')).toBeGreaterThan(0);
+    expect(said.join()).toContain('KiCad ではつながります');
     expect(existsSync(schematic())).toBe(false);
   });
 

@@ -59,7 +59,6 @@ describe('writeKicadSchematic', () => {
 
 describe('違う回路になるなら書かずに断る', () => {
   test.each([
-    ['書けない部品', fence(['R1: resistor 1,1 3,1 1k']), 'まだ KiCad に書き出せません'],
     ['読めない行', fence(['R1: kicad 5,5 Device/NoSuch']), 'Device/NoSuch'],
     ['部品が無い', 'title: x\n', ''],
   ])('%s', (_name, source, message) => {

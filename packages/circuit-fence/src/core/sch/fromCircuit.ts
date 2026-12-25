@@ -1,27 +1,27 @@
-import { cardKicadText, embedKicadSymbol, kicadUnitId } from 'fence-kit';
-import { bundledKicadText, isBundledKicadRef } from 'kicad-symbols';
 import { fenceError, safeToken } from '../errors.ts';
-import { KICAD, kicadStacksOf, kicadStepOf, kicadUnitOf } from '../kicadPart.ts';
-import type { KicadUnit } from '../kicadPart.ts';
+import { DEFAULT_STANDARD } from '../draw/drawCircuit.ts';
+import { DEFAULT_WIRE_WIDTH } from '../draw/layout.ts';
+import { kicadStepOf } from '../kicadPart.ts';
+import { DEFAULT_PITCH, formatAddress } from '../model/address.ts';
+import type { Address, WireOperator } from '../model/address.ts';
 import { wireContacts } from '../model/circuit.ts';
 import type { Circuit } from '../model/circuit.ts';
-import { formatAddress } from '../model/address.ts';
-import type { Address } from '../model/address.ts';
 import { wiringOf } from '../model/nets.ts';
 import { cellOf, nameOfEndpoint } from '../types.ts';
-import type { Endpoint, FenceError, MultiTerminalPart, OneTerminalPart, WireSpec } from '../types.ts';
-import type { OutField, OutLabel, OutSheet, OutSymbol } from './outSheet.ts';
+import type { Endpoint, FenceError, OneTerminalPart, StyleSpec, WireSpec } from '../types.ts';
+import type { OutLabel, OutSheet, OutSymbol } from './outSheet.ts';
+import { boxNames, nodeOf, placeParts } from './placeParts.ts';
+import type { Ground, OutPin } from './placeParts.ts';
 import { POWER_LIBRARY, powerSymbolText } from './powerSymbol.ts';
 import type { PowerShape } from './powerSymbol.ts';
-import { hiddenNetOf } from './readSheet.ts';
 import { spotKey } from './sheet.ts';
 import type { Mm } from './sheet.ts';
 import { kicadTurnOf } from './units.ts';
 
 /** 検証を通った図を、KiCad の図面の中間の形にする (52 の docs/215)。 */
 
-/** フェンスの ID → KiCad の名前とユニット (`U1A` → `U1` の 1)。 */
-export type KicadRefs = ReadonlyMap<string, { readonly reference: string; readonly unit: number }>;
+/** フェンスの ID → KiCad の名前とユニット (`U1A` → `U1` の 1)。`pins` はフェンスのピンの名前 → KiCad のピンの番号、`libId` `value` は使った記号と、値の欄の字。 */
+export type KicadRefs = ReadonlyMap<string, { readonly reference: string; readonly unit: number; readonly libId: string; readonly value: string; readonly pins: ReadonlyMap<string, string> }>;
 
 /** つながりを確かめる端。`root` はフェンスの図でのまとまり。 */
 export type CheckedEnd = { readonly name: string; readonly at: Mm; readonly root: string; readonly isPin: boolean };
@@ -39,72 +39,9 @@ export type FromCircuitResult = { readonly ok: true; readonly value: FromCircuit
 const MARGIN_CELLS = 4;
 /** KiCad の字 1 文字の幅の見積もり (mm)。 */
 const CHAR = 1.1;
-const TEXT_GAP = 1.27;
 const POWER: Readonly<Record<string, PowerShape>> = { ground: 'GND', vcc: 'VCC', vee: 'VEE' };
 
-type Pin = { readonly at: Mm; readonly electrical: string; readonly name: string; readonly hiddenNet: string | null };
-type Placed = { readonly part: MultiTerminalPart; readonly unit: KicadUnit; readonly at: Mm; readonly reference: string };
-
 const round = (value: number): number => Math.round(value * 1e4) / 1e4;
-const nodeOf = (part: string, anchor: string): string => `${part}.${anchor}`;
-
-/** 記号の胴の、置き場からの広がり (図面の向き。y は下向き)。 */
-function boxOf(unit: KicadUnit): { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number } {
-  const points = unit.graphics.flatMap((graphic): readonly Mm[] => {
-    switch (graphic.kind) {
-      case 'text': return [];
-      case 'circle': return [[graphic.centre[0] - graphic.radius, graphic.centre[1] - graphic.radius], [graphic.centre[0] + graphic.radius, graphic.centre[1] + graphic.radius]];
-      case 'rectangle': return [graphic.from, graphic.to];
-      case 'arc': return [graphic.start, graphic.mid, graphic.end];
-      default: return graphic.points;
-    }
-  });
-  const spots = points.length > 0 ? points : unit.pins.map(({ pin }): Mm => [pin.x, pin.y]);
-  const [xs, ys] = [spots.map(([x]) => x), spots.map(([, y]) => -y)];
-  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
-}
-
-/** 名前と値の置き場。上下にピンの出る記号は右に、ほかは上と下に置く。 */
-function fieldsOf(unit: KicadUnit, at: Mm, reference: string, value: string, isTurned: boolean): { readonly reference: OutField; readonly value: OutField } {
-  const { left, right, top, bottom } = boxOf(unit);
-  const isUpright = unit.pins.length <= 3 && unit.pins.some(({ pin }) => pin.angle % 180 !== 0);
-  // 90 度回した記号の字は、KiCad が一緒に回す。90 と書くと横に戻る。
-  const field = (text: string, x: number, y: number): OutField => ({ text, at: [at[0] + x, at[1] + y], angle: isTurned ? 90 : 0, isHidden: false });
-  if (isUpright) {
-    const beside = (text: string): number => right + TEXT_GAP + (text.length * CHAR) / 2;
-    return { reference: field(reference, beside(reference), -TEXT_GAP), value: field(value, beside(value), TEXT_GAP) };
-  }
-  const middle = (left + right) / 2;
-  return { reference: field(reference, middle, top - TEXT_GAP), value: field(value, middle, bottom + TEXT_GAP) };
-}
-
-/** 記号の名前。読むときに付けた番号 (`TL072_2`) は、同じ IC の、形を変えたユニットなので除く。 */
-const shapeName = ({ symbol }: KicadUnit): string => symbol.name.replace(/_\d+$/, '');
-
-/** 同じ名前の IC として書く部品を集める。書けない部品は理由を積む。 */
-function placeParts(circuit: Circuit, spotOf: (cell: Address) => Mm, errors: FenceError[]): readonly Placed[] {
-  const symbolOf = new Map<string, KicadUnit>();
-  const drawn = new Map<string, string>();
-  return circuit.parts.flatMap((part): Placed[] => {
-    if (part.kind === 'one-terminal' && (part.type in POWER || part.type === 'port')) return [];
-    const unit = part.kind === 'multi-terminal' && part.type === KICAD ? kicadUnitOf(part.id, part.value, part.turn) : null;
-    if (part.kind !== 'multi-terminal' || unit === null) {
-      errors.push(fenceError(`部品 ${safeToken(part.id)} (${safeToken(part.type)}) は、まだ KiCad に書き出せません (書けるのは kicad の記号と、ground / vcc / vee / port)`, part.line));
-      return [];
-    }
-    const reference = unit.symbol.units > 1 ? kicadUnitId(part.id)?.base ?? part.id : part.id;
-    const known = symbolOf.get(reference);
-    const twin = drawn.get(`${reference} ${unit.unit}`);
-    if (twin !== undefined || (known !== undefined && (unit.symbol.units === 1 || known.symbol.units !== unit.symbol.units || shapeName(known) !== shapeName(unit)))) {
-      errors.push(fenceError(`部品 ${safeToken(part.id)} は、KiCad では ${safeToken(reference)} という名前がほかの部品と重なります。ID を替えます`, part.line));
-      return [];
-    }
-    symbolOf.set(reference, unit);
-    drawn.set(`${reference} ${unit.unit}`, part.id);
-    return [{ part, unit, at: spotOf(part.at), reference }];
-  });
-}
-
 /** 線の途中に乗っているか。斜めの線では、0.1 µm に丸めた分だけ線から外れる。 */
 const NEAR_MM = 1e-3;
 function isAlong([a, b]: readonly [Mm, Mm], p: Mm): boolean {
@@ -116,10 +53,59 @@ function isAlong([a, b]: readonly [Mm, Mm], p: Mm): boolean {
   return Math.abs(ex * dy - ey * dx) / length < NEAR_MM && along > NEAR_MM && along < length - NEAR_MM;
 }
 
+const cornerOf = (operator: WireOperator, from: Mm, to: Mm): Mm | null => (operator === '--' ? null : operator === '-|' ? [to[0], from[1]] : [from[0], to[1]]);
+
+type Cut = { readonly at: Mm; readonly root: string };
+/** ほかのネットの名札か丸が、線の途中に乗るか。 */
+const isCut = (cuts: readonly Cut[], leg: readonly [Mm, Mm], root: string): boolean => cuts.some((cut) => cut.root !== root && isAlong(leg, cut.at));
+
+/** 線の途中をつなぐ所: 名札と、端が 3 つ以上集まって丸の付く所。線の途中に来た端 (`contacts`) では、その線の切れ目も 2 つに数える。 */
+function cutsOf(wires: readonly Route[], ends: readonly Cut[], labels: readonly Cut[], contacts: readonly Cut[]): readonly Cut[] {
+  const crowd = new Map<string, Cut & { readonly count: number }>();
+  for (const { at, root } of [...ends, ...wires.flatMap(({ from, to, root: own }) => [from, to].map((one) => ({ at: one, root: own }))), ...contacts, ...contacts]) {
+    crowd.set(spotKey(at), { at, root, count: (crowd.get(spotKey(at))?.count ?? 0) + 1 });
+  }
+  return [...labels, ...[...crowd.values()].filter(({ count }) => count >= 3)];
+}
+
+type Route = { readonly wire: WireSpec; readonly from: Mm; readonly to: Mm; readonly root: string };
+/**
+ * 線の折れ方を決める。**ピンへ折れる線の角は、フェンスでは何にもつながらないが、KiCad では、同じ場所に来た端とつながる。**
+ * 線の途中に来た名札と丸 (`cuts`) も、KiCad ではその線とつながる。
+ * ほかのネットに当たるときは反対に折り、それも当たるなら線を引かず (null)、両端を同じ名前の名札でつなぐ。
+ */
+function routesOf(wires: readonly Route[], ends: readonly { readonly at: Mm; readonly root: string }[], cuts: readonly Cut[]): readonly (Route & { readonly operator: WireOperator | null })[] {
+  const roots = new Map<string, Set<string>>();
+  const hold = (at: Mm, root: string): void => { roots.set(spotKey(at), (roots.get(spotKey(at)) ?? new Set()).add(root)); };
+  for (const { at, root } of ends) hold(at, root);
+  for (const { from, to, root } of wires) for (const at of [from, to]) hold(at, root);
+  // 番地どうしの線の角は、フェンスでもつながるので動かせない。先に場所を取る。
+  const isFixed = ({ wire }: Route): boolean => wire.from.kind === 'cell' && wire.to.kind === 'cell';
+  for (const route of wires) {
+    const corner = isFixed(route) ? cornerOf(route.wire.operator, route.from, route.to) : null;
+    if (corner !== null) hold(corner, route.root);
+  }
+  return wires.map((route) => {
+    const { wire, from, to, root } = route;
+    const isClear = (operator: WireOperator): boolean => {
+      const corner = cornerOf(operator, from, to);
+      const legs: readonly (readonly [Mm, Mm])[] = corner === null ? [[from, to]] : [[from, corner], [corner, to]];
+      if (legs.some((leg) => isCut(cuts, leg, root))) return false;
+      return corner === null || [...roots.get(spotKey(corner)) ?? []].every((one) => one === root);
+    };
+    if (isFixed(route)) return { ...route, operator: wire.operator };
+    const operators: readonly WireOperator[] = wire.operator === '--' ? ['--'] : wire.operator === '-|' ? ['-|', '|-'] : ['|-', '-|'];
+    const operator = operators.find(isClear) ?? null;
+    const corner = operator === null ? null : cornerOf(operator, from, to);
+    if (corner !== null) hold(corner, root);
+    return { ...route, operator };
+  });
+}
+
 /** 線の両端 (と曲がり角) を順に並べ、途中に乗る端で切る。 */
-function stepsOf(wire: WireSpec, from: Mm, to: Mm, contacts: readonly Mm[]): readonly (readonly [Mm, Mm])[] {
-  const corner: readonly Mm[] = wire.operator === '--' ? [] : [wire.operator === '-|' ? [to[0], from[1]] : [from[0], to[1]]];
-  const stops: readonly Mm[] = [from, ...corner, to];
+function stepsOf(operator: WireOperator, from: Mm, to: Mm, contacts: readonly Mm[]): readonly (readonly [Mm, Mm])[] {
+  const corner = cornerOf(operator, from, to);
+  const stops: readonly Mm[] = [from, ...(corner === null ? [] : [corner]), to];
   return stops.slice(1).flatMap((end, index) => {
     const start = stops[index] ?? end;
     const reach = (at: Mm): number => Math.hypot(at[0] - start[0], at[1] - start[1]);
@@ -136,6 +122,21 @@ function junctionsOf(wires: readonly (readonly [Mm, Mm])[], stems: readonly Mm[]
     counts.set(spotKey(at), { at, count: (counts.get(spotKey(at))?.count ?? 0) + 1 });
   }
   return [...counts.values()].filter(({ count }) => count >= 3).map(({ at }) => at);
+}
+
+/** 線の 1 区切り。`isLinked` なら線を引かず、両端を同じ名前の名札でつなぐ。 */
+type Leg = { readonly step: readonly [Mm, Mm]; readonly root: string; readonly isLinked: boolean };
+const drawnSteps = (legs: readonly Leg[]): readonly (readonly [Mm, Mm])[] => [...new Map(legs.filter(({ isLinked }) => !isLinked).map(({ step }) => [step.map(spotKey).sort().join('|'), step])).values()];
+
+/** ほかのネットの丸か名札の上を通る区切りを、名札に替える。替えると丸と名札の場所が変わるので、当たる線が無くなるまで繰り返す。 */
+function linkedLegs(legs: readonly Leg[], stems: readonly Cut[], labels: readonly Cut[]): readonly Leg[] {
+  const roots = new Map([...stems, ...legs.flatMap(({ step, root }) => step.map((at) => ({ at, root })))].map(({ at, root }) => [spotKey(at), root]));
+  const cuts = [
+    ...labels, ...legs.filter(({ isLinked }) => isLinked).flatMap(({ step, root }) => step.map((at) => ({ at, root }))),
+    ...junctionsOf(drawnSteps(legs), stems.map(({ at }) => at)).map((at) => ({ at, root: roots.get(spotKey(at)) ?? '' })),
+  ];
+  const next = legs.map((leg) => (leg.isLinked || !isCut(cuts, leg.step, leg.root) ? leg : { ...leg, isLinked: true }));
+  return next.every((leg, index) => leg === legs[index]) ? legs : linkedLegs(next, stems, labels);
 }
 
 /** 名札の字を、線の来ない側へ伸ばす。 */
@@ -179,14 +180,7 @@ function marksOf(circuit: Circuit, spotOf: (cell: Address) => Mm): Marks {
   };
 }
 
-/** 記号の字。内蔵が先 (描くときと同じ順)。 */
-function embeddedText(ref: string): string | null {
-  const library = ref.slice(0, ref.indexOf('/'));
-  const isBundled = isBundledKicadRef(ref);
-  return embedKicadSymbol(ref, (name) => (isBundled ? bundledKicadText : cardKicadText)(`${library}/${name}`));
-}
-
-type EndPin = Pin & { readonly isLoose: boolean; readonly isWired: boolean };
+type EndPin = OutPin & { readonly isLoose: boolean; readonly isWired: boolean };
 /**
  * 読み戻しのくらべに出ないピンの食い違い。
  * - 線の無い隠れた電源のピンは、KiCad が名前でつなぐ。同じ場所にほかの端があれば、それもそのネットに入ってしまう
@@ -207,41 +201,45 @@ function lostPin(pins: readonly EndPin[], marks: readonly { readonly name: strin
   return null;
 }
 
-export function fromCircuit(circuit: Circuit, title: string | null, pitch: number): FromCircuitResult {
+/** `hasNative: false` なら、フェンスの部品を KiCad の標準の記号に割り当てず、ピンの場所が図と同じ箱の記号にする。 */
+export function fromCircuit(circuit: Circuit, title: string | null, style: StyleSpec, hasNative = true): FromCircuitResult {
   const errors: FenceError[] = [];
+  const pitch = style.pitch ?? DEFAULT_PITCH;
   // KiCad の記号のピンが、描いた図と同じ番地に乗る長さ。
   const cell = (2.54 * pitch) / kicadStepOf(pitch);
   const spotOf = ({ row, col }: Address): Mm => [round((col + MARGIN_CELLS) * cell), round((row + MARGIN_CELLS) * cell)];
-
-  const placed = placeParts(circuit, spotOf, errors);
-  const texts = new Map(placed.map(({ part }) => [part.value ?? '', embeddedText(part.value ?? '')]));
-  for (const [ref, text] of texts) if (text === null) errors.push(fenceError(`KiCad の記号 ${safeToken(ref)} の字を取り出せません`, placed.find(({ part }) => part.value === ref)?.part.line ?? null));
+  const { rootOf } = wiringOf(circuit);
+  const [wireNodes, straight] = [circuit.wires, circuit.wires.filter(({ operator }) => operator === '--')].map((wires) => new Set(wires.flatMap(({ from, to }) => [nameOfEndpoint(from), nameOfEndpoint(to)])));
+  const wiringTo: Ground['wiringTo'] = (node) => (straight?.has(node) ? 'straight' : wireNodes?.has(node) ? 'folded' : 'none');
+  const drawStyle = { ...style, pitch, standard: style.standard ?? DEFAULT_STANDARD, wireWidth: style.wireWidth ?? DEFAULT_WIRE_WIDTH };
+  const placed = placeParts(circuit, { style: drawStyle, boxes: boxNames(), spotOf, rootOf, wiringTo, hasNative }, errors);
   if (errors.length > 0) return { ok: false, errors };
 
-  const pins = new Map<string, Pin>(placed.flatMap(({ part, unit, at }) => unit.pins.map(({ pin, anchor, id }) =>
-    [nodeOf(part.id, anchor), { at: [round(at[0] + pin.x), round(at[1] - pin.y)] as const, electrical: pin.electrical, name: `${part.id}.${id}`, hiddenNet: hiddenNetOf(pin) }] as const)));
+  const pinEnds = placed.flatMap(({ pins }) => pins);
+  const pinSpots = new Map(pinEnds.map(({ node, at, wireAt }) => [node, wireAt ?? at]));
   const endOf = (end: Endpoint): Mm | null => {
     const address = cellOf(end);
-    return address === null ? pins.get(nameOfEndpoint(end))?.at ?? null : spotOf(address);
+    return address === null ? pinSpots.get(nameOfEndpoint(end)) ?? null : spotOf(address);
   };
 
   const contacts = new Map<WireSpec, Mm[]>();
   for (const { wire, cell: at } of wireContacts(circuit)) contacts.set(wire, [...(contacts.get(wire) ?? []), spotOf(at)]);
-  const steps = circuit.wires.flatMap((wire) => {
-    const [from, to] = [endOf(wire.from), endOf(wire.to)];
-    return from === null || to === null ? [] : stepsOf(wire, from, to, contacts.get(wire) ?? []);
-  });
-  const wires = [...new Map(steps.map((step) => [step.map(spotKey).sort().join('|'), step])).values()];
-
   const { signs, ports } = marksOf(circuit, spotOf);
-  const { rootOf } = wiringOf(circuit);
   const cellRoot = (part: OneTerminalPart): string => rootOf(formatAddress(part.at));
-  /** 線の来ていないピンは、同じ場所に重なった物どうしだけが同じまとまり。 */
-  const pinRoot = (part: MultiTerminalPart, anchor: string): string => rootOf(nodeOf(part.id, [...kicadStacksOf(part.id, part.value).get(anchor) ?? [anchor]].sort()[0] ?? anchor));
-  const pinEnds = placed.flatMap(({ part, unit }) => unit.pins.flatMap(({ anchor }) => {
-    const pin = pins.get(nodeOf(part.id, anchor));
-    return pin === undefined ? [] : [{ ...pin, root: pinRoot(part, anchor) }];
-  }));
+  const portEnds = ports.map(({ part, spot }) => ({ at: spot, root: cellRoot(part) }));
+  const wanted = circuit.wires.flatMap((wire): Route[] => {
+    const [from, to] = [endOf(wire.from), endOf(wire.to)];
+    return from === null || to === null ? [] : [{ wire, from, to, root: rootOf(nameOfEndpoint(wire.from)) }];
+  });
+  const allEnds = [...pinEnds, ...signs.map((sign) => ({ at: sign.spot, root: cellRoot(sign) })), ...portEnds];
+  const cuts = cutsOf(wanted, allEnds, portEnds, wanted.flatMap(({ wire, root }) => (contacts.get(wire) ?? []).map((at) => ({ at, root }))));
+  const wantedLegs = routesOf(wanted, allEnds, cuts).flatMap(({ wire, from, to, root, operator }): Leg[] => (operator === null
+    ? [{ step: [from, to] as const, root, isLinked: true }]
+    : stepsOf(operator, from, to, contacts.get(wire) ?? []).map((step) => ({ step, root, isLinked: false }))));
+  const stubs = placed.flatMap((one) => one.stubs).filter(({ step: [a, b] }) => spotKey(a) !== spotKey(b)).map((stub): Leg => ({ ...stub, isLinked: false }));
+  const stems = [...pinEnds, ...signs.map((sign) => ({ at: sign.spot, root: cellRoot(sign) }))];
+  const legs = linkedLegs([...wantedLegs, ...stubs], stems, portEnds);
+  const wires = drawnSteps(legs);
 
   // 電気を受けるピンのあるネットで、電気を出すピンが無ければ、外から電気が来る印を 1 つ付ける (無いと KiCad が誤りと言う)。
   // 信号の出力につながるネットには付けない (付けると、出力どうしの衝突という誤りに替わるだけ)。
@@ -268,29 +266,38 @@ export function fromCircuit(circuit: Circuit, title: string | null, pitch: numbe
   }
 
   const symbols: readonly OutSymbol[] = [
-    ...placed.map(({ part, unit, at, reference }): OutSymbol => {
-      const turn = kicadTurnOf(part.turn);
-      return {
-        libId: (part.value ?? '').replace('/', ':'), at, ...turn, unit: unit.unit,
-        ...fieldsOf(unit, at, reference, part.kicadValue ?? unit.symbol.name, turn.angle % 180 !== 0),
-      };
-    }),
+    ...placed.map(({ symbol }) => symbol),
     ...signs.map(({ shape, spot, net, turn }, index) => powerSymbol(shape, spot, `#PWR${String(index + 1).padStart(2, '0')}`, net, kicadTurnOf(turn))),
     ...[...hungry.values()].map((at, index) => powerSymbol('PWR_FLAG', at, `#FLG${String(index + 1).padStart(2, '0')}`, 'PWR_FLAG', { angle: 0, mirror: null })),
   ];
   const shapes = new Set<PowerShape>([...signs.map(({ shape }) => shape), ...(hungry.size > 0 ? ['PWR_FLAG' as const] : [])]);
-  const labels: readonly OutLabel[] = ports.map(({ spot, text, isGlobal }) => ({ text, at: spot, angle: labelAngle(spot, wires), isGlobal }));
-  const open = circuit.unused.map(({ part, pin }) => pins.get(nodeOf(part, pin))?.at).filter((at) => at !== undefined);
+  const names = new Set([...circuit.parts.map(({ id }) => id), ...ports.map(({ text }) => text), ...signs.map(({ net }) => net), ...pinEnds.map(({ hiddenNet }) => hiddenNet ?? '')]);
+  let count = 0;
+  // **名札の名前は 1 つのネットに 1 つ。** 違う名前の名札が同じピンで鎖のようにつながると、KiCad はまとめ損ねることがある。
+  const linkNames = new Map<string, string>();
+  const linkName = (root: string): string => {
+    const known = linkNames.get(root);
+    if (known !== undefined) return known;
+    do count += 1; while (names.has(`LINK${count}`));
+    linkNames.set(root, `LINK${count}`);
+    return `LINK${count}`;
+  };
+  const linkEnds = new Map(legs.filter(({ isLinked }) => isLinked).flatMap(({ step, root }) => step.map((at) => [spotKey(at), { at, root }] as const)));
+  const labels: readonly OutLabel[] = [
+    ...ports.map(({ spot, text, isGlobal }) => ({ text, at: spot, angle: labelAngle(spot, wires), isGlobal })),
+    ...[...linkEnds.values()].map(({ at, root }) => ({ text: linkName(root), at, angle: labelAngle(at, wires), isGlobal: false })),
+  ];
+  const open = circuit.unused.map(({ part, pin }) => pinEnds.find(({ node }) => node === nodeOf(part, pin))?.at).filter((at) => at !== undefined);
   return {
     ok: true,
     value: {
       sheet: {
-        title, library: [...[...texts.values()].filter((text) => text !== null), ...[...shapes].map(powerSymbolText)], symbols, wires, labels,
-        junctions: junctionsOf(wires, [...pinEnds.map(({ at }) => at), ...signs.map(({ spot }) => spot)]),
+        title, library: [...new Set(placed.map(({ text }) => text)), ...[...shapes].map(powerSymbolText)], symbols, wires, labels,
+        junctions: junctionsOf(wires, stems.map(({ at }) => at)),
         noConnects: [...new Map(open.map((at) => [spotKey(at), at])).values()],
       },
       loose: pinEnds.filter(isLoose).map(({ name, hiddenNet }) => ({ name, net: hiddenNet ?? '' })),
-      refs: new Map(placed.map(({ part, unit, reference }) => [part.id, { reference, unit: unit.unit }])),
+      refs: new Map(placed.map(({ id, symbol, numbers }) => [id, { reference: symbol.reference.text, unit: symbol.unit, libId: symbol.libId, value: symbol.value.text, pins: numbers }])),
       ends: [
         ...pinEnds.filter((pin) => pin.electrical !== 'no_connect' && !isLoose(pin)).map(({ name, at, root }) => ({ name, at, root, isPin: true })),
         ...[...signs.map((sign) => ({ part: sign, at: sign.spot })), ...ports.map(({ part, spot }) => ({ part, at: spot }))]
