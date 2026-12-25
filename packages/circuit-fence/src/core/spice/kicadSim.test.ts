@@ -158,7 +158,7 @@ describe('Simulation_SPICE の記号', () => {
     expect(wrong('1m:0,1m:5')).toContain('小さい順');
     expect(wrong('0:0,1:5')).toContain('接頭辞か単位');
     expect(wrong('0:0,1m:{x}')).not.toBe('');
-    expect(wrong(Array.from({ length: 201 }, (_, at) => `${at}m:0`).join(','))).toContain('200 個まで');
+    expect(wrong(Array.from({ length: 10_001 }, (_, at) => `${at}m:0`).join(','))).toContain('10000 個まで');
   });
 
   test('折れ線と一緒に書くと効かない鍵は、断る', () => {

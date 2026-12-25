@@ -128,15 +128,17 @@ export function readInitial(text: string): Read<InitialValue> {
   return good({ value: read.value, unit });
 }
 
-/** 折れ線の点の上限。 */
-export const MAX_PWL_POINTS = 200;
+/** 折れ線の点の上限。速いパルスを 1,000 周期ほど並べた波 (1 周期に 4 点) が入る数。 */
+export const MAX_PWL_POINTS = 10_000;
 const PWL_EXAMPLE = 'pwl=0:0,1m:5,2m:0 のように「時刻:高さ」をコンマで並べます';
 
 /** 折れ線 (`0:0,1m:5`)。時刻は秒 (0 だけは単位を省ける)、高さは V か A。 */
 export function readPwl(text: string): Read<{ readonly points: readonly PwlPoint[]; readonly unit: LevelUnit | null }> {
+  const words = text.split(',');
+  if (words.length > MAX_PWL_POINTS) return bad(`折れ線の点は ${MAX_PWL_POINTS} 個までです (${words.length} 個あります)`);
   const points: PwlPoint[] = [];
   const units = new Set<LevelUnit>();
-  for (const word of text.split(',')) {
+  for (const word of words) {
     const [time = '', level = '', more] = word.split(':');
     if (level === '' || more !== undefined) return bad(`${safeToken(word)} を読めません (${PWL_EXAMPLE})`);
     const at = readNumber(time === '0' ? '0s' : time, SECOND);
@@ -151,7 +153,7 @@ export function readPwl(text: string): Read<{ readonly points: readonly PwlPoint
   }
   if (points.length < 2) return bad(`点が 2 つ以上要ります (${PWL_EXAMPLE})`);
   if (units.size > 1) return bad('高さの単位が V と A で混ざっています');
-  return points.length > MAX_PWL_POINTS ? bad(`点は ${MAX_PWL_POINTS} 個までです`) : good({ points, unit: [...units][0] ?? null });
+  return good({ points, unit: [...units][0] ?? null });
 }
 
 /** 絶対零度より上の、回せる温度。 */

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { compileCircuit, replaceValues } from '../index.ts';
 import { modelOf, zenerVolts } from './models.ts';
-import { pointsOf, readAnalysis, readSetting } from './spec.ts';
+import { pointsOf, readAnalysis, readPwl, readSetting } from './spec.ts';
 
 const RC = `parts:
   V1: sine 1,1 1,3 1
@@ -219,6 +219,12 @@ describe('電源のつながり', () => {
 
   test('記号の電圧と、つないだ電源の電圧が違えば言う', () => {
     expect(said(rail('vcc 1,1 5V', 'V1: vsource 1,1 1,5 9\n  G2: ground 1,5\n'), 'op')).toContain('+5V ですが、つないだ電源では 9 V');
+  });
+
+  test('折れ線は 10,000 点まで。越えたら点の数を添えて断る', () => {
+    const points = (count: number): string => Array.from({ length: count }, (_, index) => `${index}u:${index % 2}`).join(',');
+    expect(readPwl(points(10_000)).ok).toBe(true);
+    expect(readPwl(points(10_001))).toMatchObject({ ok: false, message: expect.stringContaining('10001') });
   });
 
   test('折れ線の電源につないだレールは、電圧を 1 つに決めつけない', () => {
