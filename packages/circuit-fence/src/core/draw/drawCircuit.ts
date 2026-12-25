@@ -32,6 +32,8 @@ import type { Canvas, Caption, CaptionRole } from './canvas.ts';
 import { placeLabel, placeStackedLabel } from './labelPlace.ts';
 import { canDrawVoltage, canDrawVoltageArc, drawVoltage, drawVoltageArc } from './voltage.ts';
 import { drawMultipole, isDrawableMultipole, pinPoint } from './multipole.ts';
+import { pinDotsOf } from './pinDots.ts';
+import type { PlacedWire } from './pinDots.ts';
 import { CAP_HEIGHT, CAP_WIDTH, DEG, INNER_SEP, PT_PER_CM, TEXT_PT } from './metrics.ts';
 import type { Vec } from './metrics.ts';
 import { boxAtWidth } from './strokeBox.ts';
@@ -736,6 +738,7 @@ function paint(circuit: Circuit, options: DrawOptions): Canvas | null {
     return part === undefined ? null : partAnchorPoint(part, end.pin, pitch, standard, wire);
   };
   const portArrows = portArrowsOf(circuit);
+  const placed: PlacedWire[] = [];
   for (const line of circuit.wires) {
     const from = endOf(line.from);
     const to = endOf(line.to);
@@ -745,13 +748,15 @@ function paint(circuit: Circuit, options: DrawOptions): Canvas | null {
       ? [[to.x, from.y]] : line.operator === '|-' ? [[from.x, to.y]] : [];
     const points: readonly (readonly [number, number])[] = [[from.x, from.y], ...corner, [to.x, to.y]];
     canvas.line(points, wire);
+    placed.push({ wire: line, points });
     // 端子の向きの矢は、その線の上 (TeX の道は線の postaction で描く)。
     drawPortArrows(canvas, points, portArrows.get(line) ?? [], wire);
   }
 
-  for (const cell of cells.values()) {
-    if (cell.ends < JUNCTION_ENDS) continue;
-    const { x, y } = cm(toPoint(cell.address, pitch));
+  const spotOf = (address: Address): Vec => cm(toPoint(address, pitch));
+  const dots = [...cells.values()].filter(({ ends }) => ends >= JUNCTION_ENDS).map(({ address }) => spotOf(address));
+  const isDotted = (spot: Vec): boolean => dots.some(({ x, y }) => Math.hypot(x - spot.x, y - spot.y) < 0.1);
+  for (const { x, y } of [...dots, ...pinDotsOf(circuit, placed, spotOf).filter((spot) => !isDotted(spot))]) {
     canvas.circle(x, y, NODE_RADIUS, { fill: 'ink', stroke: wire, reach: NODE_RADIUS + wire / 2 });
   }
 
