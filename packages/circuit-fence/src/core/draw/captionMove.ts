@@ -7,8 +7,8 @@ import type { Vec } from './metrics.ts';
  * ふだんの置き場 (胴の左上と左下) で掛かっていなければ動かさない — 動かすのは、1 度描いて掛かった物だけ。
  * 決めた分だけずらして、図を描き直す (drawCircuit.ts)。座標は pt で y は上向き。
  */
-/** 字の真ん中をずらす量。`isUpright` なら、そこで縦に回す (下から上へ読む)。`isSmall` なら `SMALL` 倍の大きさで描く。 */
-export type CaptionMove = Vec & { readonly isUpright?: boolean; readonly isSmall?: boolean };
+/** 字の真ん中をずらす量。`isUpright` なら、そこで縦に回す (下から上へ読む)。`scale` は字の大きさの倍率 (無ければ 1)。 */
+export type CaptionMove = Vec & { readonly isUpright?: boolean; readonly scale?: number };
 export type CaptionShift = Readonly<Partial<Record<CaptionRole, CaptionMove>>>;
 /** 部品の番号 (描く順) → 名札と値をずらす量。同じ ID の端子が何個もあるので、ID では引かない。 */
 export type CaptionMoves = ReadonlyMap<number, CaptionShift>;
@@ -29,7 +29,9 @@ const GAP = 3;
 const LINE_GAP = 1.5;
 const MARGIN = 0.6;
 /** ふつうの大きさではどこにも置けない端子の名前の大きさ。KiCad の字と番地の間隔の比 (フェンスの字は、その約 1.2 倍) にそろえる。 */
-export const SMALL = 0.8;
+const SMALL = 0.8;
+/** 0.8 倍でも空きの無い名前の大きさ。部品の値の字とほぼ同じで、これより小さくはしない。 */
+const SMALLEST = 0.65;
 /** 線に沿わせて置く字と、線の真ん中の間。線の太さの半分と `MARGIN` より広い。 */
 const HUG_GAP = 1.2;
 /** 線に沿わせて置く字を、端子の丸の縁から線の先へ離す量。 */
@@ -46,13 +48,25 @@ const ORDER_COST = 0.1;
 const ASTRAY_COST = 4 * HIT_COST;
 /** 隣の印のほうがこれだけ近ければ、隣の物に見える (pt)。線の下の名前と電源の印の名前は、同じくらいでも (これだけ遠くても) 隣の物に見える。 */
 const NEARER = 2;
+/** 部品どうしは胴が付くほど並ぶので、隣のほうがはっきり近いときだけ、隣の物に見える。 */
+const PART_SLACK = 0.5;
 /** これより小さい得では動かさない (丸めの揺れで動かないように)。 */
 const WORTH = 1;
 /**
  * 見直す回ごとの、端子の名前の置き方の手 (`hugSpots` の `level`)。動かした字どうしの取り合いを先に 2 度見直し、
  * それでも掛かる字だけを、縦に回し (1)、小さくする (2)。
  */
-const SWEEP_LEVELS = [0, 0, 1, 2, 2] as const;
+const SWEEP_LEVELS = [0, 0, 1, 2, 2, 3, 4, 5, 5] as const;
+/**
+ * この手からは、胴 (端子なら自分の線) のまわりを細かく探す (`tightSpots`)。3 はそのままの大きさ、4 は `SMALL`、5 は `SMALLEST` まで。
+ * 値の字はもともと小さいので、`SMALL` で止める。
+ */
+const TIGHT_LEVEL = 3;
+/** 細かく探すときの刻みと、胴から離してよい距離 (pt)。遠すぎる字は、どの部品の物か分からない。 */
+const TIGHT_STEP = 2;
+const TIGHT_REACH = 24;
+/** 端子の名前を、線に沿って離してよい距離 (pt)。 */
+const TIGHT_HUG_REACH = 60;
 
 const boxOf = ({ cx, cy, width, height }: Caption): Box => ({ left: cx - width / 2, right: cx + width / 2, bottom: -cy - height / 2, top: -cy + height / 2 });
 const grown = (box: Box, x: number, y: number): Box => ({ left: box.left - x, right: box.right + x, bottom: box.bottom - y, top: box.top + y });
@@ -126,6 +140,9 @@ function costOf(box: Box, things: readonly Box[]): number {
   }, 0);
 }
 
+/** どれにも掛からないか。`costOf` が 0 かと同じで、1 つ掛かれば残りは見ない。 */
+const isClear = (box: Box, things: readonly Box[]): boolean => { const own = grown(box, MARGIN, MARGIN); return !things.some((thing) => isTouching(own, thing)); };
+
 /** 2 つの箱の、いちばん近い点の組。 */
 function nearest(a: Box, b: Box): readonly [Vec, Vec] {
   const along = (aLow: number, aHigh: number, bLow: number, bHigh: number): readonly [number, number] => {
@@ -140,11 +157,11 @@ function nearest(a: Box, b: Box): readonly [Vec, Vec] {
 const distance = (a: Box, b: Box): number => { const [from, to] = nearest(a, b); return Math.hypot(to.x - from.x, to.y - from.y); };
 
 /** 印の名前が、隣の印 (`rivals`) か、間を横切る線の物に見えるか。自分に触れている線は数えない。 */
-function isAstray(box: Box, { body, hug }: Movable, rivals: readonly Box[], things: readonly Box[]): boolean {
+function isAstray(box: Box, { body, hug, isMark }: Movable, rivals: readonly Box[], things: readonly Box[]): boolean {
   const own = distance(box, body);
   // 横の線の名前は、線の上に添えて読む。上に添えてあれば、下の行の印には見えない。
   const isAbove = hug !== undefined && (box.bottom + box.top) / 2 > hug.y;
-  if (rivals.some((rival) => distance(box, rival) < own + (isAbove ? -NEARER : NEARER))) return true;
+  if (rivals.some((rival) => distance(box, rival) < own + (isAbove ? -NEARER : isMark === true ? NEARER : -PART_SLACK))) return true;
   const [from, to] = nearest(body, box);
   const path: Box = { left: Math.min(from.x, to.x), right: Math.max(from.x, to.x), bottom: Math.min(from.y, to.y), top: Math.max(from.y, to.y) };
   return things.some((thing) => isTouching(grown(path, MARGIN, MARGIN), thing) && !isTouching(grown(body, MARGIN, MARGIN), thing) && !isTouching(box, thing));
@@ -177,8 +194,8 @@ function spotsOf(sizes: readonly Size[], body: Box): readonly (readonly Box[])[]
   return [...sides.slice(0, 2), ...ends.slice(0, 6), ...sides.slice(2), ...ends.slice(6)];
 }
 
-/** 字の置き場。`isUpright` は縦に回して、`isSmall` は小さくして置くとき。 */
-type Spot = { readonly boxes: readonly Box[]; readonly isUpright?: boolean; readonly isSmall?: boolean };
+/** 字の置き場。`isUpright` は縦に回して、`scale` は大きさを変えて置くとき。 */
+type Spot = { readonly boxes: readonly Box[]; readonly isUpright?: boolean; readonly scale?: number };
 
 /**
  * 端子の名前を、線に沿わせて置く場所 (KiCad の名札と同じ置き方)。横の線のすぐ上か下、縦の線のすぐ横に回して、の順。
@@ -194,8 +211,47 @@ function hugSpots({ width, height }: Size, body: Box, { x, y }: Vec, level: numb
     { boxes: [placedAt(stood, left, body.top + step)], isUpright: true }, { boxes: [placedAt(stood, left, body.bottom - step - width)], isUpright: true },
   ]));
   if (level === 1) return [...flat, ...upright];
-  const small = hugSpots({ width: width * SMALL, height: height * SMALL }, body, { x, y }, 1).map((spot) => ({ ...spot, isSmall: true }));
+  const small = hugSpots({ width: width * SMALL, height: height * SMALL }, body, { x, y }, 1).map((spot) => ({ ...spot, scale: SMALL }));
   return [...flat, ...upright, ...small];
+}
+
+const steps = (from: number, to: number, by: number): readonly number[] => Array.from({ length: Math.floor((to - from) / by) + 1 }, (_, index) => from + index * by);
+
+/** 線に沿わせる置き場 (`hugSpots`) を、細かい刻みで。線から遠い所ほど後ろ。 */
+function tightHugs({ width, height }: Size, body: Box, { x, y }: Vec): readonly Spot[] {
+  return steps(HUG_STEPS[0], TIGHT_HUG_REACH, TIGHT_STEP).flatMap((step): readonly Spot[] => [
+    ...[y + HUG_GAP, y - HUG_GAP - height].flatMap((bottom) => [body.left - step - width, body.right + step].map((left) => ({ boxes: [placedAt({ width, height }, left, bottom)] }))),
+    ...[x - HUG_GAP - height, x + HUG_GAP].flatMap((left) => [body.top + step, body.bottom - step - width]
+      .map((bottom) => ({ boxes: [placedAt({ width: height, height: width }, left, bottom)], isUpright: true }))),
+  ]);
+}
+
+/** 胴のまわりの置き場を、細かい刻みで。横のまま・縦に回しての順に、胴に近い所から。 */
+function tightRing(size: Size, body: Box): readonly Spot[] {
+  const ring = ({ width, height }: Size): readonly Box[] => {
+    const [xs, ys] = [steps(body.left - TIGHT_REACH - width, body.right + TIGHT_REACH, TIGHT_STEP), steps(body.bottom - TIGHT_REACH - height, body.top + TIGHT_REACH, TIGHT_STEP)];
+    return xs.flatMap((left) => ys.map((bottom) => placedAt({ width, height }, left, bottom)))
+      .map((box) => ({ box, far: distance(box, body) }))
+      .filter(({ box, far }) => far <= TIGHT_REACH && !isTouching(box, body))
+      .sort((a, b) => a.far - b.far).map(({ box }) => box);
+  };
+  return [...ring(size).map((box) => ({ boxes: [box] })), ...ring({ width: size.height, height: size.width }).map((box) => ({ boxes: [box], isUpright: true }))];
+}
+
+/** 詰まった所の 1 つの字の置き場。大きい字から順に。 */
+function tightSpots({ width, height }: Size, { body, hug }: Movable, level: number, role: CaptionRole): readonly Spot[] {
+  const scales = [1, SMALL, ...(role === 'name' ? [SMALLEST] : [])].slice(0, level - TIGHT_LEVEL + 1);
+  return scales.flatMap((scale) => {
+    const size = { width: width * scale, height: height * scale };
+    const spots = hug === undefined ? tightRing(size, body) : tightHugs(size, body, hug);
+    return scale === 1 ? spots : spots.map((spot) => ({ ...spot, scale }));
+  });
+}
+
+/** `tightSpots` のどれかに触れる範囲。 */
+function tightArea({ width, height }: Size, { body, hug }: Movable): Box {
+  const reach = (hug === undefined ? TIGHT_REACH : TIGHT_HUG_REACH) + TIGHT_STEP + Math.max(width, height);
+  return grown(body, reach, reach);
 }
 
 /** 名札と値が、今の置き場と逃がし先のどれかで占める範囲。掛かる相手は、ここに触れる物だけを見る。 */
@@ -234,7 +290,7 @@ function bestOf(now: readonly Box[], spots: readonly Spot[], things: readonly Bo
 export function captionMoves(captions: readonly Caption[], movable: readonly Movable[], { boxes, notes, slants, owners }: Trace): CaptionMoves {
   const places = captions.map(boxOf);
   const start = [...places];
-  const looks = new Map<number, Pick<CaptionMove, 'isUpright' | 'isSmall'>>();
+  const looks = new Map<number, Pick<CaptionMove, 'isUpright' | 'scale'>>();
   const marks = movable.filter((one) => one.isMark === true);
   const settle = (rows: readonly number[], one: Movable, area: Box, near: readonly Box[], level: number): boolean => {
     const { body, hug, isMark, part } = one;
@@ -251,13 +307,19 @@ export function captionMoves(captions: readonly Caption[], movable: readonly Mov
     // 大きさは、回す前の字で決める。
     const sizes = rows.map((row) => sizeOf(start[row] as Box));
     const [only] = sizes;
+    const isTight = level >= TIGHT_LEVEL;
     const hugs = hug === undefined || only === undefined || sizes.length > 1 ? [] : hugSpots(only, body, hug, level);
-    const rivals = isMark === true ? marks.flatMap((mark) => (mark.part === part || !isTouching(mark.body, area) ? [] : [mark.body])) : [];
-    const found = bestOf(now, [...spotsOf(sizes, body).map((boxes) => ({ boxes })), ...hugs], around, (box) => isMark === true && isAstray(box, one, rivals, near));
+    const checksRivals = isMark === true || isTight;
+    const rivals = checksRivals ? (isMark === true ? marks : movable).flatMap((mark) => (mark.part === part || !isTouching(mark.body, area) ? [] : [mark.body])) : [];
+    const strays = (box: Box): boolean => checksRivals && isAstray(box, one, rivals, near);
+    // 細かく探すときは、どこにも掛からず、隣の物にも見えない置き場だけを選ぶ (縦に回したり縮めたりしたうえに、まだ掛かるのでは読みにくいだけ)。
+    const found = isTight && only !== undefined
+      ? tightSpots(only, one, level, captions[rows[0] ?? 0]?.role ?? 'name').find(({ boxes: [box] }) => box !== undefined && isClear(box, around) && !strays(box)) ?? null
+      : bestOf(now, [...spotsOf(sizes, body).map((boxes) => ({ boxes })), ...hugs], around, strays);
     if (found === null) return false;
     rows.forEach((row, index) => {
       places[row] = found.boxes[index] as Box;
-      looks.set(row, { ...(found.isUpright === true ? { isUpright: true } : {}), ...(found.isSmall === true ? { isSmall: true } : {}) });
+      looks.set(row, { ...(found.isUpright === true ? { isUpright: true } : {}), ...(found.scale === undefined ? {} : { scale: found.scale }) });
     });
     return true;
   };
@@ -268,8 +330,19 @@ export function captionMoves(captions: readonly Caption[], movable: readonly Mov
     const area = areaOf(rows.map((row) => places[row] as Box), body, hug);
     return [{ rows, one, area, near: [...boxes.filter((box) => isTouching(box, area)), ...slants.flatMap((slant) => slicesIn(slant, area))] }];
   });
+  const nearIn = (area: Box): readonly Box[] => [...boxes.filter((box) => isTouching(box, area)), ...slants.flatMap((slant) => slicesIn(slant, area))];
   for (const level of SWEEP_LEVELS) {
     for (const { rows, one, area, near } of targets) {
+      if (level >= TIGHT_LEVEL) {
+        for (const row of rows) {
+          // まだ掛かっている字だけ、広く見る。
+          const now = places[row] as Box;
+          if (isClear(now, near) && isClear(now, places.filter((_, index) => index !== row))) continue;
+          const wide = tightArea(sizeOf(start[row] as Box), one);
+          settle([row], one, wide, nearIn(wide), level);
+        }
+        continue;
+      }
       settle(rows, one, area, near, level);
       if (rows.length > 1) for (const row of rows) settle([row], one, area, near, level);
     }

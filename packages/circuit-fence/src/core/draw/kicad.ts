@@ -15,7 +15,7 @@ import { clearShift } from './clearShift.ts';
 import { TEXT_SIZES } from './layout.ts';
 import { CAP_HEIGHT, INNER_SEP, PT_PER_CM } from './metrics.ts';
 import type { Vec } from './metrics.ts';
-import { putNode } from './place.ts';
+import { isReshaped, putNode, putReshaped } from './place.ts';
 
 /**
  * KiCad の記号を描く (52 の docs/197 の段 A3)。
@@ -328,6 +328,11 @@ export function drawKicad(canvas: Canvas, part: MultiTerminalPart, pitch: number
     const own: Box = { left: middle - width / 2, right: middle + width / 2, bottom: vertical === 'south' ? y + near - SUBSCRIPT_DROP * size : y - near - height, top: vertical === 'south' ? y + near + height : y - near };
     const clear = clearShift(own, taken, vertical === 'south' ? 1 : -1);
     const more = moves[role] ?? { x: 0, y: 0 };
+    if (isReshaped(more)) {
+      const baseline = vertical === 'south' ? y + near : y - near - height;
+      putReshaped(canvas, text, { x: middle + clear.x, y: baseline + clear.y }, more, size, role);
+      return;
+    }
     putNode(canvas, text, size, { x: box.left, y }, `${vertical} ${clash ? 'east' : 'west'}`, wire, { x: clear.x + more.x, y: clear.y + more.y }, undefined, role);
   };
   put(labelText(part.id, part.id), part.id, TEXT_SIZES.normal, box.top, 'south', pinXs(270), 'name');

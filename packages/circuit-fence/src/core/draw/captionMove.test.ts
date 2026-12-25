@@ -5,7 +5,9 @@ import { buildCircuit } from '../model/circuit.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import { captionsOfCircuit } from './drawCircuit.ts';
 import { captionMoves, newTrace } from './captionMove.ts';
+import type { CaptionMove, Movable } from './captionMove.ts';
 import type { Box, Caption } from './canvas.ts';
+import type { Vec } from './metrics.ts';
 
 /** 名札と値が、ほかの物に掛かったときだけ逃げる。 */
 const caption = (role: 'name' | 'value', cx: number, up: number): Caption => ({ owner: 'R1', role, cx, cy: -up, width: 12, height: 8, angle: 0 });
@@ -172,4 +174,60 @@ test('名前が何十個も詰まって並んでも、すぐ決まる', () => {
   const started = performance.now();
   namesIn(source);
   expect(performance.now() - started).toBeLessThan(3000);
+});
+
+/** 動かした先の帯。縦に回せば幅と高さが入れ替わり、縮めれば小さくなる。 */
+const placed = ({ cx, cy, width, height }: Caption, by: CaptionMove | undefined): Box => {
+  const scale = by?.scale ?? 1;
+  const [w, h] = by?.isUpright === true ? [height * scale, width * scale] : [width * scale, height * scale];
+  const [x, y] = [cx + (by?.x ?? 0), -cy + (by?.y ?? 0)];
+  return { left: x - w / 2, right: x + w / 2, bottom: y - h / 2, top: y + h / 2 };
+};
+
+describe('詰まった所の部品の名札', () => {
+  const only = (boxes: Box[], more: readonly Movable[] = []) => captionMoves([NAME], [{ part: 0, body: BODY }, ...more], { ...newTrace(), boxes, owners: [0] }).get(0)?.name;
+  // 胴の左右に、`gap` pt おきの縦の線。上と下は塞ぐ。
+  const fence = (gap: number): Box[] => [
+    ...Array.from({ length: 9 }, (_, at) => at + 1).flatMap((at) => [wall(-gap * at - 0.4, -gap * at, -60, 60), wall(4 + gap * at, 4.4 + gap * at, -60, 60)]),
+    wall(-200, 200, 10.5, 60), wall(-200, 200, -60, -10.5),
+  ];
+
+  test('横のままでは入らない名札を、縦に回して線の間に入れる', () => {
+    const boxes = fence(10.5);
+    const by = only(boxes);
+    expect(by?.isUpright).toBe(true);
+    expect(by?.scale).toBeUndefined();
+    for (const box of boxes) expect(hits(placed(NAME, by), box)).toBe(false);
+  });
+
+  test('それでも入らなければ、小さくする', () => {
+    const boxes = fence(8);
+    const by = only(boxes);
+    expect(by?.scale).toBeLessThan(1);
+    for (const box of boxes) expect(hits(placed(NAME, by), box)).toBe(false);
+  });
+
+  test('どう縮めても掛かるなら、回しも縮めもしない', () => {
+    const by = only(fence(4));
+    expect(by?.isUpright).toBeUndefined();
+    expect(by?.scale).toBeUndefined();
+  });
+
+  test('隣の部品の物に見える所へは、回しも縮めもして逃がさない', () => {
+    // 空いているのは、隣の部品 (12〜16) のすぐ右だけ。
+    const boxes = [wall(-200, 16.5, 10.5, 60), wall(-200, 16.5, -60, -10.5), wall(-60, -0.5, -60, 60), wall(4.5, 12, -60, 60), wall(30, 200, -60, 60)];
+    const by = only(boxes, [{ part: 1, body: wall(12, 16, -10, 10) }]);
+    expect(placed(NAME, by).left).toBeLessThan(16);
+  });
+
+  test('詰まった名札が何十あっても、すぐ決まる', () => {
+    const count = 100;
+    const at = (index: number): Vec => ({ x: (index % 20) * 30, y: Math.floor(index / 20) * 30 });
+    const captions = Array.from({ length: count }, (_, index): Caption => ({ ...NAME, owner: `R${index}`, cx: at(index).x, cy: -at(index).y }));
+    const movable = Array.from({ length: count }, (_, index): Movable => ({ part: index, body: wall(at(index).x - 2, at(index).x + 2, at(index).y - 10, at(index).y + 10) }));
+    const boxes = Array.from({ length: 160 }, (_, line) => wall(line * 4 - 20, line * 4 - 19.6, -40, 500));
+    const started = performance.now();
+    captionMoves(captions, movable, { ...newTrace(), boxes, owners: captions.map((_, index) => index) });
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
 });

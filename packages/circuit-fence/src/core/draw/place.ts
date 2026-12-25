@@ -7,8 +7,10 @@ import { TEXT_SIZES as TEX_TEXT_PT } from './layout.ts';
 import { gateNumberPlace, pinNamePlace } from '../tex/multiPlace.ts';
 import type { MultiTerminalPart } from '../types.ts';
 import type { FigureText } from '../tex/figureText.ts';
+import { CAPTION_HEIGHT, CAPTION_RISE } from './canvas.ts';
 import type { Canvas, CaptionRole } from './canvas.ts';
-import { CAP_HEIGHT, CAP_WIDTH, DEG, INNER_SEP } from './metrics.ts';
+import type { CaptionMove } from './captionMove.ts';
+import { CAP_HEIGHT, CAP_WIDTH, DEG, INNER_SEP, TEXT_PT } from './metrics.ts';
 import type { Vec } from './metrics.ts';
 
 /** 多端子の部品 (multipole.ts) と箱の部品 (header.ts) が使う、置き方の道具。 */
@@ -107,4 +109,30 @@ export function putGateNumbers(
     canvas.text(escapeHtml(text), left, baseline, { size, color: NOTE_INK, align: side === 'left' ? 'right' : 'left' });
     canvas.hold({ left, right: left + markWidth, bottom: baseline, top: baseline + markHeight });
   }
+}
+
+/** 縦に回すか、小さくする動かし方か。 */
+export const isReshaped = (move: CaptionMove): boolean => move.isUpright === true || move.scale !== undefined;
+
+/** 真ん中寄せで置く名前を、`move` だけずらして (縦に回すときは字の真ん中を軸に) 描く。`at` は動かす前の、字の真ん中の x と基線の y、`full` はそのときの大きさ。横書きの箱は、呼ぶ側が控える。 */
+export function putMoved(canvas: Canvas, text: FigureText, at: Vec, { x: dx, y: dy, isUpright, scale = 1 }: CaptionMove, full: number = TEXT_PT, role: CaptionRole = 'name'): void {
+  const size = full * scale;
+  // 小さくした字も、真ん中が同じ所に来る高さに置く。
+  const [x, y] = [at.x + dx, at.y + dy + CAPTION_RISE * (full - size)];
+  const look = { size, color: NOTE_INK, align: 'center', tag: { role, width: text.em * size } } as const;
+  if (isUpright !== true) { canvas.text(text.markup, x, y, look); return; }
+  const about = { x, y: y + CAPTION_RISE * size };
+  canvas.text(text.markup, x, y, { ...look, rotate: 270, about });
+  const [halfWidth, halfHeight] = [(CAPTION_HEIGHT * size) / 2, (text.em * size) / 2];
+  canvas.hold({ left: about.x - halfWidth, right: about.x + halfWidth, bottom: about.y - halfHeight, top: about.y + halfHeight });
+}
+
+/** 縦に回すか小さくする名札と値を描き、字の箱を控える。`at` と `full` は `putMoved` と同じ。 */
+export function putReshaped(canvas: Canvas, text: FigureText, at: Vec, move: CaptionMove, full: number, role: CaptionRole): void {
+  putMoved(canvas, text, at, move, full, role);
+  if (move.isUpright === true) return;
+  const size = full * (move.scale ?? 1);
+  const middle = { x: at.x + move.x, y: at.y + move.y + CAPTION_RISE * full };
+  const [halfWidth, halfHeight] = [(text.em * size) / 2, (CAPTION_HEIGHT * size) / 2];
+  canvas.hold({ left: middle.x - halfWidth, right: middle.x + halfWidth, bottom: middle.y - halfHeight, top: middle.y + halfHeight });
 }

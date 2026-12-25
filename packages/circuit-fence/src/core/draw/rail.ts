@@ -5,6 +5,8 @@ import type { Box, Canvas } from './canvas.ts';
 import { BIPOLE_LENGTH } from './layout.ts';
 import { CAP_HEIGHT, INNER_SEP, PT_PER_CM, TEXT_PT } from './metrics.ts';
 import type { Vec } from './metrics.ts';
+import type { CaptionMove } from './captionMove.ts';
+import { isReshaped, putReshaped } from './place.ts';
 
 const UNIT = BIPOLE_LENGTH * PT_PER_CM;
 
@@ -12,7 +14,7 @@ const UNIT = BIPOLE_LENGTH * PT_PER_CM;
  * 電源レールの印。`vcc` は上向きの矢とその上の字 (書いた電圧か ID)、`vee` はそれを上下に返した形 (circuitikz の形がそうなっている)。
  * 横に倒したとき (`r90` `r270`) も**字は倒さず**、矢の先に置く。
  */
-export function drawRail(canvas: Canvas, part: OneTerminalPart, { x, y }: Vec, wire: number, move: Vec = { x: 0, y: 0 }): void {
+export function drawRail(canvas: Canvas, part: OneTerminalPart, { x, y }: Vec, wire: number, move: CaptionMove = { x: 0, y: 0 }): void {
   const up = part.type === 'vee' ? -1 : 1;
   const stem = 0.3 * UNIT;
   const text = part.supply === undefined ? plainText(part.id) : supplyText(part.supply);
@@ -29,6 +31,7 @@ export function drawRail(canvas: Canvas, part: OneTerminalPart, { x, y }: Vec, w
     canvas.line([[x + side * 0.16 * UNIT, y - 0.1 * UNIT], [tip, y], [x + side * 0.16 * UNIT, y + 0.1 * UNIT]], 2 * wire);
     canvas.line([[x, y], [tip, y]], wire);
     const near = tip + side * INNER_SEP;
+    if (isReshaped(move)) { putReshaped(canvas, text, { x: near + side * half, y: y - cap / 2 }, move, TEXT_PT, 'name'); return; }
     canvas.text(text.markup, near + move.x, y - cap / 2 + move.y, { ...look, align: side === 1 ? 'left' : 'right' });
     canvas.hold({ left: Math.min(x, near + side * width) + move.x, right: Math.max(x, near + side * width) + move.x, bottom: y - cap + move.y, top: y + cap + move.y });
     return;
@@ -37,6 +40,7 @@ export function drawRail(canvas: Canvas, part: OneTerminalPart, { x, y }: Vec, w
   canvas.line([[x - 0.1 * UNIT, y + up * 0.16 * UNIT], [x, y + up * stem], [x + 0.1 * UNIT, y + up * 0.16 * UNIT]], 2 * wire);
   canvas.line([[x, y], [x, y + up * stem]], wire);
   const baseline = up === 1 ? y + stem + cap : y - stem - 2 * cap;
+  if (isReshaped(move)) { putReshaped(canvas, text, { x, y: baseline }, move, TEXT_PT, 'name'); return; }
   canvas.text(text.markup, x + move.x, baseline + move.y, { ...look, align: 'center' });
   // 記号と名前で 1 つの箱 (実測)。名前を動かしたら、箱ごとずらす (記号の外枠は、線が数える)。
   const [low, high] = up === 1 ? [y, baseline + 1.5 * cap] : [baseline - 0.5 * cap, y];

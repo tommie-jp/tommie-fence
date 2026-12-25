@@ -1,14 +1,11 @@
-import { NOTE_INK } from '../notes.ts';
 import { plainText } from '../tex/figureText.ts';
-import type { FigureText } from '../tex/figureText.ts';
 import type { OneTerminalPart } from '../types.ts';
-import { CAPTION_HEIGHT, CAPTION_RISE } from './canvas.ts';
 import type { Box, Canvas } from './canvas.ts';
-import { SMALL } from './captionMove.ts';
 import type { CaptionMove } from './captionMove.ts';
 import { BIPOLE_LENGTH, groundScale } from './layout.ts';
 import { CAP_HEIGHT, DEG, INNER_SEP, PT_PER_CM, TEXT_PT } from './metrics.ts';
 import type { Vec } from './metrics.ts';
+import { putMoved } from './place.ts';
 import { drawRail } from './rail.ts';
 
 const UNIT = BIPOLE_LENGTH * PT_PER_CM;
@@ -28,20 +25,6 @@ function drawAntenna(canvas: Canvas, x: number, y: number, wire: number): void {
   const top = y + ANTENNA_HEIGHT;
   canvas.line([[stem, y], [stem, top]], wire);
   canvas.line([[stem, top], [stem + ANTENNA_HALF, top], [stem, top - ANTENNA_DROP], [stem - ANTENNA_HALF, top], [stem, top]], 2 * wire);
-}
-
-/** 真ん中寄せで置く名前を、`move` だけずらして (縦に回すときは字の真ん中を軸に) 描く。`at` は動かす前の、字の真ん中の x と基線の y。 */
-function putMoved(canvas: Canvas, text: FigureText, at: Vec, { x: dx, y: dy, isUpright, isSmall }: CaptionMove): void {
-  const scale = isSmall === true ? SMALL : 1;
-  const size = TEXT_PT * scale;
-  // 小さくした字も、真ん中が同じ所に来る高さに置く。
-  const [x, y] = [at.x + dx, at.y + dy + CAPTION_RISE * (TEXT_PT - size)];
-  const look = { size, color: NOTE_INK, align: 'center', tag: { role: 'name', width: text.em * size } } as const;
-  if (isUpright !== true) { canvas.text(text.markup, x, y, look); return; }
-  const about = { x, y: y + CAPTION_RISE * size };
-  canvas.text(text.markup, x, y, { ...look, rotate: 270, about });
-  const [halfWidth, halfHeight] = [(CAPTION_HEIGHT * size) / 2, (text.em * size) / 2];
-  canvas.hold({ left: about.x - halfWidth, right: about.x + halfWidth, bottom: about.y - halfHeight, top: about.y + halfHeight });
 }
 
 /** 1 端子の部品 (端子・アンテナ・グラウンド・電源の印) を描く。`move` は、ほかの物に掛かった端子と電源の印の名前をずらす量。 */
