@@ -11,7 +11,7 @@ GOOD = "```circuit\nparts:\n  VCC: vcc 1,1 5V\n  R1: resistor 1,1 4,1 300\n  D1:
 class ScoringTest(unittest.TestCase):
     def test_reads_prompts_without_svg_dump(self):
         prompts = load_prompts(PROMPTS.read_text(), FENCES)
-        self.assertEqual(list(prompts), [*range(1, 9), *range(11, 17), 21, 22, 23, 31, 33, 35, 36, 38, *range(41, 48)])
+        self.assertEqual(list(prompts), [*range(1, 9), *range(11, 17), 21, 22, 23, 31, 33, 35, 36, 38, *range(41, 51)])
         self.assertIn("```perf の", prompts[12][1])
         self.assertIn("```circuit の", prompts[1][1])
         self.assertIn("```circuit と ```bread の", prompts[22][1])

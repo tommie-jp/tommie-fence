@@ -23,6 +23,7 @@ from PIL import Image
 
 from active import ACTIVE, check_kicad_blinker
 from amp import check_amp
+from devices import TOOL_ARGUMENTS
 from drawing import drawing_flaws
 from figures import CHECKS, FENCES, check_figure, figure_flaws
 from hard import big_nets, check_big, check_board_blinker, check_fixed, check_pair
@@ -301,7 +302,7 @@ def check_drawn(number, fence, figures):
 
 
 def score_simulated(number, run, fence):
-    """題 31・33・35・36・38・47。回路図を回し直して点を付ける。"""
+    """題 31・33・35・36・38・47〜50。回路図を回し直して点を付ける。"""
     circuit, graph = (extract_fence(run["answer"], kind) for kind in ("circuit", "graph"))
     given = "```circuit\n" + given_fence(PROMPTS.read_text(), number) + "\n```"
     if circuit is None:
@@ -320,7 +321,7 @@ def score_simulated(number, run, fence):
     notes = flaws + ([] if drawn.get("ok") else ["結果のグラフが無いか、読めない"])
     if not readable:
         return {"verdict": "不合格", "problems": problems, "warnings": notes, "fence": fence, "versions": versions, "points": marks(False, [], 0, [], 0, False)}
-    simulated = call_tool("fence_simulate", {"markdown": circuit, "analysis": ANALYSES[number]}).get("structuredContent", {})
+    simulated = call_tool("fence_simulate", {"markdown": circuit, "analysis": ANALYSES[number], **TOOL_ARGUMENTS.get(number, {})}).get("structuredContent", {})
     gap = tool_gap(number, found, simulated)
     if gap:
         return {"verdict": "道具の疑い", "problems": [gap], "warnings": notes, "fence": fence, "versions": versions, "points": {"total": None}}

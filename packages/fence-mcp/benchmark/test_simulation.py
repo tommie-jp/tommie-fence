@@ -1,4 +1,4 @@
-"""題 31・33・35・36・38・47 の採点。手で作った答えの点を確かめる。LTspice と束ねたサーバーが無い機械では、回し直す試験を飛ばす。"""
+"""題 31・33・35・36・38・47 (48〜50 は test_devices.py) の採点。手で作った答えの点を確かめる。LTspice と束ねたサーバーが無い機械では、回し直す試験を飛ばす。"""
 import json
 import pathlib
 import re
@@ -80,7 +80,7 @@ class RulesTest(unittest.TestCase):
             return performance(35, {}, {"corner_hz": corner, "gain_100_db": level, "peak_db": peak, "gain_300k_db": -20})[0]
         self.assertEqual([filtered(30.8e3), filtered(24.5e3), filtered(28.5e3), filtered(30e3, 18), filtered(30e3, 20, 1)], [30, 10, 26, 0, 20])
         def smoothed(low, farads):
-            return performance(36, {}, {"out_min_v": low}, farads=farads)[0]
+            return performance(36, {}, {"out_min_v": low}, chosen=farads)[0]
         self.assertEqual([smoothed(8.72, 1200e-6), smoothed(8.56, 1000e-6), smoothed(8.87, 1500e-6), smoothed(9.2, 3300e-6)], [30, 0, 20, 0])
 
     def test_marks(self):

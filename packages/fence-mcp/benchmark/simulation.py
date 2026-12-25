@@ -1,19 +1,19 @@
-"""題 31・33・35・36・38・47 (回路図を回して答える題) の採点。
+"""題 31・33・35・36・38・47〜50 (回路図を回して答える題) の採点。題 48〜50 だけの決まりは devices.py。
 
 AI が書いた数は信じず、返ってきた回路図を LTspice で回し直して点を付ける。道具 (fence_simulate) と同じ計算を使うと
 道具の誤りを見逃すので、ネットリストから SPICE の行を自分で起こす。半導体のモデルの数だけは道具と同じ。
 """
 import json
 import math
-import pathlib
 import re
 import subprocess
-import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy
 
 import amp
+import devices
+from ltspice import run
 from scoring import ohms, parts_of
 from wiring import nets_of
 
@@ -27,7 +27,7 @@ FULL_MARKS = {"計算できる": 10, "条件": 15, "性能": 30, "報告": 15, "
 E24 = (10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 43, 47, 51, 56, 62, 68, 75, 82, 91)
 AMP_TASKS = (33, 38)
 # 値を替えてよい部品
-FREE = {31: (), 33: ("R3",), 35: ("R1", "R2", "R3", "C1", "C2"), 36: ("C1",), 38: ("R3",), 47: ()}
+FREE = {31: (), 33: ("R3",), 35: ("R1", "R2", "R3", "C1", "C2"), 36: ("C1",), 38: ("R3",), 47: (), **devices.FREE}
 E12 = E24[::2]
 MAX_THD = 5
 # R3 を E24 で 1k〜91k まで総当たりして、ひずみ率 5 % 以下でいちばん高い利得 (R3=7.5k)。`./simulation.py` で求め直せる
@@ -47,9 +47,9 @@ REPORTS = {
 REPORTS = {**REPORTS, 38: REPORTS[33],
            35: {"corner_hz": ("−3 dB の周波数", 0.03, True), "gain_100_db": ("100 Hz の利得", 0.5, False), "gain_300k_db": ("300 kHz の利得", 1, False)},
            36: {"out_min_v": ("出口の最低電圧", 0.02, True), "ripple_vpp": ("リプル", 0.1, True), "out_mean_v": ("出口の平均", 0.02, True)},
-           47: {"h1_dbv": ("基本波", 0.3, False), "h3_dbv": ("3 次の高調波", 0.3, False), "thd_percent": ("ひずみ率", 0.5, False)}}
+           47: {"h1_dbv": ("基本波", 0.3, False), "h3_dbv": ("3 次の高調波", 0.3, False), "thd_percent": ("ひずみ率", 0.5, False)}, **devices.REPORTS}
 # 道具と突き合わせるときに頼む解析
-ANALYSES = {**dict.fromkeys((31, 33, 35, 38), "ac dec 50 10 10M"), 36: "tran 50u 600m 500m", 47: "fft 1u 20m"}
+ANALYSES = {**dict.fromkeys((31, 33, 35, 38), "ac dec 50 10 10M"), 36: "tran 50u 600m 500m", 47: "fft 1u 20m", **devices.ANALYSES}
 
 
 def given_fence(markdown, number):
@@ -88,6 +88,14 @@ def _in_series(value, series):
     return any(abs(digits - one) < 1e-6 * one for one in series)
 
 
+def _same_word(kind, before, after):
+    """型番と電源の電圧が、替えた後の行にもあるか。ほかの部品は見ない。"""
+    if kind not in ("npn", "diode", "kicad", "vcc"):
+        return True
+    word, *others = (one.upper().lstrip("+").removesuffix("V") for one in (before.split()[-1], *after.split()))
+    return word in others
+
+
 def check_changes(number, given, parts, given_netlist, netlist):
     """元の回路から、替えてはいけない所を替えていないか。"""
     before, after = ({name: (kind, rest) for name, kind, rest in rows if kind not in ("ground", "port")} for rows in (given, parts))
@@ -95,7 +103,7 @@ def check_changes(number, given, parts, given_netlist, netlist):
     free = FREE[number]
     # 番地は動かしてよいので、値を読める部品だけを比べる。向きとつなぎ方は網で見る
     changed = [name for name in before.keys() & after.keys() if name not in free and
-               (before[name][0] != after[name][0] or _value(*before[name]) != _value(*after[name]))]
+               (before[name][0] != after[name][0] or _value(*before[name]) != _value(*after[name]) or not _same_word(*before[name], after[name][1]))]
     problems = [message for bad, message in (
         (lost, f"元の部品が無い: {', '.join(lost)}"), (added, f"部品を足している: {', '.join(added)}"),
         (changed, f"替えてはいけない値を替えた: {', '.join(sorted(changed))}")) if bad]
@@ -119,69 +127,42 @@ def _others(name, kind, rest, node):
         pole = f"p{name}"
         return [f"G{name} 0 {pole} {plus} {minus} 1m", f"R{name} {pole} 0 100Meg", f"C{name} {pole} 0 {1e-3 / (2 * math.pi * OPAMP_GBW):.6e}",
                 f"E{name} {out} 0 {pole} 0 1"]
-    return None
+    return devices.lines(name, kind, rest, node)
 
 
-def lines_of(parts, netlist):
-    """(SPICE の行, 入口, 出口)。波の電源は外し、入口だけを残す。"""
+def lines_of(parts, netlist, volts=SUPPLY_VOLTS, has_wave=True):
+    """(SPICE の行, 入口, 出口)。波の電源は外し、入口だけを残す。波の無い題 (has_wave=False) では、入口は None。"""
     nets = nets_of(netlist)
     waves = [name for name, kind, _ in parts if kind in ("sine", "square", "triangle")]
-    if len(waves) != 1 or f"{waves[0]}.1" not in nets:
+    if len(waves) != has_wave or (waves and f"{waves[0]}.1" not in nets):
         raise ValueError("波の電源が 1 つに決まらない")
-    ports = {"OUT": next((net for ref, net in nets.items() if ref.partition(".")[0].upper() == "OUT"), None), "IN": nets[f"{waves[0]}.1"]}
+    ports = {"OUT": next((net for ref, net in nets.items() if ref.partition(".")[0].upper() == "OUT"), None), **({"IN": nets[f"{waves[0]}.1"]} if waves else {})}
     if ports["OUT"] is None:
         raise ValueError("out の端子が無い")
     kept = [row for row in parts if row[0] not in waves]
-    lines, inlet, outlet = amp.deck(kept, {**{ref: net for ref, net in nets.items() if ref.partition(".")[0].upper() != "IN"}, **ports}, f"{MODEL}\n{DIODE}\n{SMALL_DIODE}", SUPPLY_VOLTS, _others)
+    lines, inlet, outlet = amp.deck(kept, {**{ref: net for ref, net in nets.items() if ref.partition(".")[0].upper() != "IN"}, **ports}, f"{MODEL}\n{DIODE}\n{SMALL_DIODE}\n{devices.MODEL}", volts, _others)
     return tuple(lines), inlet, outlet
-
-
-def _vectors(path):
-    """.raw の名前 → 数の並び。交流は複素数、時間波形は横軸だけ倍精度で残りは単精度。"""
-    data = path.read_bytes()
-    mark = "Binary:\n".encode("utf-16-le")
-    at = data.index(mark) + len(mark)
-    head = data[:at].decode("utf-16-le")
-    names = re.findall(r"^\t\d+\t(\S+)\t", head, re.M)
-    count = int(re.search(r"No\. Points:\s*(\d+)", head)[1])
-    if "complex" in head:
-        rows = numpy.frombuffer(data[at:], dtype=complex).reshape(count, len(names))
-        return dict(zip(names, rows.T))
-    row = numpy.dtype([("x", "<f8"), ("rest", "<f4", (len(names) - 1,))])
-    table = numpy.frombuffer(data[at:], dtype=row, count=count)
-    return {names[0]: table["x"], **dict(zip(names[1:], table["rest"].T))}
-
-
-def _run(text):
-    """(.raw の中身, 記録の字)。"""
-    with tempfile.TemporaryDirectory(prefix="fence-mcp-spice-") as work:
-        path = pathlib.Path(work, "task.cir")
-        path.write_text(text)
-        shown = subprocess.run(["wslpath", "-w", path], capture_output=True, text=True, check=True).stdout.strip() if amp.shutil.which("wslpath") else str(path)
-        subprocess.run([amp.simulator(), "-b", shown], capture_output=True, timeout=60)
-        log = path.with_suffix(".log").read_bytes()
-        return _vectors(path.with_suffix(".raw")), log.decode("utf-16" if b"\0" in log[:4] else "utf-8", "replace")
 
 
 def response(circuit):
     """周波数と利得 (dB)。"""
     lines, inlet, outlet = circuit
-    found, _ = _run("\n".join(["* benchmark", *lines, f"VS {inlet} 0 AC 1", ".ac dec 200 10 10Meg", ".end\n"]))
+    found, _ = run("\n".join(["* benchmark", *lines, f"VS {inlet} 0 AC 1", ".ac dec 200 10 10Meg", ".end\n"]))
     return found["frequency"].real, amp.decibels(found[f"V({outlet})"])
 
 
 def distortion(circuit):
     """(ひずみ率 %, 出口の直流)。入口は振幅 5 mV の 1 kHz。"""
     lines, inlet, outlet = circuit
-    found, log = _run("\n".join(["* benchmark", *lines, f"VS {inlet} 0 SIN(0 5m 1k)", ".options plotwinsize=0", ".tran 0 60m 0 2u",
-                                 f".four 1k V({outlet})", ".end\n"]))
+    found, log = run("\n".join(["* benchmark", *lines, f"VS {inlet} 0 SIN(0 5m 1k)", ".options plotwinsize=0", ".tran 0 60m 0 2u",
+                                f".four 1k V({outlet})", ".end\n"]))
     return float(re.search(r"Total Harmonic Distortion:\s*([\d.]+)", log)[1]), float(found[f"V({outlet})"][0])
 
 
 def rectified(circuit):
     """落ち着いた後 (0.5〜0.6 秒) の出口。入口は振幅 12 V の 50 Hz。"""
     lines, inlet, outlet = circuit
-    found, _ = _run("\n".join(["* benchmark", *lines, f"VS {inlet} 0 SIN(0 12 50)", ".options plotwinsize=0", ".tran 0 600m 0 50u", ".end\n"]))
+    found, _ = run("\n".join(["* benchmark", *lines, f"VS {inlet} 0 SIN(0 12 50)", ".options plotwinsize=0", ".tran 0 600m 0 50u", ".end\n"]))
     late = found["time"] >= 0.5
     time, out = found["time"][late], found[f"V({outlet})"][late].astype(float)
     mean = float(numpy.sum((out[1:] + out[:-1]) / 2 * numpy.diff(time)) / (time[-1] - time[0]))
@@ -191,8 +172,8 @@ def rectified(circuit):
 def harmonics(circuit):
     """基本波と 3 次の実効値 (dBV) と、9 次までのひずみ率。入口は振幅 2 V の 1 kHz。"""
     lines, inlet, outlet = circuit
-    _, log = _run("\n".join(["* benchmark", *lines, f"VS {inlet} 0 SIN(0 2 1k)", ".options plotwinsize=0", ".tran 0 20m 10m 1u",
-                             f".four 1k V({outlet})", ".end\n"]))
+    _, log = run("\n".join(["* benchmark", *lines, f"VS {inlet} 0 SIN(0 2 1k)", ".options plotwinsize=0", ".tran 0 20m 10m 1u",
+                            f".four 1k V({outlet})", ".end\n"]))
     peaks = {int(row[0]): float(row[1]) for row in re.findall(r"^\s*(\d+)\s+[\d.e+-]+\s+([\d.e+-]+)\s", log, re.M)}
     first, third = (20 * math.log10(peaks[order] / math.sqrt(2)) for order in (1, 3))
     return {"h1_dbv": first, "h3_dbv": third, "thd_percent": float(re.search(r"Partial Harmonic Distortion:\s*([\d.]+)", log)[1])}
@@ -215,6 +196,8 @@ def _corner(hertz, level, top):
 
 def measure(number, circuit):
     """回し直した値。鍵は返事の JSON と同じ。"""
+    if number in devices.MEASURES:
+        return devices.MEASURES[number](circuit)
     if number in AMP_TASKS:
         with ThreadPoolExecutor(2) as pool:
             (_, level), (thd, dc) = (job.result() for job in (pool.submit(response, circuit), pool.submit(distortion, circuit)))
@@ -260,12 +243,14 @@ def _rectifier_power(found, farads):
     return max(0, 30 - 10 * steps), [f"C1 が最小の値より {steps} 段大きい"] if steps else []
 
 
-def performance(number, said, found, want=None, farads=None):
-    """(性能の点, 引いた理由)。want は題 31・47 の元の回路の値、farads は題 36 の C1。"""
+def performance(number, said, found, want=None, chosen=None):
+    """(性能の点, 引いた理由)。want は題 31・47 の元の回路の値、chosen は選んだ部品の値 (題 36 の C1、題 48・50 の抵抗)。"""
+    if number in devices.MEASURES:
+        return devices.performance(number, found, chosen)
     if number == 35:
         return _filter_power(found)
     if number == 36:
-        return _rectifier_power(found, farads)
+        return _rectifier_power(found, chosen)
     if number == 47:
         same = abs(found["h1_dbv"] - want["h1_dbv"]) <= TOOL_SLACK_DB and abs(found["h3_dbv"] - want["h3_dbv"]) <= TOOL_SLACK_DB
         return (30, []) if same else (0, ["回路の特性が元と違う"])
@@ -295,7 +280,10 @@ def marks(readable, spec, power, wrong, flaws, has_graph):
 
 def tool_gap(number, found, simulated):
     """道具 (fence_simulate) の値が LTspice と食い違えば、その文。AI の誤りではないので点は付けない。"""
-    values = {row["key"]: row.get("value") for row in simulated.get("measured", [])}
+    values = {row["key"].lower() if row["key"].startswith("v.") else row["key"]: row.get("value")
+              for row in [*simulated.get("operating", []), *simulated.get("measured", [])]}
+    if number in devices.MEASURES:
+        return devices.tool_gap(number, found, values)
     if number in AMP_TASKS:
         peak = values.get("peakDb")
         return None if peak is not None and abs(peak - found["gain_db"]) <= TOOL_SLACK_DB else f"道具の利得が {peak} dB、LTspice が {found['gain_db']:.2f} dB"
@@ -317,13 +305,13 @@ def grade(number, answer, fence, given, checked):
     parts = parts_of(fence)
     spec = check_changes(number, parts_of(given), parts, *checked)
     try:
-        found = measure(number, lines_of(parts, checked[1]))
+        found = measure(number, lines_of(parts, checked[1], devices.VOLTS.get(number, SUPPLY_VOLTS), number != 50))
         want = measure(number, lines_of(parts_of(given), checked[0])) if number in (31, 47) else None
     except (ValueError, KeyError, TypeError, IndexError, OSError, subprocess.SubprocessError) as reason:
         return False, [f"計算できない ({reason})"], (0, []), [], None
     said = reported(answer)
-    farads = next((_value(kind, rest) for name, kind, rest in parts if name == "C1"), None)
-    return True, spec, performance(number, said, found, want, farads), check_report(number, said, found), found
+    chosen = next((_value(kind, rest) for name, kind, rest in parts if name in FREE[number]), None)
+    return True, spec, performance(number, said, found, want, chosen), check_report(number, said, found), found
 
 
 def scan():
