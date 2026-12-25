@@ -118,6 +118,13 @@ export function renamePart(source: string, handle: string, to: string): RewriteR
     for (const hit of hits) edits.push({ line: note.line, column: hit.column, length: from.length, text: to });
   }
 
+  // 4. 使わないピン (`unused:`)。配線と同じく、綴りの頭だけを差し替える。
+  for (const line of new Set(doc.unused.filter(({ part: id }) => id === from).map((one) => one.line))) {
+    for (const hit of tokensOf(lines[line - 1] ?? '').filter((token) => token.text.startsWith(`${from}.`))) {
+      edits.push({ line, column: hit.column, length: from.length, text: to });
+    }
+  }
+
   if (!renamedAll(normalized, edits, from)) return fail(`${from}: ${RENAME_REFUSAL}`, part.line);
   // **つながりは 1 つも変わらない。** ネットリストは端子を名前で呼ぶので比べると
   // 組が全部入れ替わって見えるが、それは名前の話で、接続の話ではない。
@@ -137,5 +144,6 @@ function renamedAll(source: string, edits: readonly Edit[], from: string): boole
   return yamlErrors(after.errors) <= yamlErrors(before.errors)
     && after.doc.parts.length === before.doc.parts.length
     && !after.doc.wires.some((wire) => pinOf(wire.from) || pinOf(wire.to))
+    && !after.doc.unused.some(({ part }) => part === from)
     && !after.doc.notes.some((note) => referencesOf(note).includes(from));
 }

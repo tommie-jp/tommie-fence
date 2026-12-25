@@ -4,6 +4,7 @@ import { gateNumbersOf } from '../gateNumbers.ts';
 import { KICAD, kicadNotices } from '../kicadPart.ts';
 import { endsHint } from './partEnds.ts';
 import { DEFAULT_PITCH, cornerOf, formatAddress, isNearlyZero, isSameAddress, oldSpellingHint, parseAddress } from './address.ts';
+import type { UnusedPin } from './unused.ts';
 import { reachesStraight } from './straightPin.ts';
 import { partTypeOf, lookupPin, mismatchedDiscrete, orientOf, pinRefName, unnamedDip } from '../parts.ts';
 import { pinHint } from '../pinHint.ts';
@@ -31,6 +32,8 @@ export type Circuit = {
   readonly points: Points;
   readonly parts: readonly PartSpec[];
   readonly wires: readonly WireSpec[];
+  /** 意図して使わないピン。検査が見て、KiCad への書き出しが「つながない印」にする。 */
+  readonly unused: readonly UnusedPin[];
   /**
    * 図に重ねる注釈。**回路の一員ではない**ので、ネットリストにも
    * 分岐の黒丸の数え上げにも参加しない (parts と混ぜないのはそのため)。
@@ -125,7 +128,8 @@ export function buildCircuit(doc: FenceDocument): BuildResult {
   const notes = doc.notes.filter(
     (note) => hasAnchor(note, byId, errors, doc.points) && canWriteSource(note, sourceLines, errors),
   );
-  const circuit: Circuit = { points: doc.points, parts, wires, notes, title: doc.title };
+  const unused = doc.unused.flatMap((spec) => resolveUnused(spec, byId, errors));
+  const circuit: Circuit = { points: doc.points, parts, wires, unused, notes, title: doc.title };
 
   // **`check: off` は「伏せる」ではなく「見ない」。** 書いた人が外したのだから、
   // 外したことをこちらから言い足さない (`debug: off` との違いは文法の説明に書く)。
@@ -432,6 +436,13 @@ function resolvePins(
   }
 
   return { ...wire, from, to };
+}
+
+/** `unused:` のピンを解決する。2 端子の端は、ネットリストと同じ `1` `2` で指す。 */
+function resolveUnused({ part, pin, line }: UnusedPin, byId: ReadonlyMap<string, PartSpec>, errors: FenceError[]): UnusedPin[] {
+  if (byId.get(part)?.kind === 'two-terminal' && (pin === '1' || pin === '2')) return [{ part, pin, line }];
+  const end = resolveEndpoint({ kind: 'pin', part, pin }, line, byId, errors);
+  return end?.kind === 'pin' ? [{ part, pin: end.pin, line }] : [];
 }
 
 /** 端 1 つを解決する。番地はそのまま、ピンはアンカー名に揃える。 */

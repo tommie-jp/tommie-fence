@@ -6,7 +6,7 @@ describe('looksOfCircuit', () => {
   test('measures the spread of the addresses in centimetres', () => {
     const source = 'parts:\n  V1: vcc 1,1 5V\n  R1: resistor 1,1 1,2 1k\n  G1: ground 4,3\nwires:\n  - 1,2 |- 4,3\nstyle:\n  pitch: 1.5';
     expect(looksOfCircuit(source)).toEqual({
-      pitch: 1.5, parts: 3, boxPins: [], width: 4.5, height: 3, grid: false, supplies: [], through: ['R1'], capacitors: [], leds: [],
+      pitch: 1.5, parts: 3, unused: [], boxPins: [], width: 4.5, height: 3, grid: false, supplies: [], through: ['R1'], capacitors: [], leds: [],
       kinds: [{ id: 'V1', type: 'vcc', value: '+5V' }, { id: 'R1', type: 'resistor', value: '1k' }, { id: 'G1', type: 'ground' }],
     });
   });

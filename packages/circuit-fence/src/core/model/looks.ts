@@ -10,6 +10,7 @@ import type { PartSpec } from '../types.ts';
 import { DEFAULT_PITCH, formatAddress } from './address.ts';
 import type { Address } from './address.ts';
 import { buildCircuit } from './circuit.ts';
+import { unusedRefs } from './unused.ts';
 
 /**
  * 図の**見た目の事実** (間の広さ・電源の描き方・升目)。良し悪しは言わない — 言うのは使う側 (fence-mcp の `tips.ts`)。
@@ -38,6 +39,8 @@ export type CircuitLooks = {
    * KiCad の記号は、働きが分かれば今まである種類で言う (`Device/LED` → `led`)。`label` は記号に添えた字 (`l=CH1`)。
    */
   readonly kinds: readonly { readonly id: string; readonly type: string; readonly value?: string; readonly label?: string }[];
+  /** 使わないと書いてあるピン (`unused:`) の、ネットリストでの呼び名と番号。 */
+  readonly unused: readonly string[];
   /** コンデンサーの ID。 */
   readonly capacitors: readonly string[];
 };
@@ -121,6 +124,7 @@ export function looksOfCircuit(input: string, cards?: CardTable): CircuitLooks |
         const label = part.kind === 'two-terminal' ? part.label : null;
         return { id: part.id, type: kindOf(part), ...(value == null ? {} : { value }), ...(label == null ? {} : { label }) };
       }),
+      unused: unusedRefs(circuit),
       capacitors: circuit.parts.filter(({ type }) => type.startsWith('capacitor')).map(({ id }) => id),
       leds: circuit.parts.filter(({ type }) => type === 'led').map(({ id }) => id),
     };

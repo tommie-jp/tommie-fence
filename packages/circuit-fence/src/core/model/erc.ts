@@ -2,6 +2,7 @@ import { fenceError, safeToken } from '../errors.ts';
 import { lookupConnectorSymbol } from 'fence-kit';
 import { DEVICE, partTypeOf, pinPlaces, shownPinName } from '../parts.ts';
 import type { Circuit } from './circuit.ts';
+import { unusedNodes, usedAfterAll } from './unused.ts';
 import type { Net } from './nets.ts';
 import { wiringOf } from './nets.ts';
 import { formatAddress } from './address.ts';
@@ -20,6 +21,9 @@ import type { FenceError, PartSpec } from '../types.ts';
  * - 配線が 1 本も指していないピン (多端子)
  * - 両端が同じネットに来ている部品 (配線で跨がれている)
  * - 部品のピンに届いていない配線
+ * - 使わないと書いてあるのに、つながっているピン (`unused.ts`)
+ *
+ * `unused:` に書かれたピンは、空いていても言わない。
  *
  * **うるさくしない線引きが本体。** 正しい図が毎回叱られると、帯を読まなくなる。
  */
@@ -65,6 +69,7 @@ const isPackaged = (part: PartSpec): boolean =>
  *   グラウンドは入らない — 名前は出るが、つながっていないグラウンドは間違い
  */
 function looseTerminals(circuit: Circuit): FenceError[] {
+  const unused = unusedNodes(circuit);
   const { rootOf, members } = wiringOf(circuit);
   const named = new Set([...circuit.points.values()].map((address) => rootOf(formatAddress(address))));
   const wired = new Set<string>();
@@ -82,7 +87,7 @@ function looseTerminals(circuit: Circuit): FenceError[] {
   for (const [root, group] of byRoot) {
     const alone = group[0];
     if (group.length > 1 || alone === undefined || wired.has(root) || named.has(root)) continue;
-    if (partTypeOf(alone.part)?.idLabel !== undefined) continue;
+    if (partTypeOf(alone.part)?.idLabel !== undefined || unused.has(alone.ref)) continue;
     found.push(fenceError(`${safeToken(alone.ref)} はどこにもつながっていません`, alone.part.line));
   }
   return found;
@@ -96,7 +101,7 @@ function unusedPins(circuit: Circuit): FenceError[] {
   // **突き合わせるのはアンカー名。** ピンは `B` でも `base` でも書けるが、
   // 読んだ時点で 1 つに揃っている (`resolvePins`) ので、こちらもそちらで数える
   // — 人に見せる綴りで比べると、`Q1.B` と書いたピンを「指していない」と言う。
-  const used = new Set<string>();
+  const used = new Set(unusedNodes(circuit));
   for (const wire of circuit.wires) {
     for (const endpoint of [wire.from, wire.to]) {
       if (endpoint.kind === 'pin') used.add(`${endpoint.part}.${endpoint.pin}`);
@@ -180,5 +185,5 @@ export const checkErc = (circuit: Circuit, netlist: readonly Net[]): FenceError[
     ? []
     : [
       ...looseTerminals(circuit), ...unusedPins(circuit),
-      ...shorted(circuit, netlist), ...looseWires(circuit),
+      ...shorted(circuit, netlist), ...looseWires(circuit), ...usedAfterAll(circuit, netlist),
     ]);

@@ -24,6 +24,8 @@ export type Draft = {
   readonly parts: readonly DraftPart[];
   /** `R1.1 -- 5,3 -- R2.1`。 */
   readonly wires: readonly string[];
+  /** 「つながない印」の付いたピン (`U1.5`)。 */
+  readonly unused: readonly string[];
   readonly analysis: string | null;
   readonly input: string | null;
   /** 線が 3 つ以上の向きに分かれて見える所。採点の道具が、黒丸の抜けを数えるのに使う。 */
@@ -44,14 +46,22 @@ const titleText = (title: string): string => (/^[\p{L}\p{N}][\p{L}\p{N} _.()・�
 /** 行を割る字。読む所で落としてあるが、ここを抜けるとフェンスの外へ書けてしまうので、出口でも落とす。 */
 const BREAKS = /[\r\n\u0085\u2028\u2029]+/g;
 
+/** `unused:` を 1 行に並べる数。越えたら 1 本ずつ行にする。 */
+const UNUSED_IN_LINE = 8;
+const unusedLines = (unused: readonly string[]): readonly string[] => {
+  if (unused.length === 0) return [];
+  return unused.length <= UNUSED_IN_LINE ? [`unused: [${unused.join(', ')}]`] : ['unused:', ...unused.map((pin) => `  - ${pin}`)];
+};
+
 /** フェンスの中身 (YAML)。 */
-export function draftSource({ title, parts, wires, analysis, input }: Draft): string {
+export function draftSource({ title, parts, wires, unused, analysis, input }: Draft): string {
   const settings = parts.flatMap(({ id, spice }) => (spice === null ? [] : [`  ${id}: ${spice}`]));
   return `${[
     ...(title === null || title === '' ? [] : [`title: ${titleText(title)}`]),
     'parts:', ...parts.map(partLine),
     // 空の `wires:` は書き方の誤りになる。
     ...(wires.length === 0 ? [] : ['wires:', ...wires.map((wire) => `  - ${wire}`)]),
+    ...unusedLines(unused),
     ...(settings.length > 0 || analysis !== null ? ['spice:'] : []),
     ...(analysis === null ? [] : [`  analysis: ${analysis}`]), ...(input === null ? [] : [`  in: ${input}`]), ...settings,
     'style:', `  pitch: ${PITCH}`,

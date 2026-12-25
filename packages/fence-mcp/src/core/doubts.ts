@@ -128,8 +128,9 @@ function lonelySupplies(netlist: Ran['netlist'], kinds: CircuitLooks['kinds']): 
 
 /** 図 1 枚の、確かめる所。無ければ空。 */
 export function doubtsOf(source: string, { netlist, erc }: Pick<Ran, 'netlist' | 'erc'>, pins: readonly PinRow[], cards?: CardTable): string[] {
-  const wired = new Set(netlist.flatMap(({ refs }) => refs));
   const looks = looksOfCircuit(source, cards);
+  // 使わないと書いてあるピン (`unused:`) は、空いていても言わない。
+  const wired = new Set([...netlist.flatMap(({ refs }) => refs), ...(looks?.unused ?? [])]);
   const leds = looks?.leds ?? [];
   const power = pins.flatMap((row) => powerDoubts(row, wired));
   const kinds = looks?.kinds ?? [];

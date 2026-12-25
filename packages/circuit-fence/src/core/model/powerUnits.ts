@@ -4,6 +4,7 @@ import { hiddenKicadAnchors, KICAD, kicadUnitOf } from '../kicadPart.ts';
 import type { FenceError, MultiTerminalPart } from '../types.ts';
 import type { Circuit } from './circuit.ts';
 import { netLookupOf } from './nets.ts';
+import { unusedNodes } from './unused.ts';
 
 /**
  * **描き忘れた電源のユニット。** KiCad の記号は、オペアンプや 74 シリーズの電源のピンを最後のユニットに分けている。
@@ -40,6 +41,7 @@ export function missingPowerUnits(circuit: Circuit, isGiven: (id: string) => boo
  */
 export function openHiddenPower(circuit: Circuit): readonly FenceError[] {
   const { ofPin } = netLookupOf(circuit);
+  const unused = unusedNodes(circuit);
   return chipsOf(circuit).flatMap((units) => {
     const [first] = units;
     if (first === undefined) return [];
@@ -49,7 +51,7 @@ export function openHiddenPower(circuit: Circuit): readonly FenceError[] {
       const isCovered = (one: (typeof pins)[number]): boolean => pins.some(({ pin }) => !pin.hidden && pin.x === one.pin.x && pin.y === one.pin.y);
       return pins.filter((one) => isPower(one.pin) && hidden.has(one.anchor) && !isCovered(one)).map((one) => ({ id, one }));
     });
-    const wired = new Set(placed.filter(({ id, one }) => ofPin(id, one.anchor) !== null).map(({ one }) => one.pin.number));
+    const wired = new Set(placed.filter(({ id, one }) => ofPin(id, one.anchor) !== null || unused.has(`${id}.${one.anchor}`)).map(({ one }) => one.pin.number));
     const open = placed.filter(({ one }) => !wired.has(one.pin.number));
     const [example] = open;
     if (example === undefined) return [];

@@ -256,6 +256,19 @@ function addLabels(work: Work): void {
 
 const unique = (notices: readonly FenceError[]): readonly FenceError[] => [...new Map(notices.map((one) => [`${one.line} ${one.message}`, one])).values()];
 
+/** 「つながない印」(`no_connect`) の乗ったピン。重なったピンは、部品ごとに 1 本だけ書けば足りる。 */
+function unusedPins(work: Work): readonly string[] {
+  const found = new Set<string>();
+  let loose = 0;
+  for (const at of work.sheet.noConnects) {
+    const pins = work.pins.get(spotKey(at)) ?? [];
+    if (pins.length === 0) loose += 1;
+    for (const { id, number } of new Map(pins.map((pin) => [pin.id, pin])).values()) found.add(`${id}.${number}`);
+  }
+  if (loose > 0) say(work, `ピンの上に無い「つながない印」は写しません (${loose} 個)`, 1);
+  return [...found];
+}
+
 export function toDraft(sheet: Sheet, options: DraftOptions = {}): Result<DraftResult> {
   const count = sheet.symbols.reduce((sum, { shape }) => { const found = sheet.library.get(shape); return sum + (found === undefined || found.isPower ? 1 : found.pins.length); }, 0);
   if (count > MOST_PINS) return fail(`図面のピンが多すぎます (${count} 本。${MOST_PINS} 本まで)`, null);
@@ -272,7 +285,7 @@ export function toDraft(sheet: Sheet, options: DraftOptions = {}): Result<DraftR
   const { wires, branches } = paths.value;
   const dropped = sheet.dropped.map(({ what, count, line }) => fenceError(`${what}は写しません (${count} 個)`, line));
   return ok({
-    draft: { title: options.title ?? null, parts: work.parts, wires, analysis: null, input: null, branches },
+    draft: { title: options.title ?? null, parts: work.parts, wires, unused: unusedPins(work), analysis: null, input: null, branches },
     symbols: Object.fromEntries(work.symbols), notices: unique([...notices, ...dropped]),
     links: { names: work.names.table, numbers: work.numbers, signs: work.signs },
   });

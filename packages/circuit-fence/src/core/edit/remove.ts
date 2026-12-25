@@ -4,7 +4,8 @@ import { isRepeatedName, nameOfHandle, partOfHandle } from './handles.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import type { FenceError, NoteSpec, WireSpec } from '../types.ts';
 import { applyRewrite, diffOf, fail } from './shared.ts';
-import type { LineEdit, Rewrite } from './shared.ts';
+import type { Edit, LineEdit, Rewrite } from './shared.ts';
+import type { UnusedSpec } from '../parser/unused.ts';
 import { deviceBodyLines, isDevicePart } from './device.ts';
 
 /**
@@ -42,12 +43,31 @@ const touches = (wire: WireSpec, partId: string): boolean =>
   [wire.from, wire.to].some((end) => end.kind === 'pin' && end.part === partId);
 
 /** 消す行から書き換えを組み立て、前後のネットリストを比べる。 */
-function removal(source: string, drop: ReadonlySet<number>, wires: number): RemovalResult {
+function removal(source: string, drop: ReadonlySet<number>, wires: number, edits: readonly Edit[] = []): RemovalResult {
   const lines: readonly LineEdit[] = [...drop]
     .sort((a, b) => a - b)
     .map((line) => ({ kind: 'delete', line }));
-  const rewrite = { edits: [], lines, diff: { lost: [], gained: [] } };
+  const rewrite = { edits: edits.filter(({ line }) => !drop.has(line)), lines, diff: { lost: [], gained: [] } };
   return { ok: true, value: { ...rewrite, diff: diffOf(source, applyRewrite(source, rewrite)), wires } };
+}
+
+/**
+ * その部品のピンを `unused:` から外す。残すと「部品がありません」のエラーになる。
+ * 1 行書き (`[U1.5, U1.7]`) は並びを書き直し、全部消えるなら鍵ごと消す。
+ */
+function unusedWithout(unused: readonly UnusedSpec[], lines: readonly string[], partId: string): { readonly drop: readonly number[]; readonly edits: readonly Edit[] } {
+  const mine = unused.filter(({ part }) => part === partId);
+  if (mine.length === 0) return { drop: [], edits: [] };
+  const keyLine = keyLineOf(lines, 'unused');
+  const isBlock = mine.every(({ line }) => /^\s*-\s/.test(lines[line - 1] ?? ''));
+  const text = lines[keyLine - 1] ?? '';
+  const [open, close] = [text.indexOf('['), text.indexOf(']')];
+  // 何行にもわたる `[ ]` は書き直さない。残った項目は、読み手が行番号つきで言う。
+  if (!isBlock && (open < 0 || close < open)) return { drop: [], edits: [] };
+  if (mine.length === unused.length) return { drop: [...new Set([keyLine, ...mine.map(({ line }) => line)])], edits: [] };
+  if (isBlock) return { drop: mine.map(({ line }) => line), edits: [] };
+  const rest = unused.filter(({ part }) => part !== partId).map(({ part, pin }) => `${part}.${pin}`).join(', ');
+  return { drop: [], edits: [{ line: keyLine, column: open + 1, length: close - open - 1, text: rest }] };
 }
 
 /**
@@ -109,9 +129,11 @@ export function deletePart(source: string, handle: string): RemovalResult {
   if (doc.notes.length > 0 && doc.notes.every((note) => noteLines.has(note.line)) && emptiedUnder(lines, 'notes', items)) {
     drop.add(keyLineOf(lines, 'notes'));
   }
+  const unused = lastOfName ? unusedWithout(doc.unused, lines, part.id) : { drop: [], edits: [] };
+  for (const line of unused.drop) drop.add(line);
   drop.delete(0);
 
-  return removal(normalized, drop, wireLines.size);
+  return removal(normalized, drop, wireLines.size, unused.edits);
 }
 
 export function deleteWire(source: string, line: number): RemovalResult {

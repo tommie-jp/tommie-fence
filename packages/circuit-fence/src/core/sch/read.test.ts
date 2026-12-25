@@ -51,6 +51,15 @@ describe('KiCad の線をフェンスの線にする', () => {
     expect(sourceOf(part('Mine:R2', 'R1', '1k', 10.16, 20.32))).not.toContain('R1.3 -- R1.4');
   });
 
+  test('「つながない印」の付いたピンは unused: に書く。ピンの上に無い印は言う', () => {
+    const mark = (x: number, y: number): string => `(no_connect (at ${x} ${y}))`;
+    const { source, notices } = readKicadSchematic(sheet(`${THREE} ${mark(10.16, 24.13)} ${mark(20.32, 25.4)} ${mark(1, 1)}`));
+    // R2 の 3 番と 4 番は同じ場所なので、1 本だけ書く。
+    expect(source).toMatch(/^unused: \[R1\.2, R2\.4\]$/m);
+    expect(notices.map(({ message }) => message)).toContain('ピンの上に無い「つながない印」は写しません (1 個)');
+    expect(compileCircuit(source ?? '', { cards: { ...EMPTY_CARD_TABLE, kicad: readKicadSchematic(sheet(THREE)).symbols } }).errors).toEqual([]);
+  });
+
   test.each([
     ['T 字', `${wire(40, 46.19, 50, 46.19)} ${wire(50, 46.19, 60, 46.19)}`, 1],
     ['配線がピンの線に重なる', `${wire(40, 46.19, 50, 46.19)} ${wire(50, 46.19, 50, 47)}`, 0],
