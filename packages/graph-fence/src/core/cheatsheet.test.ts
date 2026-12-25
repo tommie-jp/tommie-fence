@@ -54,5 +54,7 @@ describe('docs/02-cheatsheet.md', () => {
     // 式だけで x の範囲が無い断片は、書き方の例なので範囲を足して読む。
     const withRange = /^x:/m.test(source) ? source : `x: 周波数 Hz log 100..100k\n${source}`;
     expect(renderGraph(withRange).errors).toEqual([]);
+    // 見本の図は写して使われるので、字の重なりは残さない。
+    expect(renderGraph(withRange).notices.map(({ message }) => message).filter((message) => message.includes('重なって'))).toEqual([]);
   });
 });

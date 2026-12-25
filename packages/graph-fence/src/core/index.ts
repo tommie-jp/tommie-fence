@@ -22,6 +22,8 @@ import { linesSize, renderLines, sourceListing } from './render/mono.ts';
 import { renderBand, renderIdeal, renderLevel, renderMark, renderMarkLabels, renderMeasured, renderNoteText, renderPointLabels, renderPeak } from './render/plot.ts';
 import { legendRows, readingLinesOf, readingsSize, renderLegend, renderReadings } from './render/readings.ts';
 import type { LegendItem } from './render/readings.ts';
+import { overlappingTexts } from './render/textOverlap.ts';
+import type { TextPair } from './render/textOverlap.ts';
 import { isFamily, lineColorOf, resolveStyle } from './render/theme.ts';
 import { renderTitle } from './render/title.ts';
 import type { AxisSpec, FenceDocument, FenceError, NoteSpec } from './types.ts';
@@ -193,6 +195,24 @@ function yAxisOf(panel: Panel, sampled: ReadonlyMap<LineSpec, readonly Point[]>,
   return linearAxis(values, panel.spec?.range ?? null, panel.unit, startsAtZero(panel.unit));
 }
 
+const svgOf = (drawn: readonly { readonly svg: string }[]): string => drawn.map((one) => one.svg).join('');
+
+/** 1 件の中で名指す、字の組の数。 */
+const PAIRS_SHOWN = 3;
+
+/** 枠 1 つの字の重なりを 1 件にまとめる (字を縦に積むと、組は字の数だけ出る)。行は、重なった字のうち後に書いたほう。 */
+function overlapNotices(pairs: readonly TextPair[]): readonly FenceError[] {
+  const first = pairs[0];
+  if (first === undefined) return [];
+  const shown = pairs.slice(0, PAIRS_SHOWN).map(({ one, other }) => `「${safeToken(one.text)}」と「${safeToken(other.text)}」`).join('、');
+  const rest = pairs.length > PAIRS_SHOWN ? ` ほか ${pairs.length - PAIRS_SHOWN} 組` : '';
+  const lines = [first.one.line, first.other.line].filter((line): line is number => line !== null);
+  return [notice(
+    `枠の中の字が重なって読めない所が ${pairs.length} 組あります: ${shown}${rest} (text は番地を空いた所へ離し、ほかの字は減らすか短くします)`,
+    lines.length === 0 ? null : Math.max(...lines),
+  )];
+}
+
 /**
  * フェンスの中身 1 つを図に変換する。DOM も Node も使わない同期の純関数なので、
  * VS Code のプレビュー・CLI・ブラウザのどこからでも同じように呼べる。
@@ -288,37 +308,36 @@ export function renderGraph(input: string, options: RenderOptions = {}): RenderR
       const color = colorOf(line);
       return isMeasured(line) ? renderMeasured(points, xAxis, yAxis, rect, color) : renderIdeal(strokeOf(line, points), xAxis, yAxis, rect, color, isJoined(line));
     }).join('');
-    const levels = panel.notes.map((note) => (note.kind === 'level'
-      ? renderLevel(note.y, formatReading(note.y, panel.unit), yAxis, rect, theme, xAxis, marks)
-      : '')).join('');
-    const texts = panel.notes.map((note) => (note.kind === 'text'
-      ? renderNoteText(note.x, note.y, note.text, xAxis, yAxis, rect, theme)
-      : '')).join('');
-    const peaks = doc.notes.some((note) => note.kind === 'peak')
-      ? panel.lines.map((line) => {
-        const top = peakOf(sampled.get(line) ?? []);
-        return top === null ? '' : renderPeak(top, formatReading(top.y, line.unit), xAxis, yAxis, rect, colorOf(line), theme);
-      }).join('')
-      : '';
+    const drawnBands = bands.map((band) => renderBand(band, xAxis, rect, theme, bottomPanel));
+    const levels = panel.notes.flatMap((note) => (note.kind === 'level'
+      ? [renderLevel(note, formatReading(note.y, panel.unit), yAxis, rect, theme, xAxis, marks)]
+      : []));
+    const texts = panel.notes.flatMap((note) => (note.kind === 'text' ? [renderNoteText(note, xAxis, yAxis, rect, theme)] : []));
+    const peakNote = doc.notes.find((note) => note.kind === 'peak');
+    const peaks = peakNote === undefined ? [] : panel.lines.flatMap((line) => {
+      const top = peakOf(sampled.get(line) ?? []);
+      return top === null ? [] : [renderPeak(top, formatReading(top.y, line.unit), peakNote.line, xAxis, yAxis, rect, colorOf(line), theme)];
+    });
     // 点の名札は枠ごとに置く (避ける線は、その枠の理想の線)。
     const ideal = panel.lines.filter((line) => !isMeasured(line));
     const pointLabels = renderPointLabels(
       ideal.flatMap((line) => (sampled.get(line) ?? []).flatMap((point) => (point.label === undefined
         ? []
         : [{ ...point, label: point.label, color: colorOf(line) }]))),
-      ideal.map((line) => ({ points: strokeOf(line, sampled.get(line) ?? []), joined: isJoined(line) })), xAxis, yAxis, rect, theme,
+      ideal.map((line) => ({ points: strokeOf(line, sampled.get(line) ?? []), joined: isJoined(line) })), panel.lines[0]?.line ?? null, xAxis, yAxis, rect, theme,
     );
     for (const label of pointLabels.clashed) {
       said.push(notice(`名札「${safeToken(label)}」を置く空きが無く、重ねて描いています (名札を減らすか、範囲を広げます)`, panel.lines[0]?.line ?? null));
     }
+    said.push(...overlapNotices(overlappingTexts([...drawnBands, ...levels, ...peaks, pointLabels, ...texts].flatMap((one) => one.texts))));
     return renderFrame(xAxis, yAxis, rect, theme)
-      + bands.map((band) => renderBand(band.from, band.to, band.text, xAxis, rect, theme, bottomPanel)).join('')
+      + svgOf(drawnBands)
       + lines
-      + levels
+      + svgOf(levels)
       + marks.map((x) => renderMark(x, xAxis, rect, theme)).join('')
-      + peaks
+      + svgOf(peaks)
       + pointLabels.svg
-      + texts
+      + svgOf(texts)
       + renderYTicks(yAxis, panel.unit, rect, theme)
       + heading
       + markLabels;

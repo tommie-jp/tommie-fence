@@ -4,6 +4,7 @@ import type { Axis } from '../layout/axis.ts';
 import type { Rect } from '../layout/page.ts';
 import type { Point } from '../model/lines.ts';
 import { xAt, yAt } from './axes.ts';
+import type { PlacedText } from './textOverlap.ts';
 import type { Theme } from './theme.ts';
 
 /**
@@ -113,16 +114,31 @@ const noteText = (x: number, y: number, text: string, theme: Theme, anchor: 'sta
     halo: theme.palette.halo, haloWidth: 2.5,
   });
 
+/** 描いた物と、その中の字の置き場 (字どうしの重なりを見るのに使う)。 */
+export type Drawn = { readonly svg: string; readonly texts: readonly PlacedText[] };
+
+const NOTHING: Drawn = { svg: '', texts: [] };
+
+/** {@link noteText} の字の置き場。 */
+function placedAt(x: number, baseline: number, text: string, theme: Theme, anchor: 'start' | 'middle' | 'end', line: number | null, isPinned = false): PlacedText {
+  const size = theme.metrics.smallSize;
+  const width = textWidth(text) * size;
+  return { text, left: anchor === 'start' ? x : anchor === 'middle' ? x - width / 2 : x - width, width, baseline, size, line, isPinned };
+}
+
 /** x の帯。字は一番下の枠にだけ。 */
-export function renderBand(from: number, to: number, text: string | null, xAxis: Axis, rect: Rect, theme: Theme, labelled: boolean): string {
+export function renderBand(note: { readonly from: number; readonly to: number; readonly text: string | null; readonly line: number | null }, xAxis: Axis, rect: Rect, theme: Theme, labelled: boolean): Drawn {
+  const { from, to, text, line } = note;
   const left = xAt(xAxis, rect, Math.max(from, xAxis.min));
   const right = xAt(xAxis, rect, Math.min(to, xAxis.max));
-  if (right <= left) return '';
+  if (right <= left) return NOTHING;
   const fill = element('rect', {
     x: num(left), y: num(rect.y), width: num(right - left), height: num(rect.height), fill: theme.palette.band, 'fill-opacity': 0.35,
   });
   // 字は帯の下端 (上端は mark の字と水準の字が来る)。
-  return fill + (labelled && text !== null ? noteText((left + right) / 2, rect.y + rect.height - 5, text, theme, 'middle') : '');
+  if (!labelled || text === null) return { svg: fill, texts: [] };
+  const [x, y] = [(left + right) / 2, rect.y + rect.height - 5];
+  return { svg: fill + noteText(x, y, text, theme, 'middle'), texts: [placedAt(x, y, text, theme, 'middle', line)] };
 }
 
 /**
@@ -130,17 +146,19 @@ export function renderBand(from: number, to: number, text: string | null, xAxis:
  * (破線が字を横切ると読めない)。寄せきれなければ右端のまま。`markXs` は mark の x の値。
  */
 export function renderLevel(
-  value: number, text: string, yAxis: Axis, rect: Rect, theme: Theme, xAxis?: Axis, markXs: readonly number[] = [],
-): string {
-  if (!inside(yAxis, value)) return '';
+  { y: value, line }: { readonly y: number; readonly line: number | null }, text: string, yAxis: Axis, rect: Rect, theme: Theme, xAxis: Axis, markXs: readonly number[],
+): Drawn {
+  if (!inside(yAxis, value)) return NOTHING;
   const y = yAt(yAxis, rect, value);
   // 字は線の上。枠の上端に近ければ線の下 (枠の外へはみ出さない)。
   const size = theme.metrics.smallSize;
   const above = y - rect.y > size + 4;
-  const lines = xAxis === undefined ? [] : markXs.filter((x) => inside(xAxis, x)).map((x) => xAt(xAxis, rect, x));
-  return element('line', {
+  const lines = markXs.filter((x) => inside(xAxis, x)).map((x) => xAt(xAxis, rect, x));
+  const [end, baseline] = [levelLabelEnd(rect, textWidth(text) * size, lines), above ? y - 3 : y + size + 2];
+  const rule = element('line', {
     x1: num(rect.x), y1: num(y), x2: num(rect.x + rect.width), y2: num(y), stroke: theme.palette.note, 'stroke-width': 1, 'stroke-dasharray': '3 3',
-  }) + noteText(levelLabelEnd(rect, textWidth(text) * size, lines), above ? y - 3 : y + size + 2, text, theme, 'end');
+  });
+  return { svg: rule + noteText(end, baseline, text, theme, 'end'), texts: [placedAt(end, baseline, text, theme, 'end', line)] };
 }
 
 /** 水準の字の右端。右端から始め、縦の破線が字に掛かる間はその線の左へ寄せる。 */
@@ -189,8 +207,8 @@ export function renderMarkLabels(
 }
 
 /** 頂点の印 (▽ と値)。**枠の上端に近ければ印を点の下に返す** (字が枠の外へ出ない)。 */
-export function renderPeak(point: Point, text: string, xAxis: Axis, yAxis: Axis, rect: Rect, color: string, theme: Theme): string {
-  if (!inside(xAxis, point.x) || !inside(yAxis, point.y)) return '';
+export function renderPeak(point: Point, text: string, line: number | null, xAxis: Axis, yAxis: Axis, rect: Rect, color: string, theme: Theme): Drawn {
+  if (!inside(xAxis, point.x) || !inside(yAxis, point.y)) return NOTHING;
   const x = xAt(xAxis, rect, point.x);
   const y = yAt(yAxis, rect, point.y);
   const below = y - rect.y < theme.metrics.smallSize + 14;
@@ -201,15 +219,22 @@ export function renderPeak(point: Point, text: string, xAxis: Axis, yAxis: Axis,
   // 字は左右の縁に寄せすぎない (枠の外へはみ出さない)。
   const half = (textWidth(text) * size) / 2;
   const at = Math.min(Math.max(x, rect.x + half + 2), rect.x + rect.width - half - 2);
-  return element('path', { d: path, fill: color }) + noteText(at, below ? y + base + size + 2 : y + base - 3, text, theme, 'middle', color);
+  const baseline = below ? y + base + size + 2 : y + base - 3;
+  return {
+    svg: element('path', { d: path, fill: color }) + noteText(at, baseline, text, theme, 'middle', color),
+    texts: [placedAt(at, baseline, text, theme, 'middle', line, true)],
+  };
 }
 
 /** 点に字。**左右の縁では枠の内へ寄せる** (字が枠の外へ出ない。peak と同じ)。 */
-export function renderNoteText(x: number, y: number, text: string, xAxis: Axis, yAxis: Axis, rect: Rect, theme: Theme): string {
-  if (!inside(xAxis, x) || !inside(yAxis, y)) return '';
+export function renderNoteText(
+  { x, y, text, line }: Point & { readonly text: string; readonly line: number | null }, xAxis: Axis, yAxis: Axis, rect: Rect, theme: Theme,
+): Drawn {
+  if (!inside(xAxis, x) || !inside(yAxis, y)) return NOTHING;
   const half = (textWidth(text) * theme.metrics.smallSize) / 2;
   const at = Math.min(Math.max(xAt(xAxis, rect, x), rect.x + half + 2), rect.x + rect.width - half - 2);
-  return noteText(at, yAt(yAxis, rect, y), text, theme, 'middle');
+  const baseline = yAt(yAxis, rect, y);
+  return { svg: noteText(at, baseline, text, theme, 'middle'), texts: [placedAt(at, baseline, text, theme, 'middle', line)] };
 }
 
 const LABEL_DOT_RADIUS = 3;
@@ -222,14 +247,14 @@ export type LabelledPoint = Point & { readonly label: string; readonly color: st
  * 理想の線 (字を線に掛けない)。`clashed` は空いた所が無く、重なったまま置いた名札。
  */
 export function renderPointLabels(
-  points: readonly LabelledPoint[], lines: readonly { readonly points: readonly Point[]; readonly joined: boolean }[], xAxis: Axis, yAxis: Axis, rect: Rect, theme: Theme,
-): { readonly svg: string; readonly clashed: readonly string[] } {
+  points: readonly LabelledPoint[], lines: readonly { readonly points: readonly Point[]; readonly joined: boolean }[], line: number | null, xAxis: Axis, yAxis: Axis, rect: Rect, theme: Theme,
+): Drawn & { readonly clashed: readonly string[] } {
   const shown = points.filter((point) => inside(xAxis, point.x) && inside(yAxis, point.y));
-  if (shown.length === 0) return { svg: '', clashed: [] };
+  if (shown.length === 0) return { ...NOTHING, clashed: [] };
   const size = theme.metrics.smallSize;
   const toPixel = (point: Point): Pixel => ({ x: xAt(xAxis, rect, point.x), y: yAt(yAxis, rect, point.y) });
   const pixels = shown.map(toPixel);
-  const avoid = lines.flatMap((line) => segments(line.points, xAxis, yAxis, line.joined)).map((run) => run.map(toPixel));
+  const avoid = lines.flatMap((one) => segments(one.points, xAxis, yAxis, one.joined)).map((run) => run.map(toPixel));
   const placed = placeLabels(
     shown.map((point, index) => ({ ...(pixels[index] as Pixel), width: textWidth(point.label) * size + 2, height: size + 2 })), rect, avoid,
   );
@@ -240,5 +265,9 @@ export function renderPointLabels(
     return element('circle', { cx: num(at.x), cy: num(at.y), r: LABEL_DOT_RADIUS, fill: point.color })
       + noteText(box.x + 1, box.y + size, point.label, theme, 'start', point.color);
   }).join('');
-  return { svg, clashed: shown.filter((_, index) => placed[index]?.clash === true).map((point) => point.label) };
+  const texts = shown.flatMap((point, index) => {
+    const box = placed[index]?.box;
+    return box === undefined ? [] : [placedAt(box.x + 1, box.y + size, point.label, theme, 'start', line, true)];
+  });
+  return { svg, texts, clashed: shown.filter((_, index) => placed[index]?.clash === true).map((point) => point.label) };
 }
