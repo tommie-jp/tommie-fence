@@ -38,7 +38,7 @@ describe('子のシート', () => {
 
   test('写さないことと、次に読むファイルの名前を言う。同じファイルは 1 回だけ', () => {
     const { notices } = readKicadSchematic(sheet(`${part('R', 'R1', '1k', 25.4, 25.4)} ${child('power.kicad_sch')} ${child('sub/io.kicad_sch', 'Sheet file')} ${child('power.kicad_sch')}`));
-    expect(notices.map(({ message }) => message)).toContain('子のシートは写しません (3 個)。別のファイルなので、1 つずつ読みます: power.kicad_sch、sub/io.kicad_sch');
+    expect(notices.map(({ message }) => message)).toContain('子のシートは写しません (3 個)。別のファイルなので、1 つずつ読みます: 「power.kicad_sch」「sub/io.kicad_sch」');
   });
 
   test('長い名前や記号のある名前も、探せるようにそのまま言う', () => {

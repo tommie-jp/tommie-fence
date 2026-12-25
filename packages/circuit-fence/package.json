@@ -37,7 +37,8 @@
     "./src/core": "./src/core/index.ts",
     "./package.json": "./package.json",
     "./plugin": "./src/markdownItPlugin.ts",
-    "./src/core/*": "./src/core/*"
+    "./src/core/*": "./src/core/*",
+    "./src/node/*": "./src/node/*"
   },
   "bin": {
     "circuit-fence": "./dist/cli.cjs"

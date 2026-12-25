@@ -28,6 +28,8 @@ import type { SpotPin } from './wirePaths.ts';
  */
 export type DraftOptions = {
   readonly title?: string;
+  /** 写す先に、同じ参照で中身の違う記号がもうあるか。あれば番号を付けて分ける (先の記号で描いてしまわないように)。 */
+  readonly isTaken?: (ref: string, text: string) => boolean;
   /** 記号を別の名前で読む。鍵は `ライブラリ:記号` か部品の名前、中身は `ライブラリ/記号`。 */
   readonly aliases?: Readonly<Record<string, string>>;
   /** 2 端子の部品をフェンスの電源として書く (採点の道具だけが使う)。`flip` は 2 番のピンを始めに書く。 */
@@ -107,9 +109,9 @@ function put<T>(map: Map<string, T[]>, key: string, value: T): void {
 }
 const say = (work: Work, message: string, line: number): void => { work.notices.push(fenceError(message, line)); };
 const listed = (pins: readonly string[]): string => `${pins.slice(0, MOST_NAMED).map(safeToken).join(' ')}${pins.length > MOST_NAMED ? ` ほか ${pins.length - MOST_NAMED} 本` : ''}`;
-/** 人が次に開くファイルの名前。途中で切ると探せないので、`safeToken` より長く残す。 */
-const FILE_LENGTH = 200;
-const fileWords = (file: string): string => file.replace(/[<>"`\p{C}]+/gu, ' ').slice(0, FILE_LENGTH);
+/** 人が次に開くファイルの名前。途中で切ると探せないので、`safeToken` より長く残す。図面の中の字なので、括って、リンクになる字を落とす。 */
+const FILE_LENGTH = 120;
+const fileWords = (file: string): string => `「${file.replace(/[<>"`[\]「」\p{C}]+/gu, ' ').slice(0, FILE_LENGTH)}」`;
 const lastName = (libId: string): string => libId.split(':').at(-1) ?? libId;
 const lastPart = (ref: string): string => ref.slice(ref.indexOf('/') + 1);
 const BARE = { turn: '', symbol: null, value: null, spice: null } as const;
@@ -221,6 +223,7 @@ function targetOf(work: Work, found: LibSymbol, { libId, reference }: SheetSymbo
   // 名前を直した記号は、直した名前がたまたま内蔵と同じでも別の物 (ピンの働きが違うことがある)。
   if (!isRenamed && own?.ok === true && pinTable(own.value.pins) === pinTable(found.pins)) return { wanted, target: wanted };
   const base = own === null ? wanted : `File_${wanted}`;
+  let isCrowded = false;
   // 図面の中だけで形を変えた記号は、名前が同じでも別の物。先の物を上書きしない。
   for (let count = 1; ; count += 1) {
     const target = count === 1 ? base : `${base}_${count}`;
@@ -230,8 +233,13 @@ function targetOf(work: Work, found: LibSymbol, { libId, reference }: SheetSymbo
     if (known !== undefined && known.text !== text) continue;
     // 参照は手元のファイルの名前になる。大文字と小文字を分けないディスクで、別の記号と重ならないようにする。
     if (known === undefined && [...work.symbols.keys()].some((key) => key.toLowerCase() === target.toLowerCase())) continue;
+    if (known === undefined && work.options.isTaken?.(target, text) === true) {
+      isCrowded = true;
+      continue;
+    }
     if (known === undefined) {
       work.symbols.set(target, { text });
+      if (isCrowded) say(work, `記号の置き場に、中身の違う同じ名前の記号 ${base} があるので、${target} の名前で写しました`, 1);
       if (own !== null) say(work, `${wanted} は内蔵の記号と${isRenamed ? '名前が重なる' : 'ピンの置き場が違う'}ので、${target} の名前で写しました`, 1);
     }
     return { wanted, target };
@@ -407,7 +415,7 @@ export function toDraft(given: Sheet, options: DraftOptions = {}): Result<DraftR
   if (!paths.ok) return paths;
   const { wires, branches } = paths.value;
   const dropped = sheet.dropped.map(({ what, count, line, files = [] }) => fenceError(
-    `${what}は写しません (${count} 個)${files.length === 0 ? '' : `。別のファイルなので、1 つずつ読みます: ${files.slice(0, MAX_FILES).map(fileWords).join('、')}${files.length > MAX_FILES ? ` ほか ${files.length - MAX_FILES} 個` : ''}`}`, line));
+    `${what}は写しません (${count} 個)${files.length === 0 ? '' : `。別のファイルなので、1 つずつ読みます: ${files.slice(0, MAX_FILES).map(fileWords).join('')}${files.length > MAX_FILES ? ` ほか ${files.length - MAX_FILES} 個` : ''}`}`, line));
   const named = work.parts.map((part) => ({ ...part, reference: origins.get(part.reference) ?? part.reference }));
   const written: Draft = { title: options.title ?? null, pitch, parts: named, wires, unused: unusedPins(work), analysis: null, input: null, branches };
   const refused = refusedValues(written, Object.fromEntries(work.symbols));

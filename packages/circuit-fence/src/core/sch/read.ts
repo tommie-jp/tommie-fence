@@ -6,7 +6,7 @@ import { toDraft } from './toDraft.ts';
 import type { DraftOptions } from './toDraft.ts';
 
 /** KiCad の回路図を読むときの指定。 */
-export type KicadReadOptions = Pick<DraftOptions, 'title' | 'aliases'>;
+export type KicadReadOptions = Pick<DraftOptions, 'title' | 'aliases' | 'isTaken'>;
 
 export type KicadReadResult = {
   /** フェンスの中身 (YAML)。読めなければ null。 */
@@ -23,8 +23,8 @@ export type KicadReadResult = {
 export function readKicadSchematic(text: string, options: KicadReadOptions = {}): KicadReadResult {
   const sheet = readSheet(text);
   if (!sheet.ok) return { source: null, symbols: {}, errors: [sheet.error], notices: [] };
-  const { title, aliases } = options;
-  const made = toDraft(sheet.value, { ...(title === undefined ? {} : { title }), ...(aliases === undefined ? {} : { aliases }) });
+  const { title, aliases, isTaken } = options;
+  const made = toDraft(sheet.value, { ...(title === undefined ? {} : { title }), ...(aliases === undefined ? {} : { aliases }), ...(isTaken === undefined ? {} : { isTaken }) });
   if (!made.ok) return { source: null, symbols: {}, errors: [made.error], notices: [] };
   const { draft, symbols, notices } = made.value;
   if (draft.parts.length === 0) {

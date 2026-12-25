@@ -120,6 +120,6 @@ export function cardIssueLines(read: CardDirRead): readonly string[] {
   ];
 }
 
-export { kicadDirOf, loadKicadDir } from './kicadDir.ts';
+export { KICAD_LIBRARY_SUFFIX, KICAD_SYMBOL_SUFFIX, kicadDirOf, loadKicadDir } from './kicadDir.ts';
 export { installedKicadDirs, takeKicadSymbol, writeKicadSymbol } from './kicadVendor.ts';
 export type { KicadTaken, KicadWritten } from './kicadVendor.ts';
