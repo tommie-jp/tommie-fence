@@ -69,6 +69,13 @@ describe('KiCad の計算用の記号', () => {
     expect((await until('30ns')).seen('max')).toBeCloseTo(0.5, 3);
   });
 
+  test('線の先のコイルは、直流では電源を短絡したのと同じ。1 mΩ を入れて解く', async () => {
+    const input = ['  V1: vsource IN GND 5', '  RS: resistor IN B 50', '  L1: inductor OUT GND 1m'];
+    expect((await run([['T1x', 'TLINE', ['B', 'GND', 'OUT', 'GND']]], input, ['T1x: td=10n'], 'op')).volts).toBeCloseTo(0, 3);
+    const direct = ['  V1: vsource IN GND 5', '  L1: inductor OUT GND 1m'];
+    expect((await run([['T1x', 'TLINE', ['IN', 'GND', 'OUT', 'GND']]], direct, ['T1x: td=10n'], 'op')).volts).toBeCloseTo(5, 3);
+  });
+
   test('正弦波の電流源は、振幅に抵抗を掛けた電圧になる', async () => {
     const wave = await run([['I1', 'ISIN 2m', ['GND', 'OUT']]], [LOAD], ['I1: freq=1k'], 'tran 1u 5ms');
     expect(wave.seen('max')).toBeCloseTo(2, 2);

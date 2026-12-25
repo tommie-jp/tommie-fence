@@ -5,7 +5,10 @@ import type { GivenModel } from './givenModel.ts';
 import type { Subcircuit } from './ics.ts';
 import type { SpiceModel } from './models.ts';
 
-/** 節点 `a` と `b` の電圧の差 (a − b)。null は開いたスイッチ。 */
+/** 電源はつながっているが、電圧が時刻で変わるので 1 つに決まらない (`Tie` の `drop`)。足しても比べても、決まらないまま。 */
+export const MOVING = Number.NaN;
+
+/** 節点 `a` と `b` の電圧の差 (a − b)。null は開いたスイッチ、`MOVING` は変わる電圧。 */
 export type Tie = { readonly a: string; readonly b: string; readonly drop: number | null };
 
 /** 書き出しの途中の入れ物。`toSpice` の外へは出さない。 */

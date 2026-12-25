@@ -47,6 +47,10 @@ export function replaceValues(
       errors.push(fenceError(`${id}: spice: の ${key}= が値を決めているので、差し替えても効きません (図の値に数を書いて、${key}= を消します)`, part.line, null, id));
       continue;
     }
+    if (first.doc.spice?.parts.get(id)?.pwl !== undefined) {
+      errors.push(fenceError(`${id}: spice: の pwl= が波形を決めているので、値を差し替えても効きません`, part.line, null, id));
+      continue;
+    }
     if (readScaled(held.type, value) === null) {
       errors.push(fenceError(`${id}: 値 ${safeToken(value)} を ${held.type} の値として読めません`, part.line, null, value));
       continue;

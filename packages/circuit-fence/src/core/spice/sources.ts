@@ -4,6 +4,7 @@ import { lookupPartType } from '../parts.ts';
 import type { TwoTerminalPart } from '../types.ts';
 import { readScaled } from '../values.ts';
 import { isTimed, needsInput } from './analysis.ts';
+import { MOVING } from './deckLines.ts';
 import type { Deck } from './deckLines.ts';
 import type { SourceWave } from './kicadDevice.ts';
 import { scaled } from './spec.ts';
@@ -93,9 +94,10 @@ function waveOf(deck: Deck, part: TwoTerminalPart, setting: SpiceSetting, peak: 
 export function addSource(deck: Deck, part: TwoTerminalPart, { from, to }: Ends, setting: SpiceSetting, context: SourceContext): void {
   const current = part.type === 'isource';
   if (context.wave === 'pwl' && setting.pwl === undefined) return deck.refuse(part, `折れ線の点がありません (spice: に ${part.id}: pwl=0:0,1m:5 のように「時刻:高さ」を並べます)`);
-  // 折れ線は点が高さを決めるので、図の値は要らない。値として数えるのは最後の高さ (そこに落ち着く)。
-  const value = setting.pwl?.at(-1)?.[1] ?? amount(deck, part, setting, current ? 'i' : 'v', false);
+  // 折れ線は点が高さを決めるので、図の値は使わない。
+  const value = setting.pwl === undefined ? amount(deck, part, setting, current ? 'i' : 'v', false) : MOVING;
   if (value === null) return;
+  if (setting.pwl !== undefined && part.value !== null) deck.assume(`${part.id} は、図の値ではなく pwl= の折れ線で回します`, part.line);
   const kind = context.analysis?.kind;
   const entry = context.input === part.id && needsInput(context.analysis);
   // 入口を 1 つに決めて求める解析では、ほかの電源の ac= を入れない (入れると、極や雑音の答えが変わる)。

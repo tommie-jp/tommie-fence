@@ -51,8 +51,8 @@ function placeSwitch(deck: Deck, part: MultiTerminalPart, ends: string, across: 
   if (thr === undefined) return deck.refuse(part, `閉じる電圧が分かりません (spice: に ${part.id}: thr=2.5 と書きます。C+ と C- の間がこれを越えると閉じます)`);
   if (hys < 0) return deck.refuse(part, 'hys は 0 以上にします');
   if (ron <= 0 || roff <= ron) return deck.refuse(part, 'ron は 0 より大きく、roff は ron より大きくします');
-  // 数が同じスイッチは、同じモデルを使う。名前に使えない `-` は字に開く。
-  const name = `SW ${[thr, hys, ron, roff].join(' ')}`.replaceAll('-', 'n');
+  // 数が同じスイッチは、同じモデルを使う。名前に使えない符号と小数点は、区切りと混ざらないように字に開く。
+  const name = `SW ${[thr, hys, ron, roff].join(' ')}`.replaceAll('-', 'n').replaceAll('.', 'p').replaceAll('+', '');
   deck.add('S', part.id, `${ends} ${deck.model(name, { kind: 'SW', params: `VT=${thr} VH=${hys} RON=${ron} ROFF=${roff}` })}`);
   deck.conducts.push(across);
   deck.assume(`${part.id} は、閉じて ${ron} Ω、開いて ${roff} Ω のスイッチとして回します (ron= と roff= で替えられます)`, part.line);
@@ -65,5 +65,7 @@ function placeLine(deck: Deck, part: MultiTerminalPart, [first, firstRef, second
   deck.add('T', part.id, `${first} ${firstRef} ${second} ${secondRef} Z0=${z0} TD=${td}`);
   // 両端の組どうしは、直流でもつながらない (差だけが伝わる)。
   deck.conducts.push([first, firstRef], [second, secondRef]);
+  // 直流では、片側の電圧がそのまま向こう側に出る。電源から線を通ってコイルに届く輪も、コイルに直にかけた輪と同じ。
+  deck.stiff.push([first, second], [firstRef, secondRef]);
   if (setting.numbers.z0 === undefined) deck.assume(`${part.id} の特性インピーダンスは ${LINE_OHMS} Ω として回します (z0= で替えられます)`, part.line);
 }

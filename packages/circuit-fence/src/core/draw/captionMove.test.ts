@@ -1,7 +1,7 @@
 import { EMPTY_CARD_TABLE } from 'fence-kit';
 import { describe, expect, test } from 'vitest';
 import { compileCircuit } from '../index.ts';
-import { captionMoves } from './captionMove.ts';
+import { captionMoves, newTrace } from './captionMove.ts';
 import type { Box, Caption } from './canvas.ts';
 
 /** 名札と値が、ほかの物に掛かったときだけ逃げる。 */
@@ -14,7 +14,7 @@ const movedBox = ({ cx, cy, width, height }: Caption, by: { readonly x: number; 
   left: cx - width / 2 + (by?.x ?? 0), right: cx + width / 2 + (by?.x ?? 0), bottom: -cy - height / 2 + (by?.y ?? 0), top: -cy + height / 2 + (by?.y ?? 0),
 });
 const hits = (a: Box, b: Box): boolean => a.left < b.right && b.left < a.right && a.bottom < b.top && b.bottom < a.top;
-const move = (boxes: Box[]) => captionMoves([NAME, VALUE], [{ part: 0, body: BODY }], { boxes, owners: [0, 0] });
+const move = (boxes: Box[]) => captionMoves([NAME, VALUE], [{ part: 0, body: BODY }], { ...newTrace(), boxes, owners: [0, 0] });
 
 describe('名札と値の逃がし先', () => {
   test('どれにも掛かっていなければ、動かさない', () => {
@@ -38,13 +38,23 @@ describe('名札と値の逃がし先', () => {
     expect(hits(places[0] as Box, places[1] as Box)).toBe(false);
   });
 
+  test('斜めの線は、近くを通る所だけを見る。長い線が何本あっても、すぐ決まる', () => {
+    const trace = { ...newTrace(), owners: [0, 0] };
+    const slant = (shift: number) => ({ from: [-4000 + shift, -4000] as const, to: [4000 + shift, 4000] as const, pad: 0.4 });
+    const started = performance.now();
+    expect(captionMoves([NAME, VALUE], [{ part: 0, body: BODY }], { ...trace, slants: Array.from({ length: 2000 }, (_, at) => slant(1000 + at)) }).size).toBe(0);
+    expect(performance.now() - started).toBeLessThan(1000);
+    // y = x + 24 は、名札 (-16〜-4, 10〜18) の角を通る。
+    expect(captionMoves([NAME, VALUE], [{ part: 0, body: BODY }], { ...trace, slants: [slant(-24)] }).size).toBe(1);
+  });
+
   test('どこも塞がっていれば、悪くはしない', () => {
     expect(move([wall(-200, 200, -200, 200)]).size).toBe(0);
   });
 
   test('同じ ID の端子が何個あっても、掛かった 1 個だけを動かす', () => {
     const twins: readonly Caption[] = [caption('name', 0, 0), caption('name', 100, 0)];
-    const moves = captionMoves(twins, [{ part: 0, body: BODY }, { part: 1, body: { left: 107, right: 109, bottom: -5, top: -3 } }], { boxes: [wall(99, 100, -50, 50)], owners: [0, 1] });
+    const moves = captionMoves(twins, [{ part: 0, body: BODY }, { part: 1, body: { left: 107, right: 109, bottom: -5, top: -3 } }], { ...newTrace(), boxes: [wall(99, 100, -50, 50)], owners: [0, 1] });
     expect([...moves.keys()]).toEqual([1]);
   });
 });
@@ -64,6 +74,15 @@ describe('図の中での逃がし先', () => {
     const [before, after] = [textAt(free.svg, '10'), textAt(blocked.svg, '10')];
     expect(before[0]).not.toBeNaN();
     expect(after[0]).toBeGreaterThan(before[0]);
+  });
+
+  test('逃がす先は、2 端子の部品の胴を避ける。丸で囲んだだけでは動かない', () => {
+    const at = (parts: string, rest = '') => textAt(compileCircuit(`parts:\n  R1: kicad 5,5 Device/R 10\n${parts}${rest}`, { cards }).svg, '10');
+    const wire = 'wires:\n  - 4.7,2 -- 4.7,8\n';
+    const [still, freed, beside] = [at(''), at('', wire), at('  D1: diode 5.35,4 5.35,6\n', wire)];
+    expect(freed[0]).toBeGreaterThan(still[0]);
+    expect(beside).not.toEqual(freed);
+    expect(at('', 'notes:\n  - circle R1\n')).toEqual(still);
   });
 
   test('電源の印と同じ点に、別名の端子を置ける。どちらの名前も重ならずに出て、1 つのネットになる', () => {

@@ -212,6 +212,19 @@ describe('電源のつながり', () => {
     expect(said(rail('vcc 1,1 5V', 'V1: vsource 1,1 1,5 9\n  G2: ground 1,5\n'), 'op')).toContain('+5V ですが、つないだ電源では 9 V');
   });
 
+  test('折れ線の電源につないだレールは、電圧を 1 つに決めつけない', () => {
+    const wave = 'spice:\n  V1: pwl=0:0,1m:5,2m:0\n';
+    const direct = said(rail('vcc 1,1 5V', 'V1: vsource 1,1 1,5\n  G2: ground 1,5\n') + wave, 'op');
+    expect(direct).toContain('折れ線の電源につながっている');
+    expect(direct).not.toContain('つないだ電源では');
+    expect(refusedOf(rail('vcc 1,1', 'V1: vsource 1,3 1,5\n  R9: resistor 1,1 1,3 1k\n  G2: ground 1,5\n') + wave, 'op')).toBe('');
+  });
+
+  test('折れ線の電源の値は、差し替えても効かないので断る', () => {
+    const { errors } = replaceValues('parts:\n  V1: vsource 1,1 1,3 5V\nspice:\n  V1: pwl=0:0,1m:5\n', { V1: '10V' });
+    expect(errors[0]?.message).toContain('pwl= が波形を決めている');
+  });
+
   test('電圧も電源も無いレールは断る。ダイオード越しなら回して、そう言う', () => {
     expect(refusedOf(rail('vcc 1,1', ''), 'op')).toContain('電圧が分かりません');
     expect(refusedOf(rail('vcc 1,1', 'V1: vsource 1,1 1,5 9\n  G2: ground 1,5\n'), 'op')).toBe('');

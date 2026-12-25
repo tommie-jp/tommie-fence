@@ -161,6 +161,21 @@ describe('Simulation_SPICE の記号', () => {
     expect(wrong(Array.from({ length: 201 }, (_, at) => `${at}m:0`).join(','))).toContain('200 個まで');
   });
 
+  test('折れ線と一緒に書くと効かない鍵は、断る', () => {
+    expect(wave('Simulation_SPICE/VPWL', 'v=12 pwl=0:0,1m:5').errors).toContain('v= は効きません');
+    expect(wave('Simulation_SPICE/ISIN 2m', 'freq=1k pwl=0:0,1m:5mA').errors).toContain('pwl= は効きません');
+    expect(wave('Simulation_SPICE/VPWL 5', 'pwl=0:0,1m:5').assumed).toContain('図の値ではなく');
+  });
+
+  test('高さの単位は、電圧源なら V、電流源なら A。違えば断る', () => {
+    expect(wave('Simulation_SPICE/VPWL', 'pwl=0:0A,1m:5mA').errors).toContain('pwl= は V で書きます');
+    expect(wave('Simulation_SPICE/IPWL', 'pwl=0:0V,1m:5mA').errors).toContain('混ざっています');
+    expect(wave('Simulation_SPICE/ISIN 2m', 'freq=1k offset=1mV').errors).toContain('offset= は A で書きます');
+    const right = wave('Simulation_SPICE/ISIN 2m', 'freq=1k offset=1mA');
+    expect(right.errors).toBe('');
+    expect(right.deck).toContain('SIN(0.001 0.002 1000');
+  });
+
   const FOUR = { 1: 'A', 2: 'GND', 3: 'B', 4: 'GND' };
   test('制御電源は、利得の数だけを受ける', () => {
     expect(one('Simulation_SPICE/ESOURCE 10', FOUR).lines).toContain('E_U1 A 0 B 0 10');
@@ -174,6 +189,9 @@ describe('Simulation_SPICE の記号', () => {
     const made = one('Simulation_SPICE/SWITCH', FOUR, 'thr=2.5 hys=100m ron=10');
     expect(made.deck).toMatch(/S_U1 A 0 B 0 (\S+)\n[\s\S]*\.model \1 SW \(VT=2\.5 VH=0\.1 RON=10 ROFF=1000000000000\)/);
     expect(one('Simulation_SPICE/SWITCH', FOUR).refused).toContain('閉じる電圧が分かりません');
+    // 区切りと小数点を取り違えると、同じ名前になる 2 つ。
+    const two = spiceOf([['S1', 'Simulation_SPICE/SWITCH', FOUR], ['S2', 'Simulation_SPICE/SWITCH', FOUR]], ['S1: thr=1 ron=5.1', 'S2: thr=1 hys=500m ron=1']);
+    expect(two.deck?.match(/\.model \S+ SW/g)).toHaveLength(2);
     expect(one('Simulation_SPICE/SWITCH', FOUR, 'thr=1 ron=1k roff=10').refused).toContain('roff は ron より大きく');
   });
 

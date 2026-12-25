@@ -61,12 +61,20 @@ const NO_SETTING: SpiceSetting = { line: null, numbers: {} };
 
 
 /** 種類ごとに書ける鍵。ここに無い鍵は断る (効かない鍵を黙って読み飛ばさない)。 */
-function allowedKeys(part: PartSpec, parts: readonly PartSpec[]): readonly string[] {
+function allowedKeys(part: PartSpec, parts: readonly PartSpec[], setting: SpiceSetting): readonly string[] {
+  const keys = partKeys(part, parts);
+  // 折れ線は点が高さを決めるので、図の値の代わりの鍵とは一緒に書けない。
+  return setting.pwl === undefined || !keys.includes('pwl') ? keys : keys.filter((key) => key !== 'v' && key !== 'i');
+}
+
+function partKeys(part: PartSpec, parts: readonly PartSpec[]): readonly string[] {
   if (throwSwitchOf(part) !== null) return ['state'];
   const device = kicadDeviceOf(part);
   if (device === null) return keysOfType(part.type) ?? icKeys(part, parts);
   // KiCad の部品は、どれも `state=off` で外せる (スイッチだけは、開くの意味)。
-  return [...new Set([...waveKeys(device.wave), ...keysOfType(device.type) ?? ['r'], 'state'])];
+  // 波の形が記号で決まっている物に、折れ線は書けない。
+  const waves = waveKeys(device.wave);
+  return [...new Set([...waves, ...(keysOfType(device.type) ?? ['r']).filter((key) => key !== 'pwl' || waves.length === 0), 'state'])];
 }
 
 /** KiCad の記号が波の形を決めている電流源の、足される鍵。 */
@@ -109,11 +117,15 @@ export function checkSpice(circuit: Circuit, spec: SpiceSpec): readonly FenceErr
       errors.push(fenceError(`spice の ${safeToken(id)}: その ID の部品がありません`, setting.line, null, id));
       continue;
     }
-    const allowed = allowedKeys(part, circuit.parts);
+    const allowed = allowedKeys(part, circuit.parts, setting);
     for (const key of usedKeys(setting)) {
       if (allowed.includes(key)) continue;
       const hint = allowed.length === 0 ? '書ける鍵はありません' : `書けるのは ${allowed.map((name) => `${name}=`).join(' / ')}`;
       errors.push(fenceError(`spice の ${safeToken(id)}: ${typeOf(part)} に ${key}= は効きません (${hint})`, setting.line, part.line, key));
+    }
+    const unit = typeOf(part) === 'isource' ? 'A' : 'V';
+    for (const [key, written] of Object.entries(setting.units ?? {})) {
+      if (written !== unit) errors.push(fenceError(`spice の ${safeToken(id)}: ${key}= は ${unit} で書きます (${typeOf(part)} は${unit === 'A' ? '電流' : '電圧'}の電源です)`, setting.line, part.line, key));
     }
     const thrown = throwSwitchOf(part);
     const state = thrown === null ? stateProblem(isSwitch(typeOf(part)) ? typeOf(part) : part.type, setting) : throwProblem(thrown, setting.state);
@@ -406,6 +418,7 @@ function addRails(deck: Deck, circuit: Circuit, nodeOf: (part: OneTerminalPart) 
     const reach = reachOf(deck.ties);
     const known = reach.volts.get(node);
     if (known !== undefined) {
+      if (Number.isNaN(known)) deck.assume(`${part.id} の記号は ${supply} ですが、折れ線の電源につながっているので、そちらで回します`, part.line);
       if (Math.abs(known - volts) > Math.abs(volts) * 0.01) {
         deck.assume(`${part.id} の記号は ${supply} ですが、つないだ電源では ${Number(known.toPrecision(4))} V なので、そちらで回します`, part.line);
       }

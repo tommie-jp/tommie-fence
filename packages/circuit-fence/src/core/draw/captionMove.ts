@@ -13,8 +13,11 @@ export type CaptionMoves = ReadonlyMap<number, CaptionShift>;
 
 /** 動かせる部品の番号と、その胴の箱。 */
 export type Movable = { readonly part: number; readonly body: Box };
-/** 1 度描いて控えた物: 名札と値のほかの箱と、`captions` の並びごとの部品の番号。 */
-export type Trace = { readonly boxes: Box[]; readonly owners: number[] };
+/** 斜めの線。`pad` は太さの半分。 */
+type Slant = { readonly from: readonly [number, number]; readonly to: readonly [number, number]; readonly pad: number };
+/** 1 度描いて控えた物: 名札と値のほかの箱、斜めの線と、`captions` の並びごとの部品の番号。 */
+export type Trace = { readonly boxes: Box[]; readonly slants: Slant[]; readonly owners: number[] };
+export const newTrace = (): Trace => ({ boxes: [], slants: [], owners: [] });
 
 /** 胴と字の間、字の行の間、線のまわりに空ける幅 (pt)。 */
 const GAP = 3;
@@ -36,8 +39,28 @@ const SWEEPS = 3;
 const boxOf = ({ cx, cy, width, height }: Caption): Box => ({ left: cx - width / 2, right: cx + width / 2, bottom: -cy - height / 2, top: -cy + height / 2 });
 const grown = (box: Box, x: number, y: number): Box => ({ left: box.left - x, right: box.right + x, bottom: box.bottom - y, top: box.top + y });
 
-/** 描いた物の箱を `boxes` に控える土台。名札と値の字は `captions` にあるので、ここには入れない。 */
-export function recording(canvas: Canvas, boxes: Box[]): Canvas {
+const isTouching = (a: Box, b: Box): boolean => a.left < b.right && b.left < a.right && a.bottom < b.top && b.bottom < a.top;
+
+/** 斜めの線を、`area` に入る所だけ短い箱に分ける。長い線でも、箱の数は `area` の大きさで決まる。 */
+function slicesIn({ from, to, pad }: Slant, area: Box): readonly Box[] {
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+  const span = (start: number, step: number, low: number, high: number): readonly [number, number] => {
+    const ends = [(low - pad - start) / step, (high + pad - start) / step];
+    return [Math.min(...ends), Math.max(...ends)];
+  };
+  const [x, y] = [span(from[0], dx, area.left, area.right), span(from[1], dy, area.bottom, area.top)];
+  const [enter, leave] = [Math.max(0, x[0], y[0]), Math.min(1, x[1], y[1])];
+  if (enter >= leave) return [];
+  const count = Math.ceil((Math.hypot(dx, dy) * (leave - enter)) / SLICE);
+  return Array.from({ length: count }, (_, index) => {
+    const [a, b] = [index, index + 1].map((edge) => enter + ((leave - enter) * edge) / count) as [number, number];
+    const [xs, ys] = [[from[0] + dx * a, from[0] + dx * b], [from[1] + dy * a, from[1] + dy * b]];
+    return grown({ left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) }, pad, pad);
+  });
+}
+
+/** 描いた物の箱を控える土台。名札と値の字は `captions` にあるので、ここには入れない。 */
+export function recording(canvas: Canvas, { boxes, slants }: Trace): Canvas {
   let tagged = false;
   const keep = (points: readonly (readonly [number, number])[], pad: number): void => {
     const xs = points.map(([x]) => x);
@@ -51,9 +74,8 @@ export function recording(canvas: Canvas, boxes: Box[]): Canvas {
       points.slice(1).forEach((end, index) => {
         const start = points[index] ?? end;
         const [dx, dy] = [end[0] - start[0], end[1] - start[1]];
-        const slices = Math.abs(dx) < 1e-6 || Math.abs(dy) < 1e-6 ? 1 : Math.ceil(Math.hypot(dx, dy) / SLICE);
-        const along = (part: number): readonly [number, number] => [start[0] + (dx * part) / slices, start[1] + (dy * part) / slices];
-        for (let slice = 0; slice < slices; slice += 1) keep([along(slice), along(slice + 1)], width / 2);
+        if (Math.abs(dx) < 1e-6 || Math.abs(dy) < 1e-6) keep([start, end], width / 2);
+        else slants.push({ from: start, to: end, pad: width / 2 });
       });
     },
     circle: (x, y, radius, look) => {
@@ -113,6 +135,16 @@ function spotsOf(sizes: readonly Size[], body: Box): readonly (readonly Box[])[]
   return [...sides.slice(0, 2), ...ends.slice(0, 6), ...sides.slice(2), ...ends.slice(6)];
 }
 
+/** 名札と値が、今の置き場と逃がし先のどれかで占める範囲。掛かる相手は、ここに触れる物だけを見る。 */
+function areaOf(now: readonly Box[], body: Box): Box {
+  const sizes = now.map(sizeOf);
+  const all = [now, ...spotsOf(sizes, body), ...sizes.flatMap((size) => spotsOf([size], body))].flat();
+  return grown({
+    left: Math.min(...all.map(({ left }) => left)), right: Math.max(...all.map(({ right }) => right)),
+    bottom: Math.min(...all.map(({ bottom }) => bottom)), top: Math.max(...all.map(({ top }) => top)),
+  }, MARGIN, MARGIN);
+}
+
 /** いちばん掛からない置き場。今より良くならなければ null。 */
 function bestOf(now: readonly Box[], spots: readonly (readonly Box[])[], things: readonly Box[]): readonly Box[] | null {
   const total = (boxes: readonly Box[]): number => boxes.reduce((sum, box) => sum + costOf(box, things), 0);
@@ -130,23 +162,27 @@ function bestOf(now: readonly Box[], spots: readonly (readonly Box[])[], things:
 /**
  * 掛かっている名札と値の、動かす量。名札と値は並べたまま動かし、それでも残る字だけを 1 つずつ動かす。
  */
-export function captionMoves(captions: readonly Caption[], movable: readonly Movable[], { boxes, owners }: Trace): CaptionMoves {
+export function captionMoves(captions: readonly Caption[], movable: readonly Movable[], { boxes, slants, owners }: Trace): CaptionMoves {
   const places = captions.map(boxOf);
   const start = [...places];
-  const settle = (rows: readonly number[], body: Box): boolean => {
-    const others = places.flatMap((box, index) => (rows.includes(index) ? [] : [grown(box, WORD_GAP, 0)]));
+  const settle = (rows: readonly number[], body: Box, area: Box, near: readonly Box[]): boolean => {
+    const others = places.flatMap((box, index) => (rows.includes(index) || !isTouching(grown(box, WORD_GAP, 0), area) ? [] : [grown(box, WORD_GAP, 0)]));
     const now = rows.map((row) => places[row] as Box);
-    const found = bestOf(now, spotsOf(now.map(sizeOf), body), [...boxes, ...others]);
+    const found = bestOf(now, spotsOf(now.map(sizeOf), body), [...near, ...others]);
     found?.forEach((box, index) => { places[rows[index] as number] = box; });
     return found !== null;
   };
+  const targets = movable.flatMap(({ part, body }) => {
+    const rows = captions.flatMap(({ angle }, index) => (owners[index] === part && angle === 0 ? [index] : []));
+    if (rows.length === 0) return [];
+    const area = areaOf(rows.map((row) => places[row] as Box), body);
+    return [{ rows, body, area, near: [...boxes.filter((box) => isTouching(box, area)), ...slants.flatMap((slant) => slicesIn(slant, area))] }];
+  });
   for (let sweep = 0; sweep < SWEEPS; sweep += 1) {
     let changed = false;
-    for (const { part, body } of movable) {
-      const rows = captions.flatMap(({ angle }, index) => (owners[index] === part && angle === 0 ? [index] : []));
-      if (rows.length === 0) continue;
-      changed = settle(rows, body) || changed;
-      if (rows.length > 1) for (const row of rows) changed = settle([row], body) || changed;
+    for (const { rows, body, area, near } of targets) {
+      changed = settle(rows, body, area, near) || changed;
+      if (rows.length > 1) for (const row of rows) changed = settle([row], body, area, near) || changed;
     }
     if (!changed) break;
   }

@@ -28,7 +28,12 @@ export type SpiceSetting = {
   readonly ic?: InitialValue;
   /** 折れ線の電源の点 (`[時刻, 高さ]`。時刻は小さい順)。 */
   readonly pwl?: readonly PwlPoint[];
+  /** 高さの鍵に書いてあった単位 (書いてあった物だけ)。電圧源か電流源かは、図と突き合わせるときに見る。 */
+  readonly units?: Readonly<Partial<Record<LevelKey, LevelUnit>>>;
 };
+/** 電圧源なら V、電流源なら A で書く鍵。 */
+export type LevelKey = 'ac' | 'offset' | 'pwl';
+export type LevelUnit = 'V' | 'A';
 export type PwlPoint = readonly [seconds: number, level: number];
 export type InitialValue = { readonly value: number; readonly unit: 'V' | 'A' };
 
@@ -101,7 +106,18 @@ function readNumber(text: string, unit: Unit): Read<number> {
   return good(unit.symbol === '%' ? value / 100 : value);
 }
 
-export const readSetting = (key: NumberKey, text: string): Read<number> => readNumber(text, NUMBER_KEYS[key]);
+export const isLevelKey = (key: string): key is LevelKey => key === 'ac' || key === 'offset' || key === 'pwl';
+
+/** 高さ。V か A で書ける (どちらでもないときは、V の読み方で断る)。 */
+function readLevel(text: string): Read<number> {
+  const volts = readNumber(text, VOLT);
+  const amperes = volts.ok ? volts : readNumber(text, AMPERE);
+  return amperes.ok ? amperes : volts;
+}
+/** 高さの字の終わりの単位。無ければ null。 */
+export const levelUnitOf = (text: string): LevelUnit | null => (text.endsWith('V') ? 'V' : text.endsWith('A') ? 'A' : null);
+
+export const readSetting = (key: NumberKey, text: string): Read<number> => (isLevelKey(key) ? readLevel(text) : readNumber(text, NUMBER_KEYS[key]));
 
 /** 始めの値。V か A かで意味が変わるので、**単位を省かせない** (`ic=5` は断る)。 */
 export function readInitial(text: string): Read<InitialValue> {
@@ -117,22 +133,25 @@ export const MAX_PWL_POINTS = 200;
 const PWL_EXAMPLE = 'pwl=0:0,1m:5,2m:0 のように「時刻:高さ」をコンマで並べます';
 
 /** 折れ線 (`0:0,1m:5`)。時刻は秒 (0 だけは単位を省ける)、高さは V か A。 */
-export function readPwl(text: string): Read<readonly PwlPoint[]> {
+export function readPwl(text: string): Read<{ readonly points: readonly PwlPoint[]; readonly unit: LevelUnit | null }> {
   const points: PwlPoint[] = [];
+  const units = new Set<LevelUnit>();
   for (const word of text.split(',')) {
     const [time = '', level = '', more] = word.split(':');
     if (level === '' || more !== undefined) return bad(`${safeToken(word)} を読めません (${PWL_EXAMPLE})`);
     const at = readNumber(time === '0' ? '0s' : time, SECOND);
     if (!at.ok) return at;
-    const volts = readNumber(level, VOLT);
-    const high = volts.ok ? volts : readNumber(level, AMPERE);
+    const high = readLevel(level);
     if (!high.ok) return high;
+    const unit = levelUnitOf(level);
+    if (unit !== null) units.add(unit);
     const last = points.at(-1);
     if (last !== undefined && at.value <= last[0]) return bad(`時刻は小さい順に書きます (${safeToken(word)})`);
     points.push([at.value, high.value]);
   }
   if (points.length < 2) return bad(`点が 2 つ以上要ります (${PWL_EXAMPLE})`);
-  return points.length > MAX_PWL_POINTS ? bad(`点は ${MAX_PWL_POINTS} 個までです`) : good(points);
+  if (units.size > 1) return bad('高さの単位が V と A で混ざっています');
+  return points.length > MAX_PWL_POINTS ? bad(`点は ${MAX_PWL_POINTS} 個までです`) : good({ points, unit: [...units][0] ?? null });
 }
 
 /** 絶対零度より上の、回せる温度。 */
