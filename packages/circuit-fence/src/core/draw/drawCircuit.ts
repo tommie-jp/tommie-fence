@@ -16,7 +16,7 @@ import { BOX_CORNER, BOX_PAD, NOTE_RADIUS, arrowGap, listingOf, trimSegment } fr
 import { labelText, plainText, valueText } from '../tex/figureText.ts';
 import type { FigureText } from '../tex/figureText.ts';
 import {
-  BIPOLE_LENGTH, DEFAULT_WIRE_WIDTH, GRID_DOT_OPACITY, JUNCTION_ENDS, LIGHT_ARROW_REACH, LIGHT_VALUE_GAP, anchorFacing, cellsOf,
+  BIPOLE_LENGTH, DEFAULT_WIRE_WIDTH, GRID_DOT_OPACITY, LIGHT_ARROW_REACH, LIGHT_VALUE_GAP, anchorFacing, cellsOf,
   gridExtent, groundScale,
 } from './layout.ts';
 import { unitOf } from '../tex/partText.ts';
@@ -35,8 +35,8 @@ import { captionMoves, newTrace, recording } from './captionMove.ts';
 import type { CaptionMoves, Movable, Trace } from './captionMove.ts';
 import { kicadBody } from './kicad.ts';
 import { drawMultipole, isDrawableMultipole, pinPoint } from './multipole.ts';
-import { pinDotsOf } from './pinDots.ts';
-import type { PlacedWire } from './pinDots.ts';
+import { branchDotsOf } from './branchDots.ts';
+import type { PlacedLead, PlacedWire } from './branchDots.ts';
 import { CAP_HEIGHT, CAP_WIDTH, DEG, INNER_SEP, PT_PER_CM, TEXT_PT } from './metrics.ts';
 import { drawRail } from './rail.ts';
 import type { Vec } from './metrics.ts';
@@ -345,14 +345,18 @@ function putBeside(canvas: Canvas, text: FigureText, centre: Vec, across: Vec, r
   canvas.hold({ left: middle.x - halfWidth, right: middle.x + halfWidth, bottom: middle.y - halfHeight, top: middle.y + halfHeight });
 }
 
-function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, wire: number, standard: Standard): void {
+/** 黒丸を数えるときの、2 端子部品の端から出る線の最短 (pt)。向きを数える円 (`branchDots.ts` の `RING`) より長くする。 */
+const MIN_LEAD = 3;
+
+/** 描いた記号の、両端から記号までの線を返す (分岐の黒丸を数えるため)。 */
+function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, wire: number, standard: Standard): readonly PlacedLead[] {
   const symbol = bipoleOf(part, standard, wire);
-  if (symbol === null) return;
+  if (symbol === null) return [];
   const from = cm(toPoint(part.from, pitch));
   const to = cm(toPoint(part.to, pitch));
   const length = Math.hypot(to.x - from.x, to.y - from.y);
   // 番地が同じなら記号は出ない (TeX の図と同じ)。
-  if (length === 0) return;
+  if (length === 0) return [];
 
   const along = { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
   const across = { x: -along.y, y: along.x };
@@ -420,6 +424,14 @@ function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, w
     const unit = unitOf(part.type, part.value);
     putBeside(canvas, valueText(part.value, unit.tex, unit.scaled), centre, across, (LIGHT_ARROW_REACH + LIGHT_VALUE_GAP) * PT_PER_CM, wire);
   }
+
+  // 番地の間が記号より短いと、線は記号の中へ戻る向きに描かれる。黒丸を数える向きは、いつも相手の端の側。
+  const reach = (along: number): number => Math.max(along, MIN_LEAD);
+  const [inward, outward] = [reach(length / 2 + symbol.leadIn), reach(length / 2 - symbol.leadOut)];
+  return [
+    { cell: part.from, from, to: { x: from.x + along.x * inward, y: from.y + along.y * inward } },
+    { cell: part.to, from: to, to: { x: to.x - along.x * outward, y: to.y - along.y * outward } },
+  ];
 }
 
 /** `move` は、ほかの物に掛かった端子の名前をずらす量。 */
@@ -727,13 +739,14 @@ function paintOnce(circuit: Circuit, options: DrawOptions, moves: CaptionMoves, 
   const canvas = recording(plain, trace);
   const cells = cellsOf(circuit);
 
-  if (style.grid === true) drawGrid(plain, [...cells.values()].map((cell) => cell.address), style, pitch, wire);
+  if (style.grid === true) drawGrid(plain, cells, style, pitch, wire);
 
   const standard = style.standard ?? DEFAULT_STANDARD;
   const byId = new Map(circuit.parts.map((part) => [part.id, part]));
+  const leads: PlacedLead[] = [];
   for (const [index, part] of circuit.parts.entries()) {
     canvas.owner(part.id);
-    if (part.kind === 'two-terminal') drawTwoTerminal(canvas, part, pitch, wire, standard);
+    if (part.kind === 'two-terminal') leads.push(...drawTwoTerminal(canvas, part, pitch, wire, standard));
     else if (part.kind === 'one-terminal') drawOneTerminal(canvas, part, pitch, wire, moves.get(index)?.name);
     else drawMultipole(canvas, part, pitch, wire, standard, moves.get(index));
     while (trace.owners.length < canvas.captions().length) trace.owners.push(index);
@@ -763,9 +776,7 @@ function paintOnce(circuit: Circuit, options: DrawOptions, moves: CaptionMoves, 
   }
 
   const spotOf = (address: Address): Vec => cm(toPoint(address, pitch));
-  const dots = [...cells.values()].filter(({ ends }) => ends >= JUNCTION_ENDS).map(({ address }) => spotOf(address));
-  const isDotted = (spot: Vec): boolean => dots.some(({ x, y }) => Math.hypot(x - spot.x, y - spot.y) < 0.1);
-  for (const { x, y } of [...dots, ...pinDotsOf(circuit, placed, spotOf).filter((spot) => !isDotted(spot))]) {
+  for (const { x, y } of branchDotsOf(circuit, placed, leads, spotOf)) {
     canvas.circle(x, y, NODE_RADIUS, { fill: 'ink', stroke: wire, reach: NODE_RADIUS + wire / 2 });
   }
 

@@ -6,9 +6,8 @@
 import { LIMITS } from '../limits.ts';
 import { cornerOf, formatAddress } from '../model/address.ts';
 import type { Address, Point } from '../model/address.ts';
-import { wireContacts } from '../model/circuit.ts';
 import type { Circuit, NoteAnchor } from '../model/circuit.ts';
-import { cellOf as addressOf, nameOfEndpoint } from '../types.ts';
+import { cellOf as addressOf } from '../types.ts';
 import type { Endpoint } from '../types.ts';
 import { keptSourceLines } from 'fence-kit';
 
@@ -45,66 +44,17 @@ export const groundScale = (wireWidth: number): number => {
   return Math.max(1, Math.round(wanted * 100) / 100);
 };
 
-/** 図に出てくる交点それぞれに、そこへ集まっている端の数。使われた順に並ぶ。 */
-export function cellsOf(circuit: Circuit): Map<string, { readonly address: Address; ends: number }> {
-  const seen = new Map<string, { readonly address: Address; ends: number }>();
-  const add = (address: Address): void => {
-    const name = formatAddress(address);
-    const found = seen.get(name);
-    if (found) found.ends += 1;
-    else seen.set(name, { address, ends: 1 });
-  };
-
-  for (const part of circuit.parts) {
-    if (part.kind === 'two-terminal') {
-      add(part.from);
-      add(part.to);
-    } else {
-      add(part.at);
-    }
-  }
-
-  // 同じ 2 点を結ぶ配線が 2 本書かれていても、集まっている端は 1 つと数える。
-  // 二重に数えると、ただの曲がりに黒丸が出てしまう。
-  const counted = new Set<string>();
-  for (const wire of circuit.wires) {
-    const from = addressOf(wire.from);
-    const to = addressOf(wire.to);
-
-    // 並べ替えない。`a3 -| c5` と `c5 -| a3` は曲がる場所が違う別の線なので、
-    // 同じ鍵にすると片方が数えられずに黒丸が消える。
-    const ends = `${nameOfEndpoint(wire.from)}${wire.operator}${nameOfEndpoint(wire.to)}`;
-    if (counted.has(ends)) continue;
-    counted.add(ends);
-
+/** 図に出てくる交点 (部品の番地・線の端・曲がり角)。使われた順に並び、同じ点は 1 度だけ。 */
+export function cellsOf(circuit: Circuit): readonly Address[] {
+  const parts = circuit.parts.flatMap((part) => (part.kind === 'two-terminal' ? [part.from, part.to] : [part.at]));
+  const wires = circuit.wires.flatMap((wire) => {
     // ピン (`U1.out`) は格子の上に無いので、交点としては数えない。
-    if (from !== null) add(from);
-    if (to !== null) add(to);
-
-    // 曲がり角は線が入って出ていくので端 2 つぶん。ここに部品の端が乗ると
-    // 合わせて 3 つになり、分岐として黒丸が付く (曲がるだけなら 2 つのまま)。
+    const [from, to] = [addressOf(wire.from), addressOf(wire.to)];
     const corner = from === null || to === null ? null : cornerOf(from, to, wire.operator);
-    if (corner !== null) {
-      add(corner);
-      add(corner);
-    }
-  }
-
-  // 端が配線の途中に乗っているところ (T 字)。線が通り抜けているぶんの
-  // 端 2 つを足すと、乗っている端と合わせて 3 つになり、分岐として黒丸が付く。
-  for (const contact of wireContacts(circuit)) {
-    add(contact.cell);
-    add(contact.cell);
-  }
-
-  return seen;
+    return [from, to, corner].filter((address) => address !== null);
+  });
+  return [...new Map([...parts, ...wires].map((address) => [formatAddress(address), address] as const)).values()];
 }
-
-/**
- * 分岐に打つ黒丸。端が 3 つ以上集まったところだけ。
- * 2 つは通過か曲がりなので打たない (打つと線がただ太って見える)。
- */
-export const JUNCTION_ENDS = 3;
 
 /**
  * `plain amp` に書き足す ± の大きさ (cm) と、アンカーからのずらし。
@@ -215,7 +165,7 @@ export function gridExtent(
  */
 export function gridNotices(circuit: Circuit, grid: boolean | null, corner: Address | null): string[] {
   if (grid !== true) return corner === null ? [] : ['grid-to は grid: on のときに効きます'];
-  const used = [...cellsOf(circuit).values()].map((cell) => cell.address);
+  const used = cellsOf(circuit);
   const { cells } = gridExtent(used, corner);
   return cells > LIMITS.gridCells
     ? [`グリッドが広すぎます (${cells} 点。${LIMITS.gridCells} 点まで)。grid-to を狭めてください`]
