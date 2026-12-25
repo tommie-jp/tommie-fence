@@ -18,7 +18,10 @@ export type KicadDevice = {
   readonly value: string | null;
   /** 計算での端 (`from` `collector` …) → KiCad のピン。同じ名前のピンが何本もあれば全部。 */
   readonly pins: ReadonlyMap<string, { readonly name: string; readonly anchors: readonly string[] }>;
+  /** 電源の記号が決める波の形。種類 (`sine` など) で決まる物には無い。 */
+  readonly wave?: SourceWave;
 };
+export type SourceWave = 'sine' | 'square' | 'pwl';
 
 /** 2 端子の部品として扱うか。 */
 export const isTwoEnded = ({ pins }: KicadDevice): boolean => pins.has('from');
@@ -32,9 +35,12 @@ const DIODE: Ends = { from: 'A', to: 'K' };
 const BJT: Ends = { collector: 'C', base: 'B', emitter: 'E' };
 const FET: Ends = { drain: 'D', gate: 'G', source: 'S' };
 const POT: Ends = { from: '1', to: '3', wiper: '2' };
+const SUBSTRATE_BJT: Ends = { ...BJT, substrate: 'Substrate' };
+/** 制御電源: 出る側の + と −、見る側の + と −。 */
+const CONTROL: Ends = { out: 'N+', ref: 'N-', plus: 'C+', minus: 'C-' };
 
 /** 汎用の記号。`_Small` と `_US` は同じ物の別の絵。 */
-const GENERIC: Readonly<Record<string, readonly [type: string, ends: Ends]>> = {
+const GENERIC: Readonly<Record<string, readonly [type: string, ends: Ends, wave?: SourceWave]>> = {
   'Device/R': ['resistor', IN_ORDER],
   'Device/C': ['capacitor', IN_ORDER],
   'Device/C_Polarized': ['ecap', IN_ORDER],
@@ -65,6 +71,17 @@ const GENERIC: Readonly<Record<string, readonly [type: string, ends: Ends]>> = {
   'Simulation_SPICE/IDC': ['isource', IN_ORDER],
   'Simulation_SPICE/VSIN': ['sine', IN_ORDER],
   'Simulation_SPICE/VPULSE': ['square', IN_ORDER],
+  'Simulation_SPICE/VPWL': ['vsource', IN_ORDER, 'pwl'],
+  'Simulation_SPICE/ISIN': ['isource', IN_ORDER, 'sine'],
+  'Simulation_SPICE/IPULSE': ['isource', IN_ORDER, 'square'],
+  'Simulation_SPICE/IPWL': ['isource', IN_ORDER, 'pwl'],
+  'Simulation_SPICE/NPN_Substrate': ['npn', SUBSTRATE_BJT],
+  'Simulation_SPICE/PNP_Substrate': ['pnp', SUBSTRATE_BJT],
+  'Simulation_SPICE/ESOURCE': ['vcvs', CONTROL],
+  'Simulation_SPICE/GSOURCE': ['vccs', CONTROL],
+  'Simulation_SPICE/SWITCH': ['vswitch', CONTROL],
+  'Simulation_SPICE/TLINE': ['delay-line', { out: '1', ref: '2', plus: '3', minus: '4' }],
+  'Simulation_SPICE/VOLTMETER_DIFF': ['voltage-probe', { out: 'out', plus: '+', minus: '-' }],
   'Simulation_SPICE/Potentiometer': ['potentiometer', POT],
 };
 /** `r=` を書けば、抵抗で代用できる記号。 */
@@ -140,12 +157,12 @@ function readDevice(unit: KicadUnit): KicadDevice | null {
   const plain = plainRef(unit.ref);
   const generic = GENERIC[plain] ?? (RESISTIVE.includes(plain) ? [plain, IN_ORDER] as const : undefined);
   // 古いライブラリの `Device/Q_NPN_BEC` は、型番でなく形の名前なので、値にはしない。
-  const drawn = generic ?? (library === 'Device' ? deviceTransistor(name, unit) : null);
-  const chosen = drawn ?? byLibrary(library, unit);
+  const drawn: readonly [string, Ends, SourceWave?] | null = generic ?? (library === 'Device' ? deviceTransistor(name, unit) : null);
+  const chosen: typeof drawn = drawn ?? byLibrary(library, unit);
   if (chosen === null) return null;
-  const [type, ends] = chosen;
+  const [type, ends, wave] = chosen;
   const pins = pinsOf(unit, ends);
-  return pins === null ? null : { type, value: drawn === null ? name : null, pins };
+  return pins === null ? null : { type, value: drawn === null ? name : null, pins, ...(wave === undefined ? {} : { wave }) };
 }
 
 function deviceTransistor(name: string, { symbol }: KicadUnit): readonly [string, Ends] | null {

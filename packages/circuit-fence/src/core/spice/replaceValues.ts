@@ -5,7 +5,7 @@ import { ORIENTATIONS } from '../parser/compact.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import type { FenceError, PartSpec } from '../types.ts';
 import { lookupPartType } from '../parts.ts';
-import { valueKeyOf } from './deck.ts';
+import { valueKeyOf } from './sources.ts';
 import { readScaled } from '../values.ts';
 
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

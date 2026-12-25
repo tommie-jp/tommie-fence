@@ -18,7 +18,8 @@ const amp = (out: string, inn: string, inp: string, kind = 'output'): readonly P
 const throws = (common: string, first: string, second: string): readonly PinRow[] =>
   [[common, 'B', 'passive', [-5.08, 0, 0]], [first, 'A', 'passive', [5.08, 2.54, 180]], [second, 'C', 'passive', [5.08, -2.54, 180]]];
 const JUMPER: readonly PinRow[] = [['1', 'A'], ['2', 'C'], ['3', 'B']];
-const SOURCES = ['VDC', 'IDC', 'VSIN', 'VPULSE', 'ISIN'];
+const SOURCES = ['VDC', 'IDC', 'VSIN', 'VPULSE', 'VPWL', 'ISIN', 'IPULSE', 'IPWL', 'VEXP'];
+const CONTROL: readonly PinRow[] = [['1', 'N+'], ['2', 'N-'], ['3', 'C+'], ['4', 'C-']];
 
 const SYMBOLS: Record<string, KicadSymbolText> = {
   ...Object.fromEntries(SOURCES.map((name) => [`Simulation_SPICE/${name}`, symbol(name, [TWO])])),
@@ -33,7 +34,11 @@ const SYMBOLS: Record<string, KicadSymbolText> = {
   'Simulation_SPICE/NMOS_Substrate': symbol('NMOS_Substrate', [[['1', 'D'], ['2', 'G'], ['3', 'S'], ['4', 'Bulk']]]),
   'Simulation_SPICE/NJFET': symbol('NJFET', [[['1', 'D'], ['2', 'G'], ['3', 'S']]]),
   'Simulation_SPICE/Potentiometer': symbol('Potentiometer', [[['1', '1'], ['2', '2'], ['3', '3']]]),
-  'Simulation_SPICE/ESOURCE': symbol('ESOURCE', [[['1', 'N+'], ['2', 'N-'], ['3', 'C+'], ['4', 'C-']]]),
+  ...Object.fromEntries(['ESOURCE', 'GSOURCE', 'SWITCH'].map((name) => [`Simulation_SPICE/${name}`, symbol(name, [CONTROL])])),
+  'Simulation_SPICE/BSOURCE': symbol('BSOURCE', [[['1', 'N+'], ['2', 'N-']]]),
+  'Simulation_SPICE/TLINE': symbol('TLINE', [[['1', ''], ['2', ''], ['3', ''], ['4', '']]]),
+  'Simulation_SPICE/VOLTMETER_DIFF': symbol('VOLTMETER_DIFF', [[['1', '+'], ['2', '-'], ['3', 'out']]]),
+  'Simulation_SPICE/NPN_Substrate': symbol('NPN_Substrate', [[['1', 'C'], ['2', 'B'], ['3', 'E'], ['4', 'Substrate']]]),
   'Simulation_SPICE/OPAMP': symbol('OPAMP', [[['1', '+', 'input'], ['2', '-', 'input'], ['3', 'V+', 'power_in'], ['4', 'V-', 'power_in'], ['5', '', 'output']]]),
   'Amplifier_Operational/TL082': symbol('TL082', [amp('1', '2', '3'), amp('7', '6', '5'), [['8', 'V+', 'power_in'], ['4', 'V-', 'power_in']]]),
   'Amplifier_Operational/TL081': symbol('TL081', [[['1', 'NULL', 'input'], ...amp('6', '2', '3'), ['5', 'NULL', 'input'], ['7', 'V+', 'power_in'], ['4', 'V-', 'power_in'], ['8', 'NC', 'no_connect']]]),
@@ -125,9 +130,68 @@ describe('Simulation_SPICE の記号', () => {
     expect(one('Simulation_SPICE/Potentiometer 10k', { 1: 'A', 2: 'WIPE', 3: 'GND' }, 'pos=25%').lines).toEqual(expect.arrayContaining(['R_U1_a A WIPE 2500', 'R_U1_b WIPE 0 7500']));
   });
 
-  test('決めきれない電源は断る', () => {
-    expect(one('Simulation_SPICE/ESOURCE', { 1: 'A', 2: 'GND', 3: 'B', 4: 'GND' }).refused).toContain('SPICE のモデルがありません');
-    expect(one('Simulation_SPICE/ISIN', { 1: 'A', 2: 'GND' }).refused).toContain('SPICE のモデルがありません');
+  test('式と、決めきれない波は断る', () => {
+    expect(one('Simulation_SPICE/BSOURCE', { 1: 'A', 2: 'GND' }).refused).toContain('SPICE のモデルがありません');
+    expect(one('Simulation_SPICE/VEXP', { 1: 'A', 2: 'GND' }).refused).toContain('SPICE のモデルがありません');
+  });
+
+  const wave = (written: string, setting: string, analysis = 'tran 1u 1ms') => spiceOf([['X1', written, { 1: 'A', 2: 'GND' }]], [`analysis: ${analysis}`, `X1: ${setting}`]);
+  test('波の電流源は、電流で回す', () => {
+    const sine = wave('Simulation_SPICE/ISIN 2m', 'freq=1k');
+    expect(sine.deck).toContain('I_X1 A 0 SIN(0 0.002 1000 0 0 0)');
+    expect(sine.assumed).toContain('0.002 A は振幅');
+    expect(wave('Simulation_SPICE/IPULSE 1m', 'freq=1k duty=25% offset=1m').deck).toMatch(/I_X1 A 0 PULSE\(0 0\.002 /);
+    expect(wave('Simulation_SPICE/ISIN 2m', '').refused).toContain('周波数が要ります');
+  });
+
+  test('折れ線の電源は、時刻と高さを並べる', () => {
+    expect(wave('Simulation_SPICE/VPWL', 'pwl=0:0,1m:5,2m:-1').deck).toContain('V_X1 A 0 PWL(0 0 0.001 5 0.002 -1)');
+    expect(wave('Simulation_SPICE/IPWL', 'pwl=0:0A,1m:5mA').deck).toContain('I_X1 A 0 PWL(0 0 0.001 0.005)');
+    // 時間を回さない解析では、始めの高さ。
+    expect(wave('Simulation_SPICE/VPWL', 'pwl=0:3,1m:5', 'op').deck).toContain('V_X1 A 0 DC 3');
+    expect(one('Simulation_SPICE/VPWL', { 1: 'A', 2: 'GND' }).refused).toContain('折れ線の点がありません');
+  });
+
+  test('折れ線の書き間違いは、所を言って断る', () => {
+    const wrong = (points: string): string => wave('Simulation_SPICE/VPWL', `pwl=${points}`).errors;
+    expect(wrong('0:0')).toContain('2 つ以上');
+    expect(wrong('1m:0,1m:5')).toContain('小さい順');
+    expect(wrong('0:0,1:5')).toContain('接頭辞か単位');
+    expect(wrong('0:0,1m:{x}')).not.toBe('');
+    expect(wrong(Array.from({ length: 201 }, (_, at) => `${at}m:0`).join(','))).toContain('200 個まで');
+  });
+
+  const FOUR = { 1: 'A', 2: 'GND', 3: 'B', 4: 'GND' };
+  test('制御電源は、利得の数だけを受ける', () => {
+    expect(one('Simulation_SPICE/ESOURCE 10', FOUR).lines).toContain('E_U1 A 0 B 0 10');
+    expect(one('Simulation_SPICE/ESOURCE', FOUR, 'gain=-100k').lines).toContain('E_U1 A 0 B 0 -100000');
+    expect(one('Simulation_SPICE/GSOURCE 1m', FOUR).lines).toContain('G_U1 A 0 B 0 0.001');
+    expect(one('Simulation_SPICE/ESOURCE', FOUR).refused).toContain('利得がありません');
+    expect(one('Simulation_SPICE/ESOURCE V(1)', FOUR).refused).toContain('数として読めません');
+  });
+
+  test('電圧で開閉するスイッチは、閉じる電圧が要る', () => {
+    const made = one('Simulation_SPICE/SWITCH', FOUR, 'thr=2.5 hys=100m ron=10');
+    expect(made.deck).toMatch(/S_U1 A 0 B 0 (\S+)\n[\s\S]*\.model \1 SW \(VT=2\.5 VH=0\.1 RON=10 ROFF=1000000000000\)/);
+    expect(one('Simulation_SPICE/SWITCH', FOUR).refused).toContain('閉じる電圧が分かりません');
+    expect(one('Simulation_SPICE/SWITCH', FOUR, 'thr=1 ron=1k roff=10').refused).toContain('roff は ron より大きく');
+  });
+
+  test('線は、通る時間が要る', () => {
+    expect(one('Simulation_SPICE/TLINE', FOUR, 'td=10n z0=75').lines).toContain('T_U1 A 0 B 0 Z0=75 TD=1e-8');
+    expect(one('Simulation_SPICE/TLINE', FOUR, 'td=10n').assumed).toContain('50 Ω');
+    expect(one('Simulation_SPICE/TLINE', FOUR).refused).toContain('通る時間');
+  });
+
+  test('差を見る電圧計は、差をそのまま GND から出す', () => {
+    expect(spiceOf([['U1', 'Simulation_SPICE/VOLTMETER_DIFF', { 1: 'A', 2: 'B', 3: 'C' }], ['R1', 'Device/R 1k', { 1: 'B', 2: 'GND' }]]).deck).toContain('E_U1 C 0 A B 1');
+  });
+
+  test('トランジスタの基板のピンは、計算に入れないと言う (KiCad と同じ)', () => {
+    const made = one('Simulation_SPICE/NPN_Substrate', { 1: 'CO', 2: 'BA', 3: 'EM', 4: 'GND' });
+    expect(made.lines).toContain('Q_U1 CO BA EM M_STD_npn');
+    expect(made.assumed).toContain('Substrate');
+    expect(one('Simulation_SPICE/NPN_Substrate', { 1: 'CO', 2: 'BA', 3: 'GND' }).lines).toContain('Q_U1 CO BA 0 M_STD_npn');
   });
 
   test('OPAMP は、電源のピンで振り切れる標準のオペアンプ。型番を書けばそのモデル', () => {

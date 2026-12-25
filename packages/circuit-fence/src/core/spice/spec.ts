@@ -26,7 +26,10 @@ export type SpiceSetting = {
   readonly state?: string;
   /** 時間波形を始めるときの、容量の電圧かコイルの電流。 */
   readonly ic?: InitialValue;
+  /** 折れ線の電源の点 (`[時刻, 高さ]`。時刻は小さい順)。 */
+  readonly pwl?: readonly PwlPoint[];
 };
+export type PwlPoint = readonly [seconds: number, level: number];
 export type InitialValue = { readonly value: number; readonly unit: 'V' | 'A' };
 
 export type SpiceSpec = {
@@ -70,15 +73,20 @@ const DEGREE: Unit = { symbol: 'deg', prefixes: '', bare: true, negative: true, 
 const CELSIUS: Unit = { symbol: 'C', prefixes: '', bare: true, negative: true, example: '-40 / 27 / 85C' };
 const PERCENT: Unit = { symbol: '%', prefixes: '', bare: false, example: '50%' };
 const RATIO: Unit = { symbol: '', prefixes: '', bare: true, example: '0.99' };
+/** 制御電源の利得 (V/V か A/V)。 */
+const GAIN: Unit = { symbol: '', prefixes: 'kMGmun', bare: true, negative: true, example: '10 / 1m / -100k' };
+/** 開いたスイッチの抵抗。 */
+const OPEN_OHM: Unit = { ...OHM, example: '1M / 1G' };
 
 /** 部品の欄に書ける数の鍵。`%` は 0〜1 に直して持つ。 */
 export const NUMBER_KEYS = {
   r: OHM, c: FARAD, l: HENRY, v: VOLT, i: AMPERE,
   ac: VOLT, freq: HERTZ, offset: VOLT, phase: DEGREE, duty: PERCENT,
   z0: OHM, pos: PERCENT, lp: HENRY, ls: HENRY, k: RATIO, gbw: HERTZ, vp: VOLT, vn: VOLT,
+  gain: GAIN, thr: VOLT, hys: VOLT, ron: OHM, roff: OPEN_OHM, td: SECOND,
 } as const satisfies Record<string, Unit>;
 export type NumberKey = keyof typeof NUMBER_KEYS;
-export const SETTING_KEYS: readonly string[] = [...Object.keys(NUMBER_KEYS), 'ic', 'model', 'state'];
+export const SETTING_KEYS: readonly string[] = [...Object.keys(NUMBER_KEYS), 'ic', 'model', 'state', 'pwl'];
 
 function readNumber(text: string, unit: Unit): Read<number> {
   const symbol = unit.symbol === '' ? '' : `(${unit.symbol})?`;
@@ -102,6 +110,29 @@ export function readInitial(text: string): Read<InitialValue> {
   if (!read.ok) return read;
   if (!text.endsWith(unit)) return bad(`${safeToken(text)} に単位がありません (容量は ic=5V、コイルは ic=10mA のように書きます)`);
   return good({ value: read.value, unit });
+}
+
+/** 折れ線の点の上限。 */
+export const MAX_PWL_POINTS = 200;
+const PWL_EXAMPLE = 'pwl=0:0,1m:5,2m:0 のように「時刻:高さ」をコンマで並べます';
+
+/** 折れ線 (`0:0,1m:5`)。時刻は秒 (0 だけは単位を省ける)、高さは V か A。 */
+export function readPwl(text: string): Read<readonly PwlPoint[]> {
+  const points: PwlPoint[] = [];
+  for (const word of text.split(',')) {
+    const [time = '', level = '', more] = word.split(':');
+    if (level === '' || more !== undefined) return bad(`${safeToken(word)} を読めません (${PWL_EXAMPLE})`);
+    const at = readNumber(time === '0' ? '0s' : time, SECOND);
+    if (!at.ok) return at;
+    const volts = readNumber(level, VOLT);
+    const high = volts.ok ? volts : readNumber(level, AMPERE);
+    if (!high.ok) return high;
+    const last = points.at(-1);
+    if (last !== undefined && at.value <= last[0]) return bad(`時刻は小さい順に書きます (${safeToken(word)})`);
+    points.push([at.value, high.value]);
+  }
+  if (points.length < 2) return bad(`点が 2 つ以上要ります (${PWL_EXAMPLE})`);
+  return points.length > MAX_PWL_POINTS ? bad(`点は ${MAX_PWL_POINTS} 個までです`) : good(points);
 }
 
 /** 絶対零度より上の、回せる温度。 */

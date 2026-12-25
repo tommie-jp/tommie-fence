@@ -3,20 +3,20 @@ import type { Address } from '../model/address.ts';
 import type { Circuit } from '../model/circuit.ts';
 import { netLookupOf } from '../model/nets.ts';
 import type { FenceError, MultiTerminalPart, OneTerminalPart, PartSpec, TwoTerminalPart } from '../types.ts';
-import { KICAD } from '../kicadPart.ts';
 import { lookupPartType } from '../parts.ts';
-import { readScaled } from '../values.ts';
 import { modelNameOf } from './chooseModel.ts';
 import type { GivenModel } from './givenModel.ts';
 import { isSwitch, isTestPoint, isTwoEnded, kicadDeviceOf } from './kicadDevice.ts';
-import type { KicadDevice } from './kicadDevice.ts';
+import type { KicadDevice, SourceWave } from './kicadDevice.ts';
 import { KIND_OF } from './models.ts';
 import { Deck } from './deckLines.ts';
 import type { Tie } from './deckLines.ts';
 import { analysisLine, isTimed, needsInput, needsOutput, sweepsTemperature, sweptSources } from './analysis.ts';
-import { TEMPERATURE, scaled } from './spec.ts';
+import { TEMPERATURE } from './spec.ts';
 import type { NumberKey, SpiceAnalysis, SpiceSetting, SpiceSpec } from './spec.ts';
-import { MAX_CORNERS, waveText } from './wave.ts';
+import { AC_SOURCES, DC_SOURCES, addSecondPort, addSource, amount, isCapacitor } from './sources.ts';
+import type { Ends, SourceContext } from './sources.ts';
+import { CONTROLLED, addControlled } from './controlled.ts';
 import { GBW_PROBLEM, icKeys, isComparatorName, placeIc, placeOpampSymbol, stateProblem, supplyProblem } from './placeIc.ts';
 import type { PinNode, SettingOf } from './placeIc.ts';
 import { ON_OHMS, placeThrowSwitch, throwProblem, throwSwitchOf } from './throwSwitch.ts';
@@ -57,13 +57,8 @@ export type SpiceResult = {
 /** 直流の道の無い節点を GND につなぐ抵抗。 */
 const LEAK_OHMS = 1e9;
 const DEFAULT_GBW = 1e6;
-/** `sp` の口の抵抗 (`z0=` で替えられる) と、2 つめの口の直流を切る容量。 */
-const DEFAULT_Z0 = 50;
-const BLOCK_FARADS = 1;
 const NO_SETTING: SpiceSetting = { line: null, numbers: {} };
 
-const AC_SOURCES = ['sine', 'square', 'triangle'];
-const DC_SOURCES = ['vsource', 'battery', 'solar'];
 
 /** 種類ごとに書ける鍵。ここに無い鍵は断る (効かない鍵を黙って読み飛ばさない)。 */
 function allowedKeys(part: PartSpec, parts: readonly PartSpec[]): readonly string[] {
@@ -71,14 +66,19 @@ function allowedKeys(part: PartSpec, parts: readonly PartSpec[]): readonly strin
   const device = kicadDeviceOf(part);
   if (device === null) return keysOfType(part.type) ?? icKeys(part, parts);
   // KiCad の部品は、どれも `state=off` で外せる (スイッチだけは、開くの意味)。
-  return [...new Set([...keysOfType(device.type) ?? ['r'], 'state'])];
+  return [...new Set([...waveKeys(device.wave), ...keysOfType(device.type) ?? ['r'], 'state'])];
 }
+
+/** KiCad の記号が波の形を決めている電流源の、足される鍵。 */
+const waveKeys = (wave: SourceWave | undefined): readonly string[] =>
+  (wave === undefined || wave === 'pwl' ? [] : ['freq', 'offset', 'phase', ...(wave === 'square' ? ['duty'] : [])]);
 
 /** 種類で決まる鍵。IC と知らない種類は null。 */
 function keysOfType(type: string): readonly string[] | null {
   if (AC_SOURCES.includes(type)) return ['v', 'ac', 'z0', 'freq', 'offset', 'phase', ...(type === 'square' ? ['duty'] : [])];
-  if (DC_SOURCES.includes(type)) return ['v', 'ac', 'z0'];
-  if (type === 'isource') return ['i', 'ac'];
+  if (DC_SOURCES.includes(type)) return ['v', 'ac', 'z0', ...(type === 'vsource' ? ['pwl'] : [])];
+  if (type === 'isource') return ['i', 'ac', 'pwl'];
+  if (CONTROLLED[type] !== undefined) return CONTROLLED[type];
   if (type === 'potentiometer') return ['r', 'pos'];
   if (type === 'transformer') return ['lp', 'ls', 'k'];
   if (KIND_OF[type] !== undefined) return ['model'];
@@ -89,14 +89,15 @@ function keysOfType(type: string): readonly string[] | null {
   return lookupPartType(type)?.kind === 'two-terminal' ? ['r'] : null;
 }
 
-const isCapacitor = (type: string): boolean => lookupPartType(type)?.unitSi === lookupPartType('capacitor')?.unitSi;
 const isResistor = (type: string): boolean => lookupPartType(type)?.unitSi === lookupPartType('resistor')?.unitSi && type !== 'tline';
 
 /** 計算での種類。KiCad の部品は、読み替えた種類。 */
 const typeOf = (part: PartSpec): string => kicadDeviceOf(part)?.type ?? part.type;
+/** 波の電源か (折れ線は、入口として選ばれない限り数えない)。 */
+const isWave = (part: PartSpec): boolean => AC_SOURCES.includes(typeOf(part)) || ['sine', 'square'].includes(kicadDeviceOf(part)?.wave ?? '');
 
 const usedKeys = (setting: SpiceSetting): readonly string[] =>
-  [...Object.keys(setting.numbers), ...(setting.ic === undefined ? [] : ['ic']), ...(setting.model === undefined ? [] : ['model']), ...(setting.state === undefined ? [] : ['state'])];
+  [...Object.keys(setting.numbers), ...(setting.ic === undefined ? [] : ['ic']), ...(setting.model === undefined ? [] : ['model']), ...(setting.state === undefined ? [] : ['state']), ...(setting.pwl === undefined ? [] : ['pwl'])];
 
 /** `spice:` の指し先と鍵の誤り。**書き出しを頼まれなくても**言う (図を直したのに欄が古いまま、に気づける)。 */
 export function checkSpice(circuit: Circuit, spec: SpiceSpec): readonly FenceError[] {
@@ -172,121 +173,6 @@ function nodeNamesOf(circuit: Circuit, netNames: readonly string[], deck: Deck, 
     names.set(net, node);
   }
   return names;
-}
-
-type Ends = { readonly from: string; readonly to: string };
-
-/** 図の値が決めている鍵 (`r=` など)。`spice:` に同じ鍵があれば、そちらが先に効く。 */
-export function valueKeyOf(type: string): NumberKey {
-  if (type === 'isource') return 'i';
-  if ([...AC_SOURCES, ...DC_SOURCES].includes(type)) return 'v';
-  return isCapacitor(type) ? 'c' : type === 'inductor' ? 'l' : 'r';
-}
-
-/** 値を数で。`spice:` の鍵が先、無ければ図の値。どちらも無ければ断る。 */
-function amount(deck: Deck, part: TwoTerminalPart, setting: SpiceSetting, key: NumberKey, positive = true): number | null {
-  const read = part.value === null ? null : readScaled(part.type, part.value);
-  const value = setting.numbers[key] ?? (read === null ? null : scaled(read.digits, read.prefix));
-  if (value === null) {
-    const hint = part.written === KICAD ? '記号の後ろに値を書くか、' : '';
-    deck.refuse(part, `${part.value === null ? '値がありません' : `値 ${safeToken(part.value)} を数として読めません`} (${hint}spice: に ${part.id}: ${key}=… と書きます)`);
-    return null;
-  }
-  if (positive && value <= 0) {
-    deck.refuse(part, `${key} は 0 より大きい値にします`);
-    return null;
-  }
-  return value;
-}
-
-type SourceContext = { readonly analysis: SpiceAnalysis | null; readonly input: string | null };
-
-/** 波の電源。図の値は**振幅** (0-p)。 */
-function waveOf(deck: Deck, part: TwoTerminalPart, setting: SpiceSetting, peak: number, { analysis }: SourceContext): string | null {
-  const { freq, offset = 0, phase = 0, duty = 0.5 } = setting.numbers;
-  const timed = isTimed(analysis);
-  // 時間を回さない解析では、波は真ん中の電圧で止まっている。
-  if (analysis !== null && !timed) return `DC ${offset}`;
-  if (freq === undefined) {
-    if (!timed) return `DC ${offset}`;
-    deck.refuse(part, `${analysis.kind} には周波数が要ります (spice: に ${part.id}: freq=1k と書きます)`);
-    return null;
-  }
-  if (freq <= 0) {
-    deck.refuse(part, 'freq は 0 より大きい値にします');
-    return null;
-  }
-  if (timed) deck.assume(`${part.id} の ${peak} V は振幅 (0-p) として回します`, part.line);
-  // `DC` を添えると、ngspice は t = 0 の値ではなくそちらから回し始める。
-  const rest = timed ? '' : `DC ${offset} `;
-  if (part.type === 'sine') return `${rest}SIN(${offset} ${peak} ${freq} 0 0 ${phase})`;
-  if (duty <= 0.001 || duty >= 0.999) {
-    deck.refuse(part, 'duty は 0% と 100% の間にします');
-    return null;
-  }
-  const start = (((phase / 360) % 1) + 1) % 1;
-  if (analysis === null && start > 0) deck.assume(`${part.id} の phase= は、解析 (analysis:) を書いたときだけ効きます`, part.line);
-  const text = waveText(
-    { type: part.type === 'triangle' ? 'triangle' : 'square', low: offset - peak, high: offset + peak, period: 1 / freq, start, duty },
-    timed ? analysis.stop : null,
-  );
-  if (text === null) {
-    deck.refuse(part, `長さの中に周期が多すぎます (折れ点は ${MAX_CORNERS} 個まで。tran の長さを短くするか、freq を下げます)`);
-    return null;
-  }
-  return `${rest}${text}`;
-}
-
-function addSource(deck: Deck, part: TwoTerminalPart, { from, to }: Ends, setting: SpiceSetting, context: SourceContext): void {
-  const current = part.type === 'isource';
-  const value = amount(deck, part, setting, current ? 'i' : 'v', false);
-  if (value === null) return;
-  const kind = context.analysis?.kind;
-  const entry = context.input === part.id && needsInput(context.analysis);
-  // 入口を 1 つに決めて求める解析では、ほかの電源の ac= を入れない (入れると、極や雑音の答えが変わる)。
-  const ac = kind === undefined || kind === 'ac' || !needsInput(context.analysis) ? setting.numbers.ac ?? (entry ? 1 : undefined) : entry ? 1 : undefined;
-  if (setting.numbers.ac === 0 && context.input === part.id) {
-    deck.refuse(part, '入口の ac= は 0 以外にします (利得の分母になります)');
-    return;
-  }
-  const shape = AC_SOURCES.includes(part.type) ? waveOf(deck, part, setting, value, context) : `DC ${value}`;
-  if (shape === null) return;
-  // 電流源の矢は from → to (部品の中を + から − へ)。SPICE の決まりと同じ向き。
-  if (entry && kind === 'sp') return addFirstPort(deck, part, { from, to }, `${shape} AC 2`, setting);
-  if (entry && kind === 'disto') {
-    const peak = setting.numbers.ac ?? (AC_SOURCES.includes(part.type) ? value : 0);
-    if (peak <= 0) return deck.refuse(part, `disto の入口には振幅が要ります (sine の値に書くか、spice: に ${part.id}: ac=10m と書きます)`);
-    deck.assume(`${part.id} の振幅 ${peak} ${current ? 'A' : 'V'} (0-p) でひずみを見積もります`, part.line);
-    deck.add(current ? 'I' : 'V', part.id, `${from} ${to} ${shape} AC ${peak} DISTOF1 ${peak}`);
-  } else deck.add(current ? 'I' : 'V', part.id, `${from} ${to} ${shape}${ac === undefined ? '' : ` AC ${ac}`}`);
-  if (current) return;
-  deck.conducts.push([from, to]);
-  deck.stiff.push([from, to]);
-  if (DC_SOURCES.includes(part.type)) deck.ties.push({ a: from, b: to, drop: value });
-}
-
-/** `sp` の入口。電源と回路の間に、基準の抵抗を 1 本はさむ。 */
-function addFirstPort(deck: Deck, part: TwoTerminalPart, { from, to }: Ends, shape: string, setting: SpiceSetting): void {
-  const ohms = setting.numbers.z0 ?? DEFAULT_Z0;
-  if (part.type === 'isource') return deck.refuse(part, 'sp の入口は電圧の電源にします');
-  if (ohms <= 0) return deck.refuse(part, 'z0 は 0 より大きい値にします');
-  const middle = deck.node('port');
-  const first = deck.add('V', part.id, `${middle} ${to} ${shape}`);
-  deck.add('R', `port_${part.id}`, `${middle} ${from} ${ohms}`, false);
-  deck.conducts.push([from, to]);
-  deck.ports = { first, second: '', ohms };
-}
-
-/** `sp` の 2 つめの口を、見る節点と GND の間につなぐ。直流は切る (つないだだけで動作点が変わらないように)。 */
-function addSecondPort(deck: Deck, output: string): void {
-  if (deck.ports === null) return;
-  const { first, ohms } = deck.ports;
-  const [middle, source] = [deck.node('port'), deck.node('port')];
-  deck.add('C', 'port_out', `${output} ${middle} ${BLOCK_FARADS}`, false);
-  deck.add('R', 'port_out', `${source} ${middle} ${ohms}`, false);
-  const second = deck.add('V', 'port_out', `${source} 0 DC 0 AC 0`, false);
-  deck.ports = { first, second, ohms };
-  deck.assume(`入口と出口に ${ohms} Ω の口をつないで測ります (出口の口は直流を切ってあります。z0= で替えられます)`);
 }
 
 /** 始めの値 (`ic=`) の字。時間波形のときだけ効く。単位が部品と合わなければ断る。 */
@@ -389,16 +275,19 @@ function addKicadDevice(deck: Deck, part: MultiTerminalPart, device: KicadDevice
     if (found.length > 1) deck.refuse(part, `${name} のピンが、別々のネットにつながっています (${found.join(' / ')})`);
     return [end, found[0] ?? null] as const;
   }));
+  // 基板のピンは、KiCad のシミュレーションでも使われない (モデルに渡るのは C・B・E だけ)。
+  if (nodes.delete('substrate')) deck.assume(`${part.id} の Substrate のピンは計算に入れていません`, part.line);
   const loose = [...device.pins].filter(([end]) => nodes.get(end) === null).map(([, { name }]) => name);
   if (loose.length > 0) return deck.refuse(part, `つながっていないピンがあります: ${loose.join(' / ')}`);
   if (nodes.has('bulk') && nodes.get('bulk') !== nodes.get('source')) return deck.refuse(part, 'Bulk のピンは、ソース (S) と同じネットにつないだときだけ回せます');
+  if (CONTROLLED[type] !== undefined) return addControlled(deck, { ...part, type, value }, nodes, setting);
   if (!isTwoEnded(device)) return addMultiTerminal(deck, { ...part, type, value }, parts, (_, anchor) => nodes.get(anchor) ?? null, settingOf);
   const { id, line, at, spelling, written } = part;
   const plain: TwoTerminalPart = {
     kind: 'two-terminal', id, type, value, line, from: at, to: at, label: null, spelling, written,
     current: null, currentReversed: false, voltage: null, voltageReversed: false,
   };
-  addTwoTerminal(deck, plain, { from: nodes.get('from') ?? '0', to: nodes.get('to') ?? '0' }, nodes.get('wiper') ?? null, setting, context);
+  addTwoTerminal(deck, plain, { from: nodes.get('from') ?? '0', to: nodes.get('to') ?? '0' }, nodes.get('wiper') ?? null, setting, { ...context, wave: device.wave });
 }
 
 /** 2 端子の部品 (KiCad の記号を読み替えた物も) の、両端のネットの名前。 */
@@ -614,7 +503,7 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null, given: read
   const settingOf = (part: PartSpec): SpiceSetting => spec.parts.get(part.id) ?? NO_SETTING;
 
   // 入口の電源。書いてあればそれ、無ければ波の電源が 1 つだけのときにそれ。
-  const waves = circuit.parts.filter((part) => AC_SOURCES.includes(typeOf(part)));
+  const waves = circuit.parts.filter(isWave);
   const inputId = spec.input ?? (waves.length === 1 ? (waves[0] as PartSpec).id : null);
   const inputPart = circuit.parts.find((part) => part.id === inputId);
   if (analysis !== null && needsInput(analysis)) {

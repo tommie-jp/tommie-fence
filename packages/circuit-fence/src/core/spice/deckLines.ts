@@ -79,7 +79,7 @@ export class Deck {
     return name;
   }
 
-  model(name: string, model: SpiceModel): string {
+  model(name: string, model: { readonly kind: SpiceModel['kind'] | 'SW'; readonly params: string }): string {
     const spelled = `M_${name.replace(/[^A-Za-z0-9]/g, '_')}`;
     if (!this.#models.has(spelled)) {
       this.#models.set(spelled, model.params);
