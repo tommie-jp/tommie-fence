@@ -97,10 +97,13 @@ export function sameInputs(deck, { nodes, nodeOf, elements, volt }) {
   return { deck: made, changed };
 }
 
-/** 図の `spice:` の欄に、部品ごとのモデルの名前を書き足す。 */
-export function withModels(source, modelOf) {
-  if (modelOf.size === 0) return source;
-  const rows = [...modelOf].map(([id, name]) => `  ${id}: model=${name}\n`).join('');
+/** 図のオペアンプのうち、電源の電圧 (`vp=`) の書いていない物の ID。 */
+export const bareAmps = (source) => [...source.matchAll(/^\s+(\w+):\s+opamp\s/gm)].map(([, id]) => id).filter((id) => !new RegExp(`^\\s+${id}:.*\\bvp=`, 'm').test(source));
+
+/** 図の `spice:` の欄に、部品ごとの設定 (`model=…` や `vp=… vn=…`) を書き足す。 */
+export function withSettings(source, settings) {
+  if (settings.size === 0) return source;
+  const rows = [...settings].map(([id, text]) => `  ${id}: ${text}\n`).join('');
   return /^spice:[ \t]*\n/m.test(source) ? source.replace(/^spice:[ \t]*\n/m, (head) => head + rows) : `${source.replace(/\n*$/, '\n')}spice:\n${rows}`;
 }
 

@@ -10,7 +10,8 @@
 // 図の読み取りと書き出しを見るため、動作点は**同じ実験にそろえて**くらべる。
 //   - 図の信号源のうち `.cir` が振っている物 (波形・.step・.dc) は、図の側にも同じ電圧を入れる。図の直流の電源は直さない
 //   - 部品のモデルは `.cir` の `.model` を、図の側に `models` で渡す (`.cir` のモデルも仮定で、どちらが正しいとは言えない)
-// 標準のモデルのままの点も、横に出す。
+//   - オペアンプの電源は、図の `spice:` に書いていなければ `.cir` の電源を渡す (回路図の三角の記号には、電源のピンが無い)
+// どれも渡さない点も、横に出す。
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -18,7 +19,7 @@ import { compileCircuit } from '../../packages/circuit-fence/src/core/index.ts';
 import { testWasm } from '../../packages/fence-sim/src/engines/testing.ts';
 import { runMain } from '../kicad-sweep/settle.mjs';
 import { collectJobs, loadFences, markdownFiles } from '../profile/fences.mjs';
-import { matchNets, pairLoneInput, sameInputs, scoreOf, withModels, withoutMeters, worstOf, wrongValues } from './judge.mjs';
+import { bareAmps, matchNets, pairLoneInput, sameInputs, scoreOf, withSettings, withoutMeters, worstOf, wrongValues } from './judge.mjs';
 import { numberOf, readCir } from './read.mjs';
 
 const USAGE = '使い方: npm run bench -- cir <Markdown のあるディレクトリ …> [--show=10]';
@@ -74,15 +75,18 @@ function withInputs(deck, nodes, nodeOf, given, netlist) {
   return lines;
 }
 
-/** `.cir` の `.model` を渡して書き出し直す。渡せる物が無ければ null、受け取られなければ理由。 */
+/** `.cir` の `.model` と電源の電圧を渡して書き出し直す。渡せる物が無ければ null、受け取られなければ理由。 */
 function madeWithModels({ cir, made, source }) {
   const wanted = new Map(cir.elements.filter(({ kind, model }) => 'DQJM'.includes(kind) && cir.models.has(model)).map(({ id, model }) => [id, model]));
   const chosen = new Map((made.spice?.elements ?? []).flatMap(({ part }) => (wanted.has(part.toUpperCase()) ? [[part, wanted.get(part.toUpperCase())]] : [])));
-  if (chosen.size === 0) return null;
+  const { supply } = cir;
+  const amps = supply === null ? [] : bareAmps(source);
+  if (chosen.size === 0 && amps.length === 0) return null;
   const models = Object.fromEntries([...new Set(chosen.values())].map((name) => [name, cir.models.get(name)]));
-  const again = compileCircuit(withModels(source, chosen), { spice: true, analysis: 'op', models });
+  const settings = new Map([...[...chosen].map(([id, name]) => [id, `model=${name}`]), ...amps.map((id) => [id, `vp=${supply.vp} vn=${supply.vn}`])]);
+  const again = compileCircuit(withSettings(source, settings), { spice: true, analysis: 'op', models });
   if (again.spice?.deck == null) return { why: again.spice?.refused?.[0]?.message ?? again.errors?.[0]?.message ?? '理由は分かりません' };
-  return { made: again };
+  return { made: again, hasModels: chosen.size > 0, hasSupply: amps.length > 0 };
 }
 
 /** 標準のモデルのままの点と、`.cir` のモデルを渡した点。渡せなければ、標準のモデルの点を使う。 */
@@ -91,8 +95,8 @@ async function compareBoth(pair, engine) {
   if (plain.isRefused || plain.stuck !== undefined) return plain;
   const given = madeWithModels(pair);
   if (given === null) return { ...plain, plain: plain.total };
-  if (given.made === undefined) return { ...plain, plain: plain.total, said: [...plain.said, `.cir のモデルを渡せない: ${given.why}`], isModelRefused: true };
-  return { ...await compare({ ...pair, made: given.made }, engine), plain: plain.total, hasModels: true };
+  if (given.made === undefined) return { ...plain, plain: plain.total, said: [...plain.said, `.cir のモデルか電源を渡せない: ${given.why}`], isModelRefused: true };
+  return { ...await compare({ ...pair, made: given.made }, engine), plain: plain.total, hasModels: given.hasModels, hasSupply: given.hasSupply };
 }
 
 async function compare({ where, cir, made, source }, engine) {
@@ -162,8 +166,8 @@ await runMain(async () => {
   console.log(`**${mean(scored).toFixed(1)} 点** / 100 (点を付けた ${scored.length} 本の平均)`);
   console.log(`  90 点以上 ${scored.filter(({ total }) => total >= 90).length} 本・動作点までくらべた ${scored.filter(({ hasVolts }) => hasVolts).length} 本`);
   const count = (key) => scored.filter((one) => one[key]).length;
-  console.log(`  そろえた条件: 信号源を .cir と同じ電圧に ${count('isDriven')} 本・.cir の部品のモデルを渡す ${count('hasModels')} 本 (渡せない ${count('isModelRefused')} 本)・uic なので動作点をくらべない ${count('isOpSkipped')} 本`);
-  console.log(`  標準のモデルのままなら ${mean(scored.map(({ plain }) => ({ total: plain }))).toFixed(1)} 点`);
+  console.log(`  そろえた条件: 信号源を .cir と同じ電圧に ${count('isDriven')} 本・.cir の部品のモデルを渡す ${count('hasModels')} 本・オペアンプの電源を渡す ${count('hasSupply')} 本 (渡せない ${count('isModelRefused')} 本)・uic なので動作点をくらべない ${count('isOpSkipped')} 本`);
+  console.log(`  モデルも電源も渡さなければ ${mean(scored.map(({ plain }) => ({ total: plain }))).toFixed(1)} 点`);
   const low = [...scored].filter(({ said }) => said.length > 0).sort((a, b) => a.total - b.total).slice(0, Number(values.show));
   for (const { total, where, said } of low) console.log(`\n  ${total.toFixed(1)} 点  ${where}\n${said.slice(0, 5).map((one) => `      ${one}`).join('\n')}`);
 }, USAGE);

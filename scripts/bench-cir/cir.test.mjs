@@ -1,7 +1,7 @@
 // `.cir` の読み方と、図とのくらべ方・点の付け方。ngspice は回さない。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { matchNets, pairLoneInput, sameInputs, scoreOf, withModels, withoutMeters, worstOf, wrongValues } from './judge.mjs';
+import { bareAmps, matchNets, pairLoneInput, sameInputs, scoreOf, withSettings, withoutMeters, worstOf, wrongValues } from './judge.mjs';
 import { forNgspice, numberOf, readCir } from './read.mjs';
 
 const CIR = ['* 題 R9 x y 1', '.model Q1815 NPN (IS=2e-14', '+ BF=250)', '.param vin=5 rb=10k', 'VCC vcc 0 5', 'R1 vcc c 4.7k', 'Q1 c b 0 Q1815', 'RB b w {rb}', 'Vw w 0 {vin}',
@@ -104,9 +104,9 @@ test('逆向きに描いた電源には、逆の符号の電圧を入れる', ()
 });
 
 test('モデルの指定を、図の spice: の欄に足す', () => {
-  assert.equal(withModels('parts:\n  D1: led 1,1 1,3', new Map([['D1', 'ledr']])), 'parts:\n  D1: led 1,1 1,3\nspice:\n  D1: model=ledr\n');
-  assert.equal(withModels('spice:\n  analysis: op\nparts:\n  D1: led 1,1 1,3', new Map([['D1', 'ledr']])), 'spice:\n  D1: model=ledr\n  analysis: op\nparts:\n  D1: led 1,1 1,3');
-  assert.equal(withModels('parts:', new Map()), 'parts:');
+  assert.equal(withSettings('parts:\n  D1: led 1,1 1,3', new Map([['D1', 'model=ledr']])), 'parts:\n  D1: led 1,1 1,3\nspice:\n  D1: model=ledr\n');
+  assert.equal(withSettings('spice:\n  analysis: op\nparts:\n  D1: led 1,1 1,3', new Map([['D1', 'model=ledr']])), 'spice:\n  D1: model=ledr\n  analysis: op\nparts:\n  D1: led 1,1 1,3');
+  assert.equal(withSettings('parts:', new Map()), 'parts:');
 });
 
 test('LTspice の if と LAPLACE を、ngspice の書き方に直す', () => {
@@ -126,4 +126,16 @@ test('手がかりの無い入口は、どちらの側にも 1 つだけのと�
   assert.equal(pairLoneInput('VP vp 0 DC 5\nV1 IN 0 DC 0\n.op', { nodes: new Map([...nodes, ['vp', 'vp']]), nodeOf: new Map([['GND', '0']]), elements }).get('IN'), 'in');
   const two = readCir('* 題\nVs in 0 PULSE(-1 1 0)\nVt b 0 PULSE(-1 1 0)');
   assert.equal(pairLoneInput('V1 IN 0 DC 0', { nodes, nodeOf: new Map([['GND', '0']]), elements: two.elements }).has('IN'), false);
+});
+
+test('IC につながった直流の電源を、オペアンプの電源と読む', () => {
+  const supplyOf = (...lines) => readCir(['* 題', ...lines].join('\n')).supply;
+  assert.deepEqual(supplyOf('Vp vp 0 5', 'Vn vn 0 -5', 'VW1 in 0 PULSE(-1 1 0)', 'XU1 p 0 o vp vn OPA'), { vp: 5, vn: -5 });
+  assert.deepEqual(supplyOf('Vcc vcc 0 5', 'XU1 ref in out vcc 0 CMP'), { vp: 5, vn: 0 });
+  // IC につながっていない電源と、振っている電源は数えない。
+  assert.equal(supplyOf('V5 vp 0 5', 'Vs in 0 PULSE(-1 1 0)', 'XA 0 in oa OPA'), null);
+});
+
+test('電源の電圧を書いていないオペアンプだけを選ぶ', () => {
+  assert.deepEqual(bareAmps('parts:\n  U1: opamp 9,4 +up LM393\n  U2: opamp 9,8 +up\n  R1: resistor 1,1 2,1 1k\nspice:\n  U2: vp=5 vn=0\n'), ['U1']);
 });

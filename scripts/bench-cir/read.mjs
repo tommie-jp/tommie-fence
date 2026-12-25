@@ -92,10 +92,22 @@ const sweptIn = (lines) => new Set(lines.flatMap((line) => {
   return found === null ? [] : [found[1].toLowerCase()];
 }));
 
+/**
+ * IC (`X…`) につながっている、振っていない直流の電源のいちばん高い電圧と低い電圧 (GND は 0 V)。
+ * オペアンプの電源と見る。1 つも無ければ null (電源を入れていない理想のモデル)。
+ */
+function supplyIn(elements, chips) {
+  const rails = new Map(elements.filter(({ kind, nodes, value, isDriven }) => kind === 'V' && nodes[1] === '0' && value !== null && !isDriven).map(({ nodes, value }) => [nodes[0], value]));
+  const volts = chips.flat().flatMap((node) => (rails.has(node) ? [rails.get(node)] : []));
+  const [vp, vn] = [Math.max(0, ...volts), Math.min(0, ...volts)];
+  return vp > vn ? { vp, vn } : null;
+}
+
 export function readCir(text) {
   const lines = linesOf(text);
   const swept = sweptIn(lines);
   const models = [];
+  const chips = [];
   const kept = [];
   let inside = false;
   const elements = [];
@@ -109,6 +121,7 @@ export function readCir(text) {
     const words = line.split(/\s+/);
     const count = PINS[line[0].toUpperCase()];
     if (!inside && count !== undefined) elements.push({ id: words[0].toUpperCase(), kind: line[0].toUpperCase(), nodes: words.slice(1, count + 1).map((node) => node.toLowerCase()), value: words[count + 1] ?? null, model: words[count + 1]?.toLowerCase() ?? null, rest: words.slice(count + 1).join(' ') });
+    if (!inside && /^X/i.test(line)) chips.push(words.slice(1).map((node) => node.toLowerCase()));
     if (/^\.ends\b/i.test(line)) inside = false;
   }
   const unset = [...firstSteps(lines)].filter(([name]) => !params.has(name));
@@ -120,6 +133,6 @@ export function readCir(text) {
     return { ...one, isDriven, value: numberOf(named === undefined ? one.value : params.get(named)) };
   });
   const filled = models.map((line) => line.replaceAll(/\{([^{}]*)\}/g, (whole, inner) => settle(inner, params) ?? whole));
-  return { elements: settled, models: new Map(filled.map((line) => [line.split(/[\s(]+/)[1].toLowerCase(), line])), skipsOp: lines.some((line) => /^\.tran\b.*\buic\b/i.test(line)),
+  return { elements: settled, supply: supplyIn(settled, chips), models: new Map(filled.map((line) => [line.split(/[\s(]+/)[1].toLowerCase(), line])), skipsOp: lines.some((line) => /^\.tran\b.*\buic\b/i.test(line)),
     deck: ['* cir', ...unset.map(([name, value]) => `.param ${name}=${value}`), ...kept, '.op', '.end', ''].join('\n') };
 }
