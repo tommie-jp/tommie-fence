@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 脆弱性の報告 / Report a vulnerability
+    url: https://github.com/tommie-jp/tommie-fence/security/advisories/new
+    about: 公開の Issue には書かないでください / Please do not open a public issue

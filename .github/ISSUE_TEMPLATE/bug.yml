@@ -1,0 +1,51 @@
+name: 不具合 / Bug report
+description: 図がおかしい、描けない、動かない / A wrong drawing, a fence that will not draw, or something broken
+labels: [bug]
+body:
+  - type: dropdown
+    id: where
+    attributes:
+      label: 使っている物 / Where it happens
+      options:
+        - VS Code 拡張 / VS Code extension
+        - プレイグラウンド / Playground
+        - MCP サーバー / MCP server
+        - CLI
+        - その他 / Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版 / Version
+      description: 図の右下、または拡張の一覧に出ています / Shown at the bottom right of the drawing, or in the extensions list
+      placeholder: circuit-fence 0.91.0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 環境 / Environment
+      description: OS と、VS Code・ブラウザ・AI のアプリの名前と版 / Your OS, and the VS Code, browser or AI app version
+      placeholder: Windows 11, VS Code 1.90
+  - type: textarea
+    id: fence
+    attributes:
+      label: フェンスの全文 / The whole fence
+      description: 公開されます。見せたくない内容は消してください / This is public. Remove anything private
+      placeholder: |
+        ```circuit
+        parts:
+          R1: resistor 1,1 3,1 330
+        ```
+  - type: textarea
+    id: actual
+    attributes:
+      label: 起きたこと / What happened
+      description: エラー文があればそのまま、図があれば画像も / Include the exact error text, and a picture if there is one
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待したこと / What you expected

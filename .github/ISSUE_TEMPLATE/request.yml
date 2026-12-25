@@ -1,0 +1,21 @@
+name: 提案 / Suggestion
+description: 部品・書き方・機能の提案 / Suggest a part, a syntax change or a feature
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: したいこと / What you want to do
+      description: 描きたい図や、いま困っていること / The drawing you want to make, or what gets in your way
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 書き方の案 / How you would write it
+      description: 思いつけば、フェンスの例を / An example fence, if you have one in mind
+  - type: textarea
+    id: source
+    attributes:
+      label: 部品の資料 / Part documents
+      description: 部品の提案なら、型番と、ピンの並びが分かる資料の URL / For a part, its number and a link that shows the pin order

@@ -1,9 +1,9 @@
 # tommie-fence
 
-Three Markdown fence languages that draw electronics — a **schematic**, a
-**breadboard** and a **perfboard** — shown in the Markdown preview, and an
-editor that lets you drag the parts while the fence text stays the source of
-truth.
+Write text in Markdown, get electronics diagrams. Nine kinds of fence draw
+**schematics**, **breadboard and perfboard wiring**, **instrument screens** and
+more in the Markdown preview. For the schematic and the boards, an editor lets
+you drag the parts while the fence text stays the source of truth.
 
 > **Alpha.** It mostly works, but the finer behaviour is still unstable.
 > 日本語の説明は [README.ja.md](https://github.com/tommie-jp/tommie-fence/blob/main/README.ja.md) にあります。
@@ -19,6 +19,12 @@ truth.
 | ` ```circuit ` | Schematics — parts placed by grid address, netlist derived |
 | ` ```bread ` | Breadboard wiring — the strips inside the board make the nets |
 | ` ```perf ` | Perfboard layouts — every hole independent, only wires connect |
+| ` ```copper ` | Copper-clad boards — dimensions in mm, with the line impedance Z0 |
+| ` ```vna ` | VNA (NanoVNA) screens — Log Mag, Smith chart, SWR, TDR |
+| ` ```scope ` | Oscilloscope screens — waveforms, trigger, cursors, measurements |
+| ` ```spectrum ` | Spectrum screens — FFT (Analog Discovery) and swept (tinySA) |
+| ` ```graph ` | Textbook x-y graphs — resonance curves, Bode plots, characteristic curves |
+| ` ```logic ` | Logic analyser screens — lanes, buses, cursors, trigger, UART decoding |
 
 The long spellings ` ```breadboard ` and ` ```perfboard ` keep working as aliases.
 
@@ -28,7 +34,10 @@ The long spellings ` ```breadboard ` and ` ```perfboard ` keep working as aliase
 - **Fence Editor.** Drag a part, a wire end or a note, and the address in the
   fence is rewritten. Click the circuit-board button at the top right of a
   `.md` tab that has a fence, or reopen the tab with **Reopen Editor With… →
-  Fence Editor**. One editor handles all three fences.
+  Fence Editor**. It works on `circuit`, `bread`, `perf` and `copper`; the
+  other five have no parts to drag.
+- **Measured data.** `vna`, `scope`, `spectrum` and `graph` can overlay a
+  Touchstone or CSV file that sits next to the `.md` (desktop only).
 - **Problems.** Lines a fence cannot read get a squiggle and a row in the
   Problems panel (`Ctrl+Shift+M`).
 - **Snippets.** On an empty line type `circuit`, `bread`, `perf`, `copper`,
@@ -55,7 +64,7 @@ code --uninstall-extension tommie.perfboard-fence
 ```
 
 To try it without installing anything, use the
-[playground](https://tommie-jp.github.io/tommie-fence/) (all three fences in a
+[playground](https://tommie-jp.github.io/tommie-fence/) (all nine fences in a
 browser) or open the repository in
 [Codespaces](https://codespaces.new/tommie-jp/tommie-fence?quickstart=1).
 
@@ -64,6 +73,7 @@ browser) or open the repository in
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `tommieFence.problems.erc` | `false` | Also list ERC findings (places that would not work as built) in the Problems panel. Off by default: a board still being wired reports every unconnected leg. The Fence Editor shows them behind its **検査** (check) button either way. |
+| `tommieFence.preview.imageAfterFence` | `collapse` | What the preview does with an image right after a fence, usually a copy of the same figure for GitHub: fold it (`collapse`), leave it out (`hide`) or show it (`show`). |
 | `tommieFence.map.noteFrame` | `false` | Draw a frame around `notes: text` in the Fence Editor. |
 
 The command titles and messages follow VS Code's display language (English or
@@ -74,14 +84,24 @@ Japanese). The fences' own messages are in Japanese.
 - [circuit syntax](https://github.com/tommie-jp/tommie-fence/blob/main/packages/circuit-fence/docs/01-syntax.md)
 - [breadboard syntax](https://github.com/tommie-jp/tommie-fence/blob/main/packages/breadboard-fence/docs/01-syntax.md)
 - [perfboard syntax](https://github.com/tommie-jp/tommie-fence/blob/main/packages/perfboard-fence/docs/01-syntax.md)
+- [copper syntax](https://github.com/tommie-jp/tommie-fence/blob/main/packages/copper-fence/docs/01-syntax.md)
+- [vna syntax](https://github.com/tommie-jp/tommie-fence/blob/main/packages/vna-fence/docs/01-syntax.md)
+- [scope syntax](https://github.com/tommie-jp/tommie-fence/blob/main/packages/scope-fence/docs/01-syntax.md)
+- [spectrum syntax](https://github.com/tommie-jp/tommie-fence/blob/main/packages/spectrum-fence/docs/01-syntax.md)
+- [graph syntax](https://github.com/tommie-jp/tommie-fence/blob/main/packages/graph-fence/docs/01-syntax.md)
+- [logic syntax](https://github.com/tommie-jp/tommie-fence/blob/main/packages/logic-fence/docs/01-syntax.md)
 - [examples](https://github.com/tommie-jp/tommie-fence/blob/main/examples/README.md) — every fence next to the drawing it produces
+- [Compatibility](https://github.com/tommie-jp/tommie-fence/blob/main/docs/compatibility.md) — what will stay the same from 1.0
 - [CHANGELOG](CHANGELOG.md)
+
+The syntax documents and the changelog are in Japanese.
+
+Found a problem? [Open an issue](https://github.com/tommie-jp/tommie-fence/issues/new/choose).
 
 ## Development
 
-This package is only the entry point: the drawing is done by the three core
-packages of the monorepo (`circuit-fence`, `breadboard-fence`,
-`perfboard-fence`). Build and reinstall from the repository root:
+This package is only the entry point: the drawing is done by the nine core
+packages of the monorepo (`circuit-fence`, `breadboard-fence` and so on). Build and reinstall from the repository root:
 
 ```bash
 ./doBuild.sh           # build the .vsix and reinstall it (removes the old three first)
@@ -98,7 +118,7 @@ bundled; they are licensed under CC-BY-SA 4.0 with the KiCad library exception
 ([notice](https://github.com/tommie-jp/tommie-fence/blob/main/packages/kicad-symbols/NOTICE.md)).
 Under that exception, drawings rendered from them are not required to carry the license.
 
-The command **KiCad の記号を探して挿入** (desktop only) searches the full official library (about 23,000 symbols). On first use
+The command **Find a KiCad Symbol and Insert It** (desktop only) searches the full official library (about 23,000 symbols). On first use
 it asks before downloading the library (about 12 MB, a fixed version, from gitlab.com) and keeps it in the user cache directory;
 if KiCad is installed, it can use that instead. The symbol you pick is copied into `.tommie-fence/kicad/` in the workspace.
 Nothing you type is sent anywhere.
