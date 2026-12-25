@@ -125,18 +125,19 @@ parts:
   FB1: ferrite-bead 13,2 15,2
   P1: lamp 1.75,4.5 3.75,4.5
   LS1: speaker 5.5,4.5 7.5,4.5
-  MK1: mic 9.25,4.5 11.25,4.5
-  M1: motor 13,4.5 15,4.5
-  TL1: tline 1.75,7 3.75,7
-  A1: ammeter 5.5,7 7.5,7
-  V1: voltmeter 9.25,7 11.25,7
-  M2: ohmmeter 13,7 15,7
-  W1: wattmeter 1.75,9.5 3.75,9.5
-  G1: galvanometer 5.5,9.5 7.5,9.5
-  D1: detector 9.25,9.5 11.25,9.5
-  SH1: short 13,9.5 15,9.5
-  B1: buzzer 1.75,12 3.75,12
-  EAR1: earphone 5.5,12 7.5,12
+  LS2: speaker-piezo 9.25,4.5 11.25,4.5
+  MK1: mic 13,4.5 15,4.5
+  M1: motor 1.75,7 3.75,7
+  TL1: tline 5.5,7 7.5,7
+  A1: ammeter 9.25,7 11.25,7
+  V1: voltmeter 13,7 15,7
+  M2: ohmmeter 1.75,9.5 3.75,9.5
+  W1: wattmeter 5.5,9.5 7.5,9.5
+  G1: galvanometer 9.25,9.5 11.25,9.5
+  D1: detector 13,9.5 15,9.5
+  SH1: short 1.75,12 3.75,12
+  B1: buzzer 5.5,12 7.5,12
+  EAR1: earphone 9.25,12 11.25,12
 notes:
   - text 2.75,1.33 small blue center: 押しボタン (b 接点)
   - text 2.75,2.78 small center: button-nc
@@ -150,30 +151,32 @@ notes:
   - text 2.75,5.28 small center: lamp
   - text 6.5,3.83 small blue center: スピーカー
   - text 6.5,5.28 small center: speaker
-  - text 10.25,3.83 small blue center: マイク
-  - text 10.25,5.28 small center: mic
-  - text 14,3.83 small blue center: モータ
-  - text 14,5.28 small center: motor
-  - text 2.75,6.33 small blue center: 伝送線路
-  - text 2.75,7.78 small center: tline
-  - text 6.5,6.33 small blue center: 電流計
-  - text 6.5,7.78 small center: ammeter
-  - text 10.25,6.33 small blue center: 電圧計
-  - text 10.25,7.78 small center: voltmeter
-  - text 14,6.33 small blue center: 抵抗計
-  - text 14,7.78 small center: ohmmeter
-  - text 2.75,8.83 small blue center: 電力計
-  - text 2.75,10.28 small center: wattmeter
-  - text 6.5,8.83 small blue center: 検流計
-  - text 6.5,10.28 small center: galvanometer
-  - text 10.25,8.83 small blue center: 検出器 (交流ブリッジ)
-  - text 10.25,10.28 small center: detector
-  - text 14,8.83 small blue center: 素の線 (記号なし)
-  - text 14,10.28 small center: short
-  - text 2.75,11.33 small blue center: ブザー
-  - text 2.75,12.78 small center: buzzer
-  - text 6.5,11.33 small blue center: イヤホン (クリスタルイヤホン)
-  - text 6.5,12.78 small center: earphone
+  - text 10.25,3.83 small blue center: 圧電スピーカー
+  - text 10.25,5.28 small center: speaker-piezo
+  - text 14,3.83 small blue center: マイク
+  - text 14,5.28 small center: mic
+  - text 2.75,6.33 small blue center: モータ
+  - text 2.75,7.78 small center: motor
+  - text 6.5,6.33 small blue center: 伝送線路
+  - text 6.5,7.78 small center: tline
+  - text 10.25,6.33 small blue center: 電流計
+  - text 10.25,7.78 small center: ammeter
+  - text 14,6.33 small blue center: 電圧計
+  - text 14,7.78 small center: voltmeter
+  - text 2.75,8.83 small blue center: 抵抗計
+  - text 2.75,10.28 small center: ohmmeter
+  - text 6.5,8.83 small blue center: 電力計
+  - text 6.5,10.28 small center: wattmeter
+  - text 10.25,8.83 small blue center: 検流計
+  - text 10.25,10.28 small center: galvanometer
+  - text 14,8.83 small blue center: 検出器 (交流ブリッジ)
+  - text 14,10.28 small center: detector
+  - text 2.75,11.33 small blue center: 素の線 (記号なし)
+  - text 2.75,12.78 small center: short
+  - text 6.5,11.33 small blue center: ブザー
+  - text 6.5,12.78 small center: buzzer
+  - text 10.25,11.33 small blue center: イヤホン (クリスタルイヤホン)
+  - text 10.25,12.78 small center: earphone
 ```
 
 ![図02 ギャラリー 2 端子の記号 (2/2)](out/19-gallery-symbols-2.png)

@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `fence_parts` が圧電スピーカー (`speaker-piezo`) を「圧電スピーカー」「piezo speaker」で引ける
+
 ### Changed
 
 - **手元版 (stdio) が `path` で読むのは、既定で「サーバーを起こしたフォルダの下」だけにした。** 今までは `FENCE_MCP_ROOT` を書かなければ、

@@ -7,6 +7,7 @@
 
 ### Added
 
+- `fence_compare` の突き合わせで、圧電スピーカー (`speaker-piezo`) を向きの無い部品として見る
 - `fence-kit/cli` に、CLI の出口の守りを足した: `writeOutput` (書く先がシンボリックリンクなら書かない)、
   `printable` と `guardTerminal` (端末に出す字から、端末を操る制御文字を除く)
 - `dropComment` (行末の注釈を落とす。正規表現を使わずに、前から 1 度だけ読む)

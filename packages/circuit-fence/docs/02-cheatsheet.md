@@ -100,7 +100,7 @@ parts:
   `thyristor` `triac`
 - 電源 `vsource` `sine` `square` `triangle` `isource` `battery` `solar`
 - 開閉・出力・計器 `switch` `switch-nc` `button` `button-nc` `reed` `fuse` `ferrite-bead` (フェライトビーズ。塗りつぶした箱) `motor` `tline` (伝送線路。値は Z0)
-  `lamp` `speaker` `mic` `short` `ammeter` `voltmeter` `ohmmeter` `wattmeter`
+  `lamp` `speaker` (値は Ω) `speaker-piezo` (圧電。値は `20n` か型番) `mic` `short` `ammeter` `voltmeter` `ohmmeter` `wattmeter`
   `galvanometer` `detector`
 - 1 端子 `port` `antenna` `ground` `vcc` `vee`
   (`vcc` / `vee` は電圧を書ける: `VCC: vcc 1,1 5V` で図に `+5V`、ネットは `VCC`。

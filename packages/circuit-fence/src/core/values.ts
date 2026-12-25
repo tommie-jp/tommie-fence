@@ -4,7 +4,7 @@ import { SI_OHM } from './texUnits.ts';
 /**
  * 値の数の読み方 (直下の CLAUDE.md の文法の方針 1「黙って別の意味に読まない」)。
  *
- * **素の数を受けるのは単位が 1 つに決まる所だけ** — 抵抗の仲間の Ω と電圧源の V。
+ * **素の数を受けるのは単位が 1 つに決まる所だけ** — 抵抗の仲間とスピーカーの Ω、電圧源の V。
  * 容量・インダクタンス・周波数・電流は接頭辞 (`47p` `10m` `16M`) か単位 (`1F`) が要る。
  * 以前は `capacitor a1 a3 47` を 47 F と黙って描いていた (ブレッドボードとユニバーサル基板は 47 pF と読んでいた)。
  *
@@ -93,6 +93,7 @@ function ohmsProblem(type: string, value: string, quantity: Quantity): string | 
 export function unitValueProblem(type: string, value: string): string | null {
   const quantity = quantityOf(type);
   if (quantity === null) return null;
+  if (type === 'speaker-piezo' && BARE.test(value)) return `値 ${value} に単位がありません (圧電スピーカーの値は静電容量 20n か型番です。${value} Ω のダイナミックスピーカーなら speaker と書きます)`;
   if (BARE.test(value)) return quantity.bare ? null : `値 ${value} に接頭辞がありません (${quantity.hint})`;
   const symbol = quantity.symbol === null ? '' : `(?:${quantity.symbol})?`;
   const capital = new RegExp(`^${NUMBER}K${symbol}$`).exec(value);

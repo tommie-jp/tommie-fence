@@ -28,14 +28,14 @@ const WAVE = /^(W[12]|AWG\d*|WAVEGEN\d*)$/i;
 const LOGIC = /^(GP|GPIO|DIO|IO|D|P[A-D]?)\d+$/i;
 
 /** 電流が両向きに通る 2 ピンの部品。ツェナーなどは逆にも流すので、こちらに入れる。 */
-export const BOTH = /^(resistor|inductor|switch|button|reed|fuse|ferrite-bead|lamp|speaker|buzzer|motor|short|thermistor|photoresistor|varistor|ammeter|potentiometer|slide-switch|spdt|zener|diac|triac|thyristor)/;
+export const BOTH = /^(resistor|inductor|switch|button|reed|fuse|ferrite-bead|lamp|speaker(?!-piezo)|buzzer|motor|short|thermistor|photoresistor|varistor|ammeter|potentiometer|slide-switch|spdt|zener|diac|triac|thyristor)/;
 export const ONE_WAY = /^(led|diode|schottky)$/;
 /** 主電流の通らない、トランジスターの操作のピン。 */
 export const CONTROL = /^(B|G|base|gate)$/i;
 export const TRANSISTOR = /^(transistor|npn|pnp|phototransistor|[np]mos|[np]jfet|[np]igbt)/;
 export const SOURCE = /^(battery|solar|vsource)$/;
 /** 電流をほとんど流さないか、電圧を決めないので、無い物と見る。 */
-const IDLE = /^(voltmeter|voltage-probe|detector|photodiode|crystal|varicap|mic|earphone|antenna|flag)$/;
+const IDLE = /^(voltmeter|voltage-probe|detector|photodiode|crystal|varicap|mic|earphone|speaker-piezo|antenna|flag)$/;
 /** 差動の入力を持つ IC。`IN-` も `-` も、電源の − ではない。機器の `IN-` は電源の − のことが多い。 */
 const CHIP = /^(dip|sip|ic)\d*/;
 const AMPLIFIER = /^(Amplifier|Comparator)|OPAMP/;

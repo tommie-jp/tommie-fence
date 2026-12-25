@@ -146,6 +146,11 @@ describe('glyphOf', () => {
     expect(drawGlyph('antenna')).toContain('Z');
   });
 
+  test('puts a crystal in the piezo speaker, as the figure does', () => {
+    expect(drawGlyph(glyphOf('speaker-piezo').name)).toContain(drawGlyph('speaker'));
+    expect(drawGlyph(glyphOf('speaker-piezo').name)).not.toBe(drawGlyph('speaker'));
+  });
+
   test('draws the earphone with the speaker shape the figure borrows', () => {
     expect(glyphOf('earphone').name).toBe('speaker');
   });

@@ -26,7 +26,7 @@ export type GlyphName =
   | 'source' | 'dc-source' | 'ac-source' | 'square-source' | 'tri-source' | 'i-source' | 'solar'
   | 'battery' | 'switch' | 'switch-nc' | 'button' | 'button-nc'
   | 'reed' | 'spdt' | 'meter'
-  | 'crystal' | 'fuse' | 'lamp' | 'speaker' | 'mic' | 'transformer' | 'coax'
+  | 'crystal' | 'fuse' | 'lamp' | 'speaker' | 'speaker-piezo' | 'mic' | 'transformer' | 'coax'
   | 'bjt' | 'bjt-p' | 'fet' | 'fet-p' | 'fet-e' | 'fet-e-p' | 'fet-d' | 'fet-d-p' | 'fet-dg'
   | 'jfet' | 'jfet-p' | 'igbt' | 'igbt-p' | 'opamp'
   | 'and' | 'and-inv' | 'or' | 'or-inv' | 'xor' | 'xor-inv' | 'buffer' | 'buffer-inv'
@@ -59,7 +59,7 @@ const SHAPES: Record<string, GlyphName> = {
   button: 'button', 'button-nc': 'button-nc', reed: 'reed', spdt: 'spdt',
   ammeter: 'meter', voltmeter: 'meter', ohmmeter: 'meter', motor: 'meter',
   wattmeter: 'meter', galvanometer: 'meter', detector: 'meter',
-  crystal: 'crystal', fuse: 'fuse', lamp: 'lamp', speaker: 'speaker', mic: 'mic',
+  crystal: 'crystal', fuse: 'fuse', lamp: 'lamp', speaker: 'speaker', 'speaker-piezo': 'speaker-piezo', mic: 'mic',
   // 同軸コネクタ。**図と同じ丸と中心導体**にする (実機で頼まれた)。
   sma: 'coax',
   // ブザーは図がスピーカーの記号で描く (circuitikz にブザーの記号が無い)。
@@ -297,7 +297,9 @@ const SHAPE: Record<GlyphName, () => string> = {
   // ランプ。丸に斜め十字。
   lamp: () => `${circle(8)}${path('M-5.7,-5.7 L5.7,5.7 M5.7,-5.7 L-5.7,5.7')}`,
   // スピーカー。線の上の振動基板と、その上に開くホーン。
-  speaker: () => path('M-7,-4 L7,-4 L7,4 L-7,4 Z M-4,-4 L-7,-10 L7,-10 L4,-4'),
+  speaker: () => path(SPEAKER),
+  // 圧電スピーカー。箱の中に水晶の印。
+  'speaker-piezo': () => `${path(SPEAKER)}${path('M-3.5,-2 L-3.5,2 M3.5,-2 L3.5,2 M-1.5,-2 L1.5,-2 L1.5,2 L-1.5,2 Z')}`,
   // 同軸コネクタ。丸の中の点が中心導体、外周が外皮 (図と同じ形)。
   // **外皮の丸は中心導体が入る側 (左) を開ける** — 閉じた丸だと、中心へ入る
   // 線が縁を横切って外皮 (アース) と中心がつながって見える
@@ -380,6 +382,9 @@ const SHAPE: Record<GlyphName, () => string> = {
  */
 export const drawGlyph = (name: GlyphName): string => SHAPE[name]();
 
+/** スピーカーの箱とホーン。圧電スピーカーも同じ形を使う。 */
+const SPEAKER = 'M-7,-4 L7,-4 L7,4 L-7,4 Z M-4,-4 L-7,-10 L7,-10 L4,-4';
+
 /**
  * 記号が線の上で占める長さ (原点から片側)。**2 交点をつなぐ線をどこで切るか**。
  *
@@ -397,7 +402,7 @@ const SPAN: Record<GlyphName, number> = {
   source: 9, 'dc-source': SOURCE_R, 'ac-source': SOURCE_R, 'square-source': SOURCE_R,
   'tri-source': SOURCE_R, 'i-source': SOURCE_R, solar: SOURCE_R, battery: 3, meter: 9,
   switch: 9, 'switch-nc': 9, button: 6, 'button-nc': 6, reed: HALF, spdt: HALF,
-  crystal: 6, lamp: 8, speaker: 7, coax: 8,
+  crystal: 6, lamp: 8, speaker: 7, 'speaker-piezo': 7, coax: 8,
   // **線が記号を貫く**ので切らない (ヒューズは溶断線、マイクは丸の底)。
   fuse: 0, mic: 0,
   bjt: 13, 'bjt-p': 13, fet: 13, 'fet-p': 13,
@@ -465,7 +470,7 @@ const TALL: Record<GlyphName, number> = {
   source: 9, 'dc-source': 9, 'ac-source': 9, 'square-source': 9, 'tri-source': 9,
   'i-source': 9, solar: 15, battery: 8, meter: 9,
   switch: 8, 'switch-nc': 6, button: 9, 'button-nc': 8, reed: 5, spdt: 6,
-  crystal: 9, fuse: 4, lamp: 8, speaker: 10, mic: 11, coax: 8,
+  crystal: 9, fuse: 4, lamp: 8, speaker: 10, 'speaker-piezo': 10, mic: 11, coax: 8,
   bjt: 9, 'bjt-p': 9, fet: 9, 'fet-p': 9, 'fet-e': 9, 'fet-e-p': 9, 'fet-d': 9, 'fet-d-p': 9, 'fet-dg': 9,
   jfet: 9, 'jfet-p': 9, igbt: 9, 'igbt-p': 9, opamp: 9,
   and: 9, 'and-inv': 9, or: 9, 'or-inv': 9, xor: 9, 'xor-inv': 9, buffer: 9, 'buffer-inv': 9,
@@ -506,7 +511,7 @@ const LEG_GAP: Record<GlyphName, number> = {
   source: 12, 'dc-source': 12, 'ac-source': 12, 'square-source': 12, 'tri-source': 12,
   'i-source': 12, solar: 12, battery: 12, meter: 12,
   switch: 12, 'switch-nc': 12, button: 12, 'button-nc': 12, reed: 12,
-  crystal: 12, fuse: 12, lamp: 12, speaker: 12, mic: 12, coax: 12,
+  crystal: 12, fuse: 12, lamp: 12, speaker: 12, 'speaker-piezo': 12, mic: 12, coax: 12,
   bjt: 12, 'bjt-p': 12, fet: 12, 'fet-p': 12,
   'fet-e': 12, 'fet-e-p': 12, 'fet-d': 12, 'fet-d-p': 12,
   jfet: 12, 'jfet-p': 12, igbt: 12, 'igbt-p': 12, buffer: 12, 'buffer-inv': 12,

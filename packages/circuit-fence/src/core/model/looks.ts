@@ -64,6 +64,7 @@ const KICAD_KINDS: readonly (readonly [RegExp, string])[] = [
   [/^Device\/L(_|$)/, 'inductor'],
   [/^(Device\/(Polyf|F)use|Fuse\/)/, 'fuse'],
   [/^Device\/FerriteBead/, 'ferrite-bead'],
+  [/^Device\/Speaker_Crystal/, 'speaker-piezo'],
   [/^Device\/(Buzzer|Speaker)/, 'speaker'],
   [/^Device\/Lamp/, 'lamp'],
   [/^(Motor\/|Device\/ElectromagneticActor)/, 'motor'],

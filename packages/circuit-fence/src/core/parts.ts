@@ -1048,7 +1048,11 @@ export const PART_TYPES = {
   // 値は型番や `600R@100M` の書き方をそのまま字で出す (単位を付けない)。
   'ferrite-bead': { kind: 'two-terminal', symbol: 'fullgeneric', ...NO_UNIT },
   lamp: { kind: 'two-terminal', symbol: 'lamp', ...NO_UNIT },
-  speaker: { kind: 'two-terminal', symbol: 'loudspeaker', ...NO_UNIT },
+  // 値は公称のインピーダンス。`8` とだけ書いても `8 Ω` と出す (数だけでは何の値か分からない)。
+  speaker: { kind: 'two-terminal', symbol: 'loudspeaker', unitTex: OHM, unitSi: SI_OHM },
+  // 圧電スピーカー。**ほぼコンデンサー**なので値は静電容量か型番 (インピーダンスは周波数で大きく変わる)。
+  // 記号はスピーカーの箱に水晶の印を入れた形 (KiCad の `Speaker_Crystal` と同じ考え方)。
+  'speaker-piezo': { kind: 'two-terminal', symbol: 'loudspeaker', unitTex: FARAD, unitSi: SI_FARAD },
   mic: { kind: 'two-terminal', symbol: 'mic', ...NO_UNIT },
   /**
    * モータ。**丸に M**。circuitikz 1.0 のモータの記号 (`elmech`) は書いても素の線
@@ -1367,6 +1371,7 @@ export const PART_NAMES: Readonly<Record<PartTypeName, string>> = {
   'ferrite-bead': 'フェライトビーズ',
   lamp: 'ランプ',
   speaker: 'スピーカー',
+  'speaker-piezo': '圧電スピーカー',
   mic: 'マイク',
   motor: 'モータ',
   tline: '伝送線路',
@@ -1506,6 +1511,7 @@ export const PART_PREFIXES: Readonly<Record<PartTypeName, string | null>> = {
   'ferrite-bead': 'FB',
   lamp: 'P',
   speaker: 'LS',
+  'speaker-piezo': 'LS',
   mic: 'MK',
   motor: 'M',
   tline: 'TL',

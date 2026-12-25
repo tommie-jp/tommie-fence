@@ -52,6 +52,8 @@ describe('実体配線図と同じ綴りで書けること', () => {
       'capacitor-var',
       // 電源。実物は電池か機器 (`device`) で、記号のほうは「そこに何かが要る」印。
       'vsource', 'sine', 'square', 'triangle', 'isource',
+      // 圧電スピーカーは回路図の描き分け。基板では `speaker` で書く (素子の種類は姿に出ない)。
+      'speaker-piezo',
       // モータは基板に挿さず線でつなぐ。基板では `device` で書く (52 の docs/66)。
       'motor',
       // 伝送線路は銅の形で、部品ではない。銅張り基板 (copper) の図の等価回路に使う (52 の docs/74)。

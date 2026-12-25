@@ -4,6 +4,7 @@ import {
   closestPartType, lookupPartType, lookupPin, orientOf, partTypeNames, pinAxis,
   pinPlaces, pinSideOf, resolvePartTypeName,
 } from './parts.ts';
+import { compileCircuit } from './index.ts';
 import { pinHint } from './pinHint.ts';
 import type { PartTypeName } from './parts.ts';
 
@@ -43,6 +44,14 @@ describe('PART_TYPES', () => {
     expect(orientOf(antenna!).rotate).toBe(false);
     expect(orientOf(antenna!).mirror).toBe(false);
     expect(PART_PREFIXES.antenna).toBeNull();
+  });
+
+  test('tells the piezo speaker from the dynamic one by the crystal inside the box', () => {
+    const [piezo, dynamic] = ['speaker-piezo', 'speaker'].map((type) => compileCircuit(`parts:\n  LS1: ${type} 1,1 1,3\n`).svg ?? '');
+    expect(lookupPartType('speaker-piezo')?.unitTex).toBe('\\mathrm{F}');
+    expect(PART_PREFIXES['speaker-piezo']).toBe('LS');
+    expect(piezo).not.toBe('');
+    expect(piezo).not.toBe(dynamic);
   });
 
   test('draws the earphone with the loudspeaker symbol, as the buzzer does', () => {

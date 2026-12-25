@@ -111,3 +111,36 @@ describe('4k7 の書き方', () => {
     expect(marked('C1: capacitor 1,1 3,1 4n7')).toContain('4n7');
   });
 });
+
+/** スピーカーの数だけの値はインピーダンス。単位の無い「8」では何の数か分からないので、抵抗と同じく Ω を補う。 */
+describe('スピーカーの値', () => {
+  test('adds the ohm sign to a bare number', () => {
+    expect(marked('LS1: speaker 1,1 1,3 8')).toContain('8 Ω');
+    expect(marked('LS1: speaker 1,1 1,3 1.5k')).toContain('1.5 kΩ');
+  });
+
+  test('does not double the ohm sign when it is already written', () => {
+    expect(marked('LS1: speaker 1,1 1,3 8Ω')).toContain('8Ω');
+    expect(marked('LS1: speaker 1,1 1,3 8Ω').join('')).not.toContain('ΩΩ');
+  });
+
+  test('leaves a rating or a model number as it is written', () => {
+    expect(marked('LS1: speaker 1,1 1,3 0.5W')).toContain('0.5W');
+  });
+});
+
+/** 圧電スピーカーはほぼコンデンサーなので、値は静電容量か型番。8 Ω のスピーカーと取り違えた値は断る。 */
+describe('圧電スピーカーの値', () => {
+  test('reads a capacitance', () => {
+    expect(marked('LS1: speaker-piezo 1,1 1,3 20n')).toContain('20 nF');
+  });
+
+  test('refuses a bare number and points to the dynamic speaker', () => {
+    expect(messages('LS1: speaker-piezo 1,1 1,3 8')).toContain('ダイナミックスピーカーなら speaker');
+  });
+
+  test('keeps a model number and draws without a value', () => {
+    expect(marked('LS1: speaker-piezo 1,1 1,3 PKM13EPYH4000')).toContain('PKM13EPYH4000');
+    expect(messages('LS1: speaker-piezo 1,1 1,3')).toBe('');
+  });
+});

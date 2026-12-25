@@ -178,6 +178,12 @@ C1 out 0 1e-7
     const parts = '  LS1: speaker 1,1 5,5';
     expect(spiceOf(across(parts)).refused[0]).toMatchObject({ line: 4 });
     expect(deckOf(across(parts, '  LS1: r=8'))).toContain('R_LS1 N1 0 8');
+    // 図の値 (8 Ω) は公称のインピーダンス。黙って抵抗としては回さない。
+    expect(spiceOf(across(`${parts} 8`)).refused[0]).toMatchObject({ line: 4 });
+    // 圧電はほぼコンデンサーなので、容量があればそれで回し、そう見たことを言う。
+    const piezo = spiceOf(across('  LS1: speaker-piezo 1,1 5,5 20n'));
+    expect(piezo.deck).toContain('C_LS1 N1 0 2e-8');
+    expect(JSON.stringify(piezo)).toContain('圧電スピーカー');
     expect(refusedOf(across('  U1: dip8 5,3 LM386'))).toContain('SPICE のモデルがありません。外して計算するなら spice: に U1: state=off');
   });
 });
