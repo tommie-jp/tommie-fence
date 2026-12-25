@@ -92,7 +92,8 @@ export const isTurned = (turn: Turn): boolean => turn.rotate !== 0 || turn.mirro
  * **落ちるからではなく読めなくなるから**外すので、種類ごとに分けて要る。
  */
 export type Orient = {
-  readonly rotate: boolean;
+  /** `sideways` は横 (`r90` `r270`) だけ。電源の印は、逆さにすると `vcc` と `vee` が入れ替わって見える。 */
+  readonly rotate: boolean | 'sideways';
   readonly mirror: boolean;
   /** オペアンプの `+up` / `+down`。± の入れ替えは回転では書けない別の鍵。 */
   readonly signs: boolean;
@@ -103,10 +104,7 @@ const NO_ORIENT: Orient = { rotate: false, mirror: false, signs: false };
 /** 多端子の既定。回しても反転しても字が壊れない記号。 */
 const TURNS: Orient = { rotate: true, mirror: true, signs: false };
 
-/**
- * 回せるが反転できない。DIP はピン番号も型番も鏡文字になり、
- * `ground` は左右対称で図が変わらない (書けても効かない語を通さない)。
- */
+/** 回せるが反転できない。DIP は字が鏡文字になり、`ground` は左右対称で図が変わらない (書けても効かない語を通さない)。 */
 const TURN_ONLY: Orient = { rotate: true, mirror: false, signs: false };
 
 /** オペアンプだけ ± の入れ替えを持つ。 */
@@ -1104,8 +1102,8 @@ export const PART_TYPES = {
    * グラウンドと違って**離して描いても自動ではつながらない**
    * (5V と 3V3 を同じ節点にしてしまうため)。つなぐなら配線を引く。
    */
-  vcc: { kind: 'one-terminal', symbol: 'vcc', idLabel: 'inside', ...NO_UNIT },
-  vee: { kind: 'one-terminal', symbol: 'vee', idLabel: 'inside', ...NO_UNIT },
+  vcc: { kind: 'one-terminal', symbol: 'vcc', idLabel: 'inside', ...NO_UNIT, orient: { ...TURN_ONLY, rotate: 'sideways' } },
+  vee: { kind: 'one-terminal', symbol: 'vee', idLabel: 'inside', ...NO_UNIT, orient: { ...TURN_ONLY, rotate: 'sideways' } },
 
   // 多端子。値は型番なので単位を足さない。
   npn: { kind: 'multi-terminal', symbol: 'npn', ...NO_UNIT, pins: BJT_PINS, pinSide: BJT_SIDE },

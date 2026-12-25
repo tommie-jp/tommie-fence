@@ -160,7 +160,7 @@ function orientOfPart(part: PartSpec, aspect: 'rotate' | 'mirror') {
   if (aspect === 'mirror' && !orient.mirror) {
     return fail(`${part.type} に mirror は書けません${orient.rotate ? ' (回転だけ書けます)' : ''}`, part.line);
   }
-  return { ok: true as const };
+  return { ok: true as const, sideways: orient.rotate === 'sideways' };
 }
 
 /**
@@ -192,10 +192,10 @@ export function turnPart(source: string, handle: string, quarters: number): Rewr
   if (part.kind !== 'two-terminal') {
     const allowed = orientOfPart(part, 'rotate');
     if (!allowed.ok) return allowed;
-    return turnByWord(normalized, doc, part, handle, {
-      ...part.turn,
-      rotate: spinBy(part.turn.rotate, quarters),
-    });
+    const once = spinBy(part.turn.rotate, quarters);
+    // 電源の印は逆さにできないので、その向きを飛ばして同じ側へもう一度回す。
+    const rotate = allowed.sideways && once === 180 ? spinBy(once, Math.sign(quarters) || 1) : once;
+    return turnByWord(normalized, doc, part, handle, { ...part.turn, rotate });
   }
 
   const ends = endsOf(normalized, doc, part, handle);

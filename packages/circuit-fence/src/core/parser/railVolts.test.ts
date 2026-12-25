@@ -27,8 +27,8 @@ describe('電源レールの電圧の書き違い', () => {
   });
 
   test('ほかの書き違いにも、電圧を書けることを言う', () => {
-    expect(errorsOf('V1: vcc 1,1 5v')).toContain('「種類 番地 [電圧]」で書きます (例: `vcc 1,1 5V`)');
-    expect(errorsOf('V1: vcc')).toContain('「種類 番地 [電圧]」で書きます');
+    expect(errorsOf('V1: vcc 1,1 5v')).toContain('「種類 番地 [電圧] [向き]」で書きます (例: `vcc 1,1 5V`)');
+    expect(errorsOf('V1: vcc')).toContain('「種類 番地 [電圧] [向き]」で書きます');
   });
 
   test('電源レールでない部品の文は変えない', () => {

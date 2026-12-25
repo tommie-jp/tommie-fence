@@ -1,0 +1,42 @@
+import { NOTE_INK } from '../notes.ts';
+import { plainText, supplyText } from '../tex/figureText.ts';
+import type { OneTerminalPart } from '../types.ts';
+import type { Canvas } from './canvas.ts';
+import { BIPOLE_LENGTH } from './layout.ts';
+import { CAP_HEIGHT, INNER_SEP, PT_PER_CM, TEXT_PT } from './metrics.ts';
+import type { Vec } from './metrics.ts';
+
+const UNIT = BIPOLE_LENGTH * PT_PER_CM;
+
+/**
+ * 電源レールの印。`vcc` は上向きの矢とその上の字 (書いた電圧か ID)、`vee` はそれを上下に返した形 (circuitikz の形がそうなっている)。
+ * 横に倒したとき (`r90` `r270`) も**字は倒さず**、矢の先に置く。
+ */
+export function drawRail(canvas: Canvas, part: OneTerminalPart, { x, y }: Vec, wire: number): void {
+  const up = part.type === 'vee' ? -1 : 1;
+  const stem = 0.3 * UNIT;
+  const text = part.supply === undefined ? plainText(part.id) : supplyText(part.supply);
+  const cap = CAP_HEIGHT * TEXT_PT;
+  // 字の箱は字の幅だけ (余白なし)。外の縁は字の高さの 1.5 倍まで (実測)。
+  const width = text.em * TEXT_PT;
+  const half = width / 2;
+  const look = { size: TEXT_PT, color: NOTE_INK, tag: { role: 'name', width } } as const;
+
+  if (part.turn.rotate !== 0) {
+    // 時計回りに 90 度回した上向きの矢は右を向く。
+    const side = (part.turn.rotate === 90 ? 1 : -1) * up;
+    const tip = x + side * stem;
+    canvas.line([[x + side * 0.16 * UNIT, y - 0.1 * UNIT], [tip, y], [x + side * 0.16 * UNIT, y + 0.1 * UNIT]], 2 * wire);
+    canvas.line([[x, y], [tip, y]], wire);
+    const near = tip + side * INNER_SEP;
+    canvas.text(text.markup, near, y - cap / 2, { ...look, align: side === 1 ? 'left' : 'right' });
+    canvas.hold({ left: Math.min(x, near + side * width), right: Math.max(x, near + side * width), bottom: y - cap, top: y + cap });
+    return;
+  }
+
+  canvas.line([[x - 0.1 * UNIT, y + up * 0.16 * UNIT], [x, y + up * stem], [x + 0.1 * UNIT, y + up * 0.16 * UNIT]], 2 * wire);
+  canvas.line([[x, y], [x, y + up * stem]], wire);
+  const baseline = up === 1 ? y + stem + cap : y - stem - 2 * cap;
+  canvas.text(text.markup, x, baseline, { ...look, align: 'center' });
+  canvas.hold({ left: x - half, right: x + half, bottom: up === 1 ? y : baseline - 0.5 * cap, top: up === 1 ? baseline + 1.5 * cap : y });
+}

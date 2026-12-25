@@ -325,11 +325,14 @@ describe('書ける向きかどうか', () => {
     expect(build('parts:', '  U1: dip8 3,3 r90').errors).toEqual([]);
   });
 
-  test('refuses to turn a part whose upright pose is the meaning', () => {
-    const messages = errorsOf('parts:', '  VCC: vcc 1,1 r90');
+  test('電源の印は横に倒せるが、逆さにはできない (vcc を返すと vee に見える)', () => {
+    expect(errorsOf('parts:', '  VCC: vcc 1,1 5V r90', '  VEE: vee 3,1 r270')).toEqual([]);
+    const messages = errorsOf('parts:', '  VCC: vcc 1,1 r180');
 
     expect(messages[0]).toContain('vcc');
+    expect(messages[0]).toContain('r90 と r270');
     expect(messages).toHaveLength(1);
+    expect(errorsOf('parts:', '  VCC: vcc 1,1 mirror')).toHaveLength(1);
   });
 
   test('keeps the sign order to the op amp, as before', () => {

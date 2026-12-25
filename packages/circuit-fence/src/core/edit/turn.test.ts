@@ -127,8 +127,10 @@ describe('turnPart', () => {
     expect(result.ok === false && result.error.message).toContain('transformer');
   });
 
-  test('refuses a power rail, whose up and down are its meaning', () => {
-    expect(turnPart(TURNABLE, 'VCC', 1).ok).toBe(false);
+  test('refuses to turn a power rail upside down, whose up and down are its meaning', () => {
+    // 半回転を頼むと、逆さを飛ばして横を向く (一周の途中は draw/railTurn.test.ts)。
+    const half = turnPart(TURNABLE, 'VCC', 2);
+    expect(half.ok && applyRewrite(TURNABLE, half.value)).toMatch(/VCC: vcc .*r270/);
   });
 
   test('does nothing for a whole circle, so no step is stacked', () => {

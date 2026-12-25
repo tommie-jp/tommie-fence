@@ -511,9 +511,10 @@ describe('orientOf', () => {
   });
 
   test('refuses every turn where standing upright is the meaning', () => {
-    // vcc / vee は上下が意味そのもの。port は形が無い。
-    for (const name of ['vcc', 'vee', 'port'] as const) {
-      expect(orientOf(PART_TYPES[name])).toEqual({ rotate: false, mirror: false, signs: false });
+    // port は形が無い。vcc / vee は上下が意味なので、横に倒すところまで。
+    expect(orientOf(PART_TYPES.port)).toEqual({ rotate: false, mirror: false, signs: false });
+    for (const name of ['vcc', 'vee'] as const) {
+      expect(orientOf(PART_TYPES[name])).toEqual({ rotate: 'sideways', mirror: false, signs: false });
     }
   });
 

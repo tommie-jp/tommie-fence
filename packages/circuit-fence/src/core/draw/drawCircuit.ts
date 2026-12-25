@@ -13,7 +13,7 @@ import type { Laid } from '../parts.ts';
 import { EMPTY_STYLE } from '../parser/style.ts';
 import { escapeHtml } from '../render/html.ts';
 import { BOX_CORNER, BOX_PAD, NOTE_RADIUS, arrowGap, listingOf, trimSegment } from './layout.ts';
-import { labelText, plainText, supplyText, valueText } from '../tex/figureText.ts';
+import { labelText, plainText, valueText } from '../tex/figureText.ts';
 import type { FigureText } from '../tex/figureText.ts';
 import {
   BIPOLE_LENGTH, DEFAULT_WIRE_WIDTH, GRID_DOT_OPACITY, JUNCTION_ENDS, LIGHT_ARROW_REACH, LIGHT_VALUE_GAP, anchorFacing, cellsOf,
@@ -35,6 +35,7 @@ import { drawMultipole, isDrawableMultipole, pinPoint } from './multipole.ts';
 import { pinDotsOf } from './pinDots.ts';
 import type { PlacedWire } from './pinDots.ts';
 import { CAP_HEIGHT, CAP_WIDTH, DEG, INNER_SEP, PT_PER_CM, TEXT_PT } from './metrics.ts';
+import { drawRail } from './rail.ts';
 import type { Vec } from './metrics.ts';
 import { boxAtWidth } from './strokeBox.ts';
 import { atWidth } from './widthShape.ts';
@@ -302,8 +303,8 @@ export function isDrawable(circuit: Circuit, style: StyleSpec): boolean {
       return bipoleOf(part, standard, wire) !== null && voltage;
     }
     if (part.kind === 'one-terminal') {
-      // 回せるのはグラウンドだけ (文法がそう決めている)。
-      return MONOPOLES.has(part.type) && (part.type === 'ground' || !isTurned(part.turn));
+      // 回せるのはグラウンドと電源の印だけ (文法がそう決めている)。
+      return MONOPOLES.has(part.type) && (['ground', 'vcc', 'vee'].includes(part.type) || !isTurned(part.turn));
     }
     return isDrawableMultipole(part, standard, style.pitch ?? DEFAULT_PITCH);
   });
@@ -463,24 +464,7 @@ function drawOneTerminal(canvas: Canvas, part: OneTerminalPart, pitch: number, w
     return;
   }
 
-  // 電源レール。`vcc` は上向きの矢とその上の字 (書いた電圧か ID)、`vee` はそれを上下に返した形 (circuitikz の形がそうなっている)。
-  const up = part.type === 'vee' ? -1 : 1;
-  const stem = 0.3 * UNIT;
-  canvas.line([[x - 0.1 * UNIT, y + up * 0.16 * UNIT], [x, y + up * stem], [x + 0.1 * UNIT, y + up * 0.16 * UNIT]], 2 * wire);
-  canvas.line([[x, y], [x, y + up * stem]], wire);
-  const text = part.supply === undefined ? plainText(part.id) : supplyText(part.supply);
-  const cap = CAP_HEIGHT * TEXT_PT;
-  // 字の箱は字の幅だけ (余白なし)。外の縁は字の高さの 1.5 倍まで (実測)。
-  const half = (text.em * TEXT_PT) / 2;
-  if (up === 1) {
-    const baseline = y + stem + cap;
-    canvas.text(ink(text), x, baseline, { size: TEXT_PT, color: NOTE_INK, align: 'center', tag: tagOf('name', text) });
-    canvas.hold({ left: x - half, right: x + half, bottom: y, top: baseline + 1.5 * cap });
-    return;
-  }
-  const baseline = y - stem - 2 * cap;
-  canvas.text(ink(text), x, baseline, { size: TEXT_PT, color: NOTE_INK, align: 'center', tag: tagOf('name', text) });
-  canvas.hold({ left: x - half, right: x + half, bottom: baseline - 0.5 * cap, top: y });
+  drawRail(canvas, part, { x, y }, wire);
 }
 
 /** 升目の点と番号。広すぎる升目は描かない (そう言うのは layout.ts の `gridNotices`)。 */

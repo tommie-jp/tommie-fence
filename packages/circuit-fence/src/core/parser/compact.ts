@@ -74,6 +74,7 @@ function withTurn(got: Turned, token: string): Turned | 'twice' | null {
   }
   return null;
 }
+const isTurnWord = (token: string): boolean => withTurn(NO_TURNED, token) !== null;
 
 const turnTwice = (written: string): string =>
   `${safeToken(written)} に向きが 2 つ書かれています (回転・mirror・± はそれぞれ 1 つまで)`;
@@ -368,13 +369,15 @@ function checkLabelLength(text: string, subject: string, line: number): Result<P
 
 function readOneTerminal(head: PartHead, rest: string[]): Result<PartSpec> {
   const { id, type, written, line, points } = head;
-  const [atToken, ...afterAt] = rest;
+  const [atToken, ...words] = rest;
   // 電源レールだけ、番地のあとに電圧を 1 つ書ける (`VCC: vcc d3 5V`)。図に `+5V` と出す。
   const rail = type === 'vcc' || type === 'vee' ? type : null;
+  // 向きの語は、電圧の前に書いてあってもよい。
+  const afterAt = rail === null ? words : [...words].sort((a, b) => Number(isTurnWord(a)) - Number(isTurnWord(b)));
   // 電圧を書けることを言わないと、書き手は電圧を消して通してしまう (図から電圧が消える)。
   const shape = rail === null
     ? `${safeToken(written)} は「種類 番地」で書きます`
-    : `${safeToken(written)} は「種類 番地 [電圧]」で書きます (例: \`${rail} ${safeToken(atToken ?? '1,1')} 5V\`)`;
+    : `${safeToken(written)} は「種類 番地 [電圧] [向き]」で書きます (例: \`${rail} ${safeToken(atToken ?? '1,1')} 5V\`)`;
 
   if (atToken === undefined) return fail(shape, line);
 

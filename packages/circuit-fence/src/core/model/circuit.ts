@@ -771,11 +771,9 @@ function checkOrientation<P extends MultiTerminalPart | OneTerminalPart>(
   if (orient === null) return part;
 
   let turn = part.turn;
-  if (turn.rotate !== 0 && !orient.rotate) {
-    errors.push(fenceError(
-      `${safeToken(part.type)} は回せません (向きを書けるのは多端子部品と ground です)`,
-      part.line,
-    ));
+  if (turn.rotate !== 0 && (!orient.rotate || (orient.rotate === 'sideways' && turn.rotate === 180))) {
+    const why = orient.rotate ? `r180 にはできません (${part.type === 'vcc' ? 'vee' : 'vcc'} と同じ姿になります。書けるのは r90 と r270)` : 'は回せません (向きを書けるのは多端子部品と ground・vcc・vee です)';
+    errors.push(fenceError(`${safeToken(part.type)} ${why}`, part.line));
     turn = { ...turn, rotate: 0 };
   }
   if (turn.mirror && !orient.mirror) {
