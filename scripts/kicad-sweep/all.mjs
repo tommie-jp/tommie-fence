@@ -18,15 +18,18 @@ const TESTS = [
   ['kicad:every', '全部の記号を回路に入れた結線'],
   ['kicad:sweep', '全部の記号を 8 つの向きで描いた崩れ'],
   ['kicad:compare', 'KiCad 自身が描いた図との突き合わせ'],
+  ['kicad:roundtrip', 'to-kicad で書いた回路図と、KiCad のネットリスト'],
 ];
 
+/** KiCad が要るので、Docker が無ければ飛ばす命令。 */
+const NEEDS_KICAD = ['kicad:compare', 'kicad:roundtrip'];
 /** Docker が無くても、KiCad に渡さずに回せる命令。 */
 const CAN_SKIP_KICAD = ['kicad:circuits', 'kicad:every'];
 
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 function runOne([script, what], skipped) {
-  if (skipped !== null && script === 'kicad:compare') return { script, what, said: `飛ばした (${skipped})`, ok: true, took: '' };
+  if (skipped !== null && NEEDS_KICAD.includes(script)) return { script, what, said: `飛ばした (${skipped})`, ok: true, took: '' };
   console.log(`\n━━ ${script}: ${what}\n`);
   const started = performance.now();
   const args = skipped !== null && CAN_SKIP_KICAD.includes(script) ? ['--', '--no-kicad'] : [];

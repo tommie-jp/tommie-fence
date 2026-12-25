@@ -22,3 +22,10 @@ export const kicadCli = ({ out, root = null }, args) => docker(`kicad-cli ${args
   'run', '--rm', '--network', 'none', '--user', `${process.getuid()}:${process.getgid()}`, '-e', 'HOME=/tmp',
   ...(root === null ? [] : ['-v', `${root}:/symbols:ro`]), '-v', `${out}:/out`, IMAGE, 'kicad-cli', ...args,
 ]);
+
+/** 1 つのコンテナの中で、`out` を開いてシェルの 1 行を動かす。図 1 枚ごとにコンテナを起こすと、枚数の多い試験では遅い。 */
+export function kicadShell(out, line, input) {
+  const { status, error, stderr } = spawnSync('docker', ['run', '--rm', '-i', '--network', 'none', '--user', `${process.getuid()}:${process.getgid()}`, '-e', 'HOME=/tmp', '-v', `${out}:/out`, '-w', '/out', IMAGE, 'sh', '-c', line], { input, encoding: 'utf8', maxBuffer: MAX_OUTPUT });
+  if (error !== undefined) throw error;
+  if (status !== 0) throw new Error(`コンテナの中の命令が動きません (${status}): ${stderr.trim().slice(-400)}`);
+}

@@ -23,8 +23,9 @@ npm run kicad:all -- --no-compare    # Docker の要る突き合わせ (KiCad �
 | `npm run kicad:circuits` | 資料で確かめた約 1,900 個 (よく使う 142 個と、レギュレーター・トランジスタ・ロジック・オペアンプ・ダイオードの系列) を回路の中で使い、つながり・計算した数・KiCad のネットリストが合うか | 資料のピン配置、手計算、今までの記号の図、KiCad 自身 | 40 秒 | Docker (`-- --no-kicad` なら要らない) |
 | `npm run kicad:every` | **全部の記号**を回路に入れ、全部のピンが正しくつながるか | 記号に書かれたピン、KiCad 自身 | 6 分 (`-- --no-kicad` なら 2 分半) | Docker (`-- --no-kicad` なら要らない) |
 | `npm run kicad:compare` | 図の線と字が KiCad の図と同じか | KiCad 自身が描いた図 | 4 分 | Docker と、初回に約 800 MB |
+| `npm run kicad:roundtrip` | フェンスを `to-kicad` で書いた回路図の、つながり・名前と値・使った記号 (100 点満点。黙って違う図が 1 枚でもあれば不合格) | KiCad 自身が書いたネットリスト | 例の図で 20 秒 | Docker |
 
-`kicad:compare` と `kicad:every` のほかは CI でも毎回回る (`kicad:circuits` は `--no-kicad` で)。取った物は `~/.cache/tommie-fence/kicad/` に置き、次からは取り直さない。
+`kicad:compare`・`kicad:every`・`kicad:roundtrip` のほかは CI でも毎回回る (`kicad:circuits` は `--no-kicad` で)。取った物は `~/.cache/tommie-fence/kicad/` に置き、次からは取り直さない。
 
 ## 名指しと一覧
 
