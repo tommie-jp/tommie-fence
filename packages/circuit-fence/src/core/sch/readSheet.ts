@@ -1,10 +1,10 @@
-import { KICAD_SYMBOL_LIMITS, isSafeKicadName, childOf, childrenOf, isList, numberAt, parseSexpr, readKicadSymbol, wordAt } from 'fence-kit';
+import { KICAD_SYMBOL_LIMITS, isSafeKicadName, childOf, childrenOf, isList, kicadPinNumbers, numberAt, parseSexpr, readKicadSymbol, wordAt } from 'fence-kit';
 import type { KicadPin, SList } from 'fence-kit';
 import { fail, ok } from '../errors.ts';
 import type { Result } from '../types.ts';
 import { readBusLabels } from './buses.ts';
 import { oldSheetProblem } from './legacy.ts';
-import { isOn, placedPins } from './placed.ts';
+import { FLAG, isOn, placedPins } from './placed.ts';
 import { isSameSpot, netText, spotKey } from './sheet.ts';
 import type { Dropped, LibPin, LibSymbol, Mm, Sheet, SheetLabel, SheetSymbol } from './sheet.ts';
 
@@ -42,19 +42,28 @@ function powerNameOf(node: SList): string | null {
 }
 
 /** 参照と、手元のファイルの名前に使える字だけにした、記号の名前 (`0402,100nF` → `0402_100nF`)。 */
-const safeName = (name: string): string => (isSafeKicadName(name) ? name : name.replace(/[^\w.+#-]/g, '_').replace(/\.{2,}/g, '_'));
+function safeName(name: string): string {
+  if (isSafeKicadName(name)) return name;
+  const made = name.replace(/[^\w.+#-]/g, '_').replace(/\.{2,}/g, '_');
+  // 直した名前が電源の旗と同じになると、旗として黙って落とされる。
+  return made.startsWith(FLAG) ? `_${made}` : made;
+}
 
-/** 仮の番号の頭の字。その記号の番号にも名前にも無い物を選ぶ。 */
-const PREFIXES = ['X', 'NP', 'NOPIN'];
+const NO_NUMBER = /\(number\s+""/;
 
-/** 番号の無いピンに、書いてある順に仮の番号を付ける。番号が無いと、フェンスからもネットリストからも指せない。 */
+/** 番号の無いピンに、書いてある順に仮の番号 (`X1` `X2`) を付ける。**同じ記号の番号と名前は飛ばす** (フェンスと同じく、大文字と小文字を分けず、並べた番号 `[1,2]` は開いて見る)。番号が無いと、フェンスからもネットリストからも指せない。 */
 function numbered(node: SList, block: string): { readonly block: string; readonly made: readonly string[] } {
-  const words = pinNodes(node).flatMap((pin) => [wordAt(child(pin, 'number'), 1) ?? '', wordAt(child(pin, 'name'), 1) ?? '']);
-  const prefix = PREFIXES.find((head) => !words.some((word) => word.startsWith(head))) ?? 'NOPIN_';
+  if (!NO_NUMBER.test(block)) return { block, made: [] };
+  const taken = new Set(pinNodes(node).flatMap((pin) => {
+    const number = wordAt(child(pin, 'number'), 1) ?? '';
+    return [number, ...kicadPinNumbers(number), wordAt(child(pin, 'name'), 1) ?? ''];
+  }).map((word) => word.toLowerCase()));
   const made: string[] = [];
-  const filledIn = block.replace(/\(number\s+""/g, () => {
-    made.push(`${prefix}${made.length + 1}`);
-    return `(number "${prefix}${made.length}"`;
+  let count = 0;
+  const filledIn = block.replace(new RegExp(NO_NUMBER, 'g'), () => {
+    do count += 1; while (taken.has(`x${count}`));
+    made.push(`X${count}`);
+    return `(number "X${count}"`;
   });
   return { block: filledIn, made };
 }
@@ -67,7 +76,7 @@ function librarySymbol(node: SList, text: string): LibSymbol {
   const library = `(kicad_symbol_lib (version 20250114) (generator "tommie-fence")\n${block}\n)\n`;
   const read = readKicadSymbol(name, (wanted) => (wanted === name ? library : null));
   return {
-    libId, name, madeNumbers: made, isPower: childOf(node, 'power') !== undefined, isJumper: wordAt(child(node, 'duplicate_pin_numbers_are_jumpers'), 1) === 'yes', jumpers: childOf(node, 'jumper_pin_groups')?.items.filter(isList).map(wordsOf) ?? [], powerName: powerNameOf(node), text: library,
+    libId, name, madeNumbers: read.ok ? made.filter((number) => read.value.pins.some((pin) => pin.number === number)) : [], isPower: childOf(node, 'power') !== undefined, isJumper: wordAt(child(node, 'duplicate_pin_numbers_are_jumpers'), 1) === 'yes', jumpers: childOf(node, 'jumper_pin_groups')?.items.filter(isList).map(wordsOf) ?? [], powerName: powerNameOf(node), text: library,
     ...(read.ok
       ? { symbol: read.value, error: null, pins: read.value.pins.map((pin) => ({ ...pin, hiddenNet: hiddenNetOf(pin) })), units: read.value.units }
       : { symbol: null, error: read.error, pins: barePins(node), units: 1 }),

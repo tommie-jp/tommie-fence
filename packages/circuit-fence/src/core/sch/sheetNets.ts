@@ -1,6 +1,6 @@
 import { cutSpots, distinctWires, isOn, placedPins, powerNetOf } from './placed.ts';
 import { spotKey } from './sheet.ts';
-import type { Mm, Sheet } from './sheet.ts';
+import type { LibPin, Mm, Sheet } from './sheet.ts';
 
 /**
  * 図面のつながりを、**KiCad の決まりで**数える (52 の docs/215)。書き出した字を読み戻して、元の図と比べるのに使う。
@@ -55,16 +55,18 @@ export function sheetNets(sheet: Sheet, options: { readonly hasHidden?: boolean 
     const found = sheet.library.get(symbol.shape);
     if (found === undefined) continue;
     const pins = placedPins(found, symbol);
+    // 仮の番号は、図面では番号の無いピン。KiCad は、番号の無いピンどうしを同じ番号と見る。
+    const numberOf = ({ number }: LibPin): string => (found.madeNumbers.includes(number) ? '' : number);
     for (const { at } of pins) pinCounts.set(spotKey(at), (pinCounts.get(spotKey(at)) ?? 0) + 1);
     if (found.isJumper) {
       const twins = new Map<string, Mm>();
       for (const { pin, at } of pins) {
-        union(spotKey(at), spotKey(twins.get(pin.number) ?? at));
-        twins.set(pin.number, at);
+        union(spotKey(at), spotKey(twins.get(numberOf(pin)) ?? at));
+        twins.set(numberOf(pin), at);
       }
     }
     for (const group of found.jumpers) {
-      const [head, ...others] = pins.filter(({ pin }) => group.includes(pin.number));
+      const [head, ...others] = pins.filter(({ pin }) => group.includes(numberOf(pin)));
       if (head !== undefined) for (const { at } of others) union(spotKey(head.at), spotKey(at));
     }
     const [first] = pins;

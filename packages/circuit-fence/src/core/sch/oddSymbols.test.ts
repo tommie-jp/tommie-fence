@@ -41,6 +41,11 @@ describe('子のシート', () => {
     expect(notices.map(({ message }) => message)).toContain('子のシートは写しません (3 個)。別のファイルなので、1 つずつ読みます: power.kicad_sch、sub/io.kicad_sch');
   });
 
+  test('長い名前や記号のある名前も、探せるようにそのまま言う', () => {
+    const file = 'power supply & regulators/rev-b/buck converter 12V to 3V3 stage.kicad_sch';
+    expect(readKicadSchematic(sheet(child(file))).notices.map(({ message }) => message).join('\n')).toContain(file);
+  });
+
   test('子のシートだけの図面でも、ファイルの名前を言う', () => {
     const { source, notices } = readKicadSchematic(sheet(child('power.kicad_sch')));
     expect(source).toBeNull();
@@ -52,15 +57,52 @@ describe('番号の無いピン', () => {
   test('仮の番号を付けて読み、付けたことを言う', () => {
     const { source, said, nets, cards } = read(['Bare', 'R'], symbol('Bare', [`${pin('', 0, 3.81)} ${pin('', 0, -3.81)}`]));
 
-    expect(said).toContain('番号の無いピンに、仮の番号 X1〜X2');
+    expect(said).toContain('番号の無いピンに、仮の番号 X1 X2');
     expect(nets).toEqual([['U1.X1', 'U2.1']]);
     expect(writeKicadSchematic(source ?? '', { cards }).errors).toEqual([]);
   });
 
-  test('番号のあるピンはそのまま。X1 という名前のピンがあれば、ほかの字で始める', () => {
+  test('番号のあるピンはそのまま。X1 という名前のピンがあれば飛ばす', () => {
     const { nets, said } = read(['Bare', 'R'], symbol('Bare', [`${pin('', 0, 3.81)} ${pin('2', 0, -3.81, 'passive', 'X1')}`]));
 
-    expect(said).toContain('仮の番号 NP1');
-    expect(nets).toEqual([['U1.NP1', 'U2.1']]);
+    expect(said).toContain('仮の番号 X2');
+    expect(nets).toEqual([['U1.X2', 'U2.1']]);
+  });
+
+  test.each([
+    ['大文字と小文字だけが違う番号', pin('x1', 0, -3.81), 'U1.X2'],
+    ['並べた番号の中', pin('[X1,X2]', 0, -3.81), 'U1.X3'],
+  ])('%s と重ならない番号を付ける', (_, other, wanted) => {
+    expect(read(['Bare', 'R'], symbol('Bare', [`${pin('', 0, 3.81)} ${other}`])).nets).toEqual([[wanted, 'U2.1']]);
+    expect(read(['Bare', 'R'], symbol('Bare', [`${other} ${pin('', 0, 3.81)}`])).nets).toEqual([[wanted, 'U2.1']]);
+  });
+
+  test('番号の無いピンどうしが中でつながる記号では、つながりが分かれたことを言う', () => {
+    const jumper = symbol('J', [`${pin('', 0, 3.81)} ${pin('', 0, -3.81)}`], '(duplicate_pin_numbers_are_jumpers yes)');
+    const made = readKicadSchematic(sheet(`${part('J', 'U1', 'x', 25.4, 25.4)} ${part('R', 'U2', 'x', 50.8, 25.4)} ${wire(25.4, 21.59, 50.8, 21.59)} ${wire(25.4, 29.21, 50.8, 29.21)}`, `${LIBRARY}\n${jumper}`));
+    expect(made.notices.map(({ message }) => message).join('\n')).toContain('KiCad の図面ではつながっていますが、図では切れます');
+  });
+});
+
+describe('直した名前が、別の物の名前と重なるとき', () => {
+  test.each(['PWR FLAG', 'PWR,FLAG', 'PWR_FLAG,x'])('%s は電源の旗ではないので、黙って落とさない', (name) => {
+    const power = symbol(name, ['(pin power_in line (at 0 0 90) (length 0) (name "V") (number "1"))'], '(power)');
+    const sign = (index: number, x: number): string => part(name, `#PWR0${index}`, '+5V', x, 21.59);
+    const { source } = readKicadSchematic(sheet(`${part('R', 'R1', '1k', 25.4, 25.4)} ${part('R', 'R2', '1k', 50.8, 25.4)} ${sign(1, 25.4)} ${sign(2, 50.8)}`, `${LIBRARY}\n${power}`));
+    expect(source?.match(/P5V: vcc/g)).toHaveLength(2);
+    expect(read([name, 'R'], symbol(name, [two])).nets).toEqual([['U1.1', 'U2.1']]);
+  });
+
+  test('内蔵の記号と同じ名前になっても、図面の記号で描く', () => {
+    const zener = symbol('D Zener', [`${pin('1', 0, 3.81, 'passive', 'A')} ${pin('2', 0, -3.81, 'passive', 'K')}`]).replace('"Mine:', '"Device:');
+    const placed = part('D Zener', 'D1', 'x', 25.4, 25.4).replace('Mine:', 'Device:');
+    const { symbols, notices } = readKicadSchematic(sheet(placed, zener));
+    expect(Object.keys(symbols)).toEqual(['File_Device/D_Zener']);
+    expect(notices.map(({ message }) => message).join('\n')).toContain('名前が重なる');
+  });
+
+  test('大文字と小文字だけが違う名前は、分けないディスクでも別のファイルになる', () => {
+    const { symbols } = read(['A b', 'A B'], `${symbol('A b', [two])}\n${symbol('A B', [`${pin('7', 0, 3.81)} ${pin('8', 0, -3.81)}`])}`);
+    expect(new Set(Object.keys(symbols).map((key) => key.toLowerCase())).size).toBe(2);
   });
 });

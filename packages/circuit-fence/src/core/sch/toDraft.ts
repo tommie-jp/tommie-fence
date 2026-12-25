@@ -107,6 +107,9 @@ function put<T>(map: Map<string, T[]>, key: string, value: T): void {
 }
 const say = (work: Work, message: string, line: number): void => { work.notices.push(fenceError(message, line)); };
 const listed = (pins: readonly string[]): string => `${pins.slice(0, MOST_NAMED).map(safeToken).join(' ')}${pins.length > MOST_NAMED ? ` ほか ${pins.length - MOST_NAMED} 本` : ''}`;
+/** 人が次に開くファイルの名前。途中で切ると探せないので、`safeToken` より長く残す。 */
+const FILE_LENGTH = 200;
+const fileWords = (file: string): string => file.replace(/[<>"`\p{C}]+/gu, ' ').slice(0, FILE_LENGTH);
 const lastName = (libId: string): string => libId.split(':').at(-1) ?? libId;
 const lastPart = (ref: string): string => ref.slice(ref.indexOf('/') + 1);
 const BARE = { turn: '', symbol: null, value: null, spice: null } as const;
@@ -212,9 +215,11 @@ function targetOf(work: Work, found: LibSymbol, { libId, reference }: SheetSymbo
   const [library = '', ...rest] = (aliasOf(aliases, reference) ?? aliasOf(aliases, libId) ?? (libId.includes(':') ? libId : `File:${libId}`)).split(/[:/]/);
   // 参照は手元のファイルの名前にもなる。使えない字のある名前は、読めた記号の名前 (検査済み) に替える。
   const written = rest.join(':');
-  const wanted = `${library.replace(/[^\w.+-]/g, '_')}/${isSafeKicadName(written) ? written : found.name}`;
+  const isRenamed = !isSafeKicadName(written);
+  const wanted = `${library.replace(/[^\w.+-]/g, '_')}/${isRenamed ? found.name : written}`;
   const own = isBundledKicadRef(wanted) ? bundledKicadSymbol(wanted) : null;
-  if (own?.ok === true && pinTable(own.value.pins) === pinTable(found.pins)) return { wanted, target: wanted };
+  // 名前を直した記号は、直した名前がたまたま内蔵と同じでも別の物 (ピンの働きが違うことがある)。
+  if (!isRenamed && own?.ok === true && pinTable(own.value.pins) === pinTable(found.pins)) return { wanted, target: wanted };
   const base = own === null ? wanted : `File_${wanted}`;
   // 図面の中だけで形を変えた記号は、名前が同じでも別の物。先の物を上書きしない。
   for (let count = 1; ; count += 1) {
@@ -223,9 +228,11 @@ function targetOf(work: Work, found: LibSymbol, { libId, reference }: SheetSymbo
     const text = found.text.replaceAll(`(symbol "${found.name}`, () => `(symbol "${name}`);
     const known = work.symbols.get(target);
     if (known !== undefined && known.text !== text) continue;
+    // 参照は手元のファイルの名前になる。大文字と小文字を分けないディスクで、別の記号と重ならないようにする。
+    if (known === undefined && [...work.symbols.keys()].some((key) => key.toLowerCase() === target.toLowerCase())) continue;
     if (known === undefined) {
       work.symbols.set(target, { text });
-      if (own !== null) say(work, `${wanted} は内蔵の記号とピンの置き場が違うので、${target} の名前で写しました`, 1);
+      if (own !== null) say(work, `${wanted} は内蔵の記号と${isRenamed ? '名前が重なる' : 'ピンの置き場が違う'}ので、${target} の名前で写しました`, 1);
     }
     return { wanted, target };
   }
@@ -253,8 +260,7 @@ function addPart(work: Work, found: LibSymbol, placed: SheetSymbol, pins: readon
   const written = placed.shape.slice(placed.shape.indexOf(':') + 1);
   if (written !== found.name) say(work, `記号の名前 ${safeToken(written)} は参照に使えないので、${safeToken(found.name)} にしました`, 1);
   if (found.madeNumbers.length > 0) {
-    const [first = '', last = ''] = [found.madeNumbers[0], found.madeNumbers.at(-1)];
-    say(work, `記号 ${safeToken(found.name)} の番号の無いピンに、仮の番号 ${first === last ? first : `${first}〜${last}`} を付けました`, 1);
+    say(work, `記号 ${safeToken(found.name)} の番号の無いピンに、仮の番号 ${listed(found.madeNumbers)} を付けました`, 1);
     work.numbers.set(reference, Object.fromEntries(found.madeNumbers.map((number) => [number, ''])));
   }
   const params = paramsOf(placed.fields['Sim.Params']);
@@ -401,7 +407,7 @@ export function toDraft(given: Sheet, options: DraftOptions = {}): Result<DraftR
   if (!paths.ok) return paths;
   const { wires, branches } = paths.value;
   const dropped = sheet.dropped.map(({ what, count, line, files = [] }) => fenceError(
-    `${what}は写しません (${count} 個)${files.length === 0 ? '' : `。別のファイルなので、1 つずつ読みます: ${files.slice(0, MAX_FILES).map((file) => safeToken(file)).join('、')}${files.length > MAX_FILES ? ` ほか ${files.length - MAX_FILES} 個` : ''}`}`, line));
+    `${what}は写しません (${count} 個)${files.length === 0 ? '' : `。別のファイルなので、1 つずつ読みます: ${files.slice(0, MAX_FILES).map(fileWords).join('、')}${files.length > MAX_FILES ? ` ほか ${files.length - MAX_FILES} 個` : ''}`}`, line));
   const named = work.parts.map((part) => ({ ...part, reference: origins.get(part.reference) ?? part.reference }));
   const written: Draft = { title: options.title ?? null, pitch, parts: named, wires, unused: unusedPins(work), analysis: null, input: null, branches };
   const refused = refusedValues(written, Object.fromEntries(work.symbols));
