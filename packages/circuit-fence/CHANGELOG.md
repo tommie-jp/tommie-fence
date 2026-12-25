@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.87.0] - 2026-12-25
+
 ### Added
 
 - **KiCad の記号の後ろに値を書ける** (`R1: kicad 5,3 Device/R 10k`、`Q1: kicad 8,5 Device/Q_NPN_BCE 2SC1815`)。図では記号の名前の代わりに値を刷り、

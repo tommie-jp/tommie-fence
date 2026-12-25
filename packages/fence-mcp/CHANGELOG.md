@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-25
+
 ### Added
 
 - `fence_simulate` で回せる物を増やした: KiCad の `Simulation_SPICE/` の記号・`SW_SPDT`・3 端子のジャンパ、`spdt` と `slide-switch`、
