@@ -4,9 +4,8 @@ import { gateNumbersOf } from '../gateNumbers.ts';
 import { KICAD, kicadNotices } from '../kicadPart.ts';
 import { endsHint } from './partEnds.ts';
 import { DEFAULT_PITCH, cornerOf, formatAddress, isNearlyZero, isSameAddress, oldSpellingHint, parseAddress } from './address.ts';
-import { gridPinLine } from '../pinGrid.ts';
 import { reachesStraight } from './straightPin.ts';
-import { partTypeOf, lookupPin, mismatchedDiscrete, orientOf, pinAxis, pinRefName, unnamedDip } from '../parts.ts';
+import { partTypeOf, lookupPin, mismatchedDiscrete, orientOf, pinRefName, unnamedDip } from '../parts.ts';
 import { pinHint } from '../pinHint.ts';
 import type { Address } from './address.ts';
 import { NO_POINTS } from '../parser/compact.ts';
@@ -139,7 +138,7 @@ export function buildCircuit(doc: FenceDocument): BuildResult {
     errors,
     // ピンの名前を補えなかった DIP は `check: off` でも言う — 検査ではなく、
     // 何で描いたか (番号) の知らせ (文法の方針 2)。
-    notices: [...parts.flatMap(unnamedDipNotice), ...parts.flatMap(mismatchedDiscreteNotice), ...parts.flatMap(gateNumberNotice), ...kicadSymbolNotices(parts), ...(checking ? ambiguousTouches(circuit, byId, doc.style.pitch ?? DEFAULT_PITCH) : [])],
+    notices: [...parts.flatMap(unnamedDipNotice), ...parts.flatMap(mismatchedDiscreteNotice), ...parts.flatMap(gateNumberNotice), ...kicadSymbolNotices(parts), ...(checking ? [...touchesOnBodies(circuit, endpointsOf(circuit)), ...slantedIntoPins(circuit, byId, doc.style.pitch ?? DEFAULT_PITCH)] : [])],
   };
 }
 
@@ -336,50 +335,6 @@ function overlaps(parts: readonly PartSpec[]): FenceError[] {
   return errors;
 }
 
-/** ピンを辺に何本も並べる箱の種類 (`ic` `dip16` `sip3` `seg7` `seg7x4` `relay` `photocoupler` `dip-switch4`)。 */
-const BOX_TYPE = /^(ic|kicad|dip\d+|sip\d+|seg7(?:x4)?|relay|photocoupler6?|dip-switch\d+)$/;
-
-/**
- * ピンへ引いた線の上に、別の端が乗って**見える**ところ。
- *
- * ピン (`U1.out`) は記号ごとに決まった位置にあり、格子の上に無い。だから
- * 線がどこを通るかがこちら側では分からず、T 字かどうかを決められない。
- * 黙って別のネットにすると、図では触れて見えるのにネットリストだけ割れる。
- * つながりは変えずに、書き方を分けるよう伝える。
- *
- * ピンの位置は部品を置いた交点で代用して見当をつける。当て推量なので
- * **つなぐ判断には使わない** (外したときに出るのは余計な 1 行だけ)。
- */
-function ambiguousTouches(circuit: Circuit, byId: ReadonlyMap<string, PartSpec>, pitch: number): FenceError[] {
-  const ends = endpointsOf(circuit);
-  const errors: FenceError[] = [];
-
-  for (const wire of circuit.wires) {
-    const grid = gridSegments(wire, byId, pitch);
-    const guess = grid === null ? guessSegment(wire, byId) : null;
-    const guesses = grid ?? (guess === null ? [] : [guess]);
-
-    for (const cell of ends) {
-      const on = guesses.find((one) => !isSameAddress(cell, one.from) && !isSameAddress(cell, one.to) && liesOn(cell, one));
-      if (on === undefined) continue;
-
-      errors.push(
-        fenceError(
-          `${formatAddress(cell)} はこの線の上に見えますが、ピンのある線ではつながりを決められません` +
-            ` (${formatAddress(cell)} を通る配線に分けてください)`,
-          wire.line,
-        ),
-      );
-      break;
-    }
-  }
-
-  errors.push(...touchesOnBodies(circuit, ends));
-  errors.push(...slantedIntoPins(circuit, byId, pitch));
-
-  return errors;
-}
-
 /**
  * `--` でピンへ引いていて、**斜めに入る**ところ。
  *
@@ -451,90 +406,6 @@ function touchesOnBodies(circuit: Circuit, ends: readonly Address[]): FenceError
   }
 
   return errors;
-}
-
-/**
- * **番地に乗った箱** (`pinGrid`) のピンから出る線が通る線分 (52 の docs/128)。箱でなければ null
- * (`guessSegment` の見当に回す)。
- *
- * ピンの行 (寝かせた箱では列) は分かるが、ピンの先がどこまで出ているか (箱の幅) は
- * 字の長さで決まるので分からない。そこで**ピンの側の一辺は箱の置き場から引く** —
- * 箱の中に別の端を置く図は無いので、伸ばしたぶんで外すことはない。
- * ピンの向きと直交して入る一辺 (横に出るピンへ縦から入る) はピンの先の位置が要るので見ない。
- */
-function gridSegments(wire: WireSpec, byId: ReadonlyMap<string, PartSpec>, pitch: number): Segment[] | null {
-  const pin = wire.from.kind === 'pin' ? wire.from : wire.to.kind === 'pin' ? wire.to : null;
-  if (pin === null) return null;
-  const part = byId.get(pin.part);
-  if (part === undefined || part.kind !== 'multi-terminal') return null;
-  const type = partTypeOf(part);
-  const line = type === null ? null : gridPinLine(type, pin.pin, part.turn, part.at, pitch);
-  if (line === null) return null;
-  const cell = cellOf(pin === wire.from ? wire.to : wire.from);
-  // 両端ともピンの線は、もう片方のピンの位置が分からない。
-  if (cell === null) return [];
-
-  const start = line.axis === 'h' ? { row: line.value, col: part.at.col } : { row: part.at.row, col: line.value };
-  const onLine = (at: Address): boolean => isNearlyZero(line.axis === 'h' ? at.row - start.row : at.col - start.col);
-  if (wire.operator === '--') return onLine(cell) ? [{ from: start, to: cell }] : [];
-  // 折れた線は、ピンから出る一辺がピンの向きに沿うときだけ見る。`-|` は先に横。
-  const firstAcross = wire.operator === '-|';
-  const pinLegAcross = pin === wire.from ? firstAcross : !firstAcross;
-  if (pinLegAcross !== (line.axis === 'h')) return [];
-  const corner = line.axis === 'h' ? { row: start.row, col: cell.col } : { row: cell.row, col: start.col };
-  return [{ from: start, to: corner }, { from: corner, to: cell }].filter((leg) => !isSameAddress(leg.from, leg.to));
-}
-
-/**
- * ピンのある配線のうち、**交点を拾いうる一辺**。無ければ null。
- *
- * ピンの位置は置かれた交点で代用するしかないが、**代用が効くかどうかは
- * ピンで決まる**:
- *
- * - **中心線に乗るピン** (`out` など。`pinAxis` が答える) は、その線が交点の
- *   並びに乗る。だから置かれた交点を通る線分でそのまま見てよい
- * - **中心線から外れたピン** (ボードの `GP27`、オペアンプの `±`) は、記号の縁の
- *   半端な高さに出る。そこから出る辺は**交点の並びに乗らない**ので、
- *   どの交点も通らない — 見なくてよい。折れた線なら、**交点の側の一辺だけ**が
- *   並びに乗るので、そちらを見る
- * - `--` で外れたピンへ引くと斜めに入る。それは別のお知らせ
- *   (`slantedIntoPins`) が言うので、ここでは重ねて言わない
- *
- * **見当で「つなぐ」判断はしない**のは今までどおり。見当が外れても、
- * 出る/出ないが変わるのはこのお知らせだけ。
- */
-function guessSegment(wire: WireSpec, byId: ReadonlyMap<string, PartSpec>): Segment | null {
-  const from = endpointCell(wire.from, byId);
-  const to = endpointCell(wire.to, byId);
-  const pin = wire.from.kind === 'pin' ? wire.from : wire.to.kind === 'pin' ? wire.to : null;
-  if (pin === null || from === null || to === null || isSameAddress(from, to)) return null;
-
-  const part = byId.get(pin.part);
-  const type = part === undefined ? null : partTypeOf(part);
-  const centred = part !== undefined && part.kind === 'multi-terminal' && type != null
-    && pinAxis(type, pin.pin, part.turn) !== null;
-  if (centred) return { from, to };
-
-  // **ic・DIP・SIP・7 セグ・リレー・フォトカプラ・DIP スイッチの箱**は、ピンが辺に何本も並び、高さが置いた交点 (アンカー) と合わない。
-  // アンカーで代用すると、無関係な端を「線の上に見える」と言ってしまう (交点の側の一辺も、
-  // 始まりの行がピンの高さで決まるので当たらない)。ピンの高さを知らないので判断しない。
-  if (part !== undefined && BOX_TYPE.test(part.type)) return null;
-
-  // ここから下は、中心線から外れたピン。
-  if (wire.operator === '--') return null;
-  // 折れた線の**交点の側の一辺**。`-|` は先に横なので、角はピンの行と交点の列。
-  const cell = pin === wire.from ? to : from;
-  const other = pin === wire.from ? from : to;
-  const corner = wire.operator === '-|'
-    ? { row: (pin === wire.from ? other : cell).row, col: (pin === wire.from ? cell : other).col }
-    : { row: (pin === wire.from ? cell : other).row, col: (pin === wire.from ? other : cell).col };
-  return isSameAddress(corner, cell) ? null : { from: corner, to: cell };
-}
-
-function endpointCell(endpoint: Endpoint, byId: ReadonlyMap<string, PartSpec>): Address | null {
-  if (endpoint.kind === 'cell') return endpoint.address;
-  const part = byId.get(endpoint.part);
-  return part !== undefined && part.kind === 'multi-terminal' ? part.at : null;
 }
 
 /**
@@ -651,7 +522,7 @@ export type WireContact = { readonly cell: Address; readonly wire: WireSpec };
  * 多端子部品を置いた交点は**端ではない** (記号の真ん中で、ピンはそこに無い)。
  * 端として数えると、記号の下を通った線に黒丸が乗ってしまう。
  */
-function endpointsOf(circuit: Circuit): Address[] {
+export function endpointsOf(circuit: Circuit): Address[] {
   const parts = circuit.parts.flatMap((part) => {
     if (part.kind === 'two-terminal') return [part.from, part.to];
     return part.kind === 'one-terminal' ? [part.at] : [];

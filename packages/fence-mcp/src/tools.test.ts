@@ -208,6 +208,28 @@ describe('道具の表', () => {
   });
 });
 
+/** ベンチマークで AI が描いて、確かめた結果に何も出ずに完成とした 2 枚 (要る所だけ)。 */
+describe('図では読み違えるのに、つなぎ方と値は合っている図', () => {
+  const tools = toolsOf(host);
+  const check = async (kind: string, lines: readonly string[]): Promise<string> =>
+    said(await tool(tools, 'fence_check').run({ markdown: [`\`\`\`${kind}`, ...lines, '```'].join('\n') }));
+
+  it('回路図の線がほかのピンの先を通るなら、直す所があると言う', async () => {
+    const parts = ['parts:', '  U1: kicad 5,4 Timer/NE555P', '  VCC: vcc 2,2 5V', '  C2: capacitor 10,5 10,6.5 10n', '  G1: ground 10,6.5'];
+    const text = await check('circuit', [...parts, 'wires:', '  - 2,2 -- 5.25,2 -- U1.VCC', '  - U1.CONT -| 10,3 |- 10,5']);
+    expect(text).toContain('つながっていない U1 のピン VCC (5.25,3) の先を通っています');
+    expect(text).not.toContain('直す所はありません');
+  });
+
+  it('グラフの字が重なるなら、直す所があると言う', async () => {
+    const text = await check('graph', [
+      'x: 周波数 Hz log 100..10k', 'y: 利得 dB -45..30', 'lines:', '  G dB: 0*x', 'notes:', '  - text 1k 13.98dB: Q5', '  - text 1k 16.90dB: Q7',
+    ]);
+    expect(text).toContain('「Q5」と「Q7」');
+    expect(text).not.toContain('直す所はありません');
+  });
+});
+
 describe('思わぬ失敗', () => {
   const broken: Host = Object.defineProperty({ ...host }, 'library', { get: () => { throw new Error('/srv/secret/path'); } });
 

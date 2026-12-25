@@ -9,12 +9,13 @@ import { normalizeNewlines } from '../newlines.ts';
 import type { PinSide } from '../parts.ts';
 import { cellOf, nameOfEndpoint } from '../types.ts';
 import type { Endpoint, PartSpec, StyleSpec } from '../types.ts';
-import { DEFAULT_PITCH, cornerOf } from './address.ts';
+import { DEFAULT_PITCH } from './address.ts';
 import type { Address } from './address.ts';
 import { buildCircuit } from './circuit.ts';
 import type { Circuit } from './circuit.ts';
 import { netLookupOf, wireNetsOf } from './nets.ts';
 import { pinPlacesOnGrid } from './pinCells.ts';
+import { bentPoints } from './wirePath.ts';
 
 /**
  * 図の幾何 (fence-check が見る形。52 の docs/148)。
@@ -142,7 +143,7 @@ function scenesOf(input: string): readonly Scene[] {
     for (const [end, point] of [[wire.from, from], [wire.to, to]] as const) {
       if (end.kind === 'pin') pinsOf.set(end.part, [...(pinsOf.get(end.part) ?? []), point]);
     }
-    wires.push({ id: names[index] ?? `wire#${index + 1}`, points: bentPoints(wire.from, wire.to, from, to, wire.operator), line: wire.line, net: nets[index] ?? null });
+    wires.push({ id: names[index] ?? `wire#${index + 1}`, points: bentPoints(wire, from, to), line: wire.line, net: nets[index] ?? null });
   });
 
   parts.push(...multiTerminalBodies(circuit, anchorAt, pinsOf, at));
@@ -174,26 +175,6 @@ function terminalsOf({ circuit, style, anchorAt }: Read): readonly SceneTerminal
     });
   });
 }
-
-/** `-|` は先に横・`|-` は先に縦 (TikZ と同じ)。曲がり角が端に乗れば曲げない。 */
-function bentPoints(
-  fromEnd: Endpoint,
-  toEnd: Endpoint,
-  from: ScenePoint,
-  to: ScenePoint,
-  operator: Circuit['wires'][number]['operator'],
-): readonly ScenePoint[] {
-  const fromCell = cellOf(fromEnd);
-  const toCell = cellOf(toEnd);
-  if (fromCell !== null && toCell !== null) {
-    return cornerOf(fromCell, toCell, operator) === null ? [from, to] : [from, cornerPoint(from, to, operator), to];
-  }
-  if (operator === '--' || from.x === to.x || from.y === to.y) return [from, to];
-  return [from, cornerPoint(from, to, operator), to];
-}
-
-const cornerPoint = (from: ScenePoint, to: ScenePoint, operator: string): ScenePoint =>
-  operator === '-|' ? { x: to.x, y: from.y } : { x: from.x, y: to.y };
 
 /** 多端子部品の胴 (記号の上下左右の縁)。外形の分からない部品は足さない。 */
 function multiTerminalBodies(

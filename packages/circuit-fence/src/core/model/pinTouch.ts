@@ -16,8 +16,8 @@ import type { PinPlace } from './pinCells.ts';
  * 黙ってつなぐことはしない: 箱の幅はピンの名前や `pitch` で変わり、型番を替えただけで結線が変わってしまう。
  */
 
-/** 小数 2 桁に丸めて書いた番地のずれまでは、同じ場所と見る。 */
-const SAME_PLACE = 0.0051;
+/** 触れて見える距離 (マス)。線の太さほど。小数 2 桁に丸めて書いた番地のずれも入る。 */
+export const TOUCHING = 0.02;
 
 type End = { readonly address: Address; readonly line: number };
 
@@ -55,7 +55,7 @@ function endsOf(circuit: Circuit): readonly End[] {
 }
 
 /** `Address` は 0 始まり、ピンの置き場所は番地の綴りと同じ 1 始まり。 */
-const isAt = (pin: PinPlace, { col, row }: Address): boolean => Math.abs(pin.col - 1 - col) < SAME_PLACE && Math.abs(pin.row - 1 - row) < SAME_PLACE;
+const isAt = (pin: PinPlace, { col, row }: Address): boolean => Math.abs(pin.col - 1 - col) <= TOUCHING && Math.abs(pin.row - 1 - row) <= TOUCHING;
 
 function messageOf(id: string, pin: PinPlace, places: readonly PinPlace[], address: string): string {
   // 同じ名前のピンが何本もある部品 (GND など) は、番号で書かないとどれか決まらない。

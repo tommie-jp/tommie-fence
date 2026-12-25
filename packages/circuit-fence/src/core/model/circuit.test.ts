@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { compileCircuit } from '../index.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import { formatAddress } from './address.ts';
 import { buildCircuit, resolveNoteTarget, wireContacts } from './circuit.ts';
@@ -8,6 +9,9 @@ const build = (...rows: string[]) => {
   if (doc === null) throw new Error('YAML を読めませんでした');
   return buildCircuit(doc);
 };
+
+/** 図 1 枚のお知らせの文。ピンの置き場所が要る検査 (`wireTouch.ts`) は、組んだ後に走る。 */
+const compiled = (...rows: string[]): string[] => compileCircuit(`${rows.join('\n')}\n`).notices.map(({ message }) => message);
 
 describe('buildCircuit', () => {
   test('carries the parts and wires through when everything is readable', () => {
@@ -242,11 +246,11 @@ describe('buildCircuit のピン参照', () => {
 });
 
 describe('ピンのある配線の上に見える端', () => {
-  const warn = (...rows: string[]) => build(...rows).notices.map((notice) => notice.message);
+  const warn = compiled;
 
-  test('says it cannot judge a touch on a wire that runs to a pin', () => {
-    // U1.out -- c9 は c7 の上を通って見えるが、ピンの位置は格子の上に無いので
-    // つながっているかを決められない。黙って別のネットにしない。
+  test('says that an end on a wire running to a pin is not joined', () => {
+    // U1.out -- 9,3 は 7,3 の上を通って見えるが、ピンへ引いた線の途中には何もつながらない。
+    // 黙って別のネットにしない。
     const messages = warn(
       'parts:',
       '  U1: opamp 5,3',
@@ -556,12 +560,11 @@ describe('部品の体の上に乗った端', () => {
 });
 
 describe('ピンのある線の上に見える交点', () => {
-  const warn = (...rows: string[]) => build(...rows).notices.map((notice) => notice.message);
+  const warn = compiled;
   const touched = (...rows: string[]) => warn(...rows).some((message) => message.includes('この線の上に見えます'));
 
-  test('says it cannot tell when the leg sits on the symbol centre line', () => {
-    // `out` は横の中心線に出るので、その線は交点の並びに乗る。c5 を通るのか
-    // どうかは書き方でしか決まらない。
+  test('speaks when the leg sits on the symbol centre line', () => {
+    // `out` は横の中心線に出るので、その線は交点の並びに乗る。
     expect(touched(
       'parts:', '  U1: opamp 3,3', '  G1: ground 5,3', '  R1: resistor 7,3 7,5',
       'wires:', '  - U1.out -- 7,3',
@@ -857,7 +860,7 @@ describe('交点の間の番地とピンの読み分け', () => {
 });
 
 describe('ic や DIP の箱のピンの線', () => {
-  const said = (...rows: string[]) => build(...rows).notices.some((notice) => notice.message.includes('この線の上に見えます'));
+  const said = (...rows: string[]) => compiled(...rows).some((message) => message.includes('この線の上に見えます'));
 
   test('does not guess where the leg is from the anchor, because the box has many legs at other heights', () => {
     // ic のピン A0・A1 は箱の辺に並び、置いた交点 (アンカー) の行にはない。
@@ -878,10 +881,10 @@ describe('ic や DIP の箱のピンの線', () => {
 
 describe('7 セグなどの名前つきの箱のピンの線', () => {
   test('does not guess where the leg is from the anchor for a seven-segment box', () => {
-    const notices = build(
-      'parts:', '  DS1: seg7 12,8', '  P0: port 8,7', '  P1: port 8,8',
-      'wires:', '  - DS1.a -| 8,7', '  - DS1.b -| 8,8',
-    ).notices.map((notice) => notice.message);
+    const notices = compiled(
+      'parts:', '  DS1: seg7 12,8', '  P0: port 8,7', '  P1: port 7,8',
+      'wires:', '  - DS1.a -| 8,7', '  - DS1.b -| 7,8',
+    );
 
     expect(notices.some((message) => message.includes('この線の上に見えます'))).toBe(false);
   });
@@ -933,9 +936,7 @@ describe('番地に乗った箱のピンへ -- で引く', () => {
  */
 describe('番地に乗った箱のピンから出る線の上の端', () => {
   const touches = (...rows: string[]): string[] => {
-    const { doc } = parseFence(`${rows.join('\n')}\n`);
-    if (doc === null) throw new Error('YAML を読めませんでした');
-    return buildCircuit(doc).notices.map((one) => one.message).filter((message) => message.includes('この線の上に見えます'));
+    return compiled(...rows).filter((message) => message.includes('この線の上に見えます'));
   };
   const sensor = ['parts:', '  M1:', '    type: device', '    at: 2,3', '    pins: [VCC, TRIG, ECHO, GND]', '    turn: mirror'];
 

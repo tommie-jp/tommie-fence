@@ -32,6 +32,11 @@ describe('番地で書いた線が、ピンの場所で終わっている', () =
     expect(notices(figure(['R1: kicad 5,5 Device/R', 'IN: port 5,3'], ['5,3 -- 5,4.63', 'R1.2 -- 5,7']))[0]).toContain('R1 の 1 の');
   });
 
+  test('ピンの場所から 1 目盛りだけずれた端も、触れて見えるので言う', () => {
+    expect(notices(figure([U1, 'IN: port 2,5'], ['2,5 -- 4.26,5']))).toHaveLength(1);
+    expect(notices(figure([U1, 'IN: port 2,5'], ['2,5 -- 4.2,5']))).toEqual([]);
+  });
+
   test('KiCad でない多端子の部品でも言う', () => {
     expect(notices(figure(['U1: dip8 5,5 NE555', 'A: port 2,5'], ['2,5 -- U1.2'])).length).toBe(0);
     expect(notices(figure(['Q1: npn 5,5', 'A: port 2,5'], ['2,5 -- Q1.B'])).length).toBe(0);

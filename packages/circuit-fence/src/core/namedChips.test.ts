@@ -85,8 +85,8 @@ describe('4 桁の 7 セグ (seg7x4)', () => {
 
   test('does not guess where the pin is from the anchor of its box', () => {
     const notices = compileCircuit(circuit(
-      'parts:', '  DS1: seg7x4 12,8', '  P0: port 8,7', '  P1: port 8,8',
-      'wires:', '  - DS1.a -| 8,7', '  - DS1.b -| 8,8',
+      'parts:', '  DS1: seg7x4 12,8', '  P0: port 8,6', '  P1: port 7,8',
+      'wires:', '  - DS1.a -| 8,6', '  - DS1.b -| 7,8',
     )).notices.map((notice) => notice.message);
 
     expect(notices.some((message) => message.includes('この線の上に見えます'))).toBe(false);
