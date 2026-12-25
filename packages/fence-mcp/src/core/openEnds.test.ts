@@ -183,3 +183,105 @@ describe('正しい図に、言い過ぎない', () => {
     expect(circuitDoubts(['R1: resistor 4,2 6,2 1k', 'C1: capacitor 6,2 6,4 100n', 'G1: ground 6,4'], ['3,2 -- 4,2'], 'notes:\n  - text 1,2 blue: 入力 (1 Vpp)')).toEqual([]);
   });
 });
+
+/** 残っていた見逃し。正しい形と、1 か所だけ間違えた形を組にする。 */
+describe('働きから分かる、つなぎ忘れ', () => {
+  const missing = (type: string, names: readonly string[], wired: readonly string[]): string[] => missingPins(type, names, (name) => wired.includes(name));
+  const pinsOf = (text: string): string[] => text.split(' ');
+  const board = (parts: readonly string[], wires: readonly string[], boxes: readonly string[]): string[] => boardDoubtsOf(bread(parts, wires, '', boxes));
+
+  it('CD40xx のゲートの、空いた入力を言う。使わないゲートは、ほかを止めてある図だけ', () => {
+    const quad = pinsOf('A B J K C D VSS E F L M G H VDD');
+    expect(missing('dip14', quad, ['A', 'J', 'VSS', 'VDD'])).toEqual(['B']);
+    expect(missing('dip14', quad, ['A', 'B', 'J', 'VSS', 'VDD'])).toEqual([]);
+    const hex = pinsOf('A G B H C I VSS J D K E L F VDD');
+    expect(missing('dip14', hex, ['A', 'G', 'VSS', 'VDD', 'B', 'C', 'D', 'E'])).toEqual(['F']);
+    expect(missing('dip14', hex, ['A', 'G', 'VSS', 'VDD'])).toEqual([]);
+  });
+
+  it('NE555 の、空いた THRES と RESET を言う。電源だけの見本には言わない', () => {
+    const names = pinsOf('GND TRIG OUT RESET CONT THRES DISCH VCC');
+    expect(missing('dip8', names, ['GND', 'VCC', 'TRIG', 'OUT', 'DISCH'])).toEqual(['RESET', 'THRES']);
+    expect(missing('dip8', names, ['GND', 'VCC', 'RESET'])).toEqual([]);
+  });
+
+  it('カウンターとシフトレジスターの、使う回路の入力を言う', () => {
+    const flop = pinsOf('Q1 /Q1 CLOCK1 RESET1 D1 SET1 VSS SET2 D2 RESET2 CLOCK2 /Q2 Q2 VDD');
+    expect(missing('dip14', flop, ['Q1', 'CLOCK1', 'RESET1', 'D1', 'VSS', 'VDD'])).toEqual(['SET1']);
+    const shift = pinsOf("QB QC QD QE QF QG QH GND QH' SRCLR SRCLK RCLK OE SER QA VCC");
+    expect(missing('dip16', shift, ['QA', 'QB', 'GND', 'VCC', 'SRCLR', 'SRCLK', 'RCLK', 'SER'])).toEqual(['OE']);
+  });
+
+  it('SPI とサーボの、抜けた信号を言う。使わない MISO と IRQ には言わない', () => {
+    const radio = pinsOf('VCC GND CE CSN SCK MOSI MISO IRQ');
+    expect(missing('device', radio, ['VCC', 'GND', 'CE', 'CSN', 'MOSI'])).toEqual(['SCK']);
+    expect(missing('device', radio, ['VCC', 'GND', 'CE', 'CSN', 'SCK', 'MOSI'])).toEqual([]);
+    expect(missing('device', ['VCC', 'GND', 'SIG'], ['VCC', 'GND'])).toEqual(['SIG']);
+    expect(missing('device', pinsOf('BLUE PINK YELLOW ORANGE RED'), pinsOf('BLUE PINK ORANGE RED'))).toEqual(['YELLOW']);
+  });
+
+  it('分圧に使う可変抵抗の、空いた端を言う。片方の端だけを使う図には言わない', () => {
+    const ad = device('AD', '["1+", "1-"]', 'AD3');
+    const wires = [...FEED, '+t5 -- a5 red', 'AD.1+ -- a6', 'AD.1- -- -t9 black'];
+    const pot = 'P1: potentiometer b5(1) b6(W) b7(3) 10k';
+    expect(board([pot], wires, [V1, ad])).toEqual([expect.stringContaining('P1.3 (b7) がどこにもつながっていません。端の片方だけでは分圧にならず')]);
+    expect(board([pot], [...wires, 'a7 -- -t7 black'], [V1, ad])).toEqual([]);
+    expect(board([pot, 'D1: led c6(A) c12(K) red'], [...wires, 'a12 -- -t12 black'], [V1, ad])).toEqual([]);
+  });
+
+  it('エミッタだけが来ている − のレールを言う。GND とつないであれば言わない', () => {
+    const parts = ['Q1: transistor g10(E) g11(C) g12(B) 2SC1815', 'R1: resistor h11 h20 330', 'R2: resistor h12 h16 10k'];
+    const wires = [...FEED, '+t3 -- +b3 red', 'j10 -- -b10 black', 'j20 -- +b20 red', 'j16 -- +b16 red'];
+    expect(board(parts, wires, [V1])).toEqual([expect.stringContaining('レール -b に電源が来ていません')]);
+    expect(board(parts, [...wires, '-t30 -- -b30 black'], [V1])).toEqual([]);
+  });
+
+  it('描いてあるのに、線の来ていない電源と信号源を言う', () => {
+    const ad = device('AD', '[V+, GND, W1, "1+", "1-"]', 'AD3');
+    const parts = ['Q1: transistor c10(E) c11(C) c12(B) 2SC1815', 'R1: resistor b11 b20 1k', 'R2: resistor b12 b16 10k'];
+    const wires = ['AD.V+ -- +t1 red', 'AD.GND -- -t1 black', 'AD.1- -- -t2 black', 'a10 -- -t10 black', 'a20 -- +t20 red', 'AD.W1 -- a16 yellow', 'AD.1+ -- c16 blue'];
+    const without = (cut: string): string[] => board(parts, wires.filter((wire) => !wire.startsWith(cut)), [ad]);
+    expect(board(parts, wires, [ad])).toEqual([]);
+    expect(without('AD.V+')).toEqual([expect.stringContaining('AD.V+ がどこにもつながっていません。レール +t に電源が来ていない')]);
+    expect(without('AD.W1')).toEqual([expect.stringContaining('AD.W1 がどこにもつながっていません')]);
+  });
+
+  it('+ と − のレールをつないだ正負の電源を言う', () => {
+    const ad = device('AD', '[V+, V-, GND]', 'AD3');
+    const wires = ['AD.V+ -- +b1 red', 'AD.V- -- -b1 purple', 'AD.GND -- -t1 black', '+b5 -- j5 red', 'j9 -- -b9'];
+    expect(board(['R1: resistor i5 i9 1k'], wires, [ad])).toEqual([]);
+    expect(board(['R1: resistor i5 i9 1k'], [...wires, '+b20 -- -b20'], [ad]).join()).toContain('AD.V+ と AD.V- が短絡しています');
+  });
+
+  it('列の番号を書いただけの説明を、わざと空けた印と見ない', () => {
+    const cut = bread(PARTS, WIRES.filter((one) => one !== 'a16 -- -t16 black'), 'notes:\n  - text below: エミッタ (16 列) は GND');
+    expect(boardDoubtsOf(cut)).toEqual([expect.stringContaining('Q1.E (d16)')]);
+  });
+
+  it('放電できない 555 を言う。OUT から充放電する発振には言わない', () => {
+    const chip = ['U1: ic 9,8 NE555', 'C1: capacitor 5,10 5,12 10u', 'G1: ground 5,12', 'G2: ground 9,12', 'V1: vcc 9,3 5V', 'V2: vcc 5,6 5V', 'R1: resistor 5,6 5,9 10k', 'TP: port 13,8'];
+    const wires = ['U1.VCC |- 9,3', 'U1.GND |- 9,12', 'U1.RESET |- 9,3', 'U1.OUT -| 13,8', '5,9 -- 5,10', 'U1.THRES -| 5,9', 'U1.TRIG -| 5,10'];
+    const said = (more: readonly string[], parts: readonly string[] = chip): string => circuitDoubts(parts, [...wires, ...more]).join('\n');
+    expect(said([])).toContain('U1.DISCH がどこにもつながっていません。C1 の電荷を抜く道が無い');
+    expect(said(['U1.DISCH -| 5,9'])).not.toContain('U1.DISCH がどこにも');
+  });
+
+  it('OUT から充放電する 555 には言わない', () => {
+    const astable = ['U1: ic 9,8 NE555', 'C1: capacitor 5,10 5,12 10u', 'G1: ground 5,12', 'G2: ground 9,12', 'V1: vcc 9,3 5V', 'R1: resistor 5,4 7,4 10k', 'TP: port 13,4'];
+    const wires = ['U1.VCC |- 9,3', 'U1.GND |- 9,12', 'U1.RESET |- 9,3', 'U1.OUT -| 13,4', '5,4 -- 5,10', 'U1.THRES -| 5,10', 'U1.TRIG -| 5,10', '7,4 -- 13,4'];
+    expect(circuitDoubts(astable, wires).join('\n')).not.toContain('U1.DISCH');
+  });
+
+  it('使わない端のあるモジュールと計器には言わない', () => {
+    const led = ['R1: resistor a40 a45 330', 'D1: led b45(A) b47(K) red'];
+    const lit = ['+t40 -- b40 red', 'a47 -- -t47 black'];
+    const uno = device('ARD', '[5V, GND, D2]', 'Arduino');
+    const arduino = ['ARD.5V -- +t1 red', 'ARD.GND -- -t1 black', ...lit];
+    expect(board(led, [...arduino, 'G1.VCC -- +t5', 'G1.GND -- -t5', 'G1.TX -- a10', 'ARD.D2 -- b10'], [uno, device('G1', '[VCC, GND, TX, RX, PPS]', 'GPS')])).toEqual([]);
+    expect(board(led, [...arduino, 'K1.VCC -- +t5', 'K1.GND -- -t5', 'K1.IN -- a10', 'ARD.D2 -- b10', 'KO.COM -- +t12', 'KO.NO -- c40'],
+      [uno, device('K1', '[VCC, GND, IN]', 'リレー'), device('KO', '[COM, NO, NC]', '接点')])).toEqual([]);
+    const ad = device('AD', '[W1, W2, V+, V-, GND, "1+", "1-", "2+", "2-"]', 'AD3');
+    expect(board(led, [...FEED, ...lit, 'AD.GND -- -t5', 'AD.1+ -- c45', 'AD.1- -- -t9'], [V1, ad])).toEqual([]);
+    expect(board(led, ['AD.W1 -- +t1', 'AD.GND -- -t1', 'AD.1+ -- c45', 'AD.1- -- -t9', ...lit], [ad])).toEqual([]);
+  });
+});

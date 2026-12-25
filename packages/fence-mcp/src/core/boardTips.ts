@@ -3,10 +3,12 @@ import type { BoardPart, BoardWire, BoardWireEnd, BoardWiring } from 'breadboard
 import type { CardTable } from 'fence-kit';
 import { chargeDoubtsOf } from './charge.ts';
 import { deadLedLines, deadLedsOf } from './deadLeds.ts';
+import { feedDoubts } from './boardFeeds.ts';
 import { isAutoName, isNoted, missingPins } from './neededPins.ts';
 import { reversedLedsOf, reversedLines, supplyShortsOf } from './polarity.ts';
 import { wordsOf } from './partWords.ts';
 import type { PolarNet, ReversedLed } from './polarity.ts';
+import { timerDoubts } from './timerDoubts.ts';
 
 /**
  * ブレッドボード図の、**組みやすさと追いやすさの助言**と、組んでも動かないかもしれない所。
@@ -147,7 +149,6 @@ export const boardTipsOf = (source: string, cards?: CardTable): string[] =>
 
 type Net = BoardWiring['nets'][number];
 
-const railName = (strip: string): string => strip.replace('rail:', '').replace('/', ':');
 
 /** `from` から `to` まで、線をたどる道 (幅優先)。無ければ空。 */
 function pathOf(wires: readonly BoardWire[], from: string, to: string): readonly { readonly wire: BoardWire; readonly strip: string }[] {
@@ -215,67 +216,6 @@ function sharedDoubts({ parts, nets }: BoardWiring): string[] {
 
 const SUPPLY_PINS = [/^(A|D|P)?V(CC|DD)\d*\+?$|^V\+$|^VS$/i, /^(A|D|P)?GND\d*$|^VSS$|^GROUND$|^V(CC)?-$/i] as const;
 
-/** 電源のピンの名前。`VCC` `VDD` は受ける側なので入れない。 */
-const POWER = /^([+-]?\d+(\.\d+)?V[\d_]*|\+|[-−]|B[+-]|V[+-]|A?GND\d*|COM|0V|VBUS|VSYS|VBAT|OUT[+-])$/i;
-/** 測るだけか、受けるだけのピン。 */
-const TAKING = /^([1-4][+-]|CH?[1-4][+-]?|DIO\d+)$/i;
-/** 電源の側でも、受ける側でも使う名前。 */
-const EITHER = /^V(CC|DD|IN)$/i;
-/** 電源とレールの間に入る部品。その先のレールにも電気が来る。 */
-const PASSING = /^(diode|schottky|fuse|ferrite-bead|inductor|switch|slide-switch|button|reed|relay|transistor|regulator|ic3|sip3|short|potentiometer|trimmer$|transformer)/;
-/** 押すと GND へ落ちるだけのことが多い部品。抵抗の先にあっても、電源とは見ない (プルアップ)。 */
-const PRESSED = /^(switch|slide-switch|button|reed)/;
-const SOURCE = /^(battery|solar)/;
-/** 外から線の来る口。何が来るかは、図からは分からない。 */
-const INLET = /^(terminal\d|connector|usb-)/;
-/** 信号のピン。抵抗でレールへ引き上げてあっても、電源ではない。 */
-const SIGNAL = /^(A\d+|D\d+|IO\d+|GP(IO)?\d+|SDA|SCL|RST|RESET|EN|CE|DQ|DATA)$/i;
-const CHIP = /^(dip|sip)\d+/;
-
-/** 電源そのもの (機器・マイコンボード・電池) のピン。 */
-const isSource = ({ type, kind }: BoardPart, name: string): boolean => SOURCE.test(type) || (kind !== 'two-lead' && !CHIP.test(type) && POWER.test(name));
-/** そのレールに電気を送っているかもしれないピン。**分からない物は、送っていると見る**。 */
-const mayFeed = (part: BoardPart, name: string): boolean => isSource(part, name) || PASSING.test(part.type) || INLET.test(part.type)
-  || (part.kind === 'device' && !TAKING.test(name)) || (CHIP.test(part.type) && /OUT|^VO$|^VIN$|^\+?\d+(\.\d+)?V\d*$|^\/?Q|^\d?Y\d?$|^\d+$/i.test(name));
-const signOf = (name: string): '+' | '-' => (/^([-−]|B-|V-|-\d.*|A?GND\d*|COM|0V|OUT-)$/i.test(name) ? '-' : '+');
-
-/** 電源の来ていないレールから線を引いている所。上のレールと下のレールは、中でつながっていない。 */
-function railDoubts({ parts, wires, nets }: BoardWiring): string[] {
-  const netOf = (strip: string): Net | undefined => nets.find(({ strips }) => strips.includes(strip));
-  const pins = parts.flatMap((part) => part.pins.map(({ name, strip }) => ({ part, name, net: netOf(strip) })));
-  const sources = pins.filter(({ part, name }) => isSource(part, name));
-  // `VCC` と書いた電源もある。ほかに + の電源が無い図では、送る側と見る。
-  const hasPlus = sources.some(({ name }) => signOf(name) === '+');
-  // 電源のピンしか無い機器の `VCC` は、別の電圧の電源かもしれない。
-  const isPlainSupply = ({ kind, pins: own }: BoardPart): boolean => kind === 'device' && own.every(({ name }) => EITHER.test(name) || POWER.test(name));
-  // 抵抗 1 本を挟んだ電源や信号源 (電流を測る抵抗や、電源の雑音を見る図)。
-  const through = pins.filter(({ part: { type } }) => type.startsWith('resistor')).flatMap(({ part, net }) => {
-    const beyond = pins.find((other) => other.part === part && other.net !== net)?.net;
-    return pins.filter((pin) => pin.net === beyond && mayFeed(pin.part, pin.name) && !SIGNAL.test(pin.name) && !PRESSED.test(pin.part.type)).map(({ name }) => ({ net, sign: signOf(name) }));
-  });
-  const isFed = (strip: string): boolean => {
-    const net = netOf(strip);
-    return pins.some((pin) => pin.net === net && mayFeed(pin.part, pin.name) && !(hasPlus && EITHER.test(pin.name) && !PASSING.test(pin.part.type) && !CHIP.test(pin.part.type) && !isPlainSupply(pin.part))) || through.some((one) => one.net === net && one.sign === strip.at(-2));
-  };
-  const railsOf = (net: Net | undefined): readonly string[] => net?.strips.filter((strip) => strip.includes('rail:')) ?? [];
-  const fed = sources.map(({ net }) => net);
-  // 電源がレールに入っている図だけ (電源を描かない図や、列へ直に入れる図では言わない)。
-  if (!fed.some((net) => railsOf(net).length > 0)) return [];
-  const used = new Set(wires.flatMap(({ from, to }) => [from, to]).filter(({ kind }) => kind === 'rail').map(({ strip }) => strip));
-  return [...used].filter((strip) => !isFed(strip)).map((strip) => {
-    const rail = railName(strip);
-    const refs = netOf(strip)?.refs ?? [];
-    const source = fed.flatMap(railsOf).find((other) => other.at(-2) === strip.at(-2));
-    const [col, color] = rail.includes('+') ? [29, 'red'] : [30, 'black'];
-    const jumper = source === undefined ? '' : `- ${railName(source)}${col} -- ${rail}${col} ${color}`;
-    // 上と下で電圧の違う電源を使う図もある。+ のレールは、つなぐ前に電圧を確かめてもらう。
-    const join = source === undefined ? '電源の線をこのレールへ入れます'
-      : rail.includes('+') ? `${railName(source)} と同じ電圧で使うなら、つなぎます (${jumper})。違う電圧の電源を使うなら、つながずに、その電源の線をこのレールへ入れます`
-        : `電源の来ている ${railName(source)} とつなぎます (${jumper})`;
-    return `レール ${rail} に電源が来ていません${refs.length === 0 ? '' : ` (${refs.join(', ')} がつないである)`}。上のレールと下のレールは中でつながっていないので、${join}`;
-  });
-}
-
 /** そのピンに、部品の外の相手がいるか。レールへ行く線と、`points:` で付けた名前も相手に数える (名前は、外へ出る所の印)。 */
 const isWiredIn = ({ nets, parts }: BoardWiring, source: string) => {
   // タクトスイッチの同じ側の 2 本は中でつながっているので、相手ではない。ほかの部品の自分どうしは、線でつないである。
@@ -292,7 +232,7 @@ const spokenSpots = (hole: string): string[] => {
 };
 
 /** つなぎ忘れたピン。同じ列の、溝の反対側に線が来ていれば、それを言う (`across`)。 */
-function looseDoubts(wiring: BoardWiring, source: string): { readonly said: string; readonly across?: string }[] {
+function looseDoubts(wiring: BoardWiring, source: string): { readonly said: string; readonly refs: readonly string[]; readonly across?: string }[] {
   const { parts, wires, nets } = wiring;
   if (wires.length === 0) return [];
   const isWired = isWiredIn(wiring, source);
@@ -318,10 +258,11 @@ function looseDoubts(wiring: BoardWiring, source: string): { readonly said: stri
     const first = loose[0];
     if (first === undefined) return [];
     const said = `${loose.map(({ name, hole }) => `${id}.${name}${hole === null ? '' : ` (${hole})`}`).join('、')} がどこにもつながっていません。`;
+    const refs = loose.map(({ name }) => `${id}.${name}`);
     const spot = spotOf(first.hole);
-    if (spot === null) return [{ said: `${said}${kind === 'device' ? 'つなぐ線を書きます。使わないピンなら、pins: から外します' : 'つなぐ線を書きます'}` }];
+    if (spot === null) return [{ refs, said: `${said}${kind === 'device' ? 'つなぐ線を書きます。使わないピンなら、pins: から外します' : 'つなぐ線を書きます'}` }];
     const other = across(spot);
-    return [{ ...(other === undefined ? {} : { across: other }), said: `${said}${other === undefined
+    return [{ refs, ...(other === undefined ? {} : { across: other }), said: `${said}${other === undefined
       ? `つなぐ相手を同じ ${spot.col} 列の、溝の同じ側の穴へ挿します (わざと空けるピンなら、points: でその穴に名前を付けます)`
       : `同じ列の ${other} に線が来ていますが、a〜e 行と f〜j 行は溝で切れています。線の端を ${first.hole} と同じ側の空いた穴へ移します`}` }];
   });
@@ -399,6 +340,6 @@ export const boardDoubtsOf = (source: string, cards?: CardTable): string[] =>
       const reversed = reversedLedsOf(nets, wiring.parts, wordsOf(source, cards));
       const loose = looseDoubts(wiring, source);
       return [...shorts.map(({ said }) => said), ...shortDoubts(wiring, shorts.map(({ net }) => net)), // 枚に分けた図のレールには、ほかの枚から電源が来る (`links:`)。
-        ...(sheets.length > 1 ? [] : railDoubts(wiring)), ...loose.map(({ said }) => said), ...danglingDoubts(wiring, source, loose.flatMap(({ across }) => across ?? [])), ...powerDoubts(wiring, source), ...sharedDoubts(wiring), ...reversedLines(reversed, source), ...deadDoubts(wiring, reversed),
+        ...(sheets.length > 1 ? [] : feedDoubts(wiring, isWiredIn(wiring, source), loose.flatMap(({ refs }) => refs))), ...loose.map(({ said }) => said), ...danglingDoubts(wiring, source, loose.flatMap(({ across }) => across ?? [])), ...powerDoubts(wiring, source), ...timerDoubts(wiring.nets, wiring.parts, wiring.parts.filter(({ pins }) => pins.some(({ name }) => name === 'DISCH')).map(({ id }) => id)), ...sharedDoubts(wiring), ...reversedLines(reversed, source), ...deadDoubts(wiring, reversed),
         ...chargeDoubtsOf(wiring.nets, new Set(wiring.parts.filter(({ type }) => type.startsWith('capacitor')).map(({ id }) => id)))];
     });

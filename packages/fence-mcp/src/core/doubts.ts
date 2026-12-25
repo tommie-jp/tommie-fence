@@ -5,6 +5,7 @@ import type { CardTable } from 'fence-kit';
 import { chargeDoubtsOf } from './charge.ts';
 import { deadLedLines, deadLedsOf } from './deadLeds.ts';
 import { missingPins } from './neededPins.ts';
+import { timerDoubts } from './timerDoubts.ts';
 import type { PinRow } from './pins.ts';
 import { reversedLedsOf, reversedLines, supplyShortsOf } from './polarity.ts';
 import { wordsOf } from './partWords.ts';
@@ -21,7 +22,7 @@ import type { NetRow, Ran } from './ran.ts';
  */
 
 const GROUND = /^(A|D|P)?GND\d*$|^VSS$/i;
-const SUPPLY = /^(A|D|P)?V(CC|DD)\d*$|^V\+$/i;
+const SUPPLY = /^(A|D|P)?V(CC|DD)\d*$|^V\+$|^VS$/i;
 
 /** ピンの外側へ 1 マス出た番地。 */
 function outside({ side, at }: PinCell): string {
@@ -107,11 +108,20 @@ function openDoubts(source: string, kinds: CircuitLooks['kinds'], isPowerTold: b
 function inputDoubts(pins: readonly PinRow[], kinds: CircuitLooks['kinds'], wired: ReadonlySet<string>): string[] {
   return pins.flatMap(({ part, pins: cells }) => {
     const type = kinds.find(({ id }) => id === part)?.type ?? '';
-    if (!/^(ic|dip\d+|sip\d+)$/.test(type)) return [];
+    if (!/^(ic|device|dip\d+|sip\d+|relay.*|transformer.*|photocoupler.*|usb-.*)$/.test(type)) return [];
     const names = cells.map(({ name }) => name);
     const missing = missingPins(type, names, (name) => wired.has(`${part}.${name}`));
     const spots = cells.filter(({ name }) => missing.includes(name)).map(({ name, at }) => `${part}.${name} (${at})`);
-    return spots.length === 0 ? [] : [`${spots.join('、')} がどこにもつながっていません。使っている回路の入力なので、空けたままにできません。配線にピンの名前を書いてつなぎます`];
+    return spots.length === 0 ? [] : [`${spots.join('、')} がどこにもつながっていません。${type === 'device' ? 'つなぐ線を書きます。使わないピンなら、pins: から外します' : !/^(ic|dip|sip)/.test(type) ? '配線にピンの名前を書いてつなぎます' : '使っている回路の入力なので、空けたままにできません。配線にピンの名前を書いてつなぎます'}`];
+  });
+}
+
+/** 線の 1 本も無い図の、片側しかつないでいない電源。部品の端を重ねるだけで描いた図の、最後の 1 本を忘れた所。 */
+function lonelySupplies(netlist: Ran['netlist'], kinds: CircuitLooks['kinds']): string[] {
+  const alone = (ref: string): boolean => !netlist.some(({ refs }) => refs.includes(ref) && refs.length > 1);
+  return kinds.filter(({ type }) => /^(battery|vsource|sine)$/.test(type)).flatMap(({ id }) => {
+    const open = [`${id}.1`, `${id}.2`].filter(alone);
+    return open.length === 1 ? [`${open[0]} がどこにもつながっていません。電流の戻る道が無いので、回路が閉じるように線を引きます`] : [];
   });
 }
 
@@ -124,7 +134,7 @@ export function doubtsOf(source: string, { netlist, erc }: Pick<Ran, 'netlist' |
   const kinds = looks?.kinds ?? [];
   const reversed = reversedLedsOf(netlist, kinds, wordsOf(source, cards));
   const dead = deadLedsOf({ nets: netlist, leds: leds.map((id) => ({ id, anode: '1', cathode: '2' })), through: new Set(looks?.through) });
-  return [...supplyShortsOf(netlist, kinds).map(({ said }) => said), ...shortDoubts(erc, netlist), ...overlapDoubts(source, netlist, cards), ...openDoubts(source, kinds, power.length > 0, cards), ...power, ...inputDoubts(pins, kinds, wired), ...sharedDoubts(leds, netlist), ...reversedLines(reversed, source),
+  return [...supplyShortsOf(netlist, kinds).map(({ said }) => said), ...shortDoubts(erc, netlist), ...overlapDoubts(source, netlist, cards), ...openDoubts(source, kinds, power.length > 0, cards), ...power, ...(/^wires:/m.test(source) ? [] : lonelySupplies(netlist, kinds)), ...inputDoubts(pins, kinds, wired), ...timerDoubts(netlist, kinds, pins.filter((row) => row.pins.some(({ name }) => name === 'DISCH')).map(({ part }) => part)), ...sharedDoubts(leds, netlist), ...reversedLines(reversed, source),
     ...deadLedLines(dead.filter(({ id }) => !reversed.some((led) => led.id === id))),
     ...chargeDoubtsOf(netlist, new Set(looks?.capacitors))];
 }
