@@ -35,8 +35,6 @@ jobs:
       - run: node scripts/file-size.mjs
       # ベンチマークの入口 (scripts/bench/)。測りはしない。引数から決まるコマンドだけを見る。
       - run: node --test scripts/bench/bench.test.mjs scripts/bench-misses/misses.test.mjs scripts/bench-cir/cir.test.mjs
-      # MCP の道具ごとの点が、90 点を割らないか (例と手引きと部品の表だけで測る。数秒)。
-      - run: node --experimental-transform-types --disable-warning=ExperimentalWarning --test scripts/bench-tools/tools.test.mjs
       # PNG を焼くときの字形 (scripts/png-fonts.mjs)。フォントを入れたので、無ければ飛ばさず落とす。
       - run: node --test scripts/png-fonts.test.mjs
         env:
@@ -55,6 +53,8 @@ jobs:
           cache-dependency-path: package-lock.json
       - run: npm ci
       - run: npm run lint
+      # MCP の道具ごとの点が、90 点を割らないか (例と手引きと部品の表だけで測る。数秒)。サーバーの部品 (zod など) が要るので、npm ci のあるここで回す。
+      - run: node --experimental-transform-types --disable-warning=ExperimentalWarning --test scripts/bench-tools/tools.test.mjs
 
   check:
     runs-on: ubuntu-latest
