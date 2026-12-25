@@ -5,6 +5,7 @@ import { els } from './page/els.ts';
 import { listenExamples, loadExamples, openFirstExample, unpickExample } from './page/examples.ts';
 import { listenFiles, openShared, openUrl } from './page/files.ts';
 import { listenKicad } from './page/kicad.ts';
+import { listenKicadOut, syncKicadOut } from './page/kicadOut.ts';
 import { bringSymbols } from './page/kicadSymbols.ts';
 import { applyLanguage, showDocName, showFrom, syncLead } from './page/labels.ts';
 import { keepOffline, listenGestures, listenSheet, startLayout } from './page/layout.ts';
@@ -86,6 +87,7 @@ function sync(kind: Change): void {
   if (open) renderTry();
   showDocName(ws.doc, ws.dirty());
   syncSilk();
+  syncKicadOut();
   if (plan.map) refreshMap();
   openFigureForMapless(kind);
   // 内蔵に無い KiCad の記号を使う図なら、頁の置き場から取って来て描き直す。
@@ -158,6 +160,7 @@ async function start(): Promise<void> {
   listenFiles();
   listenQr();
   listenKicad();
+  listenKicadOut();
   buildSilk();
   listenSilk();
   listenAttach();

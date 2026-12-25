@@ -104,7 +104,7 @@
             </label>
             <!-- 外の `.md` を開く。**欄は隠して釦で押させる** (見た目が
                  ブラウザごとに違ううえ、日本語の呼び名を付けられない)。 -->
-            <input type="file" id="file" accept=".md,.markdown,text/markdown" hidden />
+            <input type="file" id="file" accept=".md,.markdown,.kicad_sch,text/markdown" hidden />
             <button type="button" id="open">開く</button>
             <!-- perf のフェンスを見ているときだけ出す (`page/silk.ts`)。基板に刷ってある
                  英字と数字の振り方を、フェンスの `board:` の `silk:` に書く (52 の docs/108・120)。 -->
@@ -114,6 +114,8 @@
             </label>
             <!-- KiCad の公式の記号を言葉から探して図に足す (52 の docs/197 の段 C5)。 -->
             <button type="button" id="kicad" aria-expanded="false" title="KiCad の公式の記号 (約 23,000 個) を探して回路図に足す">記号を探す</button>
+            <!-- 回路図のフェンスを見ているときだけ出す (`page/kicadOut.ts`)。読むほうは「開く」と、落とす。 -->
+            <button type="button" id="kicad-out" title="いまの回路図を KiCad の回路図 (.kicad_sch) で落とす" hidden>KiCad に書き出す</button>
             <button type="button" id="qr" aria-expanded="false">QR</button>
           </div>
           <!-- **よく押すものは隠さない** (52 の docs/46)。保存が 2 タップに

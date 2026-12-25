@@ -25,6 +25,9 @@ export const isCrlf = (text: string): boolean => text.includes('\r\n');
 export const withNewlines = (text: string, crlf: boolean): string =>
   (crlf ? text.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n') : text.replaceAll('\r\n', '\n'));
 
+/** KiCad の回路図か。開くと、フェンスに直した新しい文書になる (元のファイルへは書き戻さない)。 */
+export const isSchematicName = (name: string): boolean => name.toLowerCase().endsWith('.kicad_sch');
+
 /** 開いた字を欄に入れる形 (欄が均すのと同じ形に、こちらでも均しておく)。 */
 export const asTyped = (text: string): string => text.replaceAll('\r\n', '\n');
 

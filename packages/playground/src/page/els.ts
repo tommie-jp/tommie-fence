@@ -32,6 +32,7 @@ export const els = {
   qrUrl: need('qr-url'),
   qrKind: need('qr-kind'),
   qrCode: need('qr-code'),
+  kicadOut: need<HTMLButtonElement>('kicad-out'),
   // KiCad の記号を探す窓
   kicad: need<HTMLButtonElement>('kicad'),
   kicadBox: need<HTMLDialogElement>('kicad-box'),

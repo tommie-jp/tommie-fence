@@ -1,5 +1,8 @@
+import { KICAD_LIMITS } from 'fence-kit';
+import type { KicadSymbolText } from 'fence-kit';
+import { readKicadSchematic } from 'circuit-fence/src/core';
 import { asDocument, fencesIn, labelOf } from '../document.ts';
-import { UNTITLED, asTyped, canHold, canSend, isCrlf, nameOf, withNewlines } from '../files.ts';
+import { UNTITLED, asTyped, canHold, canSend, isCrlf, isSchematicName, nameOf, withNewlines } from '../files.ts';
 import type { FileHandle } from '../files.ts';
 import type { Kind } from '../kinds.ts';
 import { decodeShare } from '../share.ts';
@@ -7,7 +10,8 @@ import type { Shared } from '../share.ts';
 import type { Doc } from '../workspace.ts';
 import { attachFiles, attachSiblings, clearAttached, isDataFile } from './data.ts';
 import { els } from './els.ts';
-import { reason, say, warn } from './log.ts';
+import { keepSheetSymbols } from './kicadSymbols.ts';
+import { note, reason, say, warn } from './log.ts';
 import { changed, ws } from './workspace.ts';
 
 /**
@@ -34,11 +38,12 @@ export async function fetchOk(url: string): Promise<Response> {
 }
 
 /** 文書を開く。**ここが唯一の入口** — 例もリンクも手元のファイルも通る。 */
-function openDoc(doc: Doc, text: string): void {
+function openDoc(doc: Doc, text: string, symbols: Readonly<Record<string, KicadSymbolText>> = {}): void {
   // **前の文書の掴み手は捨てる。** 残すと、別のファイルを上書きしてしまう。
   held = null;
   // **添付も前の文書のものは捨てる** (同じ名前のデータが別の文書の図に黙って重なるのを避ける)。
   clearAttached();
+  keepSheetSymbols(symbols);
   ws.open(doc, text);
   changed('open');
 }
@@ -86,9 +91,33 @@ export function openShared(hash: string): Shared | null {
   return shared;
 }
 
+/**
+ * KiCad の回路図を、フェンス 1 本の新しい文書として開く (52 の docs/215 の段 7)。
+ * **元のファイルの掴み手は持たない** — 保存で、図面を Markdown で上書きしてしまう。
+ */
+function openSchematic(name: string, text: string): void {
+  const stem = name.replace(/\.kicad_sch$/i, '');
+  const { source, symbols, errors, notices } = readKicadSchematic(text, { title: stem.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ') });
+  if (source === null) {
+    warn(`${name} を読めませんでした: ${errors.map(({ message }) => message).join('、')}`);
+    return;
+  }
+  openDoc({ name: `${stem}.md`, title: stem, from: null, url: null, fromLink: false, crlf: false }, asDocument('circuit', source), symbols);
+  for (const { message } of notices) note(message);
+  const count = Object.keys(symbols).length;
+  if (count > 0) note(`図面の中の記号 ${count} 個は、この頁だけで持ちます。保存した .md をほかで描くなら、CLI の from-kicad か VS Code の命令で取り込みます`);
+  say(`${name} を回路図のフェンスに直しました${notices.length > 0 ? ` (お知らせ ${notices.length} 件はログに)` : ''}`);
+}
+
 /** 手元のファイルを開く (釦でも、落としても、ここへ来る)。 */
 async function openFile(file: File, handle: FileHandle | null = null): Promise<void> {
   try {
+    if (isSchematicName(file.name)) {
+      // 大きすぎるファイルは、字にする前に断る。
+      if (file.size > KICAD_LIMITS.bytes * 4) warn(`${file.name} は大きすぎます`);
+      else openSchematic(file.name, await file.text());
+      return;
+    }
     openText(file.name, await file.text());
     // **開いた後に持たせる** (`openDoc` が掴み手を落とすので、順は逆にできない)。
     held = handle;
@@ -109,9 +138,8 @@ type Picker = {
  */
 async function pickFile(): Promise<void> {
   try {
-    const [handle] = await (window as unknown as Picker).showOpenFilePicker({
-      types: [{ description: 'Markdown', accept: { 'text/markdown': ['.md', '.markdown'] } }],
-    });
+    // **種類で絞らない。** 拡張子に `_` のある `.kicad_sch` を `types` に書くと、窓が開く前に TypeError になる。
+    const [handle] = await (window as unknown as Picker).showOpenFilePicker();
     if (handle === undefined) return;
     await openFile(await handle.getFile(), handle);
   } catch (error) {
@@ -171,7 +199,7 @@ async function sendToSheet(file: File): Promise<'sent' | 'cancelled' | 'failed'>
 }
 
 /** 同じ名前でダウンロードに落とす。 */
-function download(file: File): void {
+export function download(file: File): void {
   const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
