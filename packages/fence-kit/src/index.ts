@@ -76,7 +76,7 @@ export { checkPinNames } from './parts/cards/pinNames.ts';
 export { buildCardTable } from './parts/cards/table.ts';
 export type { CardTableNotice, PlacedCard } from './parts/cards/table.ts';
 export { cardTableOf, chipRows, discreteRows, moduleRows, boardRows } from './parts/cards/convert.ts';
-export { cardKicad, cardKicadRefs, withCards, withCardsUsed } from './parts/cards/scope.ts';
+export { cardKicad, cardKicadRefs, cardKicadText, withCards, withCardsUsed } from './parts/cards/scope.ts';
 export type { CardKicad } from './parts/cards/scope.ts';
 export { editorWithCards } from './parts/cards/editor.ts';
 export type { CardSource } from './parts/cards/editor.ts';
@@ -207,6 +207,7 @@ export { OUTSIDE_LIMITS, isOutsidePlace, outsideNotesSize, readOutsideNote, rend
 export type { OutsideBand, OutsideNote, OutsidePlace, OutsideRead, OutsideSize } from './outsideNotes.ts';
 export { KICAD_LIMITS, childOf, childrenOf, isList, numberAt, parseSexpr, wordAt } from './kicad/sexpr.ts';
 export type { SexprResult, SList, SNode } from './kicad/sexpr.ts';
+export { embedKicadSymbol } from './kicad/embed.ts';
 export { KICAD_LIBRARY_LIMIT, extractKicadSymbol, kicadParentOf, scanKicadLibrary } from './kicad/library.ts';
 export type { KicadExtract, KicadLibraryScan } from './kicad/library.ts';
 export { kicadPinIds, kicadPinNumbers, kicadUnitId, kicadUnitLetters } from './kicad/names.ts';

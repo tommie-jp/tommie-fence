@@ -122,6 +122,12 @@ export function cardKicad(ref: string): CardKicad | undefined {
   return read;
 }
 
+/** 手元へ写した KiCad の記号の字 (`ライブラリ/記号`)。回路図の書き出しが、逐語で埋めるのに使う。 */
+export const cardKicadText = (ref: string): string | null => {
+  const files = active?.table.kicad;
+  return files !== undefined && Object.hasOwn(files, ref) ? files[ref]?.text ?? null : null;
+};
+
 /** 手元へ写してある KiCad の記号の参照 (近い名前を言うのに使う)。 */
 export const cardKicadRefs = (): readonly string[] => Object.keys(active?.table.kicad ?? {});
 
