@@ -60,8 +60,10 @@ version_of() { node -p "require('./packages/$1/package.json').version"; }
 # [Unreleased] の小見出しから段階を決める (上の「自動で決めること」)
 auto_level() {
   [ -n "$(git tag -l "$1-v*")" ] || { echo keep; return; }
-  if awk '/^## \[Unreleased\]/{on=1;next} /^## \[/{on=0} on' "packages/$1/CHANGELOG.md" |
-    grep -qE '^### (Added|Changed|Removed|Deprecated)'; then
+  # awk だけで決める。`awk | grep -q` は、節が長いと grep が先に閉じて awk が SIGPIPE で落ち、
+  # pipefail で「無い」と読まれて、機能の追加が patch になることがあった
+  if awk '/^## \[Unreleased\]/{on=1;next} /^## \[/{on=0}
+    on && /^### (Added|Changed|Removed|Deprecated)/{found=1} END{exit !found}' "packages/$1/CHANGELOG.md"; then
     echo minor
   else
     echo patch

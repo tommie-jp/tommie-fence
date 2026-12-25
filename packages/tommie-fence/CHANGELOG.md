@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **束ねるフェンスを上げた** (breadboard-fence 0.97.0 / circuit-fence 0.92.0 / copper-fence 0.18.0 / fence-kit 0.73.0 / graph-fence 0.14.1 /
+  logic-fence 0.9.1 / perfboard-fence 0.91.0 / scope-fence 0.14.1 / spectrum-fence 0.12.1 / vna-fence 0.16.1)。詳しくは各パッケージの CHANGELOG。
+  回路図に圧電スピーカー (`speaker-piezo`) とクリスタルイヤホン (`earphone-crystal`) を足し、似た部品の選び方をパレットに出す
+
 ### Security
 
 - 信頼していないワークスペース (制限モード) では動かないことを、`package.json` に明示した (`capabilities.untrustedWorkspaces`)。
