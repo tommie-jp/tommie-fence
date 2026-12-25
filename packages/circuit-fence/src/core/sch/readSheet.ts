@@ -49,6 +49,20 @@ function safeName(name: string): string {
   return made.startsWith(FLAG) ? `_${made}` : made;
 }
 
+/** `(symbol "名前"` の見出し。名前は引用符が無いことも、改行を挟むこともある。 */
+const HEADING = /\(\s*symbol\s+(?:"(?:[^"\\]|\\.)*"|[^\s()"]+)/y;
+/** 記号とその中の塊 (`名前_ユニット_スタイル`) の見出しを、`name` に合わせて書き直した字。**字を探して替えず、読めた位置で替える** (書き方が違う見出しもある)。 */
+function renamedBlock(node: SList, text: string, name: string): string {
+  const headings = [{ from: node.from, title: name }, ...childrenOf(node, 'symbol').map((sub) =>
+    ({ from: sub.from, title: `${name}${/_\d+_\d+$/.exec(wordAt(sub, 1) ?? '')?.[0] ?? ''}` }))];
+  return headings.map(({ from, title }, index) => {
+    const end = headings[index + 1]?.from ?? node.to;
+    HEADING.lastIndex = from;
+    const heading = HEADING.exec(text)?.[0];
+    return heading === undefined ? text.slice(from, end) : `(symbol "${title}"${text.slice(from + heading.length, end)}`;
+  }).join('');
+}
+
 const NO_NUMBER = /\(number\s+""/;
 
 /** 番号の無いピンに、書いてある順に仮の番号 (`X1` `X2`) を付ける。**同じ記号の番号と名前は飛ばす** (フェンスと同じく、大文字と小文字を分けず、並べた番号 `[1,2]` は開いて見る)。番号が無いと、フェンスからもネットリストからも指せない。 */
@@ -72,7 +86,7 @@ function librarySymbol(node: SList, text: string): LibSymbol {
   const libId = wordAt(node, 1) ?? '';
   const written = libId.includes(':') ? libId.slice(libId.indexOf(':') + 1) : libId;
   const name = safeName(written);
-  const { block, made } = numbered(node, text.slice(node.from, node.to).replace(`(symbol "${libId}"`, () => `(symbol "${name}"`).replaceAll(`(symbol "${written}_`, () => `(symbol "${name}_`));
+  const { block, made } = numbered(node, renamedBlock(node, text, name));
   const library = `(kicad_symbol_lib (version 20250114) (generator "tommie-fence")\n${block}\n)\n`;
   const read = readKicadSymbol(name, (wanted) => (wanted === name ? library : null));
   return {

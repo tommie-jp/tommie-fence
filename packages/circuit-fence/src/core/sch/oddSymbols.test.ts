@@ -106,3 +106,19 @@ describe('直した名前が、別の物の名前と重なるとき', () => {
     expect(new Set(Object.keys(symbols).map((key) => key.toLowerCase())).size).toBe(2);
   });
 });
+
+describe('見出しの書き方が違う記号', () => {
+  const readWith = (from: string, to: string) => {
+    const library = symbol('Bare', [`${pin('1', 0, 3.81)} ${pin('2', 0, -3.81)}`]).replace(from, () => to);
+    const { source, symbols, errors } = readKicadSchematic(sheet(part('Bare', 'U1', 'x', 20, 20), library));
+    return { errors, said: compileCircuit(source ?? '', { cards: { ...EMPTY_CARD_TABLE, kicad: symbols } }).errors, count: Object.keys(symbols).length };
+  };
+
+  test.each([
+    ['引用符が無い', '(symbol "Mine:Bare"', '(symbol Mine:Bare'],
+    ['改行を挟む', '(symbol "Mine:Bare"', '(symbol\n\t"Mine:Bare"'],
+    ['中の塊の名前が違う', '(symbol "Bare_1_1"', '(symbol "Old_1_1"'],
+  ])('%s', (_name, from, to) => {
+    expect(readWith(from, to)).toEqual({ errors: [], said: [], count: 1 });
+  });
+});
