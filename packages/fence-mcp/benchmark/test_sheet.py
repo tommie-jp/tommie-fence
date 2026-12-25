@@ -1,7 +1,7 @@
 import pathlib
 import unittest
 
-from sheet import advice, comment_of, details, outside, ranking, same_version, server_of, stamp_of, tested_days, tested_only
+from sheet import ADVICE_NOTE, COST_NOTE, SMALL, WIDTH, advice, columns_of, comment_of, details, outside, ranking, same_version, server_of, spot_of, stamp_of, tested_days, tested_only, wrap
 
 
 def found(*names):
@@ -32,6 +32,23 @@ class StampTest(unittest.TestCase):
         row = {"versions": {"fence-mcp": "0.16.1"}, "model": "g-1", "yen": 0, "stem": pathlib.Path("20261224-093709", "1-copilot")}
         self.assertEqual(details(row, "copilot", {}), "無料  g-1  MCP 0.16.1  2026-12-24")
         self.assertEqual(details({**row, "versions": {}}, "copilot", {}), "無料  g-1  2026-12-24")
+
+
+class LayoutTest(unittest.TestCase):
+    def test_flows_figures_of_one_ai_into_three_columns(self):
+        self.assertEqual(columns_of(1, 5), 3)
+        self.assertEqual([spot_of(0, i, 1, 5) for i in range(5)], [(0, 0), (1, 0), (2, 0), (0, 1), (1, 1)])
+
+    def test_gives_each_of_many_ais_its_own_column(self):
+        self.assertEqual(columns_of(4, 5), 4)
+        self.assertEqual(spot_of(3, 2, 4, 5), (3, 2))
+
+    def test_keeps_two_columns_for_the_heading(self):
+        self.assertEqual((columns_of(1, 1), columns_of(2, 5)), (2, 2))
+
+    def test_wraps_the_note_inside_the_narrowest_sheet(self):
+        for line in wrap(ADVICE_NOTE + COST_NOTE, SMALL, 2 * WIDTH):
+            self.assertLessEqual(SMALL.getlength(line), 2 * WIDTH + SMALL.size)
 
 
 class RankingTest(unittest.TestCase):

@@ -44,9 +44,11 @@ LABELS = {"figures": " (ほかの図)", "hard": " (難しい題)", "new": " (新
 REPORTS = HERE / "reports"
 WIDTH, HEIGHT, BAND, GAP = 900, 700, 140, 24
 TITLE = 90  # 一番上の、MCP サーバーの版の行の高さ
-HEAD, PODIUM = TITLE + 340, 4  # 版の行とおすすめの欄を合わせた高さと、載せる順位の数
-HEAD_COLUMNS = 4  # 上の欄 (有料と無料の順位) が切れない幅
+PODIUM, PODIUM_LINE = 4, 48  # 載せる順位の数と、その行の高さ
+HEAD_COLUMNS = 2  # 上の欄 (有料と無料の順位) を横に並べる幅
+ALONE_COLUMNS = 3  # AI が 1 つだけのとき、題を横に並べる数
 NOTE, NOTE_LINE = 250, 46  # 図の下のコメント欄の高さと行の高さ
+BIG, SMALL = (ImageFont.truetype(FONT, size) for size in (48, 34))
 
 
 def latest(version=None, only=None, numbers=SETS["circuit"]):
@@ -238,6 +240,69 @@ def markdown(found, comments, graphs, given):
     return "\n\n".join(blocks) + "\n"
 
 
+def columns_of(ais, numbers):
+    """横に並べる枠の数。ふつうは AI ごとに 1 列。1 つだけなら、右が空かないように題を横に並べる。"""
+    return max(HEAD_COLUMNS, min(ALONE_COLUMNS, numbers) if ais == 1 else ais)
+
+
+def spot_of(ai, number, ais, numbers):
+    """枠の (列, 段)。ai と number は、並びの中の何番目か。"""
+    if ais > 1:
+        return ai, number
+    row, column = divmod(number, columns_of(ais, numbers))
+    return column, row
+
+
+def draw_head(draw, found, width, note):
+    """一番上の、版・おすすめの AI・注。どれも幅に収める。"""
+    title = f"{server_of(found)}  テストした日: {tested_days(found)}"
+    draw.text((GAP, 10), title, fill="#c00000", font=fitted(BIG, title, width - 2 * GAP))
+    half = width // 2
+    for left, plan in ((GAP, "有料"), (GAP + half, "無料")):
+        heading = f"おすすめの AI ({plan}){tested_only(found, plan)}"
+        draw.text((left, TITLE + 10), heading, fill="#1f3a7a", font=fitted(BIG, heading, half - 2 * GAP))
+        for i, line in enumerate(advice(found, plan)):
+            draw.text((left, TITLE + 76 + i * PODIUM_LINE), line, fill="#222222", font=fitted(SMALL, line, half - 2 * GAP))
+    for i, line in enumerate(note):
+        draw.text((GAP, TITLE + 86 + PODIUM * PODIUM_LINE + i * NOTE_LINE), line, fill="#444444", font=SMALL)
+
+
+def draw_frame(sheet, draw, x, y, title, row, about, comment):
+    """図 1 枚の枠。題と点・図・コメント。"""
+    stem = row["stem"]
+    draw.rectangle((x, y, x + WIDTH, y + BAND - 10), fill="#ffecec")
+    draw.text((x + GAP, y + 6), title, fill="#c00000", font=fitted(BIG, title, WIDTH - 2 * GAP))
+    draw.text((x + GAP, y + 74), about, fill="#444444", font=fitted(SMALL, about, WIDTH - 2 * GAP))
+    if stem.with_suffix(".png").exists():
+        image = Image.open(stem.with_suffix(".png")).convert("RGB")
+        image.thumbnail((WIDTH - 2 * GAP, HEIGHT - GAP))
+        sheet.paste(image, (x + GAP, y + BAND))
+    draw.rectangle((x, y + BAND + HEIGHT, x + WIDTH, y + BAND + HEIGHT + NOTE), fill="#f4f7ff")
+    for i, line in enumerate(wrap(comment, SMALL, WIDTH - 2 * GAP)):
+        draw.text((x + GAP, y + BAND + HEIGHT + 14 + i * NOTE_LINE), line, fill="#1f3a7a", font=SMALL)
+    draw.rectangle((x, y, x + WIDTH, y + HEIGHT + BAND + NOTE), outline="#999999", width=2)
+
+
+def draw_sheet(found, comments, given):
+    """全部の図を並べた 1 枚の画像。"""
+    numbers = sorted({n for n, _ in found})
+    ais = [ai for ai in AIS if any(a == ai for _, a in found)]
+    spots = {(n, ai): spot_of(ais.index(ai), numbers.index(n), len(ais), len(numbers)) for n, ai in found}
+    width = WIDTH * columns_of(len(ais), len(numbers))
+    note = wrap(ADVICE_NOTE + COST_NOTE, SMALL, width - 3 * GAP)
+    head = TITLE + 86 + PODIUM * PODIUM_LINE + len(note) * NOTE_LINE + GAP
+    frame = HEIGHT + BAND + NOTE
+    sheet = Image.new("RGB", (width, head + frame * (1 + max(down for _, down in spots.values()))), "white")
+    draw = ImageDraw.Draw(sheet)
+    draw_head(draw, found, width, note)
+    for (number, ai), row in found.items():
+        across, down = spots[number, ai]
+        mark = f"{row['total']}点  {row['seconds']}秒" if row["worked"] else f"0点 ({failure(row)})"
+        draw_frame(sheet, draw, across * WIDTH, head + down * frame, f"題{number}  {NAMES[ai]}  {mark}", row,
+                   details(row, ai, given), comment_of(row, comments))
+    return sheet
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", metavar="版", help="この版の fence-mcp で流した回だけで作る (例: 0.13.0)")
@@ -246,37 +311,10 @@ def main():
     args = parser.parse_args()
     comments, given = json.loads((HERE / "comments.json").read_text()), votes.read()
     found = latest(args.version, args.ai and args.ai.split(","), PAGES[args.set])
-    numbers = sorted({n for n, _ in found})
-    ais = [ai for ai in AIS if any(a == ai for _, a in found)]
-    sheet = Image.new("RGB", (WIDTH * max(len(ais), HEAD_COLUMNS), HEAD + (HEIGHT + BAND + NOTE) * len(numbers)), "white")
-    draw, font = ImageDraw.Draw(sheet), ImageFont.truetype(FONT, 48)
-    small = ImageFont.truetype(FONT, 34)
-    draw.text((GAP, 10), f"{server_of(found)}  テストした日: {tested_days(found)}", fill="#c00000", font=font)
-    for left, plan in ((GAP, "有料"), (GAP + 2 * WIDTH, "無料")):
-        draw.text((left, TITLE + 10), f"おすすめの AI ({plan}){tested_only(found, plan)}", fill="#1f3a7a", font=font)
-        for i, line in enumerate(advice(found, plan)):
-            draw.text((left, TITLE + 76 + i * 48), line, fill="#222222", font=small)
-    draw.text((GAP, HEAD - 54), ADVICE_NOTE + COST_NOTE, fill="#444444", font=small)
-    for (number, ai), row in found.items():
-        x, y, stem = ais.index(ai) * WIDTH, HEAD + numbers.index(number) * (HEIGHT + BAND + NOTE), row["stem"]
-        mark = f"{row['total']}点  {row['seconds']}秒" if row["worked"] else f"0点 ({failure(row)})"
-        draw.rectangle((x, y, x + WIDTH, y + BAND - 10), fill="#ffecec")
-        title = f"題{number}  {NAMES[ai]}  {mark}"
-        about = details(row, ai, given)
-        draw.text((x + GAP, y + 6), title, fill="#c00000", font=fitted(font, title, WIDTH - 2 * GAP))
-        draw.text((x + GAP, y + 74), about, fill="#444444", font=fitted(small, about, WIDTH - 2 * GAP))
-        if stem.with_suffix(".png").exists():
-            image = Image.open(stem.with_suffix(".png")).convert("RGB")
-            image.thumbnail((WIDTH - 2 * GAP, HEIGHT - GAP))
-            sheet.paste(image, (x + GAP, y + BAND))
-        draw.rectangle((x, y + BAND + HEIGHT, x + WIDTH, y + BAND + HEIGHT + NOTE), fill="#f4f7ff")
-        for i, line in enumerate(wrap(comment_of(row, comments), small, WIDTH - 2 * GAP)):
-            draw.text((x + GAP, y + BAND + HEIGHT + 14 + i * NOTE_LINE), line, fill="#1f3a7a", font=small)
-        draw.rectangle((x, y, x + WIDTH, y + HEIGHT + BAND + NOTE), outline="#999999", width=2)
     folder = REPORTS / stamp_of(found)
     folder.mkdir(parents=True, exist_ok=True)
     out = folder / f"sheet-{folder.name}.png"
-    sheet.save(out)
+    draw_sheet(found, comments, given).save(out)
     for row in found.values():
         figure = row["stem"].with_suffix(".png")
         if figure.exists():
