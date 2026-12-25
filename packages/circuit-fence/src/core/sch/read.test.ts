@@ -116,10 +116,17 @@ describe('値', () => {
     expect(sourceOf(part('Mine:R2', 'R1', '${SIM.PARAMS}', 10.16, 20.32, property('Sim.Params', 'r=4k7')))).toMatch(/Mine\/R2 4\.7k\n/);
   });
 
+  test('空白のある値は、引用符で囲んで写す', () => {
+    const body = sheet(part('Mine:R2', 'R1', '100k  1%', 10.16, 20.32));
+    const { source, symbols } = readKicadSchematic(body);
+    expect(source).toMatch(/Mine\/R2 "100k 1%"\n/);
+    expect(compileCircuit(source ?? '', { cards: { ...EMPTY_CARD_TABLE, kicad: symbols } }).errors).toEqual([]);
+  });
+
   test('書けない値は省いて言う', () => {
-    const { source, notices } = readKicadSchematic(sheet(part('Mine:R2', 'R1', '100k 1%', 10.16, 20.32)));
+    const { source, notices } = readKicadSchematic(sheet(part('Mine:R2', 'R1', '100k,1%', 10.16, 20.32)));
     expect(source).not.toContain('100k');
-    expect(notices[0]?.message).toContain('R1 の値 100k 1%');
+    expect(notices[0]?.message).toContain('R1 の値 100k,1%');
   });
 });
 

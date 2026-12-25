@@ -34,8 +34,10 @@ export function valueKeyOf(type: string): NumberKey {
 
 /** 値を数で。`spice:` の鍵が先、無ければ図の値。どちらも無ければ断る。 */
 export function amount(deck: Deck, part: TwoTerminalPart, setting: SpiceSetting, key: NumberKey, positive = true): number | null {
-  const read = part.value === null ? null : readScaled(part.type, part.value);
-  const value = setting.numbers[key] ?? (read === null ? null : scaled(read.digits, read.prefix));
+  // KiCad の電源の記号には、負の値 (`VDC -5`) がそのまま添えてある。フェンスの電源は、番地の順で向きを決める。
+  const isNegative = !positive && part.written === KICAD && part.value?.startsWith('-') === true;
+  const read = part.value === null ? null : readScaled(part.type, isNegative ? part.value.slice(1) : part.value);
+  const value = setting.numbers[key] ?? (read === null ? null : scaled(read.digits, read.prefix) * (isNegative ? -1 : 1));
   if (value === null) {
     const hint = part.written === KICAD ? '記号の後ろに値を書くか、' : '';
     deck.refuse(part, `${part.value === null ? '値がありません' : `値 ${safeToken(part.value)} を数として読めません`} (${hint}spice: に ${part.id}: ${key}=… と書きます)`);

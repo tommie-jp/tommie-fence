@@ -32,21 +32,32 @@ import type { PathPoint } from './wirePath.ts';
 /** 1 件の中で名指すピンの数。 */
 const PINS_SHOWN = 4;
 
-type Placed = { readonly part: PartSpec; readonly pins: readonly PinPlace[] };
-type Path = { readonly wire: WireSpec; readonly points: readonly PathPoint[]; readonly root: string };
+type Box = { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number };
+type Placed = { readonly part: PartSpec; readonly pins: readonly PinPlace[]; readonly box: Box };
+type Path = { readonly wire: WireSpec; readonly points: readonly PathPoint[]; readonly box: Box; readonly root: string };
 /** ほかの線に乗りうる端。 */
 type Tip = { readonly at: PathPoint; readonly shown: string; readonly root: string };
 
 export function unjoinedWireTouches(circuit: Circuit, style: StyleSpec): readonly FenceError[] {
   if (circuit.wires.length === 0) return [];
-  const placed = circuit.parts.map((part): Placed => ({ part, pins: pinPlacesOnGrid(part, style) }));
+  const placed = circuit.parts.map((part): Placed => { const pins = pinPlacesOnGrid(part, style); return { part, pins, box: boxOf(pins.map(spotOfPin)) }; });
   const wiring = wiringOf(circuit);
   const paths = pathsOf(circuit, placed, wiring);
-  const pinSpots = placed.flatMap(({ pins }) => pins.map(spotOfPin));
+  const isOnPin = (at: PathPoint): boolean => placed.some(({ pins, box }) => isInside(at, box) && pins.some((pin) => distance(spotOfPin(pin), at) <= TOUCHING));
   // ピンの場所に来た端は `pinTouch.ts` が言うので、ここでは重ねて言わない。
-  const tips = tipsOf(circuit, wiring).filter(({ at }) => !pinSpots.some((spot) => distance(spot, at) <= TOUCHING));
+  const tips = tipsOf(circuit, wiring).filter(({ at }) => !isOnPin(at));
   return paths.flatMap((path) => [...pinsUnder(path, placed, wiring), ...tipUnder(path, tips)]);
 }
+
+/** 点を囲む箱。線の数 × ピンの数を全部くらべると、大きい図で遅いので、先にこれで振り落とす。 */
+function boxOf(points: readonly PathPoint[]): Box {
+  return points.reduce((box, { x, y }) => ({ left: Math.min(box.left, x), right: Math.max(box.right, x), top: Math.min(box.top, y), bottom: Math.max(box.bottom, y) }),
+    { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity });
+}
+const isInside = ({ x, y }: PathPoint, { left, right, top, bottom }: Box): boolean =>
+  x >= left - TOUCHING && x <= right + TOUCHING && y >= top - TOUCHING && y <= bottom + TOUCHING;
+const isApart = (one: Box, other: Box): boolean =>
+  one.left > other.right + TOUCHING || other.left > one.right + TOUCHING || one.top > other.bottom + TOUCHING || other.top > one.bottom + TOUCHING;
 
 /** 番地は 0 始まり、ピンの置き場所は番地の綴りと同じ 1 始まり。綴りの目盛りにそろえる。 */
 const spotOfCell = ({ col, row }: Address): PathPoint => ({ x: col + 1, y: row + 1 });
@@ -61,7 +72,9 @@ function pathsOf(circuit: Circuit, placed: readonly Placed[], { rootOf }: Wiring
   };
   return circuit.wires.flatMap((wire) => {
     const [from, to] = [spotOf(wire.from), spotOf(wire.to)];
-    return from === null || to === null ? [] : [{ wire, points: bentPoints(wire, from, to), root: rootOf(nameOfEndpoint(wire.from)) }];
+    if (from === null || to === null) return [];
+    const points = bentPoints(wire, from, to);
+    return [{ wire, points, box: boxOf(points), root: rootOf(nameOfEndpoint(wire.from)) }];
   });
 }
 
@@ -71,8 +84,9 @@ function tipsOf(circuit: Circuit, { rootOf }: Wiring): readonly Tip[] {
 }
 
 /** 線が先を通っている、つながっていないピン。**線と部品の組ごとに 1 件**。 */
-function pinsUnder({ wire, points, root }: Path, placed: readonly Placed[], { rootOf }: Wiring): readonly FenceError[] {
-  return placed.flatMap(({ part, pins }) => {
+function pinsUnder({ wire, points, root, box: around }: Path, placed: readonly Placed[], { rootOf }: Wiring): readonly FenceError[] {
+  return placed.flatMap(({ part, pins, box }) => {
+    if (isApart(around, box)) return [];
     // 同じ場所に重なったピンは、どれか 1 本につながっていれば足りる。
     const isJoined = (pin: PinPlace): boolean => pins.some((other) =>
       distance(spotOfPin(other), spotOfPin(pin)) <= TOUCHING && rootOf(`${part.id}.${other.anchor}`) === root);
@@ -94,8 +108,8 @@ function pinsUnder({ wire, points, root }: Path, placed: readonly Placed[], { ro
 }
 
 /** 線の途中に乗っている、つながっていない端。**線ごとに 1 件**。 */
-function tipUnder({ wire, points, root }: Path, tips: readonly Tip[]): readonly FenceError[] {
-  const tip = tips.find((one) => one.root !== root && isPassing(one.at, points));
+function tipUnder({ wire, points, root, box }: Path, tips: readonly Tip[]): readonly FenceError[] {
+  const tip = tips.find((one) => one.root !== root && isInside(one.at, box) && isPassing(one.at, points));
   return tip === undefined ? [] : [fenceError(
     `${tip.shown} はこの線の上に見えますが、つながりません (つなぐなら、そこを通る番地で配線を分けます。つながないなら離します)`,
     wire.line,

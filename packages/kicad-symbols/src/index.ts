@@ -33,6 +33,9 @@ export function kicadCardPinNames(ref: string): readonly string[] | null {
   return lookupPinoutNames(card)?.names ?? discreteTable().find((row) => row.models.includes(card))?.names ?? null;
 }
 
+/** 内蔵の記号のファイルの字 (`ライブラリ/記号`。`extends` の親も引ける)。無ければ null。 */
+export const bundledKicadText = (ref: string): string | null => (Object.hasOwn(KICAD_FILES, ref) ? KICAD_FILES[ref] ?? null : null);
+
 // 写しは束ねた定数で変わらないので、読んだ結果を持ってよい (ファイルを読む道のキャッシュとは別の話)。
 const read = new Map<string, KicadResult>();
 

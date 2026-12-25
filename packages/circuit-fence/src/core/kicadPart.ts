@@ -174,6 +174,25 @@ function anchorsOf(pins: readonly KicadPin[], owners: Owners): ReadonlyMap<Kicad
   }));
 }
 
+/** 線の端に書けるピンの番号 (`3` `A1` `~`)。`A'` のような番号は、行の中で別の意味になる。 */
+const WRITABLE_NUMBER = /^[^\s"'`#:,{}[\]]+$/;
+
+/**
+ * 図面のピンを指す綴り。番号で指せるピンは番号、同じ番号を先のピンに取られたピンと、番号を行に書けないピンは名前。どちらでも指せなければ null。
+ * まだ部品になっていない所 (KiCad の図面を読むとき) で使う。
+ */
+export function kicadPinWords(symbol: KicadSymbol, unit: number): ReadonlyMap<KicadPin, string | null> {
+  const own = inKicadUnit(symbol.pins, unit);
+  const owners = ownersOf(own);
+  const names = kicadPinIds(own, () => undefined);
+  return new Map(own.map((pin) => {
+    const owner = owners.get(pin.number);
+    const isOwn = owner === undefined || isSamePlace(owner, pin);
+    const number = isOwn ? kicadPinNumbers(pin.number).find((one) => WRITABLE_NUMBER.test(one)) : undefined;
+    return [pin, number ?? names.get(pin) ?? null];
+  }));
+}
+
 /** 番号を先のピンに取られたピンのお知らせ。隠れたピンと、同じ場所に重ねたピンのことは言わない (どちらに引いても図は同じ)。 */
 function twinCautions(pins: readonly KicadPlacedPin[], owners: Owners): readonly string[] {
   return pins.filter(({ pin }) => !pin.hidden).flatMap((placed) => kicadPinNumbers(placed.pin.number).flatMap((number) => {

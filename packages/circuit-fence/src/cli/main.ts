@@ -7,10 +7,12 @@ import {
 import type { CompileResult } from '../core/index.ts';
 import { collectFiles, guardTerminal, reportNetlist, writeOutput } from 'fence-kit/cli';
 import { withCardsUsed } from 'fence-kit';
+import type { CardTable } from 'fence-kit';
 import { cliCards, strictCardsMessage } from 'part-card/cli';
-import { FROM_KICAD, SPICE, USAGE, parseArgs } from './args.ts';
+import { FROM_KICAD, SPICE, TO_KICAD, USAGE, parseArgs } from './args.ts';
 import { fromKicad } from './fromKicad.ts';
 import { checkHeading, reportErrors, reportNotices, reportProblem } from './report.ts';
+import { toKicad } from './toKicad.ts';
 
 type Job = {
   readonly source: string;
@@ -114,6 +116,12 @@ function spiceJob(job: Job): number {
   return 0;
 }
 
+/** 書き出す動詞ごとの仕事。 */
+function runVerb(job: Job, flags: ReadonlySet<string>, table: CardTable | undefined): number {
+  if (flags.has(SPICE)) return spiceJob(job);
+  return flags.has(TO_KICAD) ? toKicad(job, table) : runJob(job, compileCircuit(job.source));
+}
+
 function main(argv: readonly string[]): number {
   if (argv[0] === FROM_KICAD) return fromKicad(argv.slice(1));
 
@@ -167,7 +175,7 @@ function main(argv: readonly string[]): number {
           continue;
         }
         written.set(path, job.label);
-        const { value, used } = withCardsUsed(table, () => (parsed.value.flags.has(SPICE) ? spiceJob(job) : runJob(job, compileCircuit(job.source))));
+        const { value, used } = withCardsUsed(table, () => runVerb(job, parsed.value.flags, table));
         failed += value + strictOf(job, used);
       }
     }

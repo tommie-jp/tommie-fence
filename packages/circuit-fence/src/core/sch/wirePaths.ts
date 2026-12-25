@@ -1,5 +1,6 @@
 import { fail, ok } from '../errors.ts';
 import type { Result } from '../types.ts';
+import { cutSpots, isOn } from './placed.ts';
 import type { Mm, Sheet } from './sheet.ts';
 import { spotKey } from './sheet.ts';
 
@@ -12,7 +13,7 @@ export type SpotPin = {
   readonly at: Mm;
   /** 胴へ向かう向き (度。図面の上で、右が 0・下が 90)。 */
   readonly heading: number;
-  /** 「つながない」と決めた端子。同じ場所に重ねてあっても、KiCad は互いにつながない。 */
+  /** 「つながない」と決めた端子。線が来ていても、同じ場所に重ねてあっても、KiCad はつながない。 */
   readonly isOpen: boolean;
 };
 
@@ -34,22 +35,14 @@ const HIDDEN_MM = 0.45;
 const MOST_STOPS = 7;
 /** 丸と名札で切った後の線の数の上限。長い線を重ね、上に丸を並べると、掛け算で増える。 */
 const MOST_STEPS = 50_000;
-const NEAR = 1e-6;
-
-/** 点が線の途中 (両端を除く) に乗っているか。 */
-function isOn([a, b]: readonly [Mm, Mm], p: Mm): boolean {
-  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-  if (Math.abs(dx * (p[1] - a[1]) - dy * (p[0] - a[0])) > NEAR) return false;
-  const along = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx ** 2 + dy ** 2);
-  return along > NEAR && along < 1 - NEAR;
-}
 
 /**
  * 線を、丸と名札の所で切る。**KiCad は、丸か名札の無い所では、線の途中に乗ったピンも、
  * 線の途中で終わる別の線もつながない** (KiCad にネットリストを書かせて確かめた)。
  */
-function cutWires({ wires, labels, junctions }: Sheet): readonly Step[] | null {
-  const cuts = [...new Map([...labels.map(({ at }) => at), ...junctions].map((spot) => [spotKey(spot), spot])).values()];
+function cutWires(sheet: Sheet): readonly Step[] | null {
+  const { wires } = sheet;
+  const cuts = cutSpots(sheet);
   // 重ねて引いた線は 1 本に数える。
   const steps = new Map<string, Step>();
   let count = 0;
@@ -126,7 +119,7 @@ export function wirePaths(sheet: Sheet, ends: WireEnds): Result<{ readonly wires
   const isStop = (key: string): boolean => pins.has(key) || marks.has(key) || (next.get(key) ?? []).length !== 2;
   const nameOf = (pin: SpotPin): string => `${pin.id}.${pin.number}`;
   const written = (spot: Mm): string => {
-    const pin = pins.get(spotKey(spot))?.[0];
+    const pin = pins.get(spotKey(spot))?.find(({ isOpen }) => !isOpen);
     return pin === undefined ? cellAt(spot) : nameOf(pin);
   };
   const straight = (path: readonly Mm[]): readonly Mm[] => path.filter((spot, index) => {
@@ -135,8 +128,8 @@ export function wirePaths(sheet: Sheet, ends: WireEnds): Result<{ readonly wires
   });
   const paths = walkAll(next, isStop).map((path) => straight(path).map(written).join(' -- '));
   // 同じ場所に重なったピンと印は、線が無くてもつながる。
-  const touching = [...pins].flatMap(([key, [first, ...others]]) => (first === undefined ? [] : [
-    ...others.filter((other) => !first.isOpen && !other.isOpen).map((other) => `${nameOf(first)} -- ${nameOf(other)}`),
+  const touching = [...pins].map(([key, here]) => [key, here.filter(({ isOpen }) => !isOpen)] as const).flatMap(([key, [first, ...others]]) => (first === undefined ? [] : [
+    ...others.map((other) => `${nameOf(first)} -- ${nameOf(other)}`),
     ...(marks.has(key) ? [`${cellAt(first.at)} -- ${nameOf(first)}`] : []),
   ]));
   return ok({ wires: [...paths, ...touching], branches: branchesOf(sheet.junctions, next, ends) });

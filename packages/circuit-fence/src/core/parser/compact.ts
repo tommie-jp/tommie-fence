@@ -237,7 +237,7 @@ function readMultiTerminal(head: PartHead, rest: string[]): Result<PartSpec> {
     const isSecond = isKicad && value !== null;
     if (isSecond ? kicadValue !== null : value !== null) return fail(`${shape}${SPACED_VALUE}`, line);
     if (token.includes(',')) return fail(commaInValue(token), line, token);
-    const longest = isKicad && !isSecond ? LIMITS.kicadRefLength : LIMITS.valueLength;
+    const longest = !isKicad ? LIMITS.valueLength : isSecond ? LIMITS.kicadValueLength : LIMITS.kicadRefLength;
     if ([...token].length > longest) return fail(`値が長すぎます (${longest} 文字まで)`, line);
     if (isSecond) kicadValue = token;
     else value = token;

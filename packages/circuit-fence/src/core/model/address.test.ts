@@ -67,13 +67,14 @@ describe('parseAddress', () => {
     expect(parseAddress(`${LIMITS.columns}.5,1`)).toBeNull();
   });
 
-  test(`rejects a fourth decimal, finer than the ${LIMITS.addressDecimals} the grammar allows`, () => {
+  test(`rejects a fifth decimal, finer than the ${LIMITS.addressDecimals} the grammar allows`, () => {
     expect(parseAddress('1.25,1')).not.toBeNull();
     // KiCad の 0.635 mm 刻みは 1/8 マス。
     expect(parseAddress('1.125,1')).toEqual({ row: 0, col: 0.125 });
     expect(formatAddress({ row: 0.375, col: 0.125 })).toBe('1.125,1.375');
-    expect(parseAddress('1.0625,1')).toBeNull();
-    expect(parseAddress('1,1.0625')).toBeNull();
+    expect(parseAddress('1.0625,1')).toEqual({ row: 0, col: 0.0625 });
+    expect(parseAddress('1.03125,1')).toBeNull();
+    expect(parseAddress('1,1.03125')).toBeNull();
   });
 
   test('keeps one spelling for one place, so it rejects zeros that say nothing', () => {
@@ -263,7 +264,7 @@ describe('addressHint', () => {
   });
 
   test('says how fine a decimal may be when it is finer than that', () => {
-    expect(addressHint('1.0625,1')).toContain(String(LIMITS.addressDecimals));
+    expect(addressHint('1.03125,1')).toContain(String(LIMITS.addressDecimals));
   });
 
   test('says where the grid ends when the place is off it', () => {

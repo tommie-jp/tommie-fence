@@ -13,7 +13,7 @@ import { NO_POINTS } from '../parser/compact.ts';
 import type { Points } from '../parser/compact.ts';
 import type { FenceDocument } from '../parser/parseFence.ts';
 import { describeChars, isDrawable, isSourceDrawable, unusableChars } from '../tex/escape.ts';
-import { checkKicadValue } from '../kicadValue.ts';
+import { checkKicadValue, isKicadPart } from '../kicadValue.ts';
 import { unitValueProblem } from '../values.ts';
 import { isMathLabel, mathInnerOf, mathLabelTex } from '../tex/mathLabel.ts';
 import { cellOf, nameOfEndpoint } from '../types.ts';
@@ -279,6 +279,9 @@ const isAlias = (a: PartSpec, b: PartSpec): boolean =>
 function overlapping(a: PartSpec, b: PartSpec): boolean {
   if (isAlias(a, b)) return false;
   if (a.kind !== 'two-terminal' || b.kind !== 'two-terminal') {
+    // KiCad の記号の番地は絵の原点で、そこに物があるとは限らない (ピンの先や胴の外のこともある)。印とは重なりに数えない。
+    if ((isKicadPart(a) && b.kind === 'one-terminal') || (isKicadPart(b) && a.kind === 'one-terminal')) return false;
+    if (isKicadPart(a) && isKicadPart(b) && a.value !== b.value) return false;
     // 交点に置く記号どうしは、同じ交点なら重なり。
     const here = a.kind === 'two-terminal' ? null : a.at;
     const there = b.kind === 'two-terminal' ? null : b.at;

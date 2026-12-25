@@ -1,3 +1,4 @@
+import { spellWord } from '../parser/words.ts';
 import type { Mm } from './sheet.ts';
 
 /**
@@ -21,6 +22,8 @@ export type DraftPart = {
 
 export type Draft = {
   readonly title: string | null;
+  /** 番地の間隔 (`style: pitch`)。 */
+  readonly pitch: number;
   readonly parts: readonly DraftPart[];
   /** `R1.1 -- 5,3 -- R2.1`。 */
   readonly wires: readonly string[];
@@ -32,11 +35,9 @@ export type Draft = {
   readonly branches: readonly Mm[];
 };
 
-/** KiCad の 1.27 mm の字が、フェンスの字の大きさとつり合う番地の間隔。 */
-const PITCH = 0.79;
-
 function partLine({ id, type, at, turn, symbol, value }: DraftPart): string {
-  const words = symbol === null ? [value, turn] : [turn, symbol, value];
+  const written = value === null ? null : spellWord(value);
+  const words = symbol === null ? [written, turn] : [turn, symbol, written];
   return `  ${[`${id}:`, type, ...at, ...words].filter((word) => word !== null && word !== '').join(' ')}`;
 }
 
@@ -53,8 +54,11 @@ const unusedLines = (unused: readonly string[]): readonly string[] => {
   return unused.length <= UNUSED_IN_LINE ? [`unused: [${unused.join(', ')}]`] : ['unused:', ...unused.map((pin) => `  - ${pin}`)];
 };
 
+/** `parts:` の 1 つめの部品の行。 */
+export const partsLine = ({ title }: Pick<Draft, 'title'>): number => (title === null || title === '' ? 2 : 3);
+
 /** フェンスの中身 (YAML)。 */
-export function draftSource({ title, parts, wires, unused, analysis, input }: Draft): string {
+export function draftSource({ title, parts, wires, unused, analysis, input, pitch }: Draft): string {
   const settings = parts.flatMap(({ id, spice }) => (spice === null ? [] : [`  ${id}: ${spice}`]));
   return `${[
     ...(title === null || title === '' ? [] : [`title: ${titleText(title)}`]),
@@ -64,6 +68,6 @@ export function draftSource({ title, parts, wires, unused, analysis, input }: Dr
     ...unusedLines(unused),
     ...(settings.length > 0 || analysis !== null ? ['spice:'] : []),
     ...(analysis === null ? [] : [`  analysis: ${analysis}`]), ...(input === null ? [] : [`  in: ${input}`]), ...settings,
-    'style:', `  pitch: ${PITCH}`,
+    'style:', `  pitch: ${pitch}`,
   ].map((line) => line.replace(BREAKS, ' ')).join('\n')}\n`;
 }

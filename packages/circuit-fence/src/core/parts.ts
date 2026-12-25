@@ -947,26 +947,22 @@ export const PART_TYPES = {
   'button-nc': { kind: 'two-terminal', symbol: 'ncpb', ...NO_UNIT },
   reed: { kind: 'two-terminal', symbol: 'reed', ...NO_UNIT },
   fuse: { kind: 'two-terminal', symbol: 'fuse', ...NO_UNIT },
-  // フェライトビーズ。**塗りつぶした細長い箱** (CircuiTikZ の `fullgeneric`)。
-  // 値は型番や `600R@100M` の書き方をそのまま字で出す (単位を付けない)。
+  // フェライトビーズ。塗りつぶした細長い箱。値は型番や `600R@100M` をそのまま字で出す (単位を付けない)。
   'ferrite-bead': { kind: 'two-terminal', symbol: 'fullgeneric', ...NO_UNIT },
   lamp: { kind: 'two-terminal', symbol: 'lamp', ...NO_UNIT },
   // 値は公称のインピーダンス。`8` とだけ書いても `8 Ω` と出す (数だけでは何の値か分からない)。
   speaker: { kind: 'two-terminal', symbol: 'loudspeaker', unitTex: OHM, unitSi: SI_OHM },
-  // 圧電スピーカー。**ほぼコンデンサー**なので値は静電容量か型番 (インピーダンスは周波数で大きく変わる)。
-  // 記号はスピーカーの箱に水晶の印を入れた形 (KiCad の `Speaker_Crystal` と同じ考え方)。
+  // 圧電スピーカー。**ほぼコンデンサー**なので値は静電容量か型番。記号はスピーカーの箱に水晶の印を入れた形。
   'speaker-piezo': { kind: 'two-terminal', symbol: 'loudspeaker', unitTex: FARAD, unitSi: SI_FARAD },
   mic: { kind: 'two-terminal', symbol: 'mic', ...NO_UNIT },
   /**
-   * モータ。**丸に M**。circuitikz 1.0 のモータの記号 (`elmech`) は書いても素の線
-   * しか描かない (実機で確かめた。52 の docs/66 の段 0) ので、計器と同じ丸に字で描く。
-   * ブレッドボードとユニバーサル基板には無い — モータは基板に挿さず線でつなぐので、基板では `device` で書く。
+   * モータ。**丸に M** (circuitikz 1.0 の `elmech` は素の線しか描かないので、計器と同じ丸に字で描く。52 の docs/66)。
+   * ブレッドボードとユニバーサル基板には無い — 基板に挿さず線でつなぐので、基板では `device` で書く。
    */
   motor: { kind: 'two-terminal', symbol: 'rmeter', options: [`t={$${MOTOR}$}`], ...NO_UNIT },
   /**
    * 伝送線路 (マイクロストリップ・同軸)。**値は特性インピーダンス** で、抵抗と同じく
-   * Ω を補う (`TL1: tline a1 a5 50` → 50 Ω)。銅張り基板 (copper) の図の等価回路に使う。
-   * ブレッドボードとユニバーサル基板には無い — 線路は銅の形で、部品ではない。
+   * Ω を補う (50 → 50 Ω)。銅張り基板 (copper) の図の等価回路に使う。基板の図には無い (線路は銅の形で、部品ではない)。
    */
   tline: { kind: 'two-terminal', symbol: 'TL', unitTex: OHM, unitSi: SI_OHM },
 

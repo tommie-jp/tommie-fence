@@ -5,7 +5,17 @@ import type { Mm } from './sheet.ts';
 /** KiCad の図面とフェンスの、長さと向きの対応 (52 の docs/215)。 */
 
 /** 番地 1 つの長さ (mm)。KiCad の標準の刻み 1.27 mm が 0.25 番地になる。 */
-export const CELL_MM = 5.08;
+const CELL_MM = 5.08;
+/** その番地の長さで、KiCad の 1.27 mm の字がフェンスの字の大きさとつり合う番地の間隔 (`style: pitch`)。 */
+const PITCH = 0.79;
+
+export type Grid = { readonly cellMm: number; readonly pitch: number };
+
+/** 図面の広がり (mm) に合う番地の刻み。端まで番地が足りない図面は、絵の大きさを変えずに 1 マスを 2 倍・4 倍にする。 */
+export function gridOf(widest: number, cells: number): Grid {
+  const scale = [1, 2].find((one) => widest / (CELL_MM * one) <= cells) ?? 4;
+  return { cellMm: CELL_MM * scale, pitch: PITCH * scale };
+}
 
 type Mirror = 'x' | 'y' | null;
 export type KicadTurn = { readonly angle: 0 | 90 | 180 | 270; readonly mirror: Mirror };

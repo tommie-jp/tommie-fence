@@ -900,8 +900,8 @@ describe('x,y の番地と、取り違えやすい語', () => {
   });
 
   test('reads a word that starts with a digit and holds a comma as a place, not as a pin', () => {
-    // `2.5555,1` を「部品 2 の 5555,1 番ピン」と読むと、直しに行く先が無い。
-    expect(wireMessageOf('2.5555,1 -- 3,1').message).toContain('小数は 3 桁まで');
+    // `2.55555,1` を「部品 2 の 55555,1 番ピン」と読むと、直しに行く先が無い。
+    expect(wireMessageOf('2.55555,1 -- 3,1').message).toContain('小数は 4 桁まで');
   });
 
   test('still reads a pin with a number after the dot as a pin', () => {

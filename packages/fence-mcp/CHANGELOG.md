@@ -11,7 +11,6 @@
 
 - `fence_parts` の種類の行に、似た部品の選び方 (`note:`) を添える。スピーカー・ブザー・イヤホンの 5 種類。`?lang=en` なら英語で返す
 - `fence_parts` が圧電スピーカー (`speaker-piezo`) とクリスタルイヤホン (`earphone-crystal`) を、日本語でも英語でも引ける
-- `fence_parts` が圧電スピーカー (`speaker-piezo`) を「圧電スピーカー」「piezo speaker」で引ける
 - 回路図の `unused:` (意図して使わないピン) に書いたピンを、「どこにもつながっていません」と言わない
 
 ### Changed

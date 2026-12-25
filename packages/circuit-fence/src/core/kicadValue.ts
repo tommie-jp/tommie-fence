@@ -23,12 +23,22 @@ export const isKicadPart = (part: PartSpec): part is MultiTerminalPart => part.k
 export const kicadValueType = (part: MultiTerminalPart): string | null =>
   kicadDeviceOf(part)?.type ?? BY_NAME.find(([shape]) => shape.test(part.value ?? ''))?.[1] ?? null;
 
+/** 記号に添えられない値なら、その理由。 */
+function kicadValueProblem(part: MultiTerminalPart, value: string): string | null {
+  const type = kicadValueType(part);
+  return type === null ? null : unitValueProblem(type, value);
+}
+
+/** 記号の参照 (`Device/R`) の後ろに書ける値か。まだ部品になっていない所 (KiCad の図面を読むとき) で使う。 */
+export const isKicadValue = (id: string, ref: string, value: string): boolean => kicadValueProblem({
+  kind: 'multi-terminal', id, type: KICAD, at: { row: 0, col: 0 }, value: ref, orientation: null, turn: { rotate: 0, mirror: false }, line: 0, spelling: [], written: '',
+}, value) === null;
+
 /** 読めない値を断って落とす (部品は残す)。素の数の容量 (`47`) や大きい `K` は、ほかの部品と同じに断る。 */
 export function checkKicadValue<P extends PartSpec>(part: P, errors: FenceError[], textProblem: (text: string) => string | null): P {
   if (!isKicadPart(part) || part.kicadValue === undefined) return part;
   const { kicadValue, ...bare } = part;
-  const type = kicadValueType(part);
-  const refused = (type === null ? null : unitValueProblem(type, kicadValue)) ?? textProblem(kicadValue);
+  const refused = kicadValueProblem(part, kicadValue) ?? textProblem(kicadValue);
   if (refused === null) return part;
   errors.push(fenceError(`部品 ${safeToken(part.id)}: ${refused}`, part.line));
   return bare as P;

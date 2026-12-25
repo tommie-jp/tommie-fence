@@ -22,6 +22,9 @@ export const EMIT_TEX = '--emit-tex';
 /** SPICE のネットリストを書き出す動詞。読み方は render と同じで、立てる旗だけが違う。 */
 export const SPICE = 'spice';
 
+/** KiCad の回路図を書き出す動詞。`spice` と同じく、読み方は render と同じ。 */
+export const TO_KICAD = 'to-kicad';
+
 /** KiCad の回路図を読む動詞。入力が Markdown でないので、読み取りごと別にする (`fromKicad.ts`)。 */
 export const FROM_KICAD = 'from-kicad';
 
@@ -30,6 +33,7 @@ export const USAGE = `使い方:
   circuit-fence check  <ファイルかディレクトリ...>
   circuit-fence spice  <ファイルかディレクトリ...> [--out <出力先>]
   circuit-fence from-kicad <図.kicad_sch...> [--out <出力先>]
+  circuit-fence to-kicad <ファイルかディレクトリ...> [--out <出力先>]
   circuit-fence --version
 
   .md からは \`\`\`circuit フェンスを取り出し、.yaml はそのまま 1 枚の図として描きます。
@@ -46,6 +50,9 @@ export const USAGE = `使い方:
   位置・向き・線は KiCad のまま写します。内蔵に無い記号は、出力先の .tommie-fence/kicad/ に写します。
   既にあるファイルは上書きしません。写さなかった物は、お知らせで言います。
 
+  to-kicad は KiCad 9 以降の回路図 (.kicad_sch) を書き出します。書き出せるのは kicad の記号と、
+  ground / vcc / vee / port だけの図です。KiCad で保存した図面は上書きしません。
+
   --version は処理系の版を出します。図の右下にも既定で刻みます (消すなら style: stamp: off)
   (字は処理系が埋めるので、手で書いて古びることがありません)。
 
@@ -59,10 +66,10 @@ export function parseArgs(argv: readonly string[]): ArgsResult {
   if (argv.includes(EMIT_TEX)) {
     return invalid(`${EMIT_TEX} はなくなりました (回路図は TeX を使わずに描きます。図は render の .svg を使ってください)`);
   }
-  const isSpice = argv[0] === SPICE;
-  const parsed = parseCliArgs(isSpice ? ['render', ...argv.slice(1)] : argv, [...RETIRED_FLAGS, ...CARD_FLAGS], [...CARD_VALUES, ...RETIRED_VALUES]);
+  const verb = [SPICE, TO_KICAD].find((name) => name === argv[0]);
+  const parsed = parseCliArgs(verb !== undefined ? ['render', ...argv.slice(1)] : argv, [...RETIRED_FLAGS, ...CARD_FLAGS], [...CARD_VALUES, ...RETIRED_VALUES]);
   if (!parsed.ok) return parsed;
-  if (isSpice) return { ok: true, value: { ...parsed.value, flags: new Set([...parsed.value.flags, SPICE]) } };
+  if (verb !== undefined) return { ok: true, value: { ...parsed.value, flags: new Set([...parsed.value.flags, verb]) } };
   // check は何も書き出さないので、書き出し先を受けると嘘になる (`--out` は共有の読み取りが断る)。
   if (parsed.value.command === 'check' && RETIRED_FLAGS.some((flag) => parsed.value.flags.has(flag))) {
     return invalid('check は何も書き出しません (--embed-fonts は render で使う旗でした)');
