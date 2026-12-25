@@ -5,7 +5,7 @@ import type { PartSpec } from '../types.ts';
 /**
  * KiCad の記号で描いた部品を、**計算では今まである種類 (`resistor` `npn` …) として扱う**ための読み替え。
  *
- * - 汎用の記号 (`Device/R` など) は名前の表で決める。値は記号に無いので、`spice:` に書いてもらう
+ * - 汎用の記号 (`Device/R` など) は名前の表で決める。値は、記号の後ろに書いた物か `spice:` から
  * - 型番の記号 (`Diode/` `Transistor_BJT/` `Transistor_FET/`) は、**ピンの名前と説明の字**で決める。型番は値として渡すので、
  *   モデルの選び方 (渡されたモデル → 表 → 標準) は今までの記号と同じになる
  * - **決めきれない物は null** (ダーリントン・抵抗入り・JFET・双方向など)。呼ぶ側が「モデルがありません」と断る。
@@ -14,7 +14,7 @@ import type { PartSpec } from '../types.ts';
 export type KicadDevice = {
   /** 今まである種類の名前。抵抗で代用する物は、記号の名前 (`Device/Fuse`)。 */
   readonly type: string;
-  /** モデルを引く型番。汎用の記号は null。 */
+  /** 値かモデルを引く型番。記号の後ろに書いた値 → 記号の名前。汎用の記号に値が無ければ null。 */
   readonly value: string | null;
   /** 計算での端 (`from` `collector` …) → KiCad のピン。同じ名前のピンが何本もあれば全部。 */
   readonly pins: ReadonlyMap<string, { readonly name: string; readonly anchors: readonly string[] }>;
@@ -29,6 +29,8 @@ export const isSwitch = (type: string): boolean => /^(switch|button)/.test(type)
 type Ends = Readonly<Record<string, string>>;
 const IN_ORDER: Ends = { from: '1', to: '2' };
 const DIODE: Ends = { from: 'A', to: 'K' };
+const BJT: Ends = { collector: 'C', base: 'B', emitter: 'E' };
+const FET: Ends = { drain: 'D', gate: 'G', source: 'S' };
 const POT: Ends = { from: '1', to: '3', wiper: '2' };
 
 /** 汎用の記号。`_Small` と `_US` は同じ物の別の絵。 */
@@ -49,14 +51,26 @@ const GENERIC: Readonly<Record<string, readonly [type: string, ends: Ends]>> = {
   'Switch/SW_SPST': ['switch', IN_ORDER],
   'Jumper/Jumper_2_Open': ['switch', IN_ORDER],
   'Jumper/SolderJumper_2_Open': ['switch', IN_ORDER],
+  // シミュレーション用の記号。電源は 1 番が + (電流源の電流は、中を 1 番から 2 番へ流れる)。
+  'Simulation_SPICE/D': ['diode', DIODE],
+  'Simulation_SPICE/NPN': ['npn', BJT],
+  'Simulation_SPICE/PNP': ['pnp', BJT],
+  'Simulation_SPICE/NMOS': ['nmos', FET],
+  'Simulation_SPICE/PMOS': ['pmos', FET],
+  'Simulation_SPICE/NMOS_Substrate': ['nmos', { ...FET, bulk: 'Bulk' }],
+  'Simulation_SPICE/PMOS_Substrate': ['pmos', { ...FET, bulk: 'Bulk' }],
+  'Simulation_SPICE/NJFET': ['njfet', FET],
+  'Simulation_SPICE/PJFET': ['pjfet', FET],
+  'Simulation_SPICE/VDC': ['vsource', IN_ORDER],
+  'Simulation_SPICE/IDC': ['isource', IN_ORDER],
+  'Simulation_SPICE/VSIN': ['sine', IN_ORDER],
+  'Simulation_SPICE/VPULSE': ['square', IN_ORDER],
+  'Simulation_SPICE/Potentiometer': ['potentiometer', POT],
 };
 /** `r=` を書けば、抵抗で代用できる記号。 */
 const RESISTIVE: readonly string[] = ['Device/Fuse', 'Device/Polyfuse', 'Device/FerriteBead', 'Device/Buzzer', 'Device/Speaker', 'Motor/Motor_DC'];
 
 const plainRef = (ref: string): string => ref.replace(/(_Small|_US)+$/, '');
-
-const BJT: Ends = { collector: 'C', base: 'B', emitter: 'E' };
-const FET: Ends = { drain: 'D', gate: 'G', source: 'S' };
 
 const NOT_A_DIODE = /TVS|\bESD\b|transient|suppress|varicap|varactor|photo|bidirectional|tunnel|array|dual|bridge|LED|current.?limit|thyristor/i;
 const NOT_A_BJT = /darlington|bias|digital|resistor|dual|pair|array|IGBT|photo/i;
@@ -115,21 +129,30 @@ export function kicadDeviceOf(part: PartSpec): KicadDevice | null {
   const unit = kicadUnitOf(part.id, part.value);
   if (unit === null || unit.symbol.units !== 1) return null;
   const read = known.get(unit);
-  if (read !== undefined) return read;
-  const device = readDevice(unit);
-  known.set(unit, device);
-  return device;
+  const device = read === undefined ? readDevice(unit) : read;
+  if (read === undefined) known.set(unit, device);
+  // 記号の後ろに書いた値は、記号の名前の型番より先に使う (KiCad の図でも、部品を決めるのは値の欄)。
+  return device === null || part.kicadValue === undefined ? device : { ...device, value: part.kicadValue };
 }
 
 function readDevice(unit: KicadUnit): KicadDevice | null {
   const [library = '', name = ''] = unit.ref.split('/');
   const plain = plainRef(unit.ref);
   const generic = GENERIC[plain] ?? (RESISTIVE.includes(plain) ? [plain, IN_ORDER] as const : undefined);
-  const chosen = generic ?? byLibrary(library, unit);
+  // 古いライブラリの `Device/Q_NPN_BEC` は、型番でなく形の名前なので、値にはしない。
+  const drawn = generic ?? (library === 'Device' ? deviceTransistor(name, unit) : null);
+  const chosen = drawn ?? byLibrary(library, unit);
   if (chosen === null) return null;
   const [type, ends] = chosen;
   const pins = pinsOf(unit, ends);
-  return pins === null ? null : { type, value: generic === undefined ? name : null, pins };
+  return pins === null ? null : { type, value: drawn === null ? name : null, pins };
+}
+
+function deviceTransistor(name: string, { symbol }: KicadUnit): readonly [string, Ends] | null {
+  const words = `${name.replaceAll('_', ' ')} ${symbol.properties.Description ?? ''}`;
+  const [typeOf, ends] = /^Q_(NPN|PNP)/.test(name) ? [bjtType, BJT] as const : /^Q_[NP]MOS/.test(name) ? [fetType, FET] as const : [() => null, BJT] as const;
+  const type = typeOf(words);
+  return type === null ? null : [type, ends];
 }
 
 function byLibrary(library: string, { symbol }: KicadUnit): readonly [string, Ends] | null {

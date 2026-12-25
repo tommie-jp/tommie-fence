@@ -22,7 +22,8 @@ export type SpiceSetting = {
   readonly line: number | null;
   readonly numbers: Readonly<Partial<Record<NumberKey, number>>>;
   readonly model?: string;
-  readonly state?: 'on' | 'off';
+  /** `on` `off` か、切り替えスイッチの共通の端がつながるピン (`throwSwitch.ts`)。 */
+  readonly state?: string;
   /** 時間波形を始めるときの、容量の電圧かコイルの電流。 */
   readonly ic?: InitialValue;
 };
@@ -62,7 +63,7 @@ const HERTZ: Unit = { symbol: 'Hz', prefixes: 'kMG', bare: true, example: '1k / 
 const SECOND: Unit = { symbol: 's', prefixes: 'munp', bare: false, example: '10u / 5ms / 1s' };
 const VOLT: Unit = { symbol: 'V', prefixes: 'kmu', bare: true, negative: true, example: '5 / 100m / -5V' };
 const AMPERE: Unit = { symbol: 'A', prefixes: 'munp', bare: false, negative: true, example: '1m / 10u / 1A' };
-const OHM: Unit = { symbol: '', prefixes: 'kMGm', bare: true, example: '8 / 4.7k / 1M' };
+const OHM: Unit = { symbol: '', prefixes: 'kMGmu', bare: true, example: '8 / 4.7k / 1M' };
 const FARAD: Unit = { symbol: 'F', prefixes: 'munpf', bare: false, example: '100n / 47p' };
 const HENRY: Unit = { symbol: 'H', prefixes: 'munp', bare: false, example: '100u / 10m / 1H' };
 const DEGREE: Unit = { symbol: 'deg', prefixes: '', bare: true, negative: true, example: '90 / -90deg' };

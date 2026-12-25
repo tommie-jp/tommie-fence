@@ -111,7 +111,7 @@ describe('間違った回路を回さない', () => {
 
   test('モデルに無い型番・足・レギュレーターは断り、外し方を言う', () => {
     const wires = ['1,1 -- U1.1', 'U1.2 -- 5,9', 'U1.3 -- 12,3'];
-    for (const written of ['dip8 5,5 LM386', 'dip8 5,5 LM393', 'dip8 5,5', 'dip28 5,5 ATmega328P', 'regulator 5,3 7905', 'regulator 5,3', 'ic3 5,3 UM66T', 'kicad 5,3 Regulator_Linear/L7905']) {
+    for (const written of ['dip8 5,5 LM386', 'dip8 5,5 LM386', 'dip8 5,5', 'dip28 5,5 ATmega328P', 'regulator 5,3 7905', 'regulator 5,3', 'ic3 5,3 UM66T', 'kicad 5,3 Regulator_Linear/L7905']) {
       expect(read(board([`U1: ${written}`, ...LOAD], wires)).refused, written).toContain('外して計算するなら spice: に U1: state=off');
     }
   });

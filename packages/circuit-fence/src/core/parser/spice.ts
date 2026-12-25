@@ -17,7 +17,7 @@ const isNumberKey = (key: string): key is NumberKey => Object.hasOwn(NUMBER_KEYS
 function readPart(text: string, line: number | null, say: Say): SpiceSetting {
   const numbers: Partial<Record<NumberKey, number>> = {};
   let model: string | undefined;
-  let state: 'on' | 'off' | undefined;
+  let state: string | undefined;
   let ic: InitialValue | undefined;
   const seen = new Set<string>();
   for (const word of text.trim().split(/\s+/)) {
@@ -38,8 +38,9 @@ function readPart(text: string, line: number | null, say: Say): SpiceSetting {
       if (/^[\w.+-]{1,32}$/.test(value)) model = value;
       else say(`model= は型番で書きます (${safeToken(value)})`, word);
     } else if (key === 'state') {
-      if (value === 'on' || value === 'off') state = value;
-      else say(`state= は on か off です (${safeToken(value)})`, word);
+      // 部品に合うか (on・off か、切り替えスイッチのピン) は、図と突き合わせるときに見る。
+      if (/^[\w.+-]{1,16}$/.test(value)) state = value;
+      else say(`state= は on か off (切り替えスイッチはピンの名前) です (${safeToken(value)})`, word);
     } else {
       say(`知らない鍵です: ${safeToken(key)} (${SETTING_KEYS.join(' / ')} が使えます)`, word);
     }

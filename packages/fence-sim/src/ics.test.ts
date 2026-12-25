@@ -6,7 +6,7 @@ import { simulate } from './simulate.ts';
 
 /**
  * 内蔵の IC のモデル (circuit-fence の `spice/ics.ts`) を回し、**データシートの式と標準値**に照らす。
- * NE555 は TI SLFS022K、TLC555 は SLFS043K、LM358 は SLOS068AB、TL072 は SLOS080W、LM741 は SNOSC25D、NE5532 は SLOS075K、NJM4556A は日清紡の 2025-03-06 版、78xx は SLVS056P、78Lxx は SLVS010X、LM317 は SLVS044Z。
+ * NE555 は TI SLFS022K、TLC555 は SLFS043K、LM358 は SLOS068AB、TL072 は SLOS080W、LM741 は SNOSC25D、NE5532 は SLOS075K、NJM4556A は日清紡の 2025-03-06 版、MCP6002 は Microchip DS20001733L、LM393 は SLCS005AH、78xx は SLVS056P、78Lxx は SLVS010X、LM317 は SLVS044Z。
  * 合わないと分かっている所は `docs/01-syntax.md` の「内蔵の IC」に書いてある。
  *
  * WebAssembly 版では常に、ネイティブ版は ngspice のある機械でだけ回す (版が違うと、式の素子とスイッチの解き方が変わりうる)。
@@ -194,10 +194,60 @@ describe.each(ENGINES)('%s', (_, engine) => {
       expect(Math.abs(value('i.VS') - 0.7e-3)).toBeLessThan(0.15e-3);
     });
 
+    test('5 V の MCP6002 は、電源の 25 mV 手前まで振れ、GBW は 1 MHz', async () => {
+      const high = await run(5, ...amp('MCP6002', 'vsource 3,3 3,9 1', '100k', '1k'), 'op');
+      expect(high('v.out')).toBeGreaterThan(4.95);
+      expect(high('v.out')).toBeLessThan(4.985);
+      const value = await run(5, ...amp('MCP6002', 'sine 3,3 3,9 1m', '100k', '1k'), 'ac dec 40 10 10M', ['V1: offset=10m']);
+      near(value('highHz'), 1e6 / 101, 0.02);
+    });
+
     test('正帰還の発振 (R 10k・C 10n) の周期は、2RC ln 3 の 5 % 以内', async () => {
       const parts = ['U1: opamp 5,3', 'R1: resistor 3,2 3,9 10k', 'R2: resistor 3,2 12,2 10k', 'R3: resistor 4,4 12,4 10k', 'C1: capacitor 4,4 4,9 10n', 'out: port 12,3'];
       const value = await run(5, parts, ['U1.+ -- 3,2', 'U1.- -- 4,4', 'U1.out -- 12,3', '12,2 -- 12,4'], 'tran 1u 5m', ['U1: vp=10 vn=-10', 'C1: ic=1V']);
       near(value('out.hertz'), 1 / (2 * 1e-4 * Math.log(3)), 0.05);
+    });
+  });
+
+  describe('比較器 (LM393)', () => {
+    const compare = (input: string, load: string): readonly [string[], string[]] => [
+      ['U1: dip8 5,5 LM393', `V1: ${input}`, 'V2: vsource 8,3 8,9 2.5', load, 'out: port 12,3'],
+      ['U1.8 -- 1,1', 'U1.4 -- 5,9', 'U1.3 -- 3,3', 'U1.2 -- 8,3', 'U1.1 -- 12,3'],
+    ];
+
+    test('+ 側が高ければ引き上げの抵抗で電源まで、低ければ 0 V の近くまで動く。5 mV の差で切り替わる', async () => {
+      const at = async (volts: string): Promise<number> => (await run(5, ...compare(`vsource 3,3 3,9 ${volts}`, 'RL: resistor 12,1 12,3 10k'), 'op'))('v.out');
+      expect(await at('2.505')).toBeCloseTo(5, 2);
+      expect(await at('2.495')).toBeLessThan(0.05);
+    });
+
+    test.each([['4m', 0.15, 0.01], ['16m', 1.5, 0.05]])('%sA を吸わせた出力は、標準 %d V', async (amps, expected, off) => {
+      const value = await run(5, ...compare('vsource 3,3 3,9 1.5', `I1: isource 12,1 12,3 ${amps}`), 'op');
+      expect(Math.abs(value('v.out') - expected)).toBeLessThan(off);
+    });
+
+    test('引き上げの抵抗が無ければ、出力は上がらない', async () => {
+      const value = await run(5, ...compare('vsource 3,3 3,9 5', 'RL: resistor 12,3 12,9 10k'), 'op');
+      expect(Math.abs(value('v.out'))).toBeLessThan(0.01);
+    });
+
+    test('消費電流は、2 回路で標準 0.8 mA', async () => {
+      const [parts, wires] = compare('vsource 3,3 3,9 5', 'RL: resistor 12,1 12,3 10k');
+      const value = await run(5, [...parts, 'RM: resistor 13,1 13,5 10k'], [...wires, 'U1.5 -- 3,3', 'U1.6 -- 8,3', 'U1.7 -- 13,5'], 'op');
+      expect(Math.abs(value('i.VS') - 0.8e-3)).toBeLessThan(0.1e-3);
+    });
+
+    test('正弦波を方形波にし、応答は標準 1.3 µs (それより短いパルスは通らない)', async () => {
+      const [parts, wires] = compare('sine 3,3 3,9 1', 'RL: resistor 12,1 12,3 5.1k');
+      const value = await run(5, parts, wires, 'tran 100n 200u', ['V1: freq=100k offset=2.5']);
+      near(value('out.mean'), 2.5, 0.05);
+      expect(value('out.max')).toBeGreaterThan(4.9);
+      const lowest = async (duty: string): Promise<number> => {
+        const [pulse, lines] = compare('square 3,3 3,9 1', 'RL: resistor 12,1 12,3 5.1k');
+        return (await run(5, pulse, lines, 'tran 50n 400u', [`V1: freq=10k offset=2.5 duty=${duty}`]))('out.min');
+      };
+      expect(await lowest('98.85%')).toBeGreaterThan(4.5);
+      expect(await lowest('98.4%')).toBeLessThan(1);
     });
   });
 

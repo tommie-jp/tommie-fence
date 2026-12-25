@@ -1,7 +1,9 @@
 import { fenceError, safeToken } from '../errors.ts';
+import type { Address } from '../model/address.ts';
 import type { Circuit } from '../model/circuit.ts';
 import { netLookupOf } from '../model/nets.ts';
 import type { FenceError, MultiTerminalPart, OneTerminalPart, PartSpec, TwoTerminalPart } from '../types.ts';
+import { KICAD } from '../kicadPart.ts';
 import { lookupPartType } from '../parts.ts';
 import { readScaled } from '../values.ts';
 import { modelNameOf } from './chooseModel.ts';
@@ -17,6 +19,7 @@ import type { NumberKey, SpiceAnalysis, SpiceSetting, SpiceSpec } from './spec.t
 import { MAX_CORNERS, waveText } from './wave.ts';
 import { icKeys, placeIc, placeOpampSymbol, stateProblem, supplyProblem } from './placeIc.ts';
 import type { PinNode, SettingOf } from './placeIc.ts';
+import { ON_OHMS, placeThrowSwitch, throwProblem, throwSwitchOf } from './throwSwitch.ts';
 
 /**
  * 回路図を SPICE のネットリストに書き出す (52 の docs/203)。**計算はしない** — 字を組むだけの純関数。
@@ -51,8 +54,7 @@ export type SpiceResult = {
   readonly assumed: readonly FenceError[];
 };
 
-/** 理想に近いスイッチの on の抵抗と、直流の道の無い節点を GND につなぐ抵抗。 */
-const ON_OHMS = 0.01;
+/** 直流の道の無い節点を GND につなぐ抵抗。 */
 const LEAK_OHMS = 1e9;
 const DEFAULT_GBW = 1e6;
 /** `sp` の口の抵抗 (`z0=` で替えられる) と、2 つめの口の直流を切る容量。 */
@@ -65,6 +67,7 @@ const DC_SOURCES = ['vsource', 'battery', 'solar'];
 
 /** 種類ごとに書ける鍵。ここに無い鍵は断る (効かない鍵を黙って読み飛ばさない)。 */
 function allowedKeys(part: PartSpec): readonly string[] {
+  if (throwSwitchOf(part) !== null) return ['state'];
   const device = kicadDeviceOf(part);
   if (device === null) return keysOfType(part.type) ?? icKeys(part);
   // KiCad の部品は、どれも `state=off` で外せる (スイッチだけは、開くの意味)。
@@ -111,12 +114,13 @@ export function checkSpice(circuit: Circuit, spec: SpiceSpec): readonly FenceErr
       const hint = allowed.length === 0 ? '書ける鍵はありません' : `書けるのは ${allowed.map((name) => `${name}=`).join(' / ')}`;
       errors.push(fenceError(`spice の ${safeToken(id)}: ${typeOf(part)} に ${key}= は効きません (${hint})`, setting.line, part.line, key));
     }
-    for (const problem of [supplyProblem(id, setting), stateProblem(isSwitch(typeOf(part)) ? typeOf(part) : part.type, setting)]) if (problem !== null) errors.push(fenceError(`spice の ${safeToken(id)}: ${problem}`, setting.line, part.line, id));
+    const thrown = throwSwitchOf(part);
+    const state = thrown === null ? stateProblem(isSwitch(typeOf(part)) ? typeOf(part) : part.type, setting) : throwProblem(thrown, setting.state);
+    for (const problem of [supplyProblem(id, setting), state]) if (problem !== null) errors.push(fenceError(`spice の ${safeToken(id)}: ${problem}`, setting.line, part.line, id));
   }
   const sourceOf = (id: string, what: string): void => {
     const part = byId.get(id);
-    // KiCad の電池は、振れるが、利得の入口にはできない (入口は 2 端子の部品から決める)。
-    if (part !== undefined && [...AC_SOURCES, ...DC_SOURCES, 'isource'].includes(what === 'in' ? part.type : typeOf(part))) return;
+    if (part !== undefined && [...AC_SOURCES, ...DC_SOURCES, 'isource'].includes(typeOf(part))) return;
     errors.push(fenceError(`spice の ${what}: ${safeToken(id)} は電源の部品 ID ではありません`, spec.line, null, id));
   };
   if (spec.input !== null) sourceOf(spec.input, 'in');
@@ -184,7 +188,8 @@ function amount(deck: Deck, part: TwoTerminalPart, setting: SpiceSetting, key: N
   const read = part.value === null ? null : readScaled(part.type, part.value);
   const value = setting.numbers[key] ?? (read === null ? null : scaled(read.digits, read.prefix));
   if (value === null) {
-    deck.refuse(part, `${part.value === null ? '値がありません' : `値 ${safeToken(part.value)} を数として読めません`} (spice: に ${part.id}: ${key}=… と書きます)`);
+    const hint = part.written === KICAD ? '記号の後ろに値を書くか、' : '';
+    deck.refuse(part, `${part.value === null ? '値がありません' : `値 ${safeToken(part.value)} を数として読めません`} (${hint}spice: に ${part.id}: ${key}=… と書きます)`);
     return null;
   }
   if (positive && value <= 0) {
@@ -386,6 +391,7 @@ function addKicadDevice(deck: Deck, part: MultiTerminalPart, device: KicadDevice
   }));
   const loose = [...device.pins].filter(([end]) => nodes.get(end) === null).map(([, { name }]) => name);
   if (loose.length > 0) return deck.refuse(part, `つながっていないピンがあります: ${loose.join(' / ')}`);
+  if (nodes.has('bulk') && nodes.get('bulk') !== nodes.get('source')) return deck.refuse(part, 'Bulk のピンは、ソース (S) と同じネットにつないだときだけ回せます');
   if (!isTwoEnded(device)) return addMultiTerminal(deck, { ...part, type, value }, parts, (_, anchor) => nodes.get(anchor) ?? null, settingOf);
   const { id, line, at, spelling, written } = part;
   const plain: TwoTerminalPart = {
@@ -393,6 +399,15 @@ function addKicadDevice(deck: Deck, part: MultiTerminalPart, device: KicadDevice
     current: null, currentReversed: false, voltage: null, voltageReversed: false,
   };
   addTwoTerminal(deck, plain, { from: nodes.get('from') ?? '0', to: nodes.get('to') ?? '0' }, nodes.get('wiper') ?? null, setting, context);
+}
+
+/** 2 端子の部品 (KiCad の記号を読み替えた物も) の、両端のネットの名前。 */
+function endNetsOf(part: PartSpec, cell: (address: Address) => string, ofPin: (id: string, anchor: string) => string | null): Ends | null {
+  if (part.kind === 'two-terminal') return { from: cell(part.from), to: cell(part.to) };
+  const pins = kicadDeviceOf(part)?.pins;
+  const net = (end: string): string | null => pins?.get(end)?.anchors.map((anchor) => ofPin(part.id, anchor)).find((found) => found !== null) ?? null;
+  const [from, to] = [net('from'), net('to')];
+  return from === null || to === null ? null : { from, to };
 }
 
 function addMultiTerminal(deck: Deck, part: MultiTerminalPart, parts: readonly PartSpec[], pinNode: PinNode, settingOf: SettingOf): void {
@@ -584,7 +599,7 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null, given: read
   const deck = new Deck(given);
   const lookup = netLookupOf(circuit);
   const netNames = lookup.nets.map((net) => net.name);
-  const cell = (address: Parameters<typeof lookup.ofCell>[0]): string => lookup.ofCell(address) ?? '';
+  const cell = (address: Address): string => lookup.ofCell(address) ?? '';
   const joins = circuit.parts.flatMap((part): [string, string][] =>
     (part.kind === 'two-terminal' && part.type === 'short' ? [[cell(part.from), cell(part.to)]] : []));
   const names = nodeNamesOf(circuit, netNames, deck, joins);
@@ -599,7 +614,7 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null, given: read
   const settingOf = (part: PartSpec): SpiceSetting => spec.parts.get(part.id) ?? NO_SETTING;
 
   // 入口の電源。書いてあればそれ、無ければ波の電源が 1 つだけのときにそれ。
-  const waves = circuit.parts.filter((part) => AC_SOURCES.includes(part.type));
+  const waves = circuit.parts.filter((part) => AC_SOURCES.includes(typeOf(part)));
   const inputId = spec.input ?? (waves.length === 1 ? (waves[0] as PartSpec).id : null);
   const inputPart = circuit.parts.find((part) => part.id === inputId);
   if (analysis !== null && needsInput(analysis)) {
@@ -632,7 +647,9 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null, given: read
         return net === null ? null : node(net);
       };
       const device = kicadDeviceOf(part);
-      if (device === null) addMultiTerminal(deck, part, circuit.parts, pinNode, settingOf);
+      const thrown = throwSwitchOf(part);
+      if (thrown !== null) placeThrowSwitch(deck, part, thrown, pinNode, settingOf(part).state);
+      else if (device === null) addMultiTerminal(deck, part, circuit.parts, pinNode, settingOf);
       else addKicadDevice(deck, part, device, circuit.parts, pinNode, settingOf, { analysis, input: inputId });
     }
   }
@@ -666,11 +683,13 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null, given: read
   if (deck.refused.length > 0) return { ...nothing, nodes, refused: deck.refused, assumed: deck.assumed };
 
   const at = (net: string | null): SpiceNode | null => (net === null ? null : nodes.find((row) => row.net === net) ?? null);
-  const voltage = inputPart?.kind === 'two-terminal' && inputPart.type !== 'isource' ? inputPart : null;
-  const input = at(voltage === null ? null : cell(voltage.from));
-  const measured = inputPart?.kind === 'two-terminal'
-    ? { element: elementOf(inputPart.id) ?? '', from: node(cell(inputPart.from)), to: node(cell(inputPart.to)), current: inputPart.type === 'isource' }
-    : null;
+  // 入口の電源の両端のネット。KiCad の電源は、読み替えた端から引く。
+  const entry = inputPart === undefined ? null : endNetsOf(inputPart, cell, (id, anchor) => lookup.ofPin(id, anchor));
+  const isCurrent = inputPart !== undefined && typeOf(inputPart) === 'isource';
+  const voltage = isCurrent ? null : entry;
+  const input = at(voltage?.from ?? null);
+  const measured = inputPart === undefined || entry === null ? null
+    : { element: elementOf(inputPart.id) ?? '', from: node(entry.from), to: node(entry.to), current: isCurrent };
   const line = analysis === null ? null : analysisLine(analysis, { elementOf: (id) => elementOf(id) ?? '', input: measured, output: outNet === null ? '' : node(outNet) });
   const elements = deck.elements.map((row) => {
     const part = circuit.parts.find(({ id }) => id === row.part);
@@ -690,7 +709,7 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null, given: read
     analysis,
     nodes,
     elements,
-    input: input === null || voltage === null ? null : { ...input, ref: node(cell(voltage.to)), part: voltage.id },
+    input: input === null || voltage === null ? null : { ...input, ref: node(voltage.to), part: inputPart?.id ?? '' },
     output: at(outNet),
     meter: wantsMeter ? elements.find(({ part }) => part === spec.output) ?? null : null,
     frequency: inputPart === undefined ? null : settingOf(inputPart).numbers.freq ?? null,

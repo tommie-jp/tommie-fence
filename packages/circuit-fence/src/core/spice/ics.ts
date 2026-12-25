@@ -34,9 +34,21 @@ export type AmpModel = {
   readonly quiescent: number;
 };
 
+/** 比較器 (オープンコレクタの出力)。 */
+export type ComparatorModel = {
+  /** 出力の抵抗と、吸い込める電流の上限 (A)。 */
+  readonly ohms: number;
+  readonly limit: number;
+  /** 入力が越えてから出力が動くまで (s)。 */
+  readonly delay: number;
+  /** 1 回路の消費電流 (A)。 */
+  readonly quiescent: number;
+};
+export const isComparator = (model: AmpModel | ComparatorModel): model is ComparatorModel => 'delay' in model;
+
 /** 足の名前。`channels` は回路ごと。`idle` は、つないであってもモデルに効かない足 (`NC`)。 */
 export type AmpChip = {
-  readonly amp: AmpModel;
+  readonly amp: AmpModel | ComparatorModel;
   readonly plus: string;
   readonly minus: string;
   readonly channels: readonly { readonly inp: string; readonly inn: string; readonly out: string }[];
@@ -46,7 +58,10 @@ export type AmpChip = {
 const LM358: AmpModel = { gain: 1e5, gbw: 0.7e6, slew: 0.3e6, high: 1.5, low: 5e-3, source: 30e-3, sink: 20e-3, weakSink: 30e-6, quiescent: 350e-6 };
 /** TI SLOS066AE (LM324) の 6.7・6.10 節。消費電流は 4 回路で 0.7 mA。 */
 const LM324: AmpModel = { gain: 1e5, gbw: 1.2e6, slew: 0.5e6, high: 1.5, low: 5e-3, source: 30e-3, sink: 20e-3, weakSink: 30e-6, quiescent: 175e-6 };
-/** TI SLOS080W (TL07xC) の 5.8・5.9 節。±15 V で ±13.5 V。出力の電流の上限は TL07xC の表に無いので、TL07xH の 26 mA を使う (仮)。 */
+/**
+ * TL08xC (TI SLOS081O の 5.7〜5.9 節) も同じ数。
+ * TI SLOS080W (TL07xC) の 5.8・5.9 節。±15 V で ±13.5 V。出力の電流の上限は TL07xC の表に無いので、TL07xH の 26 mA を使う (仮)。
+ */
 const TL07X: AmpModel = { gain: 2e5, gbw: 5.25e6, slew: 20e6, high: 1.5, low: 1.5, source: 26e-3, sink: 26e-3, quiescent: 1.4e-3 };
 
 /**
@@ -61,6 +76,20 @@ const NE5532: AmpModel = { gain: 1e5, gbw: 12e6, slew: 5e6, high: 2, low: 2, sou
  * 電流の上限は表に無いので、150 Ω の負荷で表の ±11 V になる 0.1 A とした (仮)。
  */
 const NJM4556A: AmpModel = { gain: 1e5, gbw: 8e6, slew: 3e6, high: 1.5, low: 1.5, source: 0.1, sink: 0.1, quiescent: 4.5e-3 };
+
+/**
+ * Microchip DS20001733L (MCP6001/2/4) の表: 112 dB・1 MHz・0.6 V/µs・100 µA、電流の上限は ±23 mA (5.5 V)。
+ * 出力の 25 mV は標準値が無いので、上限と下限の値を使う。
+ */
+const MCP600X: AmpModel = { gain: 4e5, gbw: 1e6, slew: 0.6e6, high: 25e-3, low: 25e-3, source: 23e-3, sink: 23e-3, quiescent: 100e-6 };
+
+/**
+ * TI SLCS006Z (LM339) の 6.10・6.14 節。出力は 0.15 V (4 mA) と 16 mA (1.5 V) の 2 点を通る曲線、応答は 1.3 µs (5 mV 越えたとき)、
+ * 消費電流は 4 回路で 0.8 mA。
+ */
+const LM339: ComparatorModel = { ohms: 31.25, limit: 24e-3, delay: 1.3e-6, quiescent: 200e-6 };
+/** TI SLCS005AH (LM393) の 5.8・5.11 節。0.15 V (4 mA)・1.3 µs、消費電流は 2 回路で 0.8 mA。吸い込める電流は標準値が無いので LM339 の値を使う (仮)。 */
+const LM393: ComparatorModel = { ...LM339, quiescent: 400e-6 };
 
 /** 型番の分からない `opamp`。出力は電源いっぱいまで振れ、スルーレートと電流の上限は無いのと同じ。 */
 export const PLAIN_AMP: AmpModel = { gain: 1e5, gbw: 1e6, slew: 1e9, high: 0, low: 0, source: 1, sink: 1, quiescent: 0 };
@@ -79,7 +108,31 @@ export const AMPS: Readonly<Record<string, AmpChip>> = {
   LM741: { amp: LM741, plus: 'V+', minus: 'V-', channels: [pair('OUT', 'IN-', 'IN+')] },
   NE5532: { amp: NE5532, plus: 'VCC+', minus: 'VCC-', channels: ['1', '2'].map((at) => pair(`${at}OUT`, `${at}IN-`, `${at}IN+`)) },
   NJM4556A: { amp: NJM4556A, plus: 'V+', minus: 'V-', channels: ['A', 'B'].map((at) => pair(`${at}OUT`, `${at}IN-`, `${at}IN+`)) },
+  MCP6002: { amp: MCP600X, plus: 'VDD', minus: 'VSS', channels: ['A', 'B'].map((at) => pair(`VOUT${at}`, `VIN${at}-`, `VIN${at}+`)) },
+  LM393: { amp: LM393, plus: 'VCC', minus: 'GND', channels: ['1', '2'].map((at) => pair(`${at}OUT`, `${at}IN-`, `${at}IN+`)) },
 };
+
+/** 型番の頭 → モデルの名前。KiCad の記号のように、パッケージの字が付く型番 (`MCP6002-xP`) を引く。`name` が無ければ、当たった字。 */
+const AMP_FAMILIES: readonly { readonly shape: RegExp; readonly name?: string; readonly amp: AmpModel | ComparatorModel }[] = [
+  { shape: /^LM(358|2904|258|158)(?!\d)/, name: 'LM358', amp: LM358 },
+  { shape: /^LM(324|2902|224|124)(?!\d)/, name: 'LM324', amp: LM324 },
+  { shape: /^TL0[78][124](?!\d)/, amp: TL07X },
+  { shape: /^LM741(?!\d)/, amp: LM741 },
+  { shape: /^(NE|SA)5532(?!\d)/, name: 'NE5532', amp: NE5532 },
+  { shape: /^NJM4556A/, amp: NJM4556A },
+  { shape: /^MCP600[124](?!\d)/, amp: MCP600X },
+  { shape: /^LM(339|2901|239|139)(?!\d)/, name: 'LM339', amp: LM339 },
+  { shape: /^LM(393|2903|293|193)(?!\d)/, name: 'LM393', amp: LM393 },
+];
+
+/** 型番からオペアンプか比較器のモデルを引く。無ければ null。 */
+export function ampFamilyOf(model: string): { readonly name: string; readonly amp: AmpModel | ComparatorModel } | null {
+  for (const { shape, name, amp } of AMP_FAMILIES) {
+    const found = shape.exec(model.toUpperCase());
+    if (found !== null) return { name: name ?? found[0], amp };
+  }
+  return null;
+}
 
 /** オペアンプの出力の抵抗 (仮。帰還を掛けると見えなくなる)。 */
 const AMP_OHMS = 10;
@@ -119,6 +172,27 @@ export function opAmp(name: string, amp: AmpModel, quiet = ''): Subcircuit {
   ]);
 }
 
+/** 出力が入れ替わる入力の幅 (V)。データシートの利得 200 V/mV で 15 V 動く幅から。 */
+const COMPARATOR_WIDTH = 75e-6;
+/** 遅れを作る容量と抵抗のうち、抵抗 (大きさは自由)。 */
+const DELAY_OHMS = 1e3;
+
+/**
+ * 比較器 1 回路。`−` 側が高いと、出力が `vn` へ電流を吸う。低いときは何も流さない (引き上げの抵抗が要る)。
+ * 遅れは、容量の電圧が半分を越えるまでの時間で作る。
+ */
+export function comparator(name: string, { ohms, limit, delay, quiescent }: ComparatorModel, quiet = ''): Subcircuit {
+  return subcircuit(name, ['inp', 'inn', 'vp', 'vn', 'out'], [
+    `Bc c 0 V=${unit(`0.5-V(inp,inn)/${COMPARATOR_WIDTH}`)}`,
+    `Rd c d ${DELAY_OHMS}${quiet}`,
+    `Cd d 0 ${Number((delay / (Math.LN2 * DELAY_OHMS)).toPrecision(4))}`,
+    `Bout out vn I=${unit('2*V(d)-1')}*max(V(out,vn),0)/(${ohms}+max(V(out,vn),0)/${limit})`,
+    `Rout out vn 1e9${quiet}`,
+    `Cout out vn ${PIN_FARADS}`,
+    `Biq vp vn I=${quiescent}*${unit('V(vp,vn)')}`,
+  ]);
+}
+
 /** 555 の、電源の電圧 `V(vcc,gnd)` で変わる数は式で書く。 */
 type TimerModel = {
   /** 電源を 3 つに分ける抵抗。 */
@@ -155,6 +229,13 @@ export const TIMERS: Readonly<Record<string, { readonly timer: TimerModel; reado
   NE555: { timer: NE555, power: 'VCC' },
   TLC555: { timer: TLC555, power: 'VDD' },
 };
+
+/** 型番から 555 のモデルを引く。CMOS の別の品 (`ICM7555` `LMC555`) は、数が違うので当てない。 */
+export function timerFamilyOf(model: string): { readonly name: string; readonly power: string } | null {
+  const upper = model.toUpperCase();
+  const name = /^(NE|NA|SA|SE|LM)555(?!\d)/.test(upper) ? 'NE555' : /^TLC555(?!\d)/.test(upper) ? 'TLC555' : null;
+  return name === null ? null : { name, power: TIMERS[name]?.power ?? '' };
+}
 
 /** 555 の足。`CONT` と `DISCH` は、つないでいなくてもよい。 */
 export const TIMER_PINS = ['GND', 'TRIG', 'OUT', 'RESET', 'CONT', 'THRES', 'DISCH'] as const;
