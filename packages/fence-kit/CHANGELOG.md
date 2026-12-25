@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.72.0] - 2026-12-25
+
 ### Added
 
 - `compareNetlists` に部品の種類と値 (`parts`) を渡せる。渡すと、値の違い (`values`)・抜けた部品 (`missing`)・名前の付け違い (`renamed`) も

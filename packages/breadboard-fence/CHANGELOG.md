@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.96.0] - 2026-12-25
+
 ### Added
 
 - `comparedPartsOfBreadboard` — 部品の種類と値を返す。図どうしを突き合わせる側が使う
