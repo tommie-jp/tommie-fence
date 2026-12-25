@@ -28,9 +28,12 @@ import { STAMP_TEXT } from '../version.ts';
 import { createCanvas } from './canvas.ts';
 import { drawCurrent } from './current.ts';
 import { drawPortArrows, portArrowsOf } from './portArrow.ts';
-import type { Canvas, Caption, CaptionRole } from './canvas.ts';
+import type { Box, Canvas, Caption, CaptionRole } from './canvas.ts';
 import { placeLabel, placeStackedLabel } from './labelPlace.ts';
 import { canDrawVoltage, canDrawVoltageArc, drawVoltage, drawVoltageArc } from './voltage.ts';
+import { captionMoves, recording } from './captionMove.ts';
+import type { CaptionMoves, Movable, Trace } from './captionMove.ts';
+import { kicadBody } from './kicad.ts';
 import { drawMultipole, isDrawableMultipole, pinPoint } from './multipole.ts';
 import { pinDotsOf } from './pinDots.ts';
 import type { PlacedWire } from './pinDots.ts';
@@ -423,7 +426,8 @@ function drawTwoTerminal(canvas: Canvas, part: TwoTerminalPart, pitch: number, w
   }
 }
 
-function drawOneTerminal(canvas: Canvas, part: OneTerminalPart, pitch: number, wire: number): void {
+/** `move` は、ほかの物に掛かった端子の名前をずらす量。 */
+function drawOneTerminal(canvas: Canvas, part: OneTerminalPart, pitch: number, wire: number, move: Vec = { x: 0, y: 0 }): void {
   const { x, y } = cm(toPoint(part.at, pitch));
 
   if (part.type === 'port' || part.type === 'antenna') {
@@ -433,10 +437,10 @@ function drawOneTerminal(canvas: Canvas, part: OneTerminalPart, pitch: number, w
     const text = plainText(part.id);
     const width = text.em * TEXT_PT;
     const gap = wire / 2 + INNER_SEP;
-    canvas.text(ink(text), x - gap - width / 2, y + gap, { size: TEXT_PT, color: NOTE_INK, align: 'center', tag: tagOf('name', text) });
+    canvas.text(ink(text), x - gap - width / 2 + move.x, y + gap + move.y, { size: TEXT_PT, color: NOTE_INK, align: 'center', tag: tagOf('name', text) });
     canvas.hold({
-      left: x - wire / 2 - 2 * INNER_SEP - width, right: x - wire / 2,
-      bottom: y + wire / 2, top: y + wire / 2 + 2 * INNER_SEP + CAP_HEIGHT * TEXT_PT,
+      left: x - wire / 2 - 2 * INNER_SEP - width + move.x, right: x - wire / 2 + move.x,
+      bottom: y + wire / 2 + move.y, top: y + wire / 2 + 2 * INNER_SEP + CAP_HEIGHT * TEXT_PT + move.y,
     });
     return;
   }
@@ -694,24 +698,49 @@ export const drawCircuit = (circuit: Circuit, options: DrawOptions = {}): string
  */
 export const captionsOfCircuit = (circuit: Circuit, options: DrawOptions = {}): readonly Caption[] | null => paint(circuit, options)?.captions() ?? null;
 
+/** 描いてみて、KiCad の記号の名札と値、端子の名前がほかの物に掛かっていれば、その字だけを逃がして描き直す。 */
 function paint(circuit: Circuit, options: DrawOptions): Canvas | null {
+  const trace: Trace = { boxes: [], owners: [] };
+  const first = paintOnce(circuit, options, NO_MOVES, trace);
+  if (first === null) return null;
+  const pitch = options.style?.pitch ?? DEFAULT_PITCH;
+  const movable = circuit.parts.flatMap((part, index): Movable[] => {
+    const body = part.kind === 'multi-terminal' ? kicadBody(part, pitch) : part.type === 'port' && part.kind === 'one-terminal' ? portBody(part, pitch) : null;
+    return body === null ? [] : [{ part: index, body }];
+  });
+  const moves = captionMoves(first.captions(), movable, trace);
+  return moves.size === 0 ? first : paintOnce(circuit, options, moves, { boxes: [], owners: [] });
+}
+
+const NO_MOVES: CaptionMoves = new Map();
+
+/** 端子の白丸の箱。 */
+function portBody(part: OneTerminalPart, pitch: number): Box {
+  const { x, y } = cm(toPoint(part.at, pitch));
+  return { left: x - NODE_RADIUS, right: x + NODE_RADIUS, bottom: y - NODE_RADIUS, top: y + NODE_RADIUS };
+}
+
+/** 1 度描く。描いた物の箱 (名札と値、題と刻印のほか) と、名札の持ち主を `trace` に足す。 */
+function paintOnce(circuit: Circuit, options: DrawOptions, moves: CaptionMoves, trace: Trace): Canvas | null {
   const style = options.style ?? EMPTY_STYLE;
   if (!isDrawable(circuit, style)) return null;
 
   const pitch = style.pitch ?? DEFAULT_PITCH;
   const wire = style.wireWidth ?? DEFAULT_WIRE_WIDTH;
-  const canvas = createCanvas();
+  const plain = createCanvas();
+  const canvas = recording(plain, trace.boxes);
   const cells = cellsOf(circuit);
 
-  if (style.grid === true) drawGrid(canvas, [...cells.values()].map((cell) => cell.address), style, pitch, wire);
+  if (style.grid === true) drawGrid(plain, [...cells.values()].map((cell) => cell.address), style, pitch, wire);
 
   const standard = style.standard ?? DEFAULT_STANDARD;
   const byId = new Map(circuit.parts.map((part) => [part.id, part]));
-  for (const part of circuit.parts) {
+  for (const [index, part] of circuit.parts.entries()) {
     canvas.owner(part.id);
     if (part.kind === 'two-terminal') drawTwoTerminal(canvas, part, pitch, wire, standard);
-    else if (part.kind === 'one-terminal') drawOneTerminal(canvas, part, pitch, wire);
-    else drawMultipole(canvas, part, pitch, wire, standard);
+    else if (part.kind === 'one-terminal') drawOneTerminal(canvas, part, pitch, wire, moves.get(index)?.name);
+    else drawMultipole(canvas, part, pitch, wire, standard, moves.get(index));
+    while (trace.owners.length < canvas.captions().length) trace.owners.push(index);
   }
   canvas.owner(null);
 
@@ -746,13 +775,14 @@ function paint(circuit: Circuit, options: DrawOptions): Canvas | null {
 
   const listing = listingOf(options.source ?? '');
   for (const note of circuit.notes) {
-    if (note.kind === 'text') drawTextNote(canvas, note, pitch, wire);
+    if (note.kind === 'box') drawShapeNote(plain, note, circuit, byId, pitch, wire); // 囲みの中は空いている
+    else if (note.kind === 'text') drawTextNote(canvas, note, pitch, wire);
     else if (note.kind === 'source') drawSourceNote(canvas, note, pitch, listing, wire);
     else drawShapeNote(canvas, note, circuit, byId, pitch, wire);
   }
 
-  if (circuit.title !== null) drawTitle(canvas, circuit.title, wire);
-  if (style.stamp !== false) drawStamp(canvas, wire);
+  if (circuit.title !== null) drawTitle(plain, circuit.title, wire);
+  if (style.stamp !== false) drawStamp(plain, wire);
 
-  return canvas;
+  return plain;
 }

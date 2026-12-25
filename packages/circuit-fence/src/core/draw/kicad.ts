@@ -10,6 +10,7 @@ import { labelText, valueText } from '../tex/figureText.ts';
 import { unitOf as unitOfValue } from '../tex/partText.ts';
 import type { MultiTerminalPart } from '../types.ts';
 import type { Box, Canvas, CaptionRole } from './canvas.ts';
+import type { CaptionShift } from './captionMove.ts';
 import { clearShift } from './clearShift.ts';
 import { TEXT_SIZES } from './layout.ts';
 import { CAP_HEIGHT, INNER_SEP, PT_PER_CM } from './metrics.ts';
@@ -293,7 +294,14 @@ const pinLine = ({ pin }: KicadPlacedPin, place: Placer): Box => {
   return { left: Math.min(tip.x, body.x), right: Math.max(tip.x, body.x), bottom: Math.min(tip.y, body.y), top: Math.max(tip.y, body.y) };
 };
 
-export function drawKicad(canvas: Canvas, part: MultiTerminalPart, pitch: number, wire: number): void {
+/** 名札と値の逃がし先を決めるための、胴の箱。KiCad の記号でなければ null。 */
+export function kicadBody(part: MultiTerminalPart, pitch: number): Box | null {
+  const unit = part.type === KICAD ? unitOf(part) : null;
+  return unit === null ? null : bodyBox(unit, placerOf(part, pitch).place);
+}
+
+/** `moves` は、ほかの物に掛かった名札と値をずらす量 (captionMove.ts)。 */
+export function drawKicad(canvas: Canvas, part: MultiTerminalPart, pitch: number, wire: number, moves: CaptionShift = {}): void {
   const unit = unitOf(part);
   if (unit === null) return;
   const { place, scale } = placerOf(part, pitch);
@@ -318,7 +326,9 @@ export function drawKicad(canvas: Canvas, part: MultiTerminalPart, pitch: number
     const [middle, near] = [box.left + (clash ? -1 : 1) * ((text.em * size) / 2 + INNER_SEP + wire / 2), INNER_SEP + wire / 2];
     const height = CAP_HEIGHT * size;
     const own: Box = { left: middle - width / 2, right: middle + width / 2, bottom: vertical === 'south' ? y + near - SUBSCRIPT_DROP * size : y - near - height, top: vertical === 'south' ? y + near + height : y - near };
-    putNode(canvas, text, size, { x: box.left, y }, `${vertical} ${clash ? 'east' : 'west'}`, wire, clearShift(own, taken, vertical === 'south' ? 1 : -1), undefined, role);
+    const clear = clearShift(own, taken, vertical === 'south' ? 1 : -1);
+    const more = moves[role] ?? { x: 0, y: 0 };
+    putNode(canvas, text, size, { x: box.left, y }, `${vertical} ${clash ? 'east' : 'west'}`, wire, { x: clear.x + more.x, y: clear.y + more.y }, undefined, role);
   };
   put(labelText(part.id, part.id), part.id, TEXT_SIZES.normal, box.top, 'south', pinXs(270), 'name');
   // 値があれば値だけを刷る。汎用の記号 (`Device/R`) の名前は型番ではないので刷らない。

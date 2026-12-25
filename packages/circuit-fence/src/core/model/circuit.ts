@@ -265,8 +265,16 @@ function canWriteSource(note: NoteSpec, sourceLines: readonly string[], errors: 
   return false;
 }
 
+/** 端子 (`port`) に重ねて置ける、その点の名前や電位を言うだけの印。 */
+const POINT_MARKS: ReadonlySet<string> = new Set(['port', 'vcc', 'vee', 'ground']);
+
+/** 端子を別名として、電源の印・GND・別の名前の端子と同じ点に置いているか (KiCad のラベルと同じ)。 */
+const isAlias = (a: PartSpec, b: PartSpec): boolean =>
+  [a, b].every((part) => POINT_MARKS.has(part.type)) && [a, b].some((part) => part.type === 'port') && a.id !== b.id;
+
 /** 2 つの部品が同じところを占めているか。 */
 function overlapping(a: PartSpec, b: PartSpec): boolean {
+  if (isAlias(a, b)) return false;
   if (a.kind !== 'two-terminal' || b.kind !== 'two-terminal') {
     // 交点に置く記号どうしは、同じ交点なら重なり。
     const here = a.kind === 'two-terminal' ? null : a.at;

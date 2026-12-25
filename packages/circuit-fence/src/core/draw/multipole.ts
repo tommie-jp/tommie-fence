@@ -22,6 +22,7 @@ import type { Place } from './place.ts';
 import { dipShape, isDip, putDipNumbers, showsDipNumbers } from './dip.ts';
 import { drawHeader, headerPinPoint, isDrawableHeader, isHeaderType } from './header.ts';
 import { drawKicad, isDrawableKicad, isKicadType, kicadPinPoint } from './kicad.ts';
+import type { CaptionShift } from './captionMove.ts';
 import type { Vec } from './metrics.ts';
 import { MULTIPOLES } from './multipoles.generated.ts';
 import { atWidth } from './widthShape.ts';
@@ -229,13 +230,13 @@ export function pinPoint(part: MultiTerminalPart, anchor: string, pitch: number,
   return placeOf({ x: point.x * PT_PER_CM, y: point.y * PT_PER_CM }, placed.turn)(at[0], at[1]);
 }
 
-export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: number, wire: number, standard: Standard): void {
+export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: number, wire: number, standard: Standard, moves?: CaptionShift): void {
   if (isHeaderType(part.type)) {
     drawHeader(canvas, part, pitch, wire);
     return;
   }
   if (isKicadType(part.type)) {
-    drawKicad(canvas, part, pitch, wire);
+    drawKicad(canvas, part, pitch, wire, moves);
     return;
   }
   const placedSymbol = multipoleOf(part, standard, pitch);
