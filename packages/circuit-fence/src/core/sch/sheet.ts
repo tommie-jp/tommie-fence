@@ -69,7 +69,7 @@ export type SheetSymbol = {
 export type SheetLabel = { readonly text: string; readonly at: Mm; readonly line: number };
 
 /** 読んだが写さない物。 */
-export type Dropped = { readonly what: string; readonly count: number; readonly line: number };
+export type Dropped = { readonly what: string; readonly count: number; readonly line: number; /** 子のシートのファイル (重なりを除く)。 */ readonly files?: readonly string[] };
 
 export type Sheet = {
   readonly version: number;

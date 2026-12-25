@@ -120,7 +120,9 @@ const DROPPED: readonly (readonly [head: string, what: string])[] = [
 ];
 const droppedOf = (root: SList): readonly Dropped[] => DROPPED.flatMap(([head, what]) => {
   const found = childrenOf(root, head);
-  return found[0] === undefined ? [] : [{ what, count: found.length, line: found[0].line }];
+  if (found[0] === undefined) return [];
+  const files = head === 'sheet' ? found.map(fieldsOf).map((fields) => fields.Sheetfile ?? fields['Sheet file'] ?? '').filter((file) => file !== '') : [];
+  return [{ what, count: found.length, line: found[0].line, ...(files.length > 0 ? { files: [...new Set(files)] } : {}) }];
 });
 
 /** 多すぎる物があれば、その言い分。 */

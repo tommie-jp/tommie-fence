@@ -33,6 +33,21 @@ describe('参照に使えない字のある記号の名前', () => {
   });
 });
 
+describe('子のシート', () => {
+  const child = (file: string, key = 'Sheetfile'): string => `(sheet (at 1 1) (size 5 5) (property "Sheetname" "S" (at 0 0 0)) (property "${key}" "${file}" (at 0 0 0)))`;
+
+  test('写さないことと、次に読むファイルの名前を言う。同じファイルは 1 回だけ', () => {
+    const { notices } = readKicadSchematic(sheet(`${part('R', 'R1', '1k', 25.4, 25.4)} ${child('power.kicad_sch')} ${child('sub/io.kicad_sch', 'Sheet file')} ${child('power.kicad_sch')}`));
+    expect(notices.map(({ message }) => message)).toContain('子のシートは写しません (3 個)。別のファイルなので、1 つずつ読みます: power.kicad_sch、sub/io.kicad_sch');
+  });
+
+  test('子のシートだけの図面でも、ファイルの名前を言う', () => {
+    const { source, notices } = readKicadSchematic(sheet(child('power.kicad_sch')));
+    expect(source).toBeNull();
+    expect(notices.map(({ message }) => message).join('\n')).toContain('power.kicad_sch');
+  });
+});
+
 describe('番号の無いピン', () => {
   test('仮の番号を付けて読み、付けたことを言う', () => {
     const { source, said, nets, cards } = read(['Bare', 'R'], symbol('Bare', [`${pin('', 0, 3.81)} ${pin('', 0, -3.81)}`]));

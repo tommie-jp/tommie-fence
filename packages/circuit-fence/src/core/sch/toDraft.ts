@@ -356,6 +356,9 @@ function joinHidden(work: Work): void {
   }
 }
 
+/** お知らせに並べる、子のシートのファイルの数。 */
+const MAX_FILES = 10;
+
 const unique = (notices: readonly FenceError[]): readonly FenceError[] => [...new Map(notices.map((one) => [`${one.line} ${one.message}`, one])).values()];
 
 /** 「つながない印」(`no_connect`) の乗ったピン。重なったピンは、部品ごとに 1 本だけ書けば足りる。 */
@@ -397,7 +400,8 @@ export function toDraft(given: Sheet, options: DraftOptions = {}): Result<DraftR
   const paths = wirePaths(sheet, { pins: work.pins, marks: new Set(work.marks.keys()), stems: work.stems, cellAt: work.cellAt });
   if (!paths.ok) return paths;
   const { wires, branches } = paths.value;
-  const dropped = sheet.dropped.map(({ what, count, line }) => fenceError(`${what}は写しません (${count} 個)`, line));
+  const dropped = sheet.dropped.map(({ what, count, line, files = [] }) => fenceError(
+    `${what}は写しません (${count} 個)${files.length === 0 ? '' : `。別のファイルなので、1 つずつ読みます: ${files.slice(0, MAX_FILES).map((file) => safeToken(file)).join('、')}${files.length > MAX_FILES ? ` ほか ${files.length - MAX_FILES} 個` : ''}`}`, line));
   const named = work.parts.map((part) => ({ ...part, reference: origins.get(part.reference) ?? part.reference }));
   const written: Draft = { title: options.title ?? null, pitch, parts: named, wires, unused: unusedPins(work), analysis: null, input: null, branches };
   const refused = refusedValues(written, Object.fromEntries(work.symbols));
