@@ -1,0 +1,176 @@
+"""100 点満点の題 (頼み方・続けて直す・写す) の採点の決まり。AI も MCP も呼ばない。"""
+import json
+import unittest
+
+import asks
+import copies
+import edits
+from hundred import Case, fence_in_log, mark, marked, new_flaws, play, table
+from run import can_see, with_picture, AIS, PICTURE
+from same import Drawing, amount, placed, same_nets, same_parts
+
+LAMP = edits.FIGURES["lamp"]
+LAMP_NETS = [["VCC", "R1.1"], ["R1.2", "D1.1"], ["D1.2", "Q1.collector"], ["IN", "R2.1"], ["R2.2", "Q1.base"], ["Q1.emitter", "G1"]]
+
+
+def nets(rows):
+    return [{"name": str(at), "refs": refs} for at, refs in enumerate(rows)]
+
+
+def turn(at, fence, rows, before=LAMP, was=LAMP_NETS, flaws=()):
+    return edits.marks_of(edits.ROUNDS["lamp"][at][1], Drawing(before, nets(was)), Drawing(fence, nets(rows)), placed(before), placed(fence), list(flaws))
+
+
+class SameTest(unittest.TestCase):
+    def test_resistor_may_be_written_backwards(self):
+        turned = [["VCC", "R1.2"], ["R1.1", "D1.1"], *LAMP_NETS[2:]]
+        self.assertEqual(same_nets(Drawing(LAMP, nets(LAMP_NETS)), Drawing(LAMP, nets(turned))), 1)
+
+    def test_led_may_not(self):
+        turned = [LAMP_NETS[0], ["R1.2", "D1.2"], ["D1.1", "Q1.collector"], *LAMP_NETS[3:]]
+        self.assertLess(same_nets(Drawing(LAMP, nets(LAMP_NETS)), Drawing(LAMP, nets(turned))), 1)
+
+    def test_plain_capacitor_for_electrolytic_costs_only_the_part(self):
+        ecap = "parts:\n  C1: ecap 1,1 2,1 1u\n  A: port 1,1\n  B: port 2,1\n"
+        a, b = (Drawing(fence, nets(rows)) for fence, rows in ((ecap, [["A", "C1.2"], ["B", "C1.1"]]), (ecap.replace("ecap", "capacitor"), [["A", "C1.1"], ["B", "C1.2"]])))
+        self.assertEqual(same_nets(a, b), 1)
+        self.assertLess(same_parts(a, b)[0], 1)
+        self.assertLess(same_nets(a, Drawing(ecap, nets([["A", "C1.1"], ["B", "C1.2"]]))), 1)
+
+    def test_same_value_in_other_words(self):
+        self.assertEqual(amount("resistor", "1,1 3,1 4k7"), amount("resistor", "1,1 3,1 4.7k"))
+        self.assertEqual(amount("capacitor", "1,1 3,1 0.1u"), amount("capacitor", "1,1 3,1 100nF"))
+
+    def test_turn_words_are_not_the_value(self):
+        self.assertEqual(amount("opamp", "4,2 +up LM358"), "LM358")
+        self.assertEqual(amount("opamp", "4,2 LM358"), "LM358")
+        self.assertEqual(amount("npn", "6,7 r90 mirror 2N3904"), "2N3904")
+
+    def test_comments_hide_no_part(self):
+        for noted in (LAMP.replace("  R2:", "# base side\n  R2:"), LAMP.replace("parts:", "parts:  # list")):
+            self.assertEqual(same_parts(Drawing(LAMP, []), Drawing(noted, [])), (1.0, []))
+
+    def test_supply_voltage_counts_but_its_name_does_not(self):
+        want = Drawing(LAMP, [])
+        self.assertEqual(same_parts(want, Drawing(LAMP.replace("VCC: vcc 5,1 5V", "V5: vcc 5,1 +5V"), []))[0], 1)
+        self.assertLess(same_parts(want, Drawing(LAMP.replace("5,1 5V", "5,1 9V"), []))[0], 1)
+
+    def test_names_what_differs(self):
+        self.assertEqual(same_parts(Drawing(LAMP, []), Drawing(LAMP.replace("300", "330"), []))[1], ["R1 が ('resistor', 330.0) (正しくは ('resistor', 300.0))"])
+
+
+class EditTest(unittest.TestCase):
+    def test_perfect_change_of_a_value(self):
+        self.assertEqual(turn(0, LAMP.replace("300", "470"), LAMP_NETS)["total"], 100)
+
+    def test_untouched_figure_loses_the_asked_part(self):
+        self.assertEqual(turn(0, LAMP, LAMP_NETS)["total"], 60)
+
+    def test_breaking_another_place_costs(self):
+        broken = turn(0, LAMP.replace("300", "470").replace("4.7k", "1k"), [*LAMP_NETS[:5], ["Q1.emitter"], ["G1"]])
+        self.assertLess(broken["total"], 90)
+        self.assertIn("ほかのつながりが変わった", broken["problems"])
+
+    def test_switch_goes_anywhere_beside_the_led(self):
+        with_switch = LAMP.replace("  Q1:", "  SW1: switch 5,5 5,6\n  Q1:")
+        good = [*LAMP_NETS[:2], ["D1.2", "SW1.1"], ["SW1.2", "Q1.collector"], *LAMP_NETS[3:]]
+        self.assertEqual(turn(1, with_switch, good)["total"], 100)
+        # ベースの側に入れたら、頼んだ所ではない
+        wrong = [*LAMP_NETS[:4], ["R2.2", "SW1.1"], ["SW1.2", "Q1.base"], LAMP_NETS[5]]
+        self.assertEqual(turn(1, with_switch, wrong)["parts"]["頼んだ所"], 0)
+
+    def test_switch_across_the_led_is_not_series(self):
+        with_switch = LAMP.replace("  Q1:", "  SW1: switch 5,3 5,5\n  Q1:")
+        across = [LAMP_NETS[0], ["R1.2", "D1.1", "SW1.1"], ["D1.2", "Q1.collector", "SW1.2"], *LAMP_NETS[3:]]
+        self.assertEqual(turn(1, with_switch, across)["parts"]["頼んだ所"], 0)
+
+    def test_switch_with_a_loose_end_is_not_series(self):
+        with_switch = LAMP.replace("  Q1:", "  SW1: switch 5,5 7,5\n  Q1:")
+        loose = [*LAMP_NETS[:2], ["D1.2", "Q1.collector", "SW1.1"], ["SW1.2"], *LAMP_NETS[3:]]
+        self.assertEqual(turn(1, with_switch, loose)["parts"]["頼んだ所"], 0)
+
+    def test_switch_between_supply_and_resistor_is_series_too(self):
+        with_switch = LAMP.replace("  Q1:", "  SW1: switch 5,1 6,1\n  Q1:")
+        self.assertEqual(turn(1, with_switch, [["VCC", "SW1.1"], ["SW1.2", "R1.1"], *LAMP_NETS[1:]])["total"], 100)
+
+    def test_renamed_part_only_loses_the_asked_part(self):
+        renamed = LAMP.replace("R2:", "R9:")
+        rows = [[ref.replace("R2", "R9") for ref in net] for net in LAMP_NETS]
+        self.assertEqual(turn(2, renamed, rows, before=renamed, was=rows)["parts"]["頼んだ所"], 0)
+
+    def test_parallel_capacitor(self):
+        amp = edits.FIGURES["amp"]
+        was = [["IN", "C1.1"], ["C1.2", "R1.1", "U1.+"], ["R1.2", "G1", "R2.2", "G2"], ["R2.1", "R3.1", "U1.-"], ["R3.2", "OUT", "U1.out"]]
+        now = [*was[:3], [*was[3], "C2.1"], [*was[4], "C2.2"]]
+        fence = amp.replace("  OUT:", "  C2: capacitor 3,4 5,4 100p\n  OUT:")
+        got = edits.marks_of(edits.ROUNDS["amp"][1][1], Drawing(amp, nets(was)), Drawing(fence, nets(now)), placed(amp), placed(fence), [])
+        self.assertEqual(got["total"], 100)
+
+
+class CopyTest(unittest.TestCase):
+    def test_exact_copy_is_full(self):
+        want = Drawing(LAMP, nets(LAMP_NETS))
+        self.assertEqual(copies.marks_of(want, want, [])["total"], 100)
+
+    def test_wrong_value_and_lost_wire(self):
+        want, got = Drawing(LAMP, nets(LAMP_NETS)), Drawing(LAMP.replace("300", "30"), nets(LAMP_NETS[:5]))
+        total = copies.marks_of(want, got, [])["total"]
+        self.assertTrue(70 < total < 95, total)
+
+
+class FlowTest(unittest.TestCase):
+    def test_each_ask_gets_the_last_answer(self):
+        seen = []
+        case = Case("x", "", ("a", "b"), (), start="```circuit\n0\n```", prompt_of=lambda fence, text: f"{fence}{text}")
+
+        def ask(text, image):
+            seen.append(text)
+            return {"answer": "```circuit\n1\n```", "code": 0}
+        play(case, ask)
+        self.assertEqual(seen, ["```circuit\n0\n```a", "```circuit\n1\n```b"])
+
+    def test_rounds_that_never_came_are_zero(self):
+        grades = (lambda run, before: {"total": 90, "problems": [], "fence": "f"}, lambda run, before: {"total": 0, "problems": ["x"], "fence": None}, None)
+        case = Case("x", "", ("a", "b", "c"), grades, start="s", prompt_of=str)
+        self.assertEqual(mark(case, [{"code": 0}, {"code": 0}])["total"], 30)
+
+    def test_time_out_is_zero_and_stays_in_the_mean(self):
+        late = {"code": -1, "answer": "", "stderr": "600 秒で打ち切り"}
+        self.assertEqual(mark(Case("x", "", ("a",), None), [late])["total"], 0)
+        good = lambda run, before: {"total": 90, "problems": [], "fence": "f"}
+        self.assertEqual(mark(Case("x", "", ("a", "b", "c"), (good,) * 3, start="s", prompt_of=str), [{"code": 0}, {"code": 0}, late])["total"], 60)
+
+    def test_crash_in_marking_is_told_not_raised(self):
+        def crash(run):
+            raise KeyError("R2")
+        got = marked(Case("x", "", ("a",), crash), [{"code": 0}])
+        self.assertIsNone(got["total"])
+        self.assertIn("採点できなかった", got["problems"][0])
+
+    def test_table_tells_what_was_left_out(self):
+        rows = [{"ai": "a", "case": "x", "title": "", "problems": [], "total": total} for total in (80, None)]
+        self.assertIn("点に入れなかった題 1", table(rows))
+
+    def test_flaws_of_the_original_are_free(self):
+        old = ["R1 と R2 の間が 5.2 空きすぎ"]
+        self.assertEqual(new_flaws(["R1 と R2 の間が 6 空きすぎ"], old), [])
+        self.assertEqual(len(new_flaws(["R1 と R3 の間が 5.2 空きすぎ", *old, *old], old)), 2)
+
+    def test_blind_ai(self):
+        self.assertEqual([can_see(ai) for ai in ("copilot", "claude-haiku", "gemini", "grok")], [True, True, False, False])
+
+    def test_cli_failure_has_no_score(self):
+        self.assertIsNone(mark(Case("x", "", ("a",), None), [{"code": 1}])["total"])
+
+    def test_fence_given_to_the_tool(self):
+        log = json.dumps({"data": {"arguments": {"kind": "circuit", "source": "parts:"}}}) + "\n" + json.dumps({"x": json.dumps({"markdown": "```circuit\nnew\n```"})})
+        self.assertEqual(fence_in_log(log, "circuit"), "```circuit\nnew\n```")
+        self.assertIsNone(fence_in_log(log, "bread"))
+
+    def test_every_ask_has_every_way(self):
+        self.assertEqual(len(asks.CASES), len(asks.ASKS) * len(asks.WAYS))
+        self.assertTrue(all("tommie-fence" not in texts[1] for texts in asks.ASKS.values()))
+
+    def test_picture_reaches_the_cli(self):
+        for ai in ("claude", "copilot", "codex"):
+            self.assertIn(PICTURE, " ".join(with_picture(ai, AIS[ai][0]("p"))))

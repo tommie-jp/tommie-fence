@@ -14,6 +14,7 @@ const GROUPS = {
   after: 'AI の結果を見る (AI は呼ばない)',
   mcp: 'MCP サーバーの速さ',
   draw: '図を描く時間・メモリ・大きさ (場所を書かなければ例の図)',
+  check: '検査の質 (100 点満点)',
   kicad: 'KiCad の記号',
 };
 
@@ -25,6 +26,7 @@ const GROUPS = {
  */
 export const KINDS = [
   { name: 'ai', group: 'ai', about: '組み立てる → AI に流す → 減点の理由、までを 1 回で (--help で指定の一覧)' },
+  { name: 'hundred', group: 'ai', python: 'hundred.py', about: '100 点満点の題 (hundred --set asks・edits・copies --ai copilot)' },
   { name: 'why', group: 'after', python: 'why.py', about: 'ある版の回を、減点の理由と並べる (why 0.23.1 --below)' },
   { name: 'rank', group: 'after', python: 'rank.py', about: 'AI ごとの点数の表 (rank --set boards --detail)' },
   { name: 'compare', group: 'after', python: 'compare.py', about: 'MCP の 2 つの版を比べる (compare 0.17.1 0.18.0 --prompts 15,16)' },
@@ -38,6 +40,8 @@ export const KINDS = [
   { name: 'cli', group: 'draw', script: 'profile:cli', figures: true, needsBuild: true, inAll: true, about: 'CLI で検める時間とメモリ (先に CLI を組み立てる)' },
   { name: 'bundle', group: 'draw', script: 'profile:bundle', inAll: true, about: '束の大きさと内訳' },
   { name: 'build', group: 'draw', script: 'profile:build', about: 'ビルドの段ごとの時間とメモリ (全パッケージの試験も回すので長い)' },
+  { name: 'misses', group: 'check', script: 'bench:misses', inAll: true, about: '正しい図をわざと 1 か所壊し、fence_check が気づくかを数える' },
+  { name: 'cir', group: 'check', script: 'bench:cir', about: '図から書き出した計算を、人の書いた LTspice の .cir とくらべる (教科書の場所を書く)' },
   { name: 'kicad', group: 'kicad', script: 'kicad:sweep', inAll: true, about: '約 23,000 個を全部描いて、崩れを探す' },
   { name: 'kicad-nets', group: 'kicad', script: 'kicad:nets', inAll: true, about: '全部のピンに線を引いて、ネットリストを確かめる' },
   { name: 'kicad-pads', group: 'kicad', script: 'kicad:pads', inAll: true, about: 'ピンの番号を、フットプリントのパッドと突き合わせる' },

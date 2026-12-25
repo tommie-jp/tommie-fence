@@ -1,0 +1,88 @@
+// 図から書き出した回路と、人の書いた `.cir` をくらべて点を付ける (純関数)。
+
+export const FULL = { values: 20, nets: 40, volts: 40 };
+
+/** 値が同じと見る差 (教科書は 4.7k と 4700 のように書き方が違うだけ)。 */
+const SAME = 1e-3;
+/** 動作点の差 (電源の電圧に対する割合) と、そのときの点。 */
+const STEPS = [[0.001, 40], [0.01, 33], [0.05, 20], [0.1, 7]];
+
+/** ピンが 2 本で向きの無い素子。逆に書いてあっても同じ回路。 */
+const isTwoWay = (kind) => 'RCL'.includes(kind);
+const PIN_NAMES = { D: ['1', '2'], Q: ['collector', 'base', 'emitter'], J: ['drain', 'gate', 'source'], M: ['drain', 'gate', 'source'], R: ['1', '2'], C: ['1', '2'], L: ['1', '2'] };
+
+/** 電流計の両側を 1 つのネットにする。`.cir` は理想の電流計を書かない (電流は素子から読む)。 */
+export function withoutMeters(netlist, source) {
+  const meters = [...source.matchAll(/^\s+(\w+):\s+ammeter\s/gm)].map(([, id]) => id);
+  return meters.reduce((nets, id) => {
+    const [one, two] = ['1', '2'].map((pin) => nets.find(({ refs }) => refs.includes(`${id}.${pin}`)));
+    if (one === undefined || two === undefined || one === two) return nets;
+    // 名前は GND を残す。
+    const [kept, gone] = two.name === 'GND' ? [two, one] : [one, two];
+    return nets.flatMap((net) => (net === gone ? [] : net === kept ? [{ ...kept, refs: [...kept.refs, ...gone.refs] }] : [net]));
+  }, netlist);
+}
+
+/** 図のピン (`Q1.collector`) → ネットの名前。 */
+const lookup = (netlist) => new Map(netlist.flatMap(({ name, refs }) => refs.map((ref) => [ref.toUpperCase(), name])));
+
+/**
+ * 同じ名前の部品を手がかりに、図のネットと `.cir` の節点を対応させる。
+ * 多数決で決めるので、つなぎ違いが 1 つあっても、ほかの対応は崩れない。
+ */
+export function matchNets(netlist, elements) {
+  const netOf = lookup(netlist);
+  const votes = new Map();
+  const vote = (net, node) => {
+    const own = votes.get(net) ?? new Map();
+    votes.set(net, own.set(node, (own.get(node) ?? 0) + 1));
+  };
+  const ends = elements.filter(({ kind }) => PIN_NAMES[kind] !== undefined).flatMap(({ id, kind, nodes }) => {
+    const nets = PIN_NAMES[kind].map((pin) => netOf.get(`${id}.${pin}`.toUpperCase()));
+    return nets.includes(undefined) ? [] : [{ id, kind, nets, nodes: nodes.slice(0, nets.length) }];
+  });
+  // 向きの決まった部品から数える。向きの無い部品は両方のピンに 1 票ずつ入れ、後でどちらかを選ぶ。
+  for (const { kind, nets, nodes } of ends) nets.forEach((net, at) => (isTwoWay(kind) ? nodes : [nodes[at]]).forEach((node) => vote(net, node)));
+  if (netOf.has('GND') || netlist.some(({ name }) => name === 'GND')) for (let count = 0; count < 3; count += 1) vote('GND', '0');
+  const chosen = new Map();
+  const ranked = [...votes].flatMap(([net, own]) => [...own].map(([node, count]) => ({ net, node, count }))).sort((a, b) => b.count - a.count || (a.net + a.node < b.net + b.node ? -1 : 1));
+  const taken = new Set();
+  for (const { net, node } of ranked) {
+    if (chosen.has(net) || taken.has(node)) continue;
+    chosen.set(net, node);
+    taken.add(node);
+  }
+  const wrong = ends.filter(({ kind, nets, nodes }) => {
+    const want = nets.map((net) => chosen.get(net));
+    const isStraight = want.every((node, at) => node === nodes[at]);
+    return !isStraight && !(isTwoWay(kind) && want[0] === nodes[1] && want[1] === nodes[0]);
+  }).map(({ id }) => id);
+  return { nodeOf: chosen, compared: ends.map(({ id }) => id), wrong };
+}
+
+/** 同じ名前の抵抗・コンデンサー・コイルの、値の違う物。`valueOf` は図の値。 */
+export const wrongValues = (elements, valueOf) => elements.filter(({ kind, value }) => isTwoWay(kind) && value !== null).flatMap(({ id, value }) => {
+  const drawn = valueOf(id);
+  return drawn === null || Math.abs(drawn - value) <= SAME * Math.abs(value) ? [] : [`${id} ${drawn} (.cir は ${value})`];
+});
+
+/** 動作点のいちばん大きな差を、電源の電圧に対する割合で。くらべる節点が無ければ null。 */
+export function worstOf(pairs) {
+  const span = Math.max(...pairs.map(({ cir }) => Math.abs(cir)), 0);
+  if (pairs.length === 0 || span < 1e-3) return null;
+  return pairs.map((one) => ({ ...one, gap: Math.abs(one.drawn - one.cir) / span })).sort((a, b) => b.gap - a.gap)[0];
+}
+
+/**
+ * 1 つの回路の点。動作点をくらべられない回路 (直流が 0 V だけなど。`worst` が null) は、残りの 60 点を 100 点に直す。
+ * 図から書き出した物が回らなかった回路 (`isBroken`) は直さず、動作点を 0 点にする。
+ */
+export function scoreOf({ compared, wrong, valued, badValues, worst, isBroken = false }) {
+  const share = (all, bad) => (all === 0 ? 1 : (all - bad) / all);
+  const points = {
+    values: FULL.values * share(valued, badValues), nets: FULL.nets * share(compared, wrong),
+    volts: isBroken ? 0 : worst === null ? null : STEPS.find(([most]) => worst.gap <= most)?.[1] ?? 0,
+  };
+  const sum = points.values + points.nets;
+  return { total: points.volts === null ? sum * 100 / (100 - FULL.volts) : sum + points.volts, points };
+}

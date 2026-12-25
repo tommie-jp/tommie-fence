@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+// 回路図から書き出した計算が、人の書いた LTspice の `.cir` と合うかを見る。AI は使わない。
+//
+//   npm run bench -- cir <Markdown のあるディレクトリ…>     例: ../tommie-circuit-workbook/01-circuits
+//   npm run bench -- cir <…> --show=20                    点の低い回路を並べる数 (既定 10)
+//
+// `NN-題.md` の隣の `sim/NN-….cir` を相手にする。**部品 (R C L D Q J M) の名前が、過不足なくそろう組だけ**をくらべる
+// (名前が違う回路は、同じ回路かどうかを機械が決められない)。くらべた数と、くらべられなかった数も出す。
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { compileCircuit } from '../../packages/circuit-fence/src/core/index.ts';
+import { testWasm } from '../../packages/fence-sim/src/engines/testing.ts';
+import { runMain } from '../kicad-sweep/settle.mjs';
+import { collectJobs, loadFences, markdownFiles } from '../profile/fences.mjs';
+import { matchNets, scoreOf, withoutMeters, worstOf, wrongValues } from './judge.mjs';
+import { numberOf, readCir } from './read.mjs';
+
+const USAGE = '使い方: npm run bench -- cir <Markdown のあるディレクトリ …> [--show=10]';
+const LIMITS = { timeoutMs: 3000, maxValues: 100_000 };
+
+/** 同時に回す数。 */
+const WORKERS = 6;
+
+/** くらべる相手になる部品 (`.cir` と同じ頭文字の名前)。`M1` は計器の名前にも使うので、FET のピンで見分ける。 */
+const COMPARED = 'RCLDQJM';
+const idsOf = (netlist) => [...new Set(netlist.flatMap(({ refs }) => refs.filter((ref) => /^(?:[RCLDQJ]\w*\.|M\w*\.(?:gate|drain|source)$)/i.test(ref)).map((ref) => ref.split('.')[0].toUpperCase())))];
+
+/** 図の部品の値。書き出したネットリストの素子から読む (図の字の読み方もいっしょに確かめる)。 */
+function valuesOf(spice) {
+  // IC のモデル (`.subckt`) の中にも R1 がある。外側の素子だけを読む。
+  const rows = new Map(spice.deck.replaceAll(/^\.subckt[\s\S]*?^\.ends.*$/gim, '').split('\n').map((line) => line.trim().split(/\s+/)).map((words) => [words[0]?.toUpperCase(), words]));
+  return new Map(spice.elements.map(({ part, element }) => [part.toUpperCase(), numberOf(rows.get(element.toUpperCase())?.[3])]));
+}
+
+/** `NN-….cir` ごとに、部品の名前が過不足なくそろう図を 1 枚選ぶ。`.cir` にだけ部品がある組は、別の回路かもしれないので数だけ出す。 */
+function pairsIn(md, fences) {
+  const folder = join(dirname(md), 'sim');
+  const number = /^\d+/.exec(basename(md))?.[0];
+  const files = number === undefined || !existsSync(folder) ? [] : readdirSync(folder).filter((name) => name.startsWith(`${number}-`) && name.endsWith('.cir')).sort();
+  if (files.length === 0) return { files: 0, partial: 0, pairs: [] };
+  const drawn = collectJobs([md], fences).map(({ line, source }) => ({ line, source, made: compileCircuit(source, { spice: true, analysis: 'op' }) }))
+    .map((one) => ({ ...one, ids: idsOf(one.made.netlist) })).filter(({ ids }) => ids.length > 1);
+  let partial = 0;
+  const pairs = files.flatMap((name) => {
+      const cir = readCir(readFileSync(join(folder, name), 'utf8'));
+      const known = new Set(cir.elements.map(({ id }) => id));
+      // つながりの違いが少ない図を先に (本文の図と、計器を足した図の両方があることが多い)。
+      const inside = drawn.filter(({ ids }) => ids.every((id) => known.has(id)));
+      const parts = cir.elements.filter(({ kind }) => COMPARED.includes(kind)).map(({ id }) => id);
+      const [best] = inside.filter(({ ids }) => parts.every((id) => ids.includes(id)))
+        .map((one) => ({ ...one, wrong: matchNets(withoutMeters(one.made.netlist, one.source), cir.elements).wrong.length }))
+        .sort((a, b) => a.wrong - b.wrong);
+      if (best === undefined && inside.length > 0) partial += 1;
+      return best === undefined ? [] : [{ where: `${join(folder, name)} ↔ ${basename(md)}:${best.line}`, cir, made: best.made, source: best.source }];
+    });
+  return { files: files.length, partial, pairs };
+}
+
+/** `.cir` が外から決めている節点 (入口の信号) を、図の側にも同じ電圧で足す。図は入口を端子だけで描くため。 */
+function withInputs(deck, nodes, nodeOf, given, netlist) {
+  const ports = netlist.filter(({ name, refs }) => name !== 'GND' && refs.some((ref) => !ref.includes('.')) );
+  const lines = ports.flatMap(({ name }, at) => {
+    const [mine, theirs] = [nodes.get(name), nodeOf.get(name)];
+    const isDriven = given.elements.some(({ kind, nodes: ends }) => 'VB'.includes(kind) && ends[0] === theirs && ends[1] === '0');
+    const isFed = new RegExp(`^V\\S*\\s+${mine}\\s+0\\s`, 'im').test(deck);
+    return mine !== undefined && isDriven && !isFed ? [{ at, mine, theirs }] : [];
+  });
+  return lines;
+}
+
+async function compare({ where, cir, made, source }, engine) {
+  const { spice, netlist } = made;
+  if (spice?.deck == null) return { where, isRefused: true };
+  const { nodeOf, compared, wrong } = matchNets(withoutMeters(netlist, source), cir.elements);
+  const values = valuesOf(spice);
+  const shared = cir.elements.filter(({ id, kind, value }) => 'RCL'.includes(kind) && value !== null && (values.get(id) ?? null) !== null);
+  const badValues = wrongValues(shared, (id) => values.get(id) ?? null);
+  const nodes = new Map(spice.nodes.map(({ net, node }) => [net, node]));
+  const theirs = await engine.run(cir.deck, LIMITS);
+  const volt = (run, node) => (node === '0' ? 0 : run.vectors.find(({ name }) => name === `v(${node.toLowerCase()})`)?.real.at(-1) ?? null);
+  let [worst, trouble] = [null, null];
+  let isBroken = false;
+  // 正解の側が回らなければ、くらべようがない。点に入れず、数を出す。
+  if (!theirs.ok) return { where, stuck: theirs.message.split('\n')[0] };
+  else {
+    const inputs = withInputs(spice.deck, nodes, nodeOf, cir, netlist).map(({ at, mine, theirs: node }) => `Vbench${at} ${mine} 0 ${volt(theirs, node)}`);
+    const mine = await engine.run(spice.deck.replace(/^\.end\s*$/m, `${inputs.join('\n')}\n.end`), LIMITS);
+    if (!mine.ok) [isBroken, trouble] = [true, `図から書き出した物が回らない: ${mine.message.split('\n')[0]}`];
+    else {
+      worst = worstOf([...nodeOf].map(([net, node]) => ({ net, node, drawn: volt(mine, nodes.get(net) ?? ''), cir: volt(theirs, node) }))
+        .filter(({ drawn, cir: other }) => drawn !== null && other !== null));
+    }
+  }
+  const said = [...badValues, ...(wrong.length > 0 ? [`つながりが違う: ${wrong.join(', ')}`] : []),
+    ...(worst !== null && worst.gap > 0.001 ? [`動作点の差 ${(worst.gap * 100).toFixed(1)}%: ${worst.net} が ${worst.drawn.toPrecision(3)} V (.cir は ${worst.cir.toPrecision(3)} V)`] : []), ...(trouble === null ? [] : [trouble])];
+  return { where, said, hasVolts: worst !== null, ...scoreOf({ compared: compared.length, wrong: wrong.length, valued: shared.length, badValues: badValues.length, worst, isBroken }) };
+}
+
+await runMain(async () => {
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { show: { type: 'string', default: '10' } } });
+  if (positionals.length === 0) throw new Error('Markdown のあるディレクトリを書きます');
+  const fences = await loadFences({ only: ['circuit'] });
+  const found = positionals.flatMap(markdownFiles).map((md) => pairsIn(md, fences));
+  const files = found.reduce((sum, one) => sum + one.files, 0);
+  const pairs = found.flatMap((one) => one.pairs);
+  const results = [];
+  let next = 0;
+  // 回らない回路は時間切れまで待つので、並べて回す。
+  await Promise.all(Array.from({ length: Math.min(WORKERS, pairs.length) }, async () => {
+    const engine = testWasm();
+    try {
+      while (next < pairs.length) {
+        const at = next;
+        next += 1;
+        results[at] = await compare(pairs[at], engine);
+      }
+    } finally {
+      await engine.dispose();
+    }
+  }));
+  const partial = found.reduce((sum, one) => sum + one.partial, 0);
+  const stuck = results.filter(({ stuck: why }) => why !== undefined);
+  const scored = results.filter(({ isRefused, stuck: why }) => !isRefused && why === undefined);
+  const exported = scored.length + stuck.length;
+  const mean = (list) => list.reduce((sum, { total }) => sum + total, 0) / list.length;
+  console.log(`.cir ${files} 本のうち、部品の名前がそろう図のある ${pairs.length} 本。そのうち図から計算に書き出せたのは ${exported} 本 (${(exported / Math.max(1, pairs.length) * 100).toFixed(0)}%。残りは理由を言って断った)`);
+  console.log(`点に入れない物: .cir にだけ部品がある ${partial} 本・.cir が ngspice で回らない ${stuck.length} 本 (うち時間切れ ${stuck.filter(({ stuck: why }) => /秒|時間|timeout/i.test(why)).length} 本)`);
+  if (Number(values.show) > 0) for (const { where, stuck: why } of stuck.slice(0, Number(values.show))) console.log(`      ${where}  ${why}`);
+  if (scored.length === 0) return;
+  console.log(`**${mean(scored).toFixed(1)} 点** / 100 (点を付けた ${scored.length} 本の平均)`);
+  console.log(`  90 点以上 ${scored.filter(({ total }) => total >= 90).length} 本・動作点までくらべた ${scored.filter(({ hasVolts }) => hasVolts).length} 本`);
+  const low = [...scored].filter(({ said }) => said.length > 0).sort((a, b) => a.total - b.total).slice(0, Number(values.show));
+  for (const { total, where, said } of low) console.log(`\n  ${total.toFixed(1)} 点  ${where}\n${said.slice(0, 5).map((one) => `      ${one}`).join('\n')}`);
+}, USAGE);

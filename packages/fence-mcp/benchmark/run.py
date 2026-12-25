@@ -180,8 +180,31 @@ def environment(ai, work):
     return {**os.environ, "HOME": work, "GROK_HOME": home}
 
 
-def ask(ai, prompt, limit=TIMEOUT_SEC):
+PICTURE = "zu.png"
+
+
+def can_see(ai):
+    """画像を添える形を決めてある AI か。"""
+    return ai in ("copilot", "codex") or ai.startswith("claude")
+
+
+def with_picture(ai, command):
+    """画像を 1 枚添えて頼む形にする。添え方は CLI ごとに違う。"""
+    if ai == "copilot":
+        return [*command, "--attachment", PICTURE]
+    if ai == "codex":
+        return [*command[:2], "-i", PICTURE, *command[2:]]
+    if ai.startswith("claude"):
+        at = command.index("--tools")
+        shown = [*command[:at], "--tools", "Read", "--allowedTools", f"mcp__{NAME}", f"Read(./{PICTURE})", *command[at + 4:]]
+        return [*shown[:2], f"{shown[2]}\n\n画像: {PICTURE} (Read で開く)", *shown[3:]]
+    raise ValueError(f"{ai} に画像を添える形は、まだ決めていません")
+
+
+def ask(ai, prompt, limit=TIMEOUT_SEC, image=None):
+    """`image` は、添えて見せる PNG。"""
     command, answer_of, files = AIS[ai]
+    words = command(prompt) if image is None else with_picture(ai, command(prompt))
     started = time.monotonic()
     # 空のフォルダーで動かし、このリポジトリの CLAUDE.md や skill を読ませない
     with tempfile.TemporaryDirectory(prefix="fence-mcp-ai-") as work:
@@ -189,8 +212,10 @@ def ask(ai, prompt, limit=TIMEOUT_SEC):
             path = pathlib.Path(work, name)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
+        if image is not None:
+            pathlib.Path(work, PICTURE).write_bytes(image)
         try:
-            done = subprocess.run(command(prompt), cwd=work, env=environment(ai, work), stdin=subprocess.DEVNULL, capture_output=True,
+            done = subprocess.run(words, cwd=work, env=environment(ai, work), stdin=subprocess.DEVNULL, capture_output=True,
                                   text=True, timeout=limit)
             out, err, code = done.stdout, done.stderr, done.returncode
         except subprocess.TimeoutExpired as e:

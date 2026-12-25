@@ -39,7 +39,8 @@ ALIASES = {"r": "resistor", "c": "capacitor", "ec": "ecap", "d": "diode", "gnd":
 
 def parts_of(fence):
     """(ID, 種類, 残り) の並び。種類の略記は元の名前にそろえる。"""
-    body = re.search(r"^parts:\s*\n(.*?)(?=^\S|\Z)", fence, re.M | re.S)
+    told = re.sub(r"^[ \t]*#.*\n", "", fence, flags=re.M)  # 行頭からのコメントを、次の見出しと取り違えない
+    body = re.search(r"^parts:[ \t]*(?:#[^\n]*)?\s*\n(.*?)(?=^\S|\Z)", told, re.M | re.S)
     rows = re.findall(r"^\s+([\w-]+):\s*[\"']?([a-z][\w-]*)\s+([^\n]*)", body[1], re.M) if body else []
     return [(i, ALIASES.get(kind, kind), rest.split(" #")[0].strip(" \"'")) for i, kind, rest in rows]
 
