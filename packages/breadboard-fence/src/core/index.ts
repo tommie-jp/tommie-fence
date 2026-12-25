@@ -914,6 +914,7 @@ function preferredDeviceX(
   );
 }
 
+export { comparedPartsOfBreadboard } from './compared.ts';
 export { extractBreadboardFences } from './fences.ts';
 export type { FenceBlock } from './fences.ts';
 export { errorLine, errorText } from './render/errorText.ts';

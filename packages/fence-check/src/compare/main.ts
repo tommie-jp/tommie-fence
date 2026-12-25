@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { cardIssueLines, findCardDir, loadCardDir } from 'part-card/node';
+import { withCards } from 'fence-kit';
 import { compareFigures, compareText } from '../core/index.ts';
 import type { DocumentComparison } from '../core/index.ts';
 import { COMPARE_USAGE, parseCompareArgs } from './args.ts';
@@ -38,11 +39,11 @@ export function compareMain(argv: readonly string[]): number {
   if (cards !== null) for (const line of cardIssueLines(cards)) console.error(line);
 
   const shown = relative(process.cwd(), target) || target;
-  const comparison = compareFigures(netFiguresOf(markdown, cards?.table), {
+  const comparison = withCards(cards?.table, () => compareFigures(netFiguresOf(markdown, cards?.table), {
     ...(figures === null ? {} : { figures }),
     ...(base === null ? {} : { base }),
     ...(same.length === 0 ? {} : { same }),
-  });
+  }));
   console.log(json ? JSON.stringify(jsonOf(comparison), null, 2) : [`${shown}:`, ...compareText(comparison)].join('\n'));
   return comparison.ok ? 0 : 1;
 }

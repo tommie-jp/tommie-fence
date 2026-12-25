@@ -1,5 +1,5 @@
 import { compareNetlists, comparisonLines } from 'fence-kit';
-import type { ComparedNet, Comparison } from 'fence-kit';
+import type { ComparedNet, ComparedPart, Comparison } from 'fence-kit';
 
 /**
  * 1 本の文書の中で、**同じ回路を描いた図どうし**を選んでネットリストを突き合わせる。
@@ -29,6 +29,8 @@ export type NetFigure = {
   /** 図の題 (`title:`)。無ければ null。 */
   readonly title: string | null;
   readonly netlist: readonly ComparedNet[];
+  /** 部品の種類と値。両方の図にあれば、種類で決まる読みと、値の違い・部品の抜けも見る。 */
+  readonly parts?: readonly ComparedPart[];
   /** 読めなかった所の数。0 でない図は比べない (欠けたネットリストで食い違いを言わない)。 */
   readonly failed: number;
 };
@@ -69,7 +71,10 @@ export function topicOf(title: string | null): string | null {
 }
 
 const pairOf = (base: NetFigure, here: NetFigure, same: readonly string[] | undefined): FigurePair => ({
-  base, here, result: compareNetlists(base.netlist, here.netlist, same === undefined ? {} : { same }),
+  base, here, result: compareNetlists(base.netlist, here.netlist, {
+    ...(same === undefined ? {} : { same }),
+    ...(base.parts === undefined || here.parts === undefined ? {} : { parts: { base: base.parts, here: here.parts } }),
+  }),
 });
 
 /** 比べられない図に言うこと。比べられるなら null。 */
@@ -156,7 +161,7 @@ export function compareFigures(figures: readonly NetFigure[], request: CompareRe
 /** まとめの 1 行。**合わない所があるのに「合った」と読めない**ように、数を先に言う。 */
 export function compareSummary({ pairs }: DocumentComparison): string {
   if (pairs.length === 0) return '突き合わせた組はありません。';
-  const wrong = pairs.filter(({ result }) => result.mismatches.length > 0 || result.flipped.length > 0).length;
+  const wrong = pairs.filter(({ result }) => !result.ok && (result.matched > 0 || result.mismatches.length > 0)).length;
   const blind = pairs.filter(({ result }) => result.matched === 0 && result.mismatches.length === 0).length;
   const partial = pairs.filter(({ result }) => result.ok && !result.complete).length;
   const said = [

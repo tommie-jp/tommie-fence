@@ -35,9 +35,9 @@ export type CircuitLooks = {
   readonly through: readonly string[];
   /**
    * 全部の部品の種類と値 (書いた順)。電源の記号・端子・機器も入る。電源の記号の値は符号付きの電圧 (`+5V`)。
-   * KiCad の記号は、働きが分かれば今まである種類で言う (`Device/LED` → `led`)。
+   * KiCad の記号は、働きが分かれば今まである種類で言う (`Device/LED` → `led`)。`label` は記号に添えた字 (`l=CH1`)。
    */
-  readonly kinds: readonly { readonly id: string; readonly type: string; readonly value?: string }[];
+  readonly kinds: readonly { readonly id: string; readonly type: string; readonly value?: string; readonly label?: string }[];
   /** コンデンサーの ID。 */
   readonly capacitors: readonly string[];
 };
@@ -115,8 +115,10 @@ export function looksOfCircuit(input: string, cards?: CardTable): CircuitLooks |
         : [])),
       through: circuit.parts.filter(({ kind, type }) => kind === 'two-terminal' && THROUGH.test(type)).map(({ id }) => id),
       kinds: circuit.parts.map((part) => {
-        const value = part.kind === 'one-terminal' ? part.supply : part.value;
-        return { id: part.id, type: kindOf(part), ...(value == null ? {} : { value }) };
+        // KiCad の記号の `value` は記号の名前なので、後ろに書いた値 (`Device/R 330`) があればそちら。
+        const value = part.kind === 'one-terminal' ? part.supply : (part.kind === 'multi-terminal' ? part.kicadValue : undefined) ?? part.value;
+        const label = part.kind === 'two-terminal' ? part.label : null;
+        return { id: part.id, type: kindOf(part), ...(value == null ? {} : { value }), ...(label == null ? {} : { label }) };
       }),
       capacitors: circuit.parts.filter(({ type }) => type.startsWith('capacitor')).map(({ id }) => id),
       leds: circuit.parts.filter(({ type }) => type === 'led').map(({ id }) => id),

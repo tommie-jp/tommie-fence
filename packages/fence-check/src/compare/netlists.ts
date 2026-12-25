@@ -1,9 +1,9 @@
-import { extractBreadboardFences, renderBreadboard } from 'breadboard-fence/src/core';
-import { compileCircuit, extractCircuitFences } from 'circuit-fence/src/core';
+import { comparedPartsOfBreadboard, extractBreadboardFences, renderBreadboard } from 'breadboard-fence/src/core';
+import { compileCircuit, extractCircuitFences, looksOfCircuit } from 'circuit-fence/src/core';
 import { extractCopperFences, renderCopper } from 'copper-fence/src/core';
-import { extractPerfboardFences, renderPerfboard } from 'perfboard-fence/src/core';
+import { comparedPartsOfPerfboard, extractPerfboardFences, renderPerfboard } from 'perfboard-fence/src/core';
 import { withCards } from 'fence-kit';
-import type { CardTable } from 'fence-kit';
+import type { CardTable, ComparedPart } from 'fence-kit';
 import { titleOf } from '../core/index.ts';
 import type { NetFigure } from '../core/index.ts';
 
@@ -13,7 +13,7 @@ import type { NetFigure } from '../core/index.ts';
  * copper もここでは読む。Node は使わない (ファイルを読むのは `main.ts`)。
  */
 
-type Read = { readonly netlist: NetFigure['netlist']; readonly failed: number };
+type Read = { readonly netlist: NetFigure['netlist']; readonly failed: number; readonly parts?: readonly ComparedPart[] };
 
 /** 突き合わせに出すフェンス。値は見出しに出す呼び名。 */
 const READERS: Readonly<Record<string, {
@@ -25,21 +25,22 @@ const READERS: Readonly<Record<string, {
     read: (source) => {
       const compiled = compileCircuit(source);
       // 図にできなかった回路図はネットリストが空で返る。読めなかった所として数える。
-      return { netlist: compiled.netlist, failed: compiled.svg === null ? Math.max(compiled.errors.length, 1) : compiled.errors.length };
+      const failed = compiled.svg === null ? Math.max(compiled.errors.length, 1) : compiled.errors.length;
+      return { netlist: compiled.netlist, failed, parts: looksOfCircuit(source)?.kinds ?? [] };
     },
   },
   breadboard: {
     extract: extractBreadboardFences,
     read: (source) => {
       const { netlist, errors } = renderBreadboard(source);
-      return { netlist, failed: errors.length };
+      return { netlist, failed: errors.length, parts: comparedPartsOfBreadboard(source) };
     },
   },
   perfboard: {
     extract: extractPerfboardFences,
     read: (source) => {
       const { netlist, errors } = renderPerfboard(source);
-      return { netlist, failed: errors.length };
+      return { netlist, failed: errors.length, parts: comparedPartsOfPerfboard(source) };
     },
   },
   copper: {

@@ -5,6 +5,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- `comparedPartsOfPerfboard` — 部品の種類と値を返す。図どうしを突き合わせる側が使う
+
+### Fixed
+
+- 例 07-device の回路図の C1 を、基板図と本文の計算に合わせて `10n` に直した
+
 ## [0.89.1] - 2026-12-25
 
 ### Fixed

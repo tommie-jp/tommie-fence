@@ -90,7 +90,7 @@ parts:
   VCC: vcc 7,2 5V
   R1: resistor 7,2 7,4.5 10k
   R2: resistor 7,4.5 7,6.5 68k
-  C1: capacitor 8,6.5 8,9 10u
+  C1: capacitor 8,6.5 8,9 10n
   G3: ground 8,9
   U1: ic 10,5 NE555
   VCC: vcc 10,2 5V

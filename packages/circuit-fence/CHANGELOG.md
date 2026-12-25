@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `looksOfCircuit` の `kinds` に、記号に添えた字 (`label`) を足した。KiCad の記号は、後ろに書いた値を `value` で返す。図は変わらない
+
 ## [0.90.0] - 2026-12-25
 
 ### Added

@@ -148,7 +148,9 @@ export type { BodyInk, BodyPart } from './parts/bodies.ts';
 export { computeNets } from './nets.ts';
 export type { Net, NetInput, NetMember, StripId } from './nets.ts';
 export { compareNetlists, comparisonLines } from './compare.ts';
-export type { ComparedNet, CompareOptions, Comparison, NetMismatch, PartNames, PartPins } from './compare.ts';
+export type {
+  ComparedNet, ComparedPart, CompareOptions, Comparison, NetMismatch, PartNames, PartPins, RenamedPart, ValueMismatch,
+} from './compare.ts';
 export type { TextOptions } from './svg.ts';
 export type { Attributes } from './markup.ts';
 export { chipOf } from './editor/chip.ts';

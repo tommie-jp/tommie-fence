@@ -746,6 +746,7 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
   };
 }
 
+export { comparedPartsOfPerfboard } from './compared.ts';
 export { extractPerfboardFences } from './fences.ts';
 export type { FenceBlock } from './fences.ts';
 export type { FenceError } from './types.ts';
