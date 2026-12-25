@@ -97,7 +97,8 @@ describe('細工した図面とファイルの名前', () => {
   });
 
   test('通常のファイルでない物は読まない', () => {
-    symlinkSync('/dev/zero', join(sub, 'z.kicad_sch'));
+    // Windows には `/dev/zero` が無いので、フォルダで確かめる。
+    mkdirSync(join(sub, 'z.kicad_sch'));
     expect(importSchematic(join(sub, 'z.kicad_sch')).problems[0]?.message).toContain('通常のファイルではありません');
   });
 
