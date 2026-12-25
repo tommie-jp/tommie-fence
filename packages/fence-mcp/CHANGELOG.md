@@ -7,6 +7,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- `fence_simulate` で、KiCad の `Simulation_SPICE/` の `VPWL` `IPWL` `ISIN` `IPULSE` `ESOURCE` `GSOURCE` `SWITCH` `TLINE` `VOLTMETER_DIFF` を回せる。
+  `vsource` と `isource` には折れ線の波形 (`pwl=0:0,1m:5`) を書ける
+
+### Changed
+
+- 部品の名前と値がほかの字に掛かるときは、空いている所へ動かして描く
+- 番地の小数を 3 桁まで書ける
+
 ## [0.27.0] - 2026-12-25
 
 ### Added

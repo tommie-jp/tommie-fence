@@ -5,6 +5,22 @@
 
 ## [Unreleased]
 
+### Added
+
+- **KiCad の計算用の記号を、もっと計算できる**: `Simulation_SPICE/` の `VPWL` `IPWL` (折れ線)、`ISIN` `IPULSE`、`ESOURCE` `GSOURCE` (制御電源)、
+  `SWITCH`、`TLINE`、`VOLTMETER_DIFF`、`NPN_Substrate` `PNP_Substrate`。`spice:` の鍵に `pwl=` `gain=` `thr=` `hys=` `ron=` `roff=` `td=` を足した
+- `vsource` と `isource` に、折れ線の波形を書ける (`V1: pwl=0:0,1m:5,2m:0`)
+- **端子 (`port`) を、`vcc` `vee`・`ground`・別の名前の端子と同じ点に置ける**。同じ点の別名になる (KiCad のラベルと同じ)
+- 番地の小数を 3 桁まで書ける (`5.125,3`)。KiCad の 0.635 mm 刻みの場所も書ける
+
+### Changed
+
+- **部品の名前と値がほかの字や部品に掛かるときは、空いている所へ動かして描く**。掛かっていない図は変わらない
+
+### Fixed
+
+- KiCad の記号のピンの先から直角に出る線を、「斜めに入ります」と言わないようにした
+
 ## [0.87.0] - 2026-12-25
 
 ### Added

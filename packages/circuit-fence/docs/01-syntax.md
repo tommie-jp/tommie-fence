@@ -139,7 +139,7 @@ style:
 ネットリストで端子を指す名前でもある。
 
 **名前は全部の種類で図に出る。** 2 端子は記号の下、多端子は**ピンの無い辺**
-(トランジスタなら右、ゲートや IC なら上) に添える。出ないのは 2 つだけで、
+(トランジスタなら右、ゲートや IC なら上) に添える。そこがほかの字や部品に掛かるときは、記号のまわりの空いている所へ動かして描く。出ないのは 2 つだけで、
 どちらも回路図の決まりごと — 素の線 (`short`) は名札を掛ける記号が無く、
 グラウンド (`ground`) には番号を振らない。
 
@@ -1946,6 +1946,7 @@ Shift_JIS の外の記号は、Noto Sans CJK JP に**字形のある字だけ**�
   **多端子のピンの先も 1 本と数える** (ピンに線が 2 本集まれば、そこに打つ)。
 - **重なりの検出**: 同じ場所に 2 つ置いたら行番号つきで返す。
   どちらが間違いかは書いた人にしか分からないので、図には両方とも描く。
+  端子 (`port`) だけは、ID が違えば別の端子・`vcc` `vee`・`ground` と同じ点に置ける (同じ点の別名になる)。
 - **ネットリスト**: 図の下に畳んで出る。ポートが乗っているネットは
   ポート名、グラウンドが乗っていれば `GND`、どちらも無ければ `N1` から順に。
   グラウンドは離して描いても同じ節点として数える。
@@ -2209,6 +2210,7 @@ spice:
 | --- | --- |
 | `sine` `triangle` | `freq=` (tran と fft で必須) `offset=` `phase=` (度) `ac=` `z0=` `v=` |
 | `square` | 上に加えて `duty=25%` |
+| `vsource` / `isource` | `pwl=0:0,1m:5,2m:0` (折れ線の波形。「時刻:高さ」を 200 点まで。図の値の代わりに使う。`ac` など時間を回さない計算では、始めの高さで止まっている) |
 | `vsource` `battery` `solar` / `isource` | `v=` `ac=` `z0=` / `i=` `ac=` |
 | 抵抗の仲間 / 容量 / `inductor` | `r=` / `c=` / `l=` (図の値が数でないとき。書くと、値の差し替えはできない) |
 | 容量 / `inductor` | `ic=5V` / `ic=10mA` (時間波形を始めるときの電圧・電流。単位は省けない) |
@@ -2324,13 +2326,20 @@ spice:
 | `Regulator_Linear/` の 78xx・78Lxx・LM317、`Timer/` の 555、`Amplifier_Operational/` の LM358 など、`Comparator/` の LM393・LM339 | 上の「内蔵の IC」 | |
 | `Simulation_SPICE/` の `D` `NPN` `PNP` `NMOS` `PMOS` `NJFET` `PJFET` `Potentiometer` | 同じ名前の部品 | 値か `model=` / `r=` `pos=` |
 | `Simulation_SPICE/` の `VDC` `IDC` `VSIN` `VPULSE` | 直流の電圧源と電流源・`sine`・`square` | 値 (`5V`) か `v=` `i=`。波は `freq=` なども |
+| `Simulation_SPICE/` の `VPWL` `IPWL` | 折れ線の電圧源と電流源 | `pwl=0:0,1m:5` (**必須**) |
+| `Simulation_SPICE/` の `ISIN` `IPULSE` | 正弦波と方形波の電流源 (1 番から 2 番へ中を流れる) | 値 (`2m`) か `i=`。`freq=` なども |
+| `Simulation_SPICE/` の `ESOURCE` / `GSOURCE` | `C+` と `C-` の間の電圧で動く電圧源 / 電流源 (`N+` から `N-` へ中を流れる) | 利得の数 (`10`、`1m`) か `gain=` (**必須**。式は書けない) |
+| `Simulation_SPICE/SWITCH` | `C+` と `C-` の間の電圧で閉じるスイッチ | `thr=2.5` (閉じる電圧。**必須**) `hys=` `ron=` (既定 1 Ω) `roff=` (既定 1 TΩ) |
+| `Simulation_SPICE/TLINE` | 損失の無い線。書いた時間だけ遅れて届く | `td=10n` (**必須**) `z0=` (既定 50 Ω) |
+| `Simulation_SPICE/VOLTMETER_DIFF` | 2 点の差を `out` に出す電圧計 | |
 | `Simulation_SPICE/OPAMP` | `opamp` の標準のモデル。電源のピンがあるので、出力は電源で振り切れる | `gbw=` |
 
 - **ピンは番号ではなく、KiCad の名前 (`A` `K`、`B` `C` `E`、`G` `D` `S`) で結ぶ。** パッケージで番号の並びが違っても取り違えない
 - **種類は記号の説明の字で決める。決めきれない物は、推測せずに断る** — ダーリントン、抵抗入り、2 個入り、JFET、TVS、可変容量など。
   外して計算するなら `state=off` と書く
-- `Simulation_SPICE/` の `NMOS_Substrate` `PMOS_Substrate` は、`Bulk` をソースと同じ所につないだときだけ計算する
-- `Simulation_SPICE/` のほかの記号 (`ISIN` `IPULSE` `VPWL`・制御電源・`SWITCH` `TLINE` など) は、中身が図から決まらないので断る
+- `Simulation_SPICE/` の `NMOS_Substrate` `PMOS_Substrate` は、`Bulk` をソースと同じ所につないだときだけ計算する。
+  `NPN_Substrate` `PNP_Substrate` も計算できる
+- `Simulation_SPICE/` のほかの記号 (式で書く `BSOURCE`、`VEXP`、雑音の電源、IBIS など) は断る
 - 値の差し替え (`fence_simulate` の `values` `sweep`) は、値を記号の後ろに書いた部品なら、今までの記号と同じに使える
 
 ## 想定どおりのお知らせ (`expect:`)
