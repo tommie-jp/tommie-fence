@@ -7,22 +7,33 @@ import type { Vec } from './metrics.ts';
  * ふだんの置き場 (胴の左上と左下) で掛かっていなければ動かさない — 動かすのは、1 度描いて掛かった物だけ。
  * 決めた分だけずらして、図を描き直す (drawCircuit.ts)。座標は pt で y は上向き。
  */
-export type CaptionShift = Readonly<Partial<Record<CaptionRole, Vec>>>;
+/** 字の真ん中をずらす量。`isUpright` なら、そこで縦に回す (下から上へ読む)。`isSmall` なら `SMALL` 倍の大きさで描く。 */
+export type CaptionMove = Vec & { readonly isUpright?: boolean; readonly isSmall?: boolean };
+export type CaptionShift = Readonly<Partial<Record<CaptionRole, CaptionMove>>>;
 /** 部品の番号 (描く順) → 名札と値をずらす量。同じ ID の端子が何個もあるので、ID では引かない。 */
 export type CaptionMoves = ReadonlyMap<number, CaptionShift>;
 
-/** 動かせる部品の番号と、その胴の箱。 */
-export type Movable = { readonly part: number; readonly body: Box };
+/**
+ * 動かせる部品の番号と、その胴の箱。`isMark` は線に添えた印 (端子と電源の印) — 名前が隣の印や線の物に見える所へは逃がさない。
+ * `hug` は、線に沿わせて置ける名前 (端子) の、線の通る点。
+ */
+export type Movable = { readonly part: number; readonly body: Box; readonly isMark?: boolean; readonly hug?: Vec };
 /** 斜めの線。`pad` は太さの半分。 */
 type Slant = { readonly from: readonly [number, number]; readonly to: readonly [number, number]; readonly pad: number };
-/** 1 度描いて控えた物: 名札と値のほかの箱、斜めの線と、`captions` の並びごとの部品の番号。 */
-export type Trace = { readonly boxes: Box[]; readonly slants: Slant[]; readonly owners: number[] };
-export const newTrace = (): Trace => ({ boxes: [], slants: [], owners: [] });
+/** 1 度描いて控えた物: 名札と値のほかの箱、そのうち注釈の物、斜めの線と、`captions` の並びごとの部品の番号。 */
+export type Trace = { readonly boxes: Box[]; readonly notes: Box[]; readonly slants: Slant[]; readonly owners: number[] };
+export const newTrace = (): Trace => ({ boxes: [], notes: [], slants: [], owners: [] });
 
 /** 胴と字の間、字の行の間、線のまわりに空ける幅 (pt)。 */
 const GAP = 3;
 const LINE_GAP = 1.5;
 const MARGIN = 0.6;
+/** ふつうの大きさではどこにも置けない端子の名前の大きさ。KiCad の字と番地の間隔の比 (フェンスの字は、その約 1.2 倍) にそろえる。 */
+export const SMALL = 0.8;
+/** 線に沿わせて置く字と、線の真ん中の間。線の太さの半分と `MARGIN` より広い。 */
+const HUG_GAP = 1.2;
+/** 線に沿わせて置く字を、端子の丸の縁から線の先へ離す量。 */
+const HUG_STEPS = [1, 6, 12, 20, 30, 42] as const;
 /** 同じ行に並ぶ字との間。これより狭いと 1 語につながって読める。 */
 const WORD_GAP = 4;
 /** 斜めの線を箱に分ける長さ (pt)。 */
@@ -31,10 +42,17 @@ const SLICE = 3;
 const HIT_COST = 50;
 /** 後ろの置き場ほど選びにくくする重さ。掛かり方が同じなら、先に書いた置き場になる。 */
 const ORDER_COST = 0.1;
+/** 名前が隣の印や線の物に見えることの重さ。1 本の線に掛かるより悪い (つなぐ相手を読み違える)。 */
+const ASTRAY_COST = 4 * HIT_COST;
+/** 隣の印のほうがこれだけ近ければ、隣の物に見える (pt)。線の下の名前と電源の印の名前は、同じくらいでも (これだけ遠くても) 隣の物に見える。 */
+const NEARER = 2;
 /** これより小さい得では動かさない (丸めの揺れで動かないように)。 */
 const WORTH = 1;
-/** 動かした字どうしの取り合いを見直す回数。 */
-const SWEEPS = 3;
+/**
+ * 見直す回ごとの、端子の名前の置き方の手 (`hugSpots` の `level`)。動かした字どうしの取り合いを先に 2 度見直し、
+ * それでも掛かる字だけを、縦に回し (1)、小さくする (2)。
+ */
+const SWEEP_LEVELS = [0, 0, 1, 2, 2] as const;
 
 const boxOf = ({ cx, cy, width, height }: Caption): Box => ({ left: cx - width / 2, right: cx + width / 2, bottom: -cy - height / 2, top: -cy + height / 2 });
 const grown = (box: Box, x: number, y: number): Box => ({ left: box.left - x, right: box.right + x, bottom: box.bottom - y, top: box.top + y });
@@ -108,6 +126,30 @@ function costOf(box: Box, things: readonly Box[]): number {
   }, 0);
 }
 
+/** 2 つの箱の、いちばん近い点の組。 */
+function nearest(a: Box, b: Box): readonly [Vec, Vec] {
+  const along = (aLow: number, aHigh: number, bLow: number, bHigh: number): readonly [number, number] => {
+    if (aHigh < bLow) return [aHigh, bLow];
+    if (bHigh < aLow) return [aLow, bHigh];
+    const middle = (Math.max(aLow, bLow) + Math.min(aHigh, bHigh)) / 2;
+    return [middle, middle];
+  };
+  const [x, y] = [along(a.left, a.right, b.left, b.right), along(a.bottom, a.top, b.bottom, b.top)];
+  return [{ x: x[0], y: y[0] }, { x: x[1], y: y[1] }];
+}
+const distance = (a: Box, b: Box): number => { const [from, to] = nearest(a, b); return Math.hypot(to.x - from.x, to.y - from.y); };
+
+/** 印の名前が、隣の印 (`rivals`) か、間を横切る線の物に見えるか。自分に触れている線は数えない。 */
+function isAstray(box: Box, { body, hug }: Movable, rivals: readonly Box[], things: readonly Box[]): boolean {
+  const own = distance(box, body);
+  // 横の線の名前は、線の上に添えて読む。上に添えてあれば、下の行の印には見えない。
+  const isAbove = hug !== undefined && (box.bottom + box.top) / 2 > hug.y;
+  if (rivals.some((rival) => distance(box, rival) < own + (isAbove ? -NEARER : NEARER))) return true;
+  const [from, to] = nearest(body, box);
+  const path: Box = { left: Math.min(from.x, to.x), right: Math.max(from.x, to.x), bottom: Math.min(from.y, to.y), top: Math.max(from.y, to.y) };
+  return things.some((thing) => isTouching(grown(path, MARGIN, MARGIN), thing) && !isTouching(grown(body, MARGIN, MARGIN), thing) && !isTouching(box, thing));
+}
+
 type Size = { readonly width: number; readonly height: number };
 const sizeOf = (box: Box): Size => ({ width: box.right - box.left, height: box.top - box.bottom });
 const placedAt = ({ width, height }: Size, left: number, bottom: number): Box => ({ left, right: left + width, bottom, top: bottom + height });
@@ -135,10 +177,32 @@ function spotsOf(sizes: readonly Size[], body: Box): readonly (readonly Box[])[]
   return [...sides.slice(0, 2), ...ends.slice(0, 6), ...sides.slice(2), ...ends.slice(6)];
 }
 
+/** 字の置き場。`isUpright` は縦に回して、`isSmall` は小さくして置くとき。 */
+type Spot = { readonly boxes: readonly Box[]; readonly isUpright?: boolean; readonly isSmall?: boolean };
+
+/**
+ * 端子の名前を、線に沿わせて置く場所 (KiCad の名札と同じ置き方)。横の線のすぐ上か下、縦の線のすぐ横に回して、の順。
+ * 線の並ぶ間が狭くて、離した置き場 (`spotsOf`) が隣の線に届くときに使う。
+ */
+function hugSpots({ width, height }: Size, body: Box, { x, y }: Vec, level: number): readonly Spot[] {
+  const flat = HUG_STEPS.flatMap((step) => [y + HUG_GAP, y - HUG_GAP - height].flatMap((bottom) => [
+    { boxes: [placedAt({ width, height }, body.left - step - width, bottom)] }, { boxes: [placedAt({ width, height }, body.right + step, bottom)] },
+  ]));
+  if (level === 0) return flat;
+  const stood = { width: height, height: width };
+  const upright = HUG_STEPS.flatMap((step) => [x - HUG_GAP - height, x + HUG_GAP].flatMap((left) => [
+    { boxes: [placedAt(stood, left, body.top + step)], isUpright: true }, { boxes: [placedAt(stood, left, body.bottom - step - width)], isUpright: true },
+  ]));
+  if (level === 1) return [...flat, ...upright];
+  const small = hugSpots({ width: width * SMALL, height: height * SMALL }, body, { x, y }, 1).map((spot) => ({ ...spot, isSmall: true }));
+  return [...flat, ...upright, ...small];
+}
+
 /** 名札と値が、今の置き場と逃がし先のどれかで占める範囲。掛かる相手は、ここに触れる物だけを見る。 */
-function areaOf(now: readonly Box[], body: Box): Box {
+function areaOf(now: readonly Box[], body: Box, hug: Vec | undefined): Box {
   const sizes = now.map(sizeOf);
-  const all = [now, ...spotsOf(sizes, body), ...sizes.flatMap((size) => spotsOf([size], body))].flat();
+  const hugs = hug === undefined ? [] : sizes.flatMap((size) => hugSpots(size, body, hug, 1).map(({ boxes }) => boxes));
+  const all = [now, ...spotsOf(sizes, body), ...sizes.flatMap((size) => spotsOf([size], body)), ...hugs].flat();
   return grown({
     left: Math.min(...all.map(({ left }) => left)), right: Math.max(...all.map(({ right }) => right)),
     bottom: Math.min(...all.map(({ bottom }) => bottom)), top: Math.max(...all.map(({ top }) => top)),
@@ -146,52 +210,78 @@ function areaOf(now: readonly Box[], body: Box): Box {
 }
 
 /** いちばん掛からない置き場。今より良くならなければ null。 */
-function bestOf(now: readonly Box[], spots: readonly (readonly Box[])[], things: readonly Box[]): readonly Box[] | null {
+function bestOf(now: readonly Box[], spots: readonly Spot[], things: readonly Box[], strays: (box: Box) => boolean): Spot | null {
   const total = (boxes: readonly Box[]): number => boxes.reduce((sum, box) => sum + costOf(box, things), 0);
   const current = total(now);
   if (current === 0) return null;
-  let best: { readonly boxes: readonly Box[]; readonly cost: number } | null = null;
-  for (const [index, boxes] of spots.entries()) {
-    const cost = total(boxes) + index * ORDER_COST;
-    if (cost < (best?.cost ?? current - WORTH)) best = { boxes, cost };
+  // 今の置き場も同じ物差しで見る。
+  const astray = (boxes: readonly Box[]): number => (boxes.some(strays) ? ASTRAY_COST : 0);
+  const limit = current + astray(now) - WORTH;
+  let best: { readonly spot: Spot; readonly cost: number } | null = null;
+  for (const [index, spot] of spots.entries()) {
+    const hit = total(spot.boxes) + index * ORDER_COST;
+    if (hit >= (best?.cost ?? limit)) continue;
+    const cost = hit + astray(spot.boxes);
+    if (cost < (best?.cost ?? limit)) best = { spot, cost };
     if (best !== null && best.cost < HIT_COST) break;
   }
-  return best?.boxes ?? null;
+  return best?.spot ?? null;
 }
 
 /**
  * 掛かっている名札と値の、動かす量。名札と値は並べたまま動かし、それでも残る字だけを 1 つずつ動かす。
  */
-export function captionMoves(captions: readonly Caption[], movable: readonly Movable[], { boxes, slants, owners }: Trace): CaptionMoves {
+export function captionMoves(captions: readonly Caption[], movable: readonly Movable[], { boxes, notes, slants, owners }: Trace): CaptionMoves {
   const places = captions.map(boxOf);
   const start = [...places];
-  const settle = (rows: readonly number[], body: Box, area: Box, near: readonly Box[]): boolean => {
-    const others = places.flatMap((box, index) => (rows.includes(index) || !isTouching(grown(box, WORD_GAP, 0), area) ? [] : [grown(box, WORD_GAP, 0)]));
+  const looks = new Map<number, Pick<CaptionMove, 'isUpright' | 'isSmall'>>();
+  const marks = movable.filter((one) => one.isMark === true);
+  const settle = (rows: readonly number[], one: Movable, area: Box, near: readonly Box[], level: number): boolean => {
+    const { body, hug, isMark, part } = one;
+    const others = places.flatMap((box, index) => {
+      if (rows.includes(index)) return [];
+      // 語の間を空けるのは、字の並ぶ向きだけ。
+      const spaced = looks.get(index)?.isUpright === true ? grown(box, 0, WORD_GAP) : grown(box, WORD_GAP, 0);
+      return isTouching(spaced, area) ? [spaced] : [];
+    });
     const now = rows.map((row) => places[row] as Box);
-    const found = bestOf(now, spotsOf(now.map(sizeOf), body), [...near, ...others]);
-    found?.forEach((box, index) => { places[rows[index] as number] = box; });
-    return found !== null;
+    const around = [...near, ...others];
+    // 電源の印の名前は、矢の先がいちばん読みやすい。注釈に触れただけでは動かさない (注釈の箱は行の余白を含み、字より大きい)。
+    if (isMark === true && hug === undefined && !now.some((box) => around.some((thing) => !notes.includes(thing) && isTouching(grown(box, MARGIN, MARGIN), thing)))) return false;
+    // 大きさは、回す前の字で決める。
+    const sizes = rows.map((row) => sizeOf(start[row] as Box));
+    const [only] = sizes;
+    const hugs = hug === undefined || only === undefined || sizes.length > 1 ? [] : hugSpots(only, body, hug, level);
+    const rivals = isMark === true ? marks.flatMap((mark) => (mark.part === part || !isTouching(mark.body, area) ? [] : [mark.body])) : [];
+    const found = bestOf(now, [...spotsOf(sizes, body).map((boxes) => ({ boxes })), ...hugs], around, (box) => isMark === true && isAstray(box, one, rivals, near));
+    if (found === null) return false;
+    rows.forEach((row, index) => {
+      places[row] = found.boxes[index] as Box;
+      looks.set(row, { ...(found.isUpright === true ? { isUpright: true } : {}), ...(found.isSmall === true ? { isSmall: true } : {}) });
+    });
+    return true;
   };
-  const targets = movable.flatMap(({ part, body }) => {
+  const targets = movable.flatMap((one) => {
+    const { part, body, hug } = one;
     const rows = captions.flatMap(({ angle }, index) => (owners[index] === part && angle === 0 ? [index] : []));
     if (rows.length === 0) return [];
-    const area = areaOf(rows.map((row) => places[row] as Box), body);
-    return [{ rows, body, area, near: [...boxes.filter((box) => isTouching(box, area)), ...slants.flatMap((slant) => slicesIn(slant, area))] }];
+    const area = areaOf(rows.map((row) => places[row] as Box), body, hug);
+    return [{ rows, one, area, near: [...boxes.filter((box) => isTouching(box, area)), ...slants.flatMap((slant) => slicesIn(slant, area))] }];
   });
-  for (let sweep = 0; sweep < SWEEPS; sweep += 1) {
-    let changed = false;
-    for (const { rows, body, area, near } of targets) {
-      changed = settle(rows, body, area, near) || changed;
-      if (rows.length > 1) for (const row of rows) changed = settle([row], body, area, near) || changed;
+  for (const level of SWEEP_LEVELS) {
+    for (const { rows, one, area, near } of targets) {
+      settle(rows, one, area, near, level);
+      if (rows.length > 1) for (const row of rows) settle([row], one, area, near, level);
     }
-    if (!changed) break;
   }
   const moves = new Map<number, CaptionShift>();
   captions.forEach(({ role }, index) => {
     const owner = owners[index] ?? -1;
     const [from, to] = [start[index] as Box, places[index] as Box];
     if (from === to) return;
-    moves.set(owner, { ...moves.get(owner), [role]: { x: to.left - from.left, y: to.bottom - from.bottom } });
+    moves.set(owner, { ...moves.get(owner), [role]: {
+      x: (to.left + to.right - from.left - from.right) / 2, y: (to.bottom + to.top - from.bottom - from.top) / 2, ...looks.get(index),
+    } });
   });
   return moves;
 }

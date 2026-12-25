@@ -63,14 +63,18 @@ export type Caption = {
 /** 字の帯の、基線から下の分 (字の大きさ 1 に対する比)。添字 (`R1` の 1) の下がりと同じ。 */
 const DESCENT = 0.262;
 
+/** 帯の高さと、基線から帯の真ん中までの上がり (字の大きさとの比)。 */
+export const CAPTION_HEIGHT = CAP + DESCENT;
+export const CAPTION_RISE = (CAP - DESCENT) / 2;
+
 /** 字の帯を、置き場と回し方から出す。 */
 function captionOf(owner: string, x: number, baseline: number, look: TextLook & { readonly tag: NonNullable<TextLook['tag']> }): Caption {
   const { role, width } = look.tag;
   const align = look.align ?? 'left';
   const middle = align === 'center' ? x : align === 'right' ? x - width / 2 : x + width / 2;
-  const height = (CAP + DESCENT) * look.size;
+  const height = CAPTION_HEIGHT * look.size;
   // 回す前の真ん中 (SVG の向き)。
-  const flat = { x: middle, y: -(baseline + ((CAP - DESCENT) * look.size) / 2) };
+  const flat = { x: middle, y: -(baseline + CAPTION_RISE * look.size) };
   const degrees = look.rotate ?? 0;
   if (degrees === 0) return { owner, role, cx: flat.x, cy: flat.y, width, height, angle: 0 };
   const about = look.about === undefined ? { x, y: -baseline } : { x: look.about.x, y: -look.about.y };

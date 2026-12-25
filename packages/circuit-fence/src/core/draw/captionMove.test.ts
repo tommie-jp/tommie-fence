@@ -1,6 +1,9 @@
 import { EMPTY_CARD_TABLE } from 'fence-kit';
 import { describe, expect, test } from 'vitest';
-import { compileCircuit } from '../index.ts';
+import { compileCircuit, scenesOfCircuit } from '../index.ts';
+import { buildCircuit } from '../model/circuit.ts';
+import { parseFence } from '../parser/parseFence.ts';
+import { captionsOfCircuit } from './drawCircuit.ts';
 import { captionMoves, newTrace } from './captionMove.ts';
 import type { Box, Caption } from './canvas.ts';
 
@@ -96,4 +99,77 @@ describe('図の中での逃がし先', () => {
     expect(compileCircuit('parts:\n  A: antenna 1,1\n  B: port 1,1\n').errors[0]?.message).toContain('同じ場所に重なっています');
     expect(compileCircuit('parts:\n  A: vcc 1,1\n  B: vee 1,1\n').errors[0]?.message).toContain('同じ場所に重なっています');
   });
+});
+
+/** 図の中の名前の帯 (y は下向き)。 */
+const namesIn = (source: string) => {
+  const { doc, errors } = parseFence(source);
+  expect(errors).toEqual([]);
+  return captionsOfCircuit(buildCircuit(doc).circuit, { style: doc.style }) ?? [];
+};
+const overlaps = (source: string) => scenesOfCircuit(source).flatMap((scene) => scene.captions.flatMap((caption, index) => scene.wires
+  .filter((wire) => wire.points.slice(1).some((end, at) => {
+    const start = wire.points[at] ?? end;
+    const { cx, cy, width, height, angle } = caption.rect;
+    const [w, h] = Math.abs(Math.sin(angle)) > 0.5 ? [height, width] : [width, height];
+    return Math.max(start.x, end.x) > cx - w / 2 && Math.min(start.x, end.x) < cx + w / 2 && Math.max(start.y, end.y) > cy - h / 2 && Math.min(start.y, end.y) < cy + h / 2;
+  })).map((wire) => `${caption.owner}#${index} × ${wire.id}`)));
+
+/** 半マスおきに並んだ横の線と、線の途中の名前 (KiCad の IC のまわりによくある形)。 */
+const rows = (count: number, name: (row: number) => string, wire: (y: number) => string): string => [
+  'parts:', ...Array.from({ length: count }, (_, row) => `  ${name(row)}: port 5,${3 + row / 2}`),
+  'wires:', ...Array.from({ length: count }, (_, row) => `  - ${wire(3 + row / 2)}`), 'style:', '  pitch: 0.79', '',
+].join('\n');
+
+describe('線の途中の名前', () => {
+  test('詰まって並ぶ線でも、名前はどの線にも掛からず、自分の線のすぐ上に添う', () => {
+    const source = rows(8, (row) => `P${row + 1}0`, (y) => `2,${y} -- 8,${y}`);
+    expect(overlaps(source)).toEqual([]);
+    const names = namesIn(source);
+    // 並びの順に、上から下へ 1 行ずつ。隣の線の名前と入れ替わって見えない。
+    const middles = names.map(({ cy }) => cy);
+    expect(middles).toEqual([...middles].sort((a, b) => a - b));
+    expect(names.every(({ angle }) => angle === 0)).toBe(true);
+  });
+
+  test('縦の線が詰まって並べば、名前を線に沿って縦に回す', () => {
+    const source = ['parts:', ...[0, 1, 2, 3].map((at) => `  DATA${at}: port ${4 + at / 2},5`), 'wires:', ...[0, 1, 2, 3].map((at) => `  - ${4 + at / 2},1 -- ${4 + at / 2},9`), 'style:', '  pitch: 0.79', ''].join('\n');
+    expect(overlaps(source)).toEqual([]);
+    expect(namesIn(source).some(({ angle }) => angle !== 0)).toBe(true);
+  });
+
+  test('ふつうの大きさで入らない名前だけを、少し小さく描く', () => {
+    const source = ['parts:', '  SCSI_SD0: port 5,4', '  SCSI_SD1: port 5,4.5', '  IN: port 5,8', 'wires:', '  - 2,3.5 -- 9,3.5', '  - 2,4 -- 5,4', '  - 2,4.5 -- 5,4.5', '  - 2,5 -- 9,5', '  - 7,2 -- 7,6', '  - 3,2 -- 3,6', 'style:', '  pitch: 0.79', ''].join('\n');
+    const names = namesIn(source);
+    const [small, , normal] = names;
+    expect(small!.height).toBeLessThan(normal!.height);
+    expect(overlaps(source)).toEqual([]);
+  });
+
+  test('線に掛からない名前は動かさない', () => {
+    const [name] = namesIn('parts:\n  IN: port 3,3\nwires:\n  - 3,3 -- 6,3\n');
+    const [alone] = namesIn('parts:\n  IN: port 3,3\n');
+    expect(name).toEqual(alone);
+  });
+});
+
+describe('電源の印の名前', () => {
+  const at = (rest: string) => namesIn(`parts:\n  VCC: vcc 4,4\n${rest}`)[0]!;
+
+  test('線が名前を横切れば、矢の横へ逃がす', () => {
+    const blocked = 'wires:\n  - 2,3.66 -- 7,3.66\n';
+    expect(at(blocked).cx).not.toBeCloseTo(at('').cx, 0);
+    expect(overlaps(`parts:\n  VCC: vcc 4,4\n${blocked}`)).toEqual([]);
+  });
+
+  test('注釈の行の余白が触れただけでは、矢の先から動かさない', () => {
+    expect(at('notes:\n  - text 4,3.2 center: 電源\n')).toEqual(at(''));
+  });
+});
+
+test('名前が何十個も詰まって並んでも、すぐ決まる', () => {
+  const source = rows(180, (row) => `NET_${row}`, (y) => `2,${y} -- 8,${y}`);
+  const started = performance.now();
+  namesIn(source);
+  expect(performance.now() - started).toBeLessThan(3000);
 });

@@ -3,8 +3,8 @@ import { turnPart } from '../edit/turn.ts';
 import { applyRewrite } from '../edit/shared.ts';
 import { compileCircuit } from '../index.ts';
 
-/** 横に倒した電源の印 (`VCC: vcc 1,1 5V r90`)。字は倒さず、矢の先に置く。 */
-const draw = (part: string): string => compileCircuit(['parts:', `  ${part}`, '  R1: resistor 3,3 5,3 1k', '  G1: ground 5,3', ''].join('\n')).svg ?? '';
+/** 横に倒した電源の印 (`VCC: vcc 1,1 5V r90`)。字は倒さず、矢の先に置く。抵抗は、字が線を避けて動かないように離しておく。 */
+const draw = (part: string): string => compileCircuit(['parts:', `  ${part}`, '  R1: resistor 3,6 5,6 1k', '  G1: ground 5,6', ''].join('\n')).svg ?? '';
 const textOf = (svg: string, text: string): { readonly x: number; readonly y: number; readonly row: string } => {
   const row = [...svg.matchAll(/<text[^>]*>.*?<\/text>/gs)].map(([one]) => one).find((one) => one.replace(/<title>.*?<\/title>/g, '').replace(/<[^>]*>/g, '').includes(text)) ?? '';
   const [, x = 'NaN', y = 'NaN'] = /x="([-\d.]+)" y="([-\d.]+)"/.exec(row) ?? [];
