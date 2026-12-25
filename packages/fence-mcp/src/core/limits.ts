@@ -28,6 +28,8 @@ export const LIMITS = {
   partNames: 60,
   /** `fence_parts` の探す言葉の字数。 */
   queryChars: 80,
+  /** `fence_examples` の探す言葉と、`fence_guide` の節の見出しの字数。フェンスの 1 行や長い見出しをそのまま渡せる長さ。 */
+  phraseChars: 200,
   /** 手元のファイルを `path` で読むときの大きさ。 */
   pathBytes: 2_000_000,
   /** 1 回の呼び出しで返す図の枚数。 */

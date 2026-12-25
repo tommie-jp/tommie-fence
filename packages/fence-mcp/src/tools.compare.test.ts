@@ -187,3 +187,17 @@ describe('fence_check に足した引数', () => {
     expect(said(result)).toContain('崩れの検査');
   });
 });
+
+describe('部品カードのボードの突き合わせ', () => {
+  const NANO = [
+    'models: [card-nano]', 'package: board', 'role: 試験のボード', 'row-span: 6', 'usb: micro-b', 'chip: XY328', 'source: 試験のための作り物',
+    `pins: [${Array.from({ length: 30 }, (_, at) => (at === 3 ? 'GND1' : at === 28 ? 'GND2' : `D${at}`)).join(', ')}]`, '',
+  ].join('\n');
+  const figure = (ground: string): string[] => ['```bread', 'title: カードのボード', 'parts:', '  B1: card-nano @ h5', '  R1: resistor a22 a27 330', 'wires:', '  - B1.D0 -- b22', `  - B1.${ground} -- b27`, '```', ''];
+
+  it('カードのボードの GND も、どのピンを使っても同じと見る', async () => {
+    const markdown = [...figure('GND1'), ...figure('GND2')].join('\n');
+    const pair = compared(await tool('fence_compare').run({ markdown, cards: { 'nano.part.yaml': NANO } })).pairs[0];
+    expect(pair).toMatchObject({ ok: true, complete: true, mismatches: [] });
+  });
+});

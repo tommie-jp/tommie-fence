@@ -63,7 +63,7 @@ export type Figure = Job & {
 export function runDocument(doc: Doc, context: Context = {}): { readonly figures: readonly Figure[]; readonly dropped: number } {
   const { jobs, dropped } = jobsOf(doc);
   const figures = jobs.map((job) => runJob(job, context));
-  const pairs = pairDoubtsOf(figures);
+  const pairs = pairDoubtsOf(figures, context.cards);
   return {
     figures: figures.map((figure) => {
       const said = pairs.get(figure.index);
@@ -355,7 +355,7 @@ export function withTidied(figures: readonly Figure[], cards: CardTable | undefi
     return tidied.basis === 'pins' ? plannedOf(figure, tidied, cards) : { ...figure, tidied };
   });
   // 回路図との突き合わせは、仮の穴ではなく、書いたつなぎ方のネットリストでやり直す。
-  const pairs = pairDoubtsOf(planned);
+  const pairs = pairDoubtsOf(planned, cards);
   return planned.map((figure) => {
     const said = figure.placed === undefined ? undefined : pairs.get(figure.index);
     if (said === undefined) return figure;

@@ -1,4 +1,5 @@
 import { compareFigures, compareText } from 'fence-check';
+import { withCards } from 'fence-kit';
 import type { CompareRequest, DocumentComparison, FigurePair } from 'fence-check';
 import { ANSWER_NOW, headLines, runDocument, versionsLine, versionsOf } from './check.ts';
 import type { Context, Versions } from './check.ts';
@@ -40,7 +41,9 @@ export function compareDocument(
   doc: Doc, context: Context = {}, request: CompareRequest = {},
 ): { readonly text: string; readonly report: CompareReport } {
   const { figures, dropped } = runDocument(doc, context);
-  const comparison: DocumentComparison = compareFigures(figures.filter(({ kind }) => NET_KINDS.has(kind)).map(netFigureOf), request);
+  const comparison: DocumentComparison =
+    // 突き合わせも、部品カードのボード (`lookupBoardPart`) を引く。
+    withCards(context.cards, () => compareFigures(figures.filter(({ kind }) => NET_KINDS.has(kind)).map((figure) => netFigureOf(figure, context.cards)), request));
   const versions = versionsOf(figures.map(({ kind }) => kind));
   const head = headLines(context, dropped);
   // 図を描いた後の突き合わせが最後の一手になることが多い。合っていたときだけ、返事の仕方を言う。

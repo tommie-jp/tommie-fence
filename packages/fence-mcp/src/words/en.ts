@@ -27,18 +27,18 @@ export const EN: Words = {
     ].join(''),
     kind: 'Figure kind. Omit it to get the list of kinds and the workflow',
     doc: 'Guide name (cheatsheet, syntax, drawing, ...; drawing is the drawing conventions and checklist). Write it together with kind. Omit it for the cheat sheet (quickstart for circuit, breadboard and perfboard)',
-    section: 'Heading of the section to read, as shown in the table of contents (a part of it also matches: a heading equal to it first, then one that starts with it, then one that contains it). Write it together with kind',
+    section: 'Heading of the section to read, as shown in the table of contents (a part of it, a key name such as wires, or an English word such as annotations also matches). For a word that is in no heading, the lines that mention it and their sections are returned. Write it together with kind',
   },
   examples: {
     title: 'tommie-fence examples',
     description: [
       'Looks up tommie-fence examples (every one is known to pass the check).',
-      ' Without kind it lists all kinds; kind lists that kind\'s examples; kind and name return one example; query searches for a word inside the examples.',
+      ' Without kind it lists all kinds; kind lists that kind\'s examples; kind and name return one example; query searches by words, in English or Japanese (several words such as LED switch return the examples that have all of them in one figure first, with the lines to copy).',
       ' When unsure how to write something, copying a similar example is the reliable way.',
     ].join(''),
     kind: 'Figure kind. Omit it to list all kinds',
     name: 'Example name as shown in the list (a number such as 05 also matches). Returns the example text',
-    query: 'Word to search for inside the examples (a part name, a key name, ...)',
+    query: 'Words to search for (a part, the name of a circuit, a key: LED switch, low pass, analysis: tran). Words separated by spaces must all match',
     file: 'Name of a neighbouring file an example reads (.csv, .s2p, ...). Returns its contents',
   },
   doc: {
@@ -66,10 +66,10 @@ export const EN: Words = {
     title: 'Compare figures of the same circuit',
     description: [
       'Compares the netlists of figures that draw the same circuit (schematic, breadboard layout, board layout) and returns the number of matching nets, the pin groups that do not match, parts found on one side only, and what was left out of the comparison.',
-      ' After writing a board layout, use this to confirm it is wired like the schematic (it finds missing wires, wrong destinations and shorts).',
+      ' After writing a board layout, use this to confirm it is wired like the schematic (it finds missing wires, wrong destinations and shorts, and also different part values, parts left out and parts named differently).',
       ' Pass one Markdown document (markdown). By default figures with the same title (ignoring a leading "回路図03" / "図03") are paired and the schematic is the base. Choose figures with different titles using figures and base.',
       ' When a part is named differently between figures (U1 vs MCU) or a pin is named differently (Vout vs 3), it is left out and listed by name; tell the tool they are the same with same and it compares them.',
-      ' Things that exist on one side only, such as power symbols and labels, are not compared. Say "the circuits are the same" only when nothing was left out.',
+      ' Power symbols are compared with the supply drawn on the board. Things that exist on one side only, such as labels, are not compared. Say "the circuits are the same" only when nothing was left out.',
     ].join(''),
     figures: 'Which figures to compare, by position (1-based, the same numbers as index in fence_check). Omit it to pair figures with the same title',
     base: 'Position of the base figure. Omit it for the schematic (or the first figure if there is none)',
@@ -78,13 +78,13 @@ export const EN: Words = {
   parts: {
     title: 'Look up the parts table',
     description: [
-      'Looks up, by part number or by word, the table of parts whose pins are named automatically when you write the part number (ICs, transistors, regulators, modules, microcontroller boards).',
+      'Looks up, by part number or by word (English or Japanese), the table of parts whose pins are named automatically when you write the part number (ICs, transistors, regulators, modules, microcontroller boards).',
       ' Returns the part numbers and aliases you can write, the kind to write in a fence (dip8, transistor, pico, ...), the pin names in order, what the part does, notes and the source that was checked.',
       ' Transistor pin order (E C B or E B C) and IC pin numbers differ by part number. Do not write them from memory; look them up here.',
       ' If the machine running the server has an index of the official KiCad library, it also returns matching symbols you can draw in a schematic (kicad 5,4 Library/Symbol).',
-      ' Omit query to list the table. A part number missing from the table can be added with a part card (cards).',
+      ' Parts written by their kind (LED, resistor, switch, ...) come back as lines to copy into a fence. A part number with maker or package letters (SN74HC00N, LM358DR) is found too, and the result says when another spelling was used. Omit query to list the table. A part number missing from the table can be added with a part card (cards).',
     ].join(''),
-    query: 'Part number or search words (NE555, 2SC1815, op-amp, NPN, pico). Words separated by spaces must all match. Omit it to list the table',
+    query: 'Part number or search words (NE555, 2SC1815, op-amp, NPN, pico, LED). Words separated by spaces must all match. Omit it to list the table',
   },
   render: {
     title: 'Draw fences',

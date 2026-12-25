@@ -84,11 +84,13 @@ AI に回路図を描かせて出来を点数で見るのは [ベンチマーク
 - T2a: kind: breadboard。期待: 一覧に 01-led がある。
 - T2b: kind: breadboard、name: 01。期待: 本文が返り、```circuit と ```bread のフェンスが 1 枚ずつある。
 - T2c: query: 2SC1815。期待: 当たった例が、種類と名前つきで並ぶ。
+- T2d: kind: breadboard、query: LED switch。期待: 先頭が 06-switches で、LED とボタンを置いた行が添えてある。
 
 # T3 部品 (fence_parts)
 
 - T3a: query: 2SC1815。期待: 種類 transistor、ピンの並び E C B、確かめた資料 (source) がある。
 - T3b: query: XYZ9999。期待: 0 件。「表にありません」と、部品カードを足す手がかりを言う。
+- T3d: query: LED red。期待: 種類の名前で書く部品として、写せる行 `D1: led 3,1 3,3 red` が返る (kinds)。
 - T3c: query に A を 100 個並べた字。期待: 80 字までなので、入力の検査で断られる (返ったエラー文をそのまま書く)。
 
 # T4 確かめる (fence_check)

@@ -5,6 +5,8 @@ import type { Kind } from './kinds.ts';
 import { sectionsOf } from './library.ts';
 import type { Library, LibraryDoc, Section } from './library.ts';
 import { LIMITS } from './limits.ts';
+import { findDoc, findSection, mentionsOf } from './sectionSearch.ts';
+import type { FoundSection } from './sectionSearch.ts';
 import { GIT_HASH } from './build.ts';
 import { VERSION } from './version.ts';
 
@@ -64,22 +66,11 @@ const defaultDoc = (docs: readonly LibraryDoc[]): LibraryDoc | undefined =>
 
 function docOf(library: Library, kind: Kind, id: string | undefined): LibraryDoc {
   const { docs } = library[kind];
-  const found = id === undefined ? defaultDoc(docs) : docs.find((doc) => doc.id === id);
+  const found = id === undefined ? defaultDoc(docs) : findDoc(docs, id);
   if (found === undefined) {
     throw new InputError(`${kind} に ${id === undefined ? '手引き' : `${id.slice(0, 40)} という手引き`}はありません (あるのは ${docs.map((doc) => doc.id).join(' / ')})`);
   }
   return found;
-}
-
-/**
- * 見出しで節を探す。同じ字の見出しを先に、次にその字で始まる見出し、無ければ字を含む見出しを取る
- * (「注釈」で、先に出てくる「交点の間 (注釈だけ)」ではなく「注釈 (`notes:`)」を返す)。
- */
-function findSection(sections: readonly Section[], wanted: string): Section | undefined {
-  const key = wanted.trim().toLowerCase();
-  return sections.find(({ title }) => title.toLowerCase() === key)
-    ?? sections.find(({ title }) => title.toLowerCase().startsWith(key))
-    ?? sections.find(({ title }) => title.toLowerCase().includes(key));
 }
 
 /** 種類を言わずに doc や section を書かれたときに言うこと。**どの種類に、その手引きがあるか**を添える。 */
@@ -110,6 +101,34 @@ function sectionText(section: Section): string {
   ].join('\n');
 }
 
+/** 言葉で節を開く。見出しに無ければ、本文に出てくる行と、その節の名前を返す。 */
+function guideSection(library: Library, kind: Kind, wantedDoc: string | undefined, wanted: string): string {
+  const { docs } = library[kind];
+  const section = ({ doc, section: found }: FoundSection): string => `[${kind} / ${doc.id}]\n${sectionText(found)}`;
+  const none = `「${wanted.slice(0, 60)}」という見出しは ${kind} の手引きにありません。`;
+  const mentioned = (some: readonly LibraryDoc[]): string | null => {
+    const mentions = mentionsOf(some, wanted);
+    return mentions.length === 0 ? null : [
+      `${none}本文で出てくる所 (続きは、節の名前を section に書いて読みます):`,
+      ...mentions.flatMap(({ doc, section: { title }, lines }) => ['', `[${kind} / ${doc.id}] ${title}`, ...lines]),
+    ].join('\n');
+  };
+  // 文書を言われなければ、早見表から先に全部の手引きを探す。言われた文書に無ければ、ほかの手引きも見る。
+  const asked = wantedDoc === undefined ? docs.filter(({ id }) => id === 'cheatsheet') : [docOf(library, kind, wantedDoc)];
+  const others = docs.filter((doc) => !asked.includes(doc));
+  const all = [...asked, ...others];
+  const found = findSection(wantedDoc === undefined ? all : asked, wanted) ?? findSection(others, wanted, true);
+  if (found !== null) return section(found);
+  const here = mentioned(asked);
+  if (here !== null) return here;
+  const loose = findSection(others, wanted);
+  if (loose !== null) return section(loose);
+  const there = mentioned(others);
+  if (there !== null) return there;
+  const doc = all[0] ?? docOf(library, kind, undefined);
+  return [`${none}${doc.id} の目次:`, ...tocOf(sectionsOf(doc.text))].join('\n');
+}
+
 /** はじめの 1 枚を丸ごと返し、ここに無い物の引き方だけを添える。**目次は返さない** — 返すと、節を順に全部開く AI がいる。 */
 const quickstart = (kind: Kind, doc: LibraryDoc, docs: readonly LibraryDoc[]): string => {
   const names = docs.filter(({ id }) => id !== doc.id).map(({ id }) => id).join(' / ');
@@ -123,21 +142,7 @@ export function guide(library: Library, args: GuideArgs, simulates: Simulates | 
     return overview(library, simulates);
   }
 
-  if (args.section !== undefined) {
-    // 文書を言われなければ、早見表から先に全部の手引きを探す。
-    const docs = args.doc === undefined
-      ? [...library[kind].docs.filter(({ id }) => id === 'cheatsheet'), ...library[kind].docs]
-      : [docOf(library, kind, args.doc)];
-    for (const doc of docs) {
-      const section = findSection(sectionsOf(doc.text), args.section);
-      if (section !== undefined) return `[${kind} / ${doc.id}]\n${sectionText(section)}`;
-    }
-    const doc = docs[0] ?? docOf(library, kind, undefined);
-    return [
-      `「${args.section.slice(0, 60)}」という見出しは ${kind} の手引きにありません。${doc.id} の目次:`,
-      ...tocOf(sectionsOf(doc.text)),
-    ].join('\n');
-  }
+  if (args.section !== undefined) return guideSection(library, kind, args.doc, args.section);
 
   const doc = docOf(library, kind, args.doc);
   const first = library[kind].docs.find(({ id }) => id === 'quickstart');

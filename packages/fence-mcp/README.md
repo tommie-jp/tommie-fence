@@ -10,10 +10,10 @@ Every tool is read-only; none of them changes a file.
 | Tool | What it does |
 | --- | --- |
 | `fence_guide` | Returns the writing guide (the one-page `quickstart` for schematics, the cheat sheet for the other kinds, and the syntax reference) and the drawing conventions with a checklist (`drawing`) |
-| `fence_examples` | Looks up examples that are known to pass the checks, or searches them for a word |
+| `fence_examples` | Looks up examples that are known to pass the checks, or searches them by words (English or Japanese) |
 | `fence_check` | Returns the netlist, readings, lines that could not be read, notices and ERC findings |
-| `fence_compare` | Compares the netlists of figures that draw the same circuit (schematic, breadboard, perfboard) |
-| `fence_parts` | Looks up, by model number or word, the parts whose pins get names from a model number |
+| `fence_compare` | Compares the wiring and part values of figures that draw the same circuit (schematic, breadboard, perfboard) |
+| `fence_parts` | Looks up, by model number or word, the parts whose pins get names from a model number. For an LED or a resistor it returns lines to copy |
 | `fence_render` | Checks, then draws: a PNG image or the SVG as text |
 | `fence_simulate` | Runs a schematic through ngspice and returns the operating point, gain or waveform figures and a `graph` fence of the result. Part values can be swept or replaced |
 
@@ -92,8 +92,13 @@ wire, a wire to the wrong pin and a short come back as pairs of pins that do not
 
 - Figures with different titles are not paired (two different circuits would be reported as
   differences). Pick them with `figures` (which figure, counted from 1) and `base`
-- Only pins present in both figures are compared. Parts in one figure only (power symbols, labels,
-  off-board devices) are named and left out
+- Besides the wiring it reports **part values that differ** (`330` and `3.3k`), **parts left out of the board**,
+  **parts named differently** and **supply voltages that differ**. A value made of two parts in parallel is compared as
+  the combined value. A lowercase `m` on a resistor (`100m`) is not compared: it can mean milli or mega
+- Power symbols (`vcc`, `ground`, a battery) are compared with the supply drawn on the board, the GND of an
+  instrument and the supply pins of an IC. Parts without polarity, and the two ends of a potentiometer or a switch,
+  count as the same when they are placed the other way round
+- Labels and instruments in one figure only are named and left out
 - A part named differently in each figure (`U1` and `MCU`) or pins named differently (`Vout` and `3`)
   are named and left out. Write `"U1=MCU"` or `"U1.Vout=U1.3"` in `same` (the base name on the left)
   to compare them
@@ -543,13 +548,14 @@ The amount one call can hold is capped ([src/core/limits.ts](src/core/limits.ts)
 
 - 400,000 characters per Markdown document, 100,000 per fence, 100 figures read
 - 8 `files` (1 MB each), 50 `cards`, 50 `same` entries
+- `fence_examples` lists up to 30 examples for a search (the first 8 with lines to copy)
 - `fence_parts` returns every column for up to 8 parts. With more hits it lists names only, up to 60
 - At most 4 figures returned per call. Draw a long document one figure at a time with `figure`
 - PNGs are baked at a scale that keeps the longer side within 2576 px and one image within 4784 tokens
   (a 28 px square is one token), the size Claude reads without downscaling. SVG as text up to 120,000 characters
   (600,000 with `standalone`, which adds a backdrop and sets the ink colour so the SVG can be viewed on its own).
   The in-conversation view shows the PNG first and then swaps in the standalone SVG, so zooming stays sharp
-- A long guide returns its table of contents. Pick a section with `section`
+- A long guide returns its table of contents. Pick a section with `section`. For a word that is in no heading, the lines that mention it are shown, from up to 6 sections
 - A check result is cut at 60 entries per kind of finding per figure (unreadable places, notices,
   ERC, readings), 30,000 characters per figure and 120,000 characters overall. When it is cut, it
   says so and gives the original count (an input repeating one mistake over tens of thousands of

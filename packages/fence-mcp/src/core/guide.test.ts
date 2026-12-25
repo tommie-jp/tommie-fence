@@ -138,7 +138,7 @@ describe('fence_examples', () => {
   });
 
   it('語で探せる。無ければそう言う', () => {
-    expect(examples(library, { query: 'LED' })).toMatch(/を含む例 \(\d+ 本\)/);
+    expect(examples(library, { query: 'LED' })).toMatch(/を含む例 \(\d+ 本、合う順\)/);
     expect(examples(library, { kind: 'logic', query: 'ぜったいに無い語 12345' })).toContain('を含む例はありません');
   });
 

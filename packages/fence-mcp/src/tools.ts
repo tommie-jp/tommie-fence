@@ -104,13 +104,13 @@ const kind = z.enum(KIND_SPELLINGS).optional();
 const guideShapeOf = (words: Words) => ({
   kind: kind.describe(words.guide.kind),
   doc: z.string().optional().describe(words.guide.doc),
-  section: z.string().optional().describe(words.guide.section),
+  section: z.string().max(LIMITS.phraseChars).optional().describe(words.guide.section),
 });
 
 const examplesShapeOf = (words: Words) => ({
   kind: kind.describe(words.examples.kind),
   name: z.string().optional().describe(words.examples.name),
-  query: z.string().optional().describe(words.examples.query),
+  query: z.string().max(LIMITS.phraseChars).optional().describe(words.examples.query),
   file: z.string().optional().describe(words.examples.file),
 });
 
@@ -248,6 +248,9 @@ const compareOutput = {
     alone: z.array(z.string()),
     idle: z.array(z.string()),
     spare: z.array(z.string()),
+    values: z.array(z.object({ part: z.string(), base: z.string(), here: z.string() })),
+    missing: z.array(z.string()),
+    renamed: z.array(z.object({ base: z.string(), here: z.string() })),
     unused: z.array(z.string()),
   })),
   notes,
@@ -271,6 +274,9 @@ const partsOutput = {
     source: textOrNull('Document the pins were checked against'),
     local: z.boolean(),
   })),
+  kinds: z.array(z.object({
+    type: z.string(), name: z.string(), circuit: z.string(), breadboard: textOrNull('Line for a breadboard'), perfboard: textOrNull('Line for a perfboard'),
+  })).describe('Parts written by their kind, not by a model number (LED, resistor and so on), with lines to copy'),
   more: z.array(z.string()),
   kicad: z.object({
     total: z.number(),

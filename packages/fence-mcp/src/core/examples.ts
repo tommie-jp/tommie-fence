@@ -1,3 +1,4 @@
+import { findExample, searchExamples } from './exampleSearch.ts';
 import { InputError, kindOf } from './input.ts';
 import { KINDS } from './kinds.ts';
 import type { Kind } from './kinds.ts';
@@ -20,26 +21,30 @@ const row = ({ name, title, figures }: LibraryExample): string => `- ${name} —
 const listOf = (library: Library, kinds: readonly Kind[]): string[] =>
   kinds.flatMap((kind) => [`${kind} (${library[kind].examples.length} 本):`, ...library[kind].examples.map(row), '']);
 
-/** 例の中の語で探す。当たった例と、最初に当たった行を返す。 */
-function search(library: Library, kinds: readonly Kind[], query: string): string {
-  const key = query.trim().toLowerCase();
-  if (key === '') throw new InputError('query が空です');
-  const hits = kinds.flatMap((kind) => library[kind].examples.flatMap((example) => {
-    const line = example.text.split('\n').find((text) => text.toLowerCase().includes(key));
-    const named = `${example.name} ${example.title}`.toLowerCase().includes(key);
-    if (line === undefined && !named) return [];
-    return [`- ${kind} / ${example.name} — ${example.title}${line === undefined ? '' : `: ${line.trim().slice(0, 100)}`}`];
-  }));
-  if (hits.length === 0) return `「${query.slice(0, 60)}」を含む例はありません。kind だけを渡すと、その種類の例の一覧が返ります。`;
-  return [`「${query.slice(0, 60)}」を含む例 (${hits.length} 本)。kind と name を渡すと本文が返ります:`, ...hits].join('\n');
-}
+/** 探した結果に、当たった行を添える例の数。残りは名前と題だけ。 */
+const DETAILED = 8;
+/** 並べる例の数。それより多いときは、言葉を足して絞らせる。 */
+const LISTED = 30;
 
-/** 名前で例を探す。同じ名前 → 番号 (`05`) → 字を含む名前の順。 */
-function findExample(examples: readonly LibraryExample[], wanted: string): LibraryExample | undefined {
-  const key = wanted.trim().replace(/\.md$/, '').toLowerCase();
-  return examples.find(({ name }) => name.toLowerCase() === key)
-    ?? examples.find(({ name }) => name.toLowerCase().startsWith(`${key}-`))
-    ?? examples.find(({ name }) => name.toLowerCase().includes(key));
+/** 探した言葉に合う順に、当たった節と、図の中の行を返す。 */
+function search(library: Library, kinds: readonly Kind[], query: string): string {
+  const asked = query.trim();
+  if (asked === '') throw new InputError('query が空です');
+  const shown = asked.slice(0, 60);
+  const { found, dropped, instead } = searchExamples(kinds.flatMap((kind) => library[kind].examples.map((example) => ({ kind, example }))), asked);
+  if (found.length === 0) {
+    const hint = instead.length === 0 ? '' : `「${dropped.join('」「')}」がどの例にも出てきません。ほかの言葉だけなら ${[...new Set(instead)].slice(0, DETAILED).join(' / ')} に出てきます。`;
+    return `「${shown}」を含む例はありません。${hint}kind だけを渡すと、その種類の例の一覧が返ります。`;
+  }
+  return [
+    `「${shown}」を含む例 (${found.length} 本、合う順)。kind と name を渡すと本文が返ります:`,
+    ...(dropped.length === 0 ? [] : [`(「${dropped.join('」「')}」はどの例にも無いので、外して探しました)`]),
+    ...found.slice(0, LISTED).flatMap(({ kind, example, heading, lines }, at) => [
+      `- ${kind} / ${example.name} — ${example.title}${heading === null ? '' : ` › ${heading}`}`,
+      ...(at < DETAILED ? lines.map((line) => `    | ${line}`) : []),
+    ]),
+    ...(found.length > LISTED ? [`…ほか ${found.length - LISTED} 本。言葉を足すと絞れます。`] : []),
+  ].join('\n');
 }
 
 /** 例が読む隣のファイル (`data:`)。本文に名前が出てくる物だけ。 */
