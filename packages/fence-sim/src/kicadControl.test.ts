@@ -82,3 +82,13 @@ describe('KiCad の計算用の記号', () => {
     expect(wave.seen('min')).toBeCloseTo(-2, 2);
   });
 });
+
+test('写しを渡さなくても、内蔵の記号だけで制御電源を回せる', async () => {
+  const source = [
+    'parts:', '  V1: vsource 1,1 1,5 2', '  E1: kicad 5,3 Simulation_SPICE/ESOURCE 10', '  R1: resistor 9,1 9,5 1k', '  out: port 9,1', '  G1: ground 1,5',
+    'wires:', '  - 1,1 -| E1.C+', '  - 1,5 -| E1.C-', '  - 9,1 -| E1.N+', '  - 9,5 -| E1.N-', '  - 1,5 -- 9,5', '',
+  ].join('\n');
+  const result = await simulate({ source, analysis: 'op' }, engine);
+  expect(result.problems).toEqual([]);
+  expect(result.operating.find(({ key }) => key === 'v.out')?.value).toBeCloseTo(20, 6);
+});

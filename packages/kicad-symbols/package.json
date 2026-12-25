@@ -1,6 +1,6 @@
 {
   "name": "kicad-symbols",
-  "description": "KiCad の公式の記号ライブラリから、同梱の部品に対応する記号だけを 1 文字も変えずに写したもの (CC-BY-SA 4.0)",
+  "description": "KiCad の公式の記号ライブラリから、同梱の部品に対応する記号と計算できる汎用の記号を 1 文字も変えずに写したもの (CC-BY-SA 4.0)",
   "version": "0.1.0",
   "license": "CC-BY-SA-4.0",
   "private": true,

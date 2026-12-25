@@ -1,7 +1,7 @@
 # kicad-symbols
 
-KiCad の公式の記号ライブラリから、tommie-fence の同梱の部品に対応する記号だけを
-**1 文字も変えずに**写したもの。circuit フェンスの `kicad` (`U1: kicad 5,4 Timer/NE555P`) が描く。
+KiCad の公式の記号ライブラリから、tommie-fence の同梱の部品に対応する記号と、計算できる汎用の記号
+(R・電池・スイッチ、`Simulation_SPICE/` の電源など) を**1 文字も変えずに**写したもの。circuit フェンスの `kicad` (`U1: kicad 5,4 Timer/NE555P`) が描く。
 
 **このパッケージだけライセンスが違う**: CC-BY-SA 4.0 (KiCad の例外つき)。出どころと帰属は [NOTICE.md](NOTICE.md)、
 条文は [LICENSE.md](LICENSE.md)。tommie-fence のほかのパッケージ (MIT) のコードには、KiCad 由来の字を入れない。

@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **KiCad の `Simulation_SPICE/` の記号 (`ESOURCE` `VDC` `VPWL` など) を、公開版でも使える。** 計算できる汎用の記号 36 個を内蔵に足した (58 → 94 個)
+
 ### Fixed
 
 - **回路図で、線が別の信号の IC のピンの先を通っていても、`fence_check` の崩れの検査が何も言わなかった。** 図ではつながって

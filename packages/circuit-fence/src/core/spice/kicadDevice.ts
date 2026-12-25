@@ -84,6 +84,8 @@ const GENERIC: Readonly<Record<string, readonly [type: string, ends: Ends, wave?
   'Simulation_SPICE/VOLTMETER_DIFF': ['voltage-probe', { out: 'out', plus: '+', minus: '-' }],
   'Simulation_SPICE/Potentiometer': ['potentiometer', POT],
 };
+/** 計算できる汎用の記号。どのホストでも計算できるように、内蔵 (`kicad-symbols`) に全部入れてある。 */
+export const GENERIC_REFS: readonly string[] = Object.keys(GENERIC);
 /** `r=` を書けば、抵抗で代用できる記号。 */
 const RESISTIVE: readonly string[] = ['Device/Fuse', 'Device/Polyfuse', 'Device/FerriteBead', 'Device/Buzzer', 'Device/Speaker', 'Motor/Motor_DC'];
 

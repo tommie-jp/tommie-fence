@@ -1,7 +1,9 @@
 import { EMPTY_CARD_TABLE } from 'fence-kit';
 import type { KicadSymbolText } from 'fence-kit';
 import { describe, expect, test } from 'vitest';
+import { isBundledKicadRef } from 'kicad-symbols';
 import { compileCircuit } from '../index.ts';
+import { GENERIC_REFS } from './kicadDevice.ts';
 
 /** KiCad の記号のまま SPICE に書き出す。記号は手で書いた物 (ピンの名前と説明だけが意味を持つ)。 */
 
@@ -55,6 +57,10 @@ function spiceOf(ref: string, nets: Readonly<Record<string, string>>, setting = 
     elements: spice?.elements ?? [],
   };
 }
+
+test('計算できる汎用の記号は、どれも内蔵にある (写しを置けないホストでも計算できる)', () => {
+  expect([...GENERIC_REFS, 'Simulation_SPICE/OPAMP', 'Switch/SW_SPDT'].filter((ref) => !isBundledKicadRef(ref))).toEqual([]);
+});
 
 describe('2 端子の KiCad の部品', () => {
   test('抵抗・容量・コイル・電池は、spice: に書いた値で回す', () => {

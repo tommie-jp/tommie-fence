@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- **内蔵の KiCad の記号に、計算できる汎用の記号 36 個を足した** (58 → 94 個)。`Simulation_SPICE/` の `ESOURCE` `VDC` `VPWL` `OPAMP` などと、
+  `Device/Battery` `Device/R_Potentiometer` `Device/R_US`、`Switch/SW_SPDT` などが、手元へ写さなくても描けて計算できる
+
 ## [0.88.0] - 2026-12-25
 
 ### Added
