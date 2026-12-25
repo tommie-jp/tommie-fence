@@ -215,6 +215,9 @@ def _texts_overlap(fence):
 
 
 def screen_flaws(fence, figure):
-    """見やすさの減点。この図には崩れの検査が無いので、道具のお知らせと、グラフの中の字の重なりを数える。"""
-    return [*(f"お知らせ: {' '.join(notice.split())}" for notice in figure.get("notices", [])),
-            *(["グラフの中の字どうしが重なる"] if _texts_overlap(fence) else [])]
+    """見やすさの減点。この図には崩れの検査が無いので、道具のお知らせと、グラフの中の字の重なりを数える。
+    字の重なりは、graph-fence 0.14.0 からお知らせも言う。同じ崩れを 2 回は引かない。"""
+    notices = [" ".join(notice.split()) for notice in figure.get("notices", [])]
+    is_told = any("字が重なって読めない" in notice for notice in notices)
+    return [*(f"お知らせ: {notice}" for notice in notices),
+            *(["グラフの中の字どうしが重なる"] if not is_told and _texts_overlap(fence) else [])]

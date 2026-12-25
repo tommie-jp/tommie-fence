@@ -3,7 +3,7 @@ import unittest
 
 from active import check_kicad_blinker
 from run import SERVER, score
-from screens import quantity, with_section
+from screens import quantity, screen_flaws, with_section
 from test_active import BLINK, BLINK_NETS, nets, swap
 
 GOOD = {
@@ -105,8 +105,15 @@ class AnswersTest(unittest.TestCase):
 
     def test_labels_that_hide_each_other(self):
         near = "  - mark 1k\n  - text 1k 16.9dB: Q=7\n  - text 1kHz 14dB: Q=5"
-        self.assertEqual(self.marks(45, "  - mark 1k", near), (75, ["グラフの中の字どうしが重なる"]))
+        score, flaws = self.marks(45, "  - mark 1k", near)
+        self.assertEqual((score, len(flaws)), (75, 1))
+        self.assertIn("重な", flaws[0])
         self.assertEqual(self.marks(45, "  - mark 1k", near.replace("text 1kHz", "text 5k"))[0], 80)
+
+    def test_the_same_overlap_is_not_counted_twice(self):
+        fence = "x: f Hz log 100..10k\ny: gain dB 0..20\nmarks:\n  - text 1k 16.9dB: Q=7\n  - text 1kHz 16.8dB: Q=5"
+        self.assertEqual(screen_flaws(fence, {"notices": []}), ["グラフの中の字どうしが重なる"])
+        self.assertEqual(len(screen_flaws(fence, {"notices": ["graph: 4 行目: 枠の中の字が重なって読めない所が 1 組あります"]})), 1)
 
 
 if __name__ == "__main__":
