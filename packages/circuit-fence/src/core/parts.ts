@@ -1219,11 +1219,13 @@ export const PART_TYPES = {
    */
   buzzer: { kind: 'two-terminal', symbol: 'loudspeaker', ...NO_UNIT },
   /**
-   * イヤホン (クリスタル・セラミック型もダイナミック型も記号は同じ)。**circuitikz 1.0 に
+   * イヤホン (低インピーダンスのダイナミック型。値は公称のインピーダンス)。**circuitikz 1.0 に
    * イヤホンの記号は無い**ので、ブザーと同じくスピーカーの記号を借りる。
    * 借りていることは文法リファレンスに書く。
    */
-  earphone: { kind: 'two-terminal', symbol: 'loudspeaker', ...NO_UNIT },
+  earphone: { kind: 'two-terminal', symbol: 'loudspeaker', unitTex: OHM, unitSi: SI_OHM },
+  /** クリスタルイヤホン (圧電)。`speaker-piezo` と同じく箱の中に水晶の印を入れ、値は静電容量か型番。 */
+  'earphone-crystal': { kind: 'two-terminal', symbol: 'loudspeaker', unitTex: FARAD, unitSi: SI_FARAD },
 
   /**
    * 同軸コネクタ (SMA)。**記号はこの拡張が宣言する** (`tex/shapes.ts`) —
@@ -1439,7 +1441,8 @@ export const PART_NAMES: Readonly<Record<PartTypeName, string>> = {
   'ceramic-filter': 'セラミックフィルタ',
   ic: 'IC (ピンを働きで並べた箱)', kicad: 'KiCad の記号',
   buzzer: 'ブザー',
-  earphone: 'イヤホン (クリスタルイヤホン)',
+  earphone: 'イヤホン',
+  'earphone-crystal': 'クリスタルイヤホン',
   sma: 'SMA コネクタ',
   // 実体配線図の 2 つと同じ字。
   'usb-a': 'USB Type-A コネクタ',
@@ -1580,6 +1583,7 @@ export const PART_PREFIXES: Readonly<Record<PartTypeName, string | null>> = {
   ic: 'U', kicad: 'U',
   buzzer: 'B',
   earphone: 'EAR',
+  'earphone-crystal': 'EAR',
   sma: 'J',
   'usb-a': 'J',
   'usb-c': 'J',
@@ -1893,3 +1897,8 @@ export function closestPartType(name: string): string | null {
 
   return best?.name ?? null;
 }
+
+/** 圧電で音を出す種類と、取り違えやすいコイル型の種類。ほぼコンデンサーなので、値は静電容量か型番。 */
+const PIEZO_MATES: Readonly<Partial<Record<PartTypeName, PartTypeName>>> = { 'speaker-piezo': 'speaker', 'earphone-crystal': 'earphone' };
+export const coilMateOf = (type: string): PartTypeName | null =>
+  (Object.hasOwn(PIEZO_MATES, type) ? PIEZO_MATES[type as PartTypeName] ?? null : null);

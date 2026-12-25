@@ -63,7 +63,7 @@ const SHAPES: Record<string, GlyphName> = {
   // 同軸コネクタ。**図と同じ丸と中心導体**にする (実機で頼まれた)。
   sma: 'coax',
   // ブザーは図がスピーカーの記号で描く (circuitikz にブザーの記号が無い)。
-  buzzer: 'speaker', earphone: 'speaker',
+  buzzer: 'speaker', earphone: 'speaker', 'earphone-crystal': 'speaker-piezo',
   // スライドスイッチは図が切り替えスイッチと同じ記号。
   'slide-switch': 'spdt',
   npn: 'bjt', pnp: 'bjt-p',

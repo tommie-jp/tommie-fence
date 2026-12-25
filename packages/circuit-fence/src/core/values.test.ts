@@ -144,3 +144,19 @@ describe('圧電スピーカーの値', () => {
     expect(messages('LS1: speaker-piezo 1,1 1,3')).toBe('');
   });
 });
+
+/** イヤホンもスピーカーと同じ分け方。低インピーダンス型は Ω、クリスタルは静電容量か型番。 */
+describe('イヤホンの値', () => {
+  test('adds the ohm sign to the low-impedance one', () => {
+    expect(marked('EAR: earphone 1,1 1,3 32')).toContain('32 Ω');
+  });
+
+  test('reads a capacitance for the crystal one', () => {
+    expect(marked('EAR: earphone-crystal 1,1 1,3 20n')).toContain('20 nF');
+    expect(messages('EAR: earphone-crystal 1,1 1,3 32')).toContain('32 Ω のイヤホンなら earphone');
+  });
+
+  test('draws both without a value', () => {
+    for (const type of ['earphone', 'earphone-crystal']) expect(messages(`EAR: ${type} 1,1 1,3`)).toBe('');
+  });
+});

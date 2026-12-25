@@ -14,103 +14,103 @@
 # 回路図 (tommie-fence の circuit フェンス)
 title: 図01 ギャラリー 2 端子の記号 (1/2)
 parts:
-  R1: resistor 1.75,2 3.75,2
-  R2: resistor-var 5.5,2 7.5,2
-  P1: potentiometer 9.25,2 11.25,2
-  C1: capacitor 13,2 15,2
-  C2: ecap 1.75,4.5 3.75,4.5
-  C3: capacitor-var 5.5,4.5 7.5,4.5
-  D1: varicap 9.25,4.5 11.25,4.5
-  L1: inductor 13,4.5 15,4.5
-  R3: photoresistor 1.75,7 3.75,7
-  R4: thermistor 5.5,7 7.5,7
-  R5: thermistor-ntc 9.25,7 11.25,7
-  R6: thermistor-ptc 13,7 15,7
-  R7: varistor 1.75,9.5 3.75,9.5
-  X1: crystal 5.5,9.5 7.5,9.5
-  D2: diode 9.25,9.5 11.25,9.5
-  D3: led 13,9.5 15,9.5
-  D4: zener 1.75,12 3.75,12
-  D5: schottky 5.5,12 7.5,12
-  D6: photodiode 9.25,12 11.25,12
-  D7: diac 13,12 15,12
-  T1: thyristor 1.75,14.5 3.75,14.5
-  T2: triac 5.5,14.5 7.5,14.5
-  V1: vsource 9.25,14.5 11.25,14.5
-  V2: sine 13,14.5 15,14.5
-  V3: square 1.75,17 3.75,17
-  V4: triangle 5.5,17 7.5,17
-  I1: isource 9.25,17 11.25,17
-  B1: battery 13,17 15,17
-  PV1: solar 1.75,19.5 3.75,19.5
-  S1: switch 5.5,19.5 7.5,19.5
-  S2: switch-nc 9.25,19.5 11.25,19.5
-  S3: button 13,19.5 15,19.5
+  R1: resistor 1.5,2 3.5,2
+  R2: resistor-var 4.75,2 6.75,2
+  P1: potentiometer 8.25,2 10.25,2
+  C1: capacitor 11.5,2 13.5,2
+  C2: ecap 1.5,4.5 3.5,4.5
+  C3: capacitor-var 4.75,4.5 6.75,4.5
+  D1: varicap 8.25,4.5 10.25,4.5
+  L1: inductor 11.5,4.5 13.5,4.5
+  R3: photoresistor 1.5,7 3.5,7
+  R4: thermistor 4.75,7 6.75,7
+  R5: thermistor-ntc 8.25,7 10.25,7
+  R6: thermistor-ptc 11.5,7 13.5,7
+  R7: varistor 1.5,9.5 3.5,9.5
+  X1: crystal 4.75,9.5 6.75,9.5
+  D2: diode 8.25,9.5 10.25,9.5
+  D3: led 11.5,9.5 13.5,9.5
+  D4: zener 1.5,12 3.5,12
+  D5: schottky 4.75,12 6.75,12
+  D6: photodiode 8.25,12 10.25,12
+  D7: diac 11.5,12 13.5,12
+  T1: thyristor 1.5,14.5 3.5,14.5
+  T2: triac 4.75,14.5 6.75,14.5
+  V1: vsource 8.25,14.5 10.25,14.5
+  V2: sine 11.5,14.5 13.5,14.5
+  V3: square 1.5,17 3.5,17
+  V4: triangle 4.75,17 6.75,17
+  I1: isource 8.25,17 10.25,17
+  B1: battery 11.5,17 13.5,17
+  PV1: solar 1.5,19.5 3.5,19.5
+  S1: switch 4.75,19.5 6.75,19.5
+  S2: switch-nc 8.25,19.5 10.25,19.5
+  S3: button 11.5,19.5 13.5,19.5
 notes:
-  - text 2.75,1.33 small blue center: 抵抗
-  - text 2.75,2.78 small center: resistor
-  - text 6.5,1.33 small blue center: 可変抵抗 (2 端子)
-  - text 6.5,2.78 small center: resistor-var
-  - text 10.25,1.33 small blue center: ポテンショメータ (3 端子)
-  - text 10.25,2.78 small center: potentiometer
-  - text 14,1.33 small blue center: コンデンサ
-  - text 14,2.78 small center: capacitor
-  - text 2.75,3.83 small blue center: 電解コンデンサ
-  - text 2.75,5.28 small center: ecap
-  - text 6.5,3.83 small blue center: 可変コンデンサ (バリコン)
-  - text 6.5,5.28 small center: capacitor-var
-  - text 10.25,3.83 small blue center: バリキャップ
-  - text 10.25,5.28 small center: varicap
-  - text 14,3.83 small blue center: コイル
-  - text 14,5.28 small center: inductor
-  - text 2.75,6.33 small blue center: CdS セル
-  - text 2.75,7.78 small center: photoresistor
-  - text 6.5,6.33 small blue center: サーミスタ
-  - text 6.5,7.78 small center: thermistor
-  - text 10.25,6.33 small blue center: NTC サーミスタ
-  - text 10.25,7.78 small center: thermistor-ntc
-  - text 14,6.33 small blue center: PTC サーミスタ
-  - text 14,7.78 small center: thermistor-ptc
-  - text 2.75,8.83 small blue center: バリスタ
-  - text 2.75,10.28 small center: varistor
-  - text 6.5,8.83 small blue center: 水晶振動子
-  - text 6.5,10.28 small center: crystal
-  - text 10.25,8.83 small blue center: ダイオード
-  - text 10.25,10.28 small center: diode
-  - text 14,8.83 small blue center: LED
-  - text 14,10.28 small center: led
-  - text 2.75,11.33 small blue center: ツェナー
-  - text 2.75,12.78 small center: zener
-  - text 6.5,11.33 small blue center: ショットキー
-  - text 6.5,12.78 small center: schottky
-  - text 10.25,11.33 small blue center: フォトダイオード
-  - text 10.25,12.78 small center: photodiode
-  - text 14,11.33 small blue center: ダイアック
-  - text 14,12.78 small center: diac
-  - text 2.75,13.83 small blue center: サイリスタ (SCR)
-  - text 2.75,15.28 small center: thyristor
-  - text 6.5,13.83 small blue center: トライアック
-  - text 6.5,15.28 small center: triac
-  - text 10.25,13.83 small blue center: 直流電源
-  - text 10.25,15.28 small center: vsource
-  - text 14,13.83 small blue center: 交流電源 (正弦波)
-  - text 14,15.28 small center: sine
-  - text 2.75,16.33 small blue center: 方形波電源
-  - text 2.75,17.78 small center: square
-  - text 6.5,16.33 small blue center: 三角波電源
-  - text 6.5,17.78 small center: triangle
-  - text 10.25,16.33 small blue center: 定電流源
-  - text 10.25,17.78 small center: isource
-  - text 14,16.33 small blue center: 電池
-  - text 14,17.78 small center: battery
-  - text 2.75,18.83 small blue center: 太陽電池
-  - text 2.75,20.28 small center: solar
-  - text 6.5,18.83 small blue center: スイッチ (a 接点)
-  - text 6.5,20.28 small center: switch
-  - text 10.25,18.83 small blue center: スイッチ (b 接点)
-  - text 10.25,20.28 small center: switch-nc
-  - text 14,18.83 small blue center: 押しボタン (a 接点)
-  - text 14,20.28 small center: button
+  - text 2.5,1.33 small blue center: 抵抗
+  - text 2.5,2.78 small center: resistor
+  - text 5.75,1.33 small blue center: 可変抵抗 (2 端子)
+  - text 5.75,2.78 small center: resistor-var
+  - text 9.25,1.33 small blue center: ポテンショメータ (3 端子)
+  - text 9.25,2.78 small center: potentiometer
+  - text 12.5,1.33 small blue center: コンデンサ
+  - text 12.5,2.78 small center: capacitor
+  - text 2.5,3.83 small blue center: 電解コンデンサ
+  - text 2.5,5.28 small center: ecap
+  - text 5.75,3.83 small blue center: 可変コンデンサ (バリコン)
+  - text 5.75,5.28 small center: capacitor-var
+  - text 9.25,3.83 small blue center: バリキャップ
+  - text 9.25,5.28 small center: varicap
+  - text 12.5,3.83 small blue center: コイル
+  - text 12.5,5.28 small center: inductor
+  - text 2.5,6.33 small blue center: CdS セル
+  - text 2.5,7.78 small center: photoresistor
+  - text 5.75,6.33 small blue center: サーミスタ
+  - text 5.75,7.78 small center: thermistor
+  - text 9.25,6.33 small blue center: NTC サーミスタ
+  - text 9.25,7.78 small center: thermistor-ntc
+  - text 12.5,6.33 small blue center: PTC サーミスタ
+  - text 12.5,7.78 small center: thermistor-ptc
+  - text 2.5,8.83 small blue center: バリスタ
+  - text 2.5,10.28 small center: varistor
+  - text 5.75,8.83 small blue center: 水晶振動子
+  - text 5.75,10.28 small center: crystal
+  - text 9.25,8.83 small blue center: ダイオード
+  - text 9.25,10.28 small center: diode
+  - text 12.5,8.83 small blue center: LED
+  - text 12.5,10.28 small center: led
+  - text 2.5,11.33 small blue center: ツェナー
+  - text 2.5,12.78 small center: zener
+  - text 5.75,11.33 small blue center: ショットキー
+  - text 5.75,12.78 small center: schottky
+  - text 9.25,11.33 small blue center: フォトダイオード
+  - text 9.25,12.78 small center: photodiode
+  - text 12.5,11.33 small blue center: ダイアック
+  - text 12.5,12.78 small center: diac
+  - text 2.5,13.83 small blue center: サイリスタ (SCR)
+  - text 2.5,15.28 small center: thyristor
+  - text 5.75,13.83 small blue center: トライアック
+  - text 5.75,15.28 small center: triac
+  - text 9.25,13.83 small blue center: 直流電源
+  - text 9.25,15.28 small center: vsource
+  - text 12.5,13.83 small blue center: 交流電源 (正弦波)
+  - text 12.5,15.28 small center: sine
+  - text 2.5,16.33 small blue center: 方形波電源
+  - text 2.5,17.78 small center: square
+  - text 5.75,16.33 small blue center: 三角波電源
+  - text 5.75,17.78 small center: triangle
+  - text 9.25,16.33 small blue center: 定電流源
+  - text 9.25,17.78 small center: isource
+  - text 12.5,16.33 small blue center: 電池
+  - text 12.5,17.78 small center: battery
+  - text 2.5,18.83 small blue center: 太陽電池
+  - text 2.5,20.28 small center: solar
+  - text 5.75,18.83 small blue center: スイッチ (a 接点)
+  - text 5.75,20.28 small center: switch
+  - text 9.25,18.83 small blue center: スイッチ (b 接点)
+  - text 9.25,20.28 small center: switch-nc
+  - text 12.5,18.83 small blue center: 押しボタン (a 接点)
+  - text 12.5,20.28 small center: button
 ```
 
 ![図01 ギャラリー 2 端子の記号 (1/2)](out/19-gallery-symbols-1.png)
@@ -119,64 +119,67 @@ notes:
 # 回路図 (tommie-fence の circuit フェンス)
 title: 図02 ギャラリー 2 端子の記号 (2/2)
 parts:
-  S1: button-nc 1.75,2 3.75,2
-  S2: reed 5.5,2 7.5,2
-  F1: fuse 9.25,2 11.25,2
-  FB1: ferrite-bead 13,2 15,2
-  P1: lamp 1.75,4.5 3.75,4.5
-  LS1: speaker 5.5,4.5 7.5,4.5
-  LS2: speaker-piezo 9.25,4.5 11.25,4.5
-  MK1: mic 13,4.5 15,4.5
-  M1: motor 1.75,7 3.75,7
-  TL1: tline 5.5,7 7.5,7
-  A1: ammeter 9.25,7 11.25,7
-  V1: voltmeter 13,7 15,7
-  M2: ohmmeter 1.75,9.5 3.75,9.5
-  W1: wattmeter 5.5,9.5 7.5,9.5
-  G1: galvanometer 9.25,9.5 11.25,9.5
-  D1: detector 13,9.5 15,9.5
-  SH1: short 1.75,12 3.75,12
-  B1: buzzer 5.5,12 7.5,12
-  EAR1: earphone 9.25,12 11.25,12
+  S1: button-nc 1.5,2 3.5,2
+  S2: reed 4.75,2 6.75,2
+  F1: fuse 8.25,2 10.25,2
+  FB1: ferrite-bead 11.5,2 13.5,2
+  P1: lamp 1.5,4.5 3.5,4.5
+  LS1: speaker 4.75,4.5 6.75,4.5
+  LS2: speaker-piezo 8.25,4.5 10.25,4.5
+  MK1: mic 11.5,4.5 13.5,4.5
+  M1: motor 1.5,7 3.5,7
+  TL1: tline 4.75,7 6.75,7
+  A1: ammeter 8.25,7 10.25,7
+  V1: voltmeter 11.5,7 13.5,7
+  M2: ohmmeter 1.5,9.5 3.5,9.5
+  W1: wattmeter 4.75,9.5 6.75,9.5
+  G1: galvanometer 8.25,9.5 10.25,9.5
+  D1: detector 11.5,9.5 13.5,9.5
+  SH1: short 1.5,12 3.5,12
+  B1: buzzer 4.75,12 6.75,12
+  EAR1: earphone 8.25,12 10.25,12
+  EAR2: earphone-crystal 11.5,12 13.5,12
 notes:
-  - text 2.75,1.33 small blue center: 押しボタン (b 接点)
-  - text 2.75,2.78 small center: button-nc
-  - text 6.5,1.33 small blue center: リードスイッチ
-  - text 6.5,2.78 small center: reed
-  - text 10.25,1.33 small blue center: ヒューズ
-  - text 10.25,2.78 small center: fuse
-  - text 14,1.33 small blue center: フェライトビーズ
-  - text 14,2.78 small center: ferrite-bead
-  - text 2.75,3.83 small blue center: ランプ
-  - text 2.75,5.28 small center: lamp
-  - text 6.5,3.83 small blue center: スピーカー
-  - text 6.5,5.28 small center: speaker
-  - text 10.25,3.83 small blue center: 圧電スピーカー
-  - text 10.25,5.28 small center: speaker-piezo
-  - text 14,3.83 small blue center: マイク
-  - text 14,5.28 small center: mic
-  - text 2.75,6.33 small blue center: モータ
-  - text 2.75,7.78 small center: motor
-  - text 6.5,6.33 small blue center: 伝送線路
-  - text 6.5,7.78 small center: tline
-  - text 10.25,6.33 small blue center: 電流計
-  - text 10.25,7.78 small center: ammeter
-  - text 14,6.33 small blue center: 電圧計
-  - text 14,7.78 small center: voltmeter
-  - text 2.75,8.83 small blue center: 抵抗計
-  - text 2.75,10.28 small center: ohmmeter
-  - text 6.5,8.83 small blue center: 電力計
-  - text 6.5,10.28 small center: wattmeter
-  - text 10.25,8.83 small blue center: 検流計
-  - text 10.25,10.28 small center: galvanometer
-  - text 14,8.83 small blue center: 検出器 (交流ブリッジ)
-  - text 14,10.28 small center: detector
-  - text 2.75,11.33 small blue center: 素の線 (記号なし)
-  - text 2.75,12.78 small center: short
-  - text 6.5,11.33 small blue center: ブザー
-  - text 6.5,12.78 small center: buzzer
-  - text 10.25,11.33 small blue center: イヤホン (クリスタルイヤホン)
-  - text 10.25,12.78 small center: earphone
+  - text 2.5,1.33 small blue center: 押しボタン (b 接点)
+  - text 2.5,2.78 small center: button-nc
+  - text 5.75,1.33 small blue center: リードスイッチ
+  - text 5.75,2.78 small center: reed
+  - text 9.25,1.33 small blue center: ヒューズ
+  - text 9.25,2.78 small center: fuse
+  - text 12.5,1.33 small blue center: フェライトビーズ
+  - text 12.5,2.78 small center: ferrite-bead
+  - text 2.5,3.83 small blue center: ランプ
+  - text 2.5,5.28 small center: lamp
+  - text 5.75,3.83 small blue center: スピーカー
+  - text 5.75,5.28 small center: speaker
+  - text 9.25,3.83 small blue center: 圧電スピーカー
+  - text 9.25,5.28 small center: speaker-piezo
+  - text 12.5,3.83 small blue center: マイク
+  - text 12.5,5.28 small center: mic
+  - text 2.5,6.33 small blue center: モータ
+  - text 2.5,7.78 small center: motor
+  - text 5.75,6.33 small blue center: 伝送線路
+  - text 5.75,7.78 small center: tline
+  - text 9.25,6.33 small blue center: 電流計
+  - text 9.25,7.78 small center: ammeter
+  - text 12.5,6.33 small blue center: 電圧計
+  - text 12.5,7.78 small center: voltmeter
+  - text 2.5,8.83 small blue center: 抵抗計
+  - text 2.5,10.28 small center: ohmmeter
+  - text 5.75,8.83 small blue center: 電力計
+  - text 5.75,10.28 small center: wattmeter
+  - text 9.25,8.83 small blue center: 検流計
+  - text 9.25,10.28 small center: galvanometer
+  - text 12.5,8.83 small blue center: 検出器 (交流ブリッジ)
+  - text 12.5,10.28 small center: detector
+  - text 2.5,11.33 small blue center: 素の線 (記号なし)
+  - text 2.5,12.78 small center: short
+  - text 5.75,11.33 small blue center: ブザー
+  - text 5.75,12.78 small center: buzzer
+  - text 9.25,11.33 small blue center: イヤホン
+  - text 9.25,12.78 small center: earphone
+  - text 12.5,11.33 small blue center: クリスタルイヤホン
+  - text 12.5,12.78 small center: earphone-crystal
 ```
 
 ![図02 ギャラリー 2 端子の記号 (2/2)](out/19-gallery-symbols-2.png)

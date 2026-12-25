@@ -31,7 +31,7 @@ parts:
   G4: ground 20,5
   R3: resistor 22,3 22,5 100k
   G5: ground 22,5
-  EAR: earphone 24,3 24,5 l=$\mathrm{EAR}$
+  EAR: earphone-crystal 24,3 24,5 l=$\mathrm{EAR}$
   G6: ground 24,5
 wires:
   - L1.A1 -| 4,3

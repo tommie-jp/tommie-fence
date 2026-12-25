@@ -3,7 +3,8 @@ import type { Address } from '../model/address.ts';
 import type { Circuit } from '../model/circuit.ts';
 import { netLookupOf } from '../model/nets.ts';
 import type { FenceError, MultiTerminalPart, OneTerminalPart, PartSpec, TwoTerminalPart } from '../types.ts';
-import { lookupPartType } from '../parts.ts';
+import { PART_NAMES, coilMateOf, lookupPartType } from '../parts.ts';
+import type { PartTypeName } from '../parts.ts';
 import { modelNameOf } from './chooseModel.ts';
 import type { GivenModel } from './givenModel.ts';
 import { isSwitch, isTestPoint, isTwoEnded, kicadDeviceOf } from './kicadDevice.ts';
@@ -97,8 +98,8 @@ function keysOfType(type: string): readonly string[] | null {
   return lookupPartType(type)?.kind === 'two-terminal' ? ['r'] : null;
 }
 
-/** 値は Ω でも、そのまま抵抗としては回さない種類 (特性インピーダンスと、スピーカーの公称のインピーダンス)。 */
-const NOT_RESISTORS: readonly string[] = ['tline', 'speaker'];
+/** 値は Ω でも、そのまま抵抗としては回さない種類 (特性インピーダンスと、スピーカーやイヤホンの公称のインピーダンス)。 */
+const NOT_RESISTORS: readonly string[] = ['tline', 'speaker', 'earphone'];
 const isResistor = (type: string): boolean => lookupPartType(type)?.unitSi === lookupPartType('resistor')?.unitSi && !NOT_RESISTORS.includes(type);
 
 /** 計算での種類。KiCad の部品は、読み替えた種類。 */
@@ -250,7 +251,7 @@ function addTwoTerminal(deck: Deck, part: TwoTerminalPart, ends: Ends, wiper: st
     const letter = isCapacitor(type) ? 'C' : type === 'inductor' ? 'L' : 'R';
     const value = amount(deck, part, setting, letter.toLowerCase() as NumberKey);
     if (value === null) return;
-    if (type === 'speaker-piezo') deck.assume(`${id} (圧電スピーカー) は ${value} F のコンデンサーとして回します (共振は入りません)`, part.line);
+    if (coilMateOf(type) !== null) deck.assume(`${id} (${PART_NAMES[type as PartTypeName]}) は ${value} F のコンデンサーとして回します (共振は入りません)`, part.line);
     const initial = letter === 'R' ? '' : initialOf(deck, part, setting, letter === 'L' ? 'A' : 'V', context.analysis);
     if (initial === null) return;
     if (letter === 'L') {

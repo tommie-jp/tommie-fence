@@ -32,9 +32,9 @@ describe('renderPalette', () => {
   });
 
   test('finds the radio parts by the words the textbook uses', () => {
-    // 教科書は「アンテナ」「クリスタルイヤホン」と書く。和名の括弧の中も引ける。
+    // 教科書は「アンテナ」「クリスタルイヤホン」と書く。
     expect(PALETTE).toContain('data-find="antenna アンテナ"');
-    expect(PALETTE).toContain('data-find="earphone イヤホン (クリスタルイヤホン)"');
+    expect(PALETTE).toContain('data-find="earphone-crystal クリスタルイヤホン"');
   });
 
   test('folds away, so the grid keeps the full width of a narrow panel', () => {

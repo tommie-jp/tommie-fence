@@ -45,6 +45,11 @@ class CrystalSetTest(unittest.TestCase):
             parts = [("EP1", "speaker", rest) if p[0] == "EP1" else p for p in SET]
             self.assertEqual(len(check_crystal_set(parts, nets(*SET_NETS))[0]), lost, rest)
 
+    def test_accepts_the_crystal_earphone_kind(self):
+        for kind in ("earphone-crystal", "speaker-piezo"):
+            parts = [("EP1", kind, "5,1 5,3 20n") if p[0] == "EP1" else p for p in SET]
+            self.assertEqual(check_crystal_set(parts, nets(*SET_NETS)), ([], []), kind)
+
     def test_missing_part_is_counted_once(self):
         fixed = [("VC1", "capacitor", "365p") if p[0] == "VC1" else p for p in SET]
         self.assertEqual(check_crystal_set(fixed, nets(*SET_NETS)), (["可変コンデンサーが無い"], []))

@@ -75,7 +75,7 @@ describe('実体配線図と同じ綴りで書けること', () => {
       'spdt',
       'and', 'or', 'nand', 'nor', 'xor', 'xnor', 'not', 'buffer',
       // イヤホンはプラグかリード線で、基板に挿さない。基板では `device` で書く。
-      'earphone',
+      'earphone', 'earphone-crystal',
       // セラミックフィルタも専用の種類を持たず、`sip3` に型番 `SFU455B` を添えて書く (ピンの名前の表)。
       'ceramic-filter',
       // 働きで並べた IC は回路図だけの描き方。基板の上の IC は実物の並びの `dipN` で書く。

@@ -20,7 +20,7 @@ export type KindRow = {
 /** 例に添える値。書かない種類は、値なしで置く。 */
 const VALUES: Readonly<Partial<Record<PartTypeName, string>>> = {
   resistor: '10k', 'resistor-var': '10k', potentiometer: '10k', capacitor: '0.1u', ecap: '10u', 'capacitor-var': '100p', inductor: '10u', thermistor: '10k', photoresistor: '10k',
-  crystal: '16M', diode: '1N4148', led: 'red', zener: '5.1', schottky: '1N5819', vsource: '5', sine: '1', square: '5', triangle: '1', isource: '1m', battery: '9', solar: '5', fuse: '500m', speaker: '8', 'speaker-piezo': '20n',
+  crystal: '16M', diode: '1N4148', led: 'red', zener: '5.1', schottky: '1N5819', vsource: '5', sine: '1', square: '5', triangle: '1', isource: '1m', battery: '9', solar: '5', fuse: '500m', speaker: '8', 'speaker-piezo': '20n', earphone: '32', 'earphone-crystal': '20n',
 };
 
 /** JEDEC の番号で種類が決まるダイオード。 */

@@ -184,6 +184,9 @@ C1 out 0 1e-7
     const piezo = spiceOf(across('  LS1: speaker-piezo 1,1 5,5 20n'));
     expect(piezo.deck).toContain('C_LS1 N1 0 2e-8');
     expect(JSON.stringify(piezo)).toContain('圧電スピーカー');
+    expect(deckOf(across('  EAR: earphone-crystal 1,1 5,5 20n'))).toContain('C_EAR N1 0 2e-8');
+    expect(spiceOf(across('  EAR: earphone 1,1 5,5 32')).refused[0]).toMatchObject({ line: 4 });
+    expect(deckOf(across('  EAR: earphone 1,1 5,5 32', '  EAR: r=32'))).toContain('R_EAR N1 0 32');
     expect(refusedOf(across('  U1: dip8 5,3 LM386'))).toContain('SPICE のモデルがありません。外して計算するなら spice: に U1: state=off');
   });
 });

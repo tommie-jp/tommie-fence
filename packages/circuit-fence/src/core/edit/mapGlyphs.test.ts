@@ -153,6 +153,7 @@ describe('glyphOf', () => {
 
   test('draws the earphone with the speaker shape the figure borrows', () => {
     expect(glyphOf('earphone').name).toBe('speaker');
+    expect(glyphOf('earphone-crystal').name).toBe('speaker-piezo');
   });
 
   test('draws the parts the figure boxes as boxes, not as a zigzag', () => {

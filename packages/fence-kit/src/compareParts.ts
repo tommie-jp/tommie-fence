@@ -45,7 +45,7 @@ export const partsTable = (parts: readonly ComparedPart[]): PartsTable =>
 const SYMMETRIC = new Set([
   'resistor', 'resistor-var', 'inductor', 'ferrite-bead', 'capacitor', 'capacitor-var', 'crystal', 'ceramic-resonator', 'fuse', 'lamp',
   'switch', 'switch-nc', 'button', 'button-nc', 'reed', 'photoresistor', 'thermistor', 'thermistor-ntc', 'thermistor-ptc', 'varistor', 'diac',
-  'speaker', 'speaker-piezo', 'earphone', 'short', 'sip2', 'terminal2',
+  'speaker', 'speaker-piezo', 'earphone', 'earphone-crystal', 'short', 'sip2', 'terminal2',
 ]);
 const POLAR_CAPACITOR = /\/(electrolytic|tantalum)$/;
 

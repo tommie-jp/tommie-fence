@@ -9,7 +9,7 @@
 
 ### Added
 
-- `fence_parts` が圧電スピーカー (`speaker-piezo`) を「圧電スピーカー」「piezo speaker」で引ける
+- `fence_parts` が圧電スピーカー (`speaker-piezo`) とクリスタルイヤホン (`earphone-crystal`) を、日本語でも英語でも引ける
 
 ### Changed
 

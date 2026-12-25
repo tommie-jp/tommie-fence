@@ -46,10 +46,10 @@ describe('PART_TYPES', () => {
     expect(PART_PREFIXES.antenna).toBeNull();
   });
 
-  test('tells the piezo speaker from the dynamic one by the crystal inside the box', () => {
-    const [piezo, dynamic] = ['speaker-piezo', 'speaker'].map((type) => compileCircuit(`parts:\n  LS1: ${type} 1,1 1,3\n`).svg ?? '');
-    expect(lookupPartType('speaker-piezo')?.unitTex).toBe('\\mathrm{F}');
-    expect(PART_PREFIXES['speaker-piezo']).toBe('LS');
+  test.each([['speaker-piezo', 'speaker', 'LS'], ['earphone-crystal', 'earphone', 'EAR']] as const)('tells %s from %s by the crystal inside the box', (crystal, coil, prefix) => {
+    const [piezo, dynamic] = [crystal, coil].map((type) => compileCircuit(`parts:\n  LS1: ${type} 1,1 1,3\n`).svg ?? '');
+    expect(lookupPartType(crystal)?.unitTex).toBe('\\mathrm{F}');
+    expect(PART_PREFIXES[crystal]).toBe(prefix);
     expect(piezo).not.toBe('');
     expect(piezo).not.toBe(dynamic);
   });
@@ -60,7 +60,7 @@ describe('PART_TYPES', () => {
 
     expect(earphone?.kind).toBe('two-terminal');
     expect(earphone?.symbol).toBe(lookupPartType('buzzer')?.symbol);
-    expect(earphone?.unitTex).toBeNull();
+    expect(earphone?.unitTex).toBe('\\Omega');
     // 教科書の図がみな EAR で書いている。
     expect(PART_PREFIXES.earphone).toBe('EAR');
   });

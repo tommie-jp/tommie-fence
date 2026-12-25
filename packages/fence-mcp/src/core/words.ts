@@ -37,7 +37,7 @@ const GROUPS: readonly (readonly string[])[] = [
   ['oscillator', 'oscillation', '発振', '発振器'], ['microcontroller', 'mcu', 'マイコン', 'マイコンボード'], ['isolator', 'アイソレータ', '絶縁'], ['level shifter', 'レベル変換'],
   // センサー・機構・コネクター
   ['sensor', 'センサ'], ['temperature', '温度'], ['humidity', '湿度', '温湿度'], ['distance', 'ultrasonic', '距離', '超音波'], ['hall', 'ホール', 'ホールセンサ'], ['motion', 'pir', '人感', '焦電'],
-  ['stepper', 'stepping motor', 'ステッピングモータ', 'ステッピング'], ['servo', 'サーボ'], ['motor', 'モータ'], ['relay', 'リレー'], ['buzzer', 'ブザー'], ['speaker', 'スピーカ'], ['speaker-piezo', 'piezo speaker', 'piezo sounder', '圧電スピーカ', '圧電サウンダ'], ['mic', 'microphone', 'マイク'], ['earphone', 'イヤホン'],
+  ['stepper', 'stepping motor', 'ステッピングモータ', 'ステッピング'], ['servo', 'サーボ'], ['motor', 'モータ'], ['relay', 'リレー'], ['buzzer', 'ブザー'], ['speaker', 'スピーカ'], ['speaker-piezo', 'piezo speaker', 'piezo sounder', '圧電スピーカ', '圧電サウンダ'], ['mic', 'microphone', 'マイク'], ['earphone', 'イヤホン'], ['earphone-crystal', 'crystal earphone', 'ceramic earphone', 'piezo earphone', 'クリスタルイヤホン', 'セラミックイヤホン', '圧電イヤホン'],
   ['encoder', 'rotary encoder', 'エンコーダ', 'ロータリーエンコーダ'], ['lamp', 'bulb', 'light bulb', 'ランプ', '豆電球', '電球'], ['antenna', 'アンテナ'], ['display', '表示'], ['seg7', '7 segment', 'seven segment', '7セグ', '7セグメント'],
   ['switch', 'スイッチ'], ['button', 'push button', 'pushbutton', 'tactile switch', 'tact switch', '押しボタン', 'タクトスイッチ', 'ボタン'], ['spdt', '切り替えスイッチ', 'トグルスイッチ', 'toggle switch'], ['slide-switch', 'slide switch', 'スライドスイッチ'], ['dip-switch4', 'dip switch', 'ディップスイッチ', 'dipスイッチ'],
   ['jack', 'ジャック'], ['connector', 'コネクタ'], ['terminal2', 'terminal block', 'screw terminal', 'ターミナルブロック', '端子台'], ['usb-c', 'type c', 'usb type c'], ['sma'],

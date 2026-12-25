@@ -35,7 +35,7 @@ export const CONTROL = /^(B|G|base|gate)$/i;
 export const TRANSISTOR = /^(transistor|npn|pnp|phototransistor|[np]mos|[np]jfet|[np]igbt)/;
 export const SOURCE = /^(battery|solar|vsource)$/;
 /** 電流をほとんど流さないか、電圧を決めないので、無い物と見る。 */
-const IDLE = /^(voltmeter|voltage-probe|detector|photodiode|crystal|varicap|mic|earphone|speaker-piezo|antenna|flag)$/;
+const IDLE = /^(voltmeter|voltage-probe|detector|photodiode|crystal|varicap|mic|earphone|earphone-crystal|speaker-piezo|antenna|flag)$/;
 /** 差動の入力を持つ IC。`IN-` も `-` も、電源の − ではない。機器の `IN-` は電源の − のことが多い。 */
 const CHIP = /^(dip|sip|ic)\d*/;
 const AMPLIFIER = /^(Amplifier|Comparator)|OPAMP/;

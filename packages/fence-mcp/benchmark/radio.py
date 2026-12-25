@@ -90,10 +90,10 @@ def check_crystal_set(parts, netlist):
     nets = nets_of(netlist)
     _, ground = supply_and_ground(parts, nets)
     outs, wrong = front_end(parts, nets, ground)
-    phones = branches(parts, nets, "earphone", "speaker")
+    phones = branches(parts, nets, "earphone", "earphone-crystal", "speaker", "speaker-piezo")
     powered = [name for name, kind, _ in parts if kind.startswith(SUPPLIES)]
     spec = missing([*_common(parts), (not powered, "電源がある (ゲルマラジオには要らない)"),
-                    (any(kind == "earphone" or kind == "speaker" and not LOW_OHMS.search(rest) for _, kind, rest in parts), "イヤホンが無い")])
+                    (any(kind in ("earphone", "earphone-crystal", "speaker-piezo") or kind == "speaker" and not LOW_OHMS.search(rest) for _, kind, rest in parts), "イヤホンが無い")])
     heard = any(ground & set(ends) and (set(ends) - ground) & reach(out, branches(parts, nets, "capacitor"), ground)
                 for ends in phones for out in outs)
     return spec, wrong + missing([(heard, "イヤホンが検波の出口と GND の間に無い")])
