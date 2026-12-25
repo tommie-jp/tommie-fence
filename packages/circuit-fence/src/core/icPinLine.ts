@@ -4,7 +4,7 @@ import type { MultiTerminalPart } from './types.ts';
 
 /**
  * 働きで並べた IC (`ic`) のピンが乗る番地の行か列。左右へ出るピンは行、上下へ出るピンは列が合えば
- * `--` でまっすぐ入る (`pinGrid.ts` の `gridPinLine`・`kicadPart.ts` の `kicadPinLine` と同じ答え方)。
+ * `--` でまっすぐ入る (`pinGrid.ts` の `gridPinLine`・`kicadPart.ts` の `kicadPinSpot` と同じ考え方)。
  * `ic` でない部品と、知らない型番・ピンは null。
  */
 export function icPinLine(part: MultiTerminalPart, anchor: string, pitch: number): { readonly axis: 'h' | 'v'; readonly value: number } | null {

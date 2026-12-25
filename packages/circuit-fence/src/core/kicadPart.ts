@@ -310,12 +310,12 @@ export function kicadNotices(parts: readonly { readonly id: string; readonly val
 export const kicadStepOf = (pitch: number): number => icStepOf(pitch) / 2;
 
 /**
- * ピンの結ぶ端が乗る番地の行か列。横へ出るピンは行、縦へ出るピンは列が合えば `--` でまっすぐ入る。
+ * ピンの結ぶ端の場所 (番地の目盛り)。行か列のどちらかが合う番地へは、`--` でまっすぐ届く。
  * KiCad の座標から数えるので、番地の刻みに乗らないピンでも正しく言える。
  */
-export function kicadPinLine(id: string, value: string | null, anchor: string, at: Address, pitch: number, turn?: Turn): { readonly axis: 'h' | 'v'; readonly value: number } | null {
+export function kicadPinSpot(id: string, value: string | null, anchor: string, at: Address, pitch: number, turn?: Turn): Address | null {
   const pin = kicadUnitOf(id, value, turn)?.pins.find((placed) => placed.anchor === anchor)?.pin;
   if (pin === undefined) return null;
   const cells = kicadStepOf(pitch) / 2.54 / pitch;
-  return pin.angle === 0 || pin.angle === 180 ? { axis: 'h', value: at.row - pin.y * cells } : { axis: 'v', value: at.col + pin.x * cells };
+  return { row: at.row - pin.y * cells, col: at.col + pin.x * cells };
 }

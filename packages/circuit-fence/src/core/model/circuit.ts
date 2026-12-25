@@ -1,11 +1,11 @@
 import { fenceError, safeToken } from '../errors.ts';
 import { LIMITS } from '../limits.ts';
 import { gateNumbersOf } from '../gateNumbers.ts';
-import { KICAD, kicadNotices, kicadPinLine } from '../kicadPart.ts';
+import { KICAD, kicadNotices } from '../kicadPart.ts';
 import { endsHint } from './partEnds.ts';
 import { DEFAULT_PITCH, cornerOf, formatAddress, isNearlyZero, isSameAddress, oldSpellingHint, parseAddress } from './address.ts';
-import { icPinLine } from '../icPinLine.ts';
 import { gridPinLine } from '../pinGrid.ts';
+import { reachesStraight } from './straightPin.ts';
 import { partTypeOf, lookupPin, mismatchedDiscrete, orientOf, pinAxis, pinRefName, unnamedDip } from '../parts.ts';
 import { pinHint } from '../pinHint.ts';
 import type { Address } from './address.ts';
@@ -408,19 +408,7 @@ function slantedIntoPins(circuit: Circuit, byId: ReadonlyMap<string, PartSpec>, 
     if (part === undefined || part.kind !== 'multi-terminal') continue;
 
     const type = partTypeOf(part);
-    // **向きを渡す。** 記号を回すとピンの乗る中心線も回るので、渡さないと
-    // 回した部品では正しく引いた線に「斜めです」と言い、斜めの線を黙って通す。
-    const axis = type === null ? null : pinAxis(type, pin.pin, part.turn);
-    // 交点の間の番地は 1/100 刻みの小数なので、丸めの残りを 0 として見る
-    // (`===` だと、揃っている線に「斜めです」と言ってしまう)。
-    if (axis === 'h' && isNearlyZero(cell.row - part.at.row)) continue;
-    if (axis === 'v' && isNearlyZero(cell.col - part.at.col)) continue;
-    // **番地の刻みに乗った箱** (DIP・ボード・機器・ピンヘッダ) はピンの行 (列) を数えて見る
-    // (52 の docs/128)。中心線に乗らないピンでも、その行の番地へはまっすぐ届く。
-    const line = type === null ? null : part.type === KICAD ? kicadPinLine(part.id, part.value, pin.pin, part.at, pitch, part.turn)
-      : gridPinLine(type, pin.pin, part.turn, part.at, pitch) ?? icPinLine(part, pin.pin, pitch);
-    if (line?.axis === 'h' && isNearlyZero(cell.row - line.value)) continue;
-    if (line?.axis === 'v' && isNearlyZero(cell.col - line.value)) continue;
+    if (reachesStraight(part, pin.pin, cell, pitch)) continue;
 
     // ピンはネットリストと同じ呼び名で言う (箱のピンは図に刷ってある名前)。
     errors.push(

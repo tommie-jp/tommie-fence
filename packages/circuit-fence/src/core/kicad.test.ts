@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { compileCircuit } from './index.ts';
 import { kicadPinPoint } from './draw/kicad.ts';
 import { turnPart } from './edit/turn.ts';
-import { kicadChipOf, kicadPinLine, kicadUnitOf } from './kicadPart.ts';
+import { kicadChipOf, kicadPinSpot, kicadUnitOf } from './kicadPart.ts';
 import { NO_TURN, lookupPin, pinPlaces } from './parts.ts';
 import type { Turn } from './parts.ts';
 import type { MultiTerminalPart } from './types.ts';
@@ -36,6 +36,12 @@ describe('読み手', () => {
 
     expect(said.filter((message) => message.includes('斜め'))).toEqual([]);
     expect(said).toContain('U1 は KiCad の記号 Timer/NE555P で描きました (ピンの名前は部品カード NE555 から)');
+  });
+
+  test('ピンの先から直角に出るまっすぐな線にも、「斜め」と言わない', () => {
+    // OUT の先は 6,4。そこから真下へ引く。
+    const result = compileCircuit(circuit('parts:', '  U1: kicad 5,4 Timer/NE555P', 'wires:', '  - U1.OUT -- 6,6'));
+    expect(messages(result.notices).filter((message) => message.includes('斜め'))).toEqual([]);
   });
 
   test('行の合わない番地へ -- で引くと、斜めに入ると言う', () => {
@@ -76,9 +82,9 @@ describe('読み手', () => {
   });
 
   test('ピンの乗る行と列を KiCad の座標から数える (2.54 mm が番地の 0.25)', () => {
-    expect(kicadPinLine('U1', 'Timer/NE555P', 'pin 3', { row: 4, col: 5 }, 2)).toEqual({ axis: 'h', value: 4 });
-    expect(kicadPinLine('U1', 'Timer/NE555P', 'pin 7', { row: 4, col: 5 }, 2)).toEqual({ axis: 'h', value: 3.75 });
-    expect(kicadPinLine('U1', 'Timer/NE555P', 'pin 8', { row: 4, col: 5 }, 2)).toEqual({ axis: 'v', value: 5.25 });
+    expect(kicadPinSpot('U1', 'Timer/NE555P', 'pin 3', { row: 4, col: 5 }, 2)).toMatchObject({ row: 4 });
+    expect(kicadPinSpot('U1', 'Timer/NE555P', 'pin 7', { row: 4, col: 5 }, 2)).toMatchObject({ row: 3.75 });
+    expect(kicadPinSpot('U1', 'Timer/NE555P', 'pin 8', { row: 4, col: 5 }, 2)).toMatchObject({ col: 5.25 });
   });
 });
 
@@ -157,14 +163,14 @@ const TURNS: readonly (readonly [string, Turn])[] = ([0, 90, 180, 270] as const)
 describe('向き (r90・r180・r270・mirror)', () => {
   test('回転は時計回り、反転は左右で、反転してから回す', () => {
     const at = { row: 4, col: 5 };
-    const line = (turn: Turn, pin: string) => kicadPinLine('U1', 'Timer/NE555P', pin, at, 2, turn);
+    const line = (turn: Turn, pin: string) => kicadPinSpot('U1', 'Timer/NE555P', pin, at, 2, turn);
 
     // OUT (3 番) は右の辺の真ん中、VCC (8 番) は上の辺の右寄り。
-    expect(line({ rotate: 90, mirror: false }, 'pin 3')).toEqual({ axis: 'v', value: 5 });
-    expect(line({ rotate: 90, mirror: false }, 'pin 8')).toEqual({ axis: 'h', value: 4.25 });
-    expect(line({ rotate: 180, mirror: false }, 'pin 8')).toEqual({ axis: 'v', value: 4.75 });
-    expect(line({ rotate: 0, mirror: true }, 'pin 8')).toEqual({ axis: 'v', value: 4.75 });
-    expect(line({ rotate: 90, mirror: true }, 'pin 8')).toEqual({ axis: 'h', value: 3.75 });
+    expect(line({ rotate: 90, mirror: false }, 'pin 3')).toMatchObject({ col: 5 });
+    expect(line({ rotate: 90, mirror: false }, 'pin 8')).toMatchObject({ row: 4.25 });
+    expect(line({ rotate: 180, mirror: false }, 'pin 8')).toMatchObject({ col: 4.75 });
+    expect(line({ rotate: 0, mirror: true }, 'pin 8')).toMatchObject({ col: 4.75 });
+    expect(line({ rotate: 90, mirror: true }, 'pin 8')).toMatchObject({ row: 3.75 });
   });
 
   test('ピンの出る辺が、マップと図で同じ', () => {

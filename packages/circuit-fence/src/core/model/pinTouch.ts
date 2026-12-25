@@ -16,7 +16,7 @@ import type { PinPlace } from './pinCells.ts';
  * 黙ってつなぐことはしない: 箱の幅はピンの名前や `pitch` で変わり、型番を替えただけで結線が変わってしまう。
  */
 
-/** 番地は小数 2 桁までなので、丸めた分のずれまでは同じ場所と見る。 */
+/** 小数 2 桁に丸めて書いた番地のずれまでは、同じ場所と見る。 */
 const SAME_PLACE = 0.0051;
 
 type End = { readonly address: Address; readonly line: number };

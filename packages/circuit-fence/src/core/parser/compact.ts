@@ -123,7 +123,7 @@ export const readAddress = (token: string, line: number, points: Points = NO_POI
  * 番地の書き方。案内の末尾に添える。**数で書く** (`x,y` = 列, 行、1 始まり)。
  * 値の欄と違って `,` を含むので、YAML のフロー形式では引用符で囲む。
  */
-export const ADDRESS_FORM = `x,y = 列,行 で ${ADDRESS_RANGE}。交点の間は小数 2 桁まで (2.5,1.25)`;
+export const ADDRESS_FORM = `x,y = 列,行 で ${ADDRESS_RANGE}。交点の間は小数 ${LIMITS.addressDecimals} 桁まで (2.5,1.25)`;
 
 /**
  * 番地として読めなかった綴りへの返事。**近い書き間違いには直せる形を先に返す**

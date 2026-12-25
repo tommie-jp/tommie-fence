@@ -34,11 +34,11 @@ describe('pinCellsOf', () => {
     expect(pinsOf(place('U1: ic 8,6 NE555', 'style:\n  pitch: 1.2')).OUT?.at).not.toBe('9.25,6');
   });
 
-  test('says when the address is rounded, because two decimals cannot hold it', () => {
+  test('says when the address is rounded, because three decimals cannot hold it', () => {
     // オペアンプの入力は番地に乗らない。IC のピンは、先の位置 (列) が丸めでも、並べる側の行は乗る。
     expect(pinsOf(place('U1: opamp 5,5'))['+']).toMatchObject({ at: '4.49,5.21', exact: false });
-    expect(pinsOf(place('U1: opamp 5,5', 'style:\n  pitch: 1.6'))['+']).toMatchObject({ at: '4.36,5.26', exact: false });
-    expect(pinsOf(place('U1: ic 8,6 NE555', 'style:\n  pitch: 1.6')).OUT).toMatchObject({ at: '9.44,6', exact: true });
+    expect(pinsOf(place('U1: opamp 5,5', 'style:\n  pitch: 1.6'))['+']).toMatchObject({ at: '4.362,5.262', exact: false });
+    expect(pinsOf(place('U1: ic 8,6 NE555', 'style:\n  pitch: 1.6')).OUT).toMatchObject({ at: '9.438,6', exact: true });
   });
 
   test('does not pull a pin above the first row back onto the grid', () => {

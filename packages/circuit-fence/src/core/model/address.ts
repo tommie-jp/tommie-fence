@@ -22,7 +22,7 @@ const round = (value: number): number => Number(value.toFixed(LIMITS.addressDeci
 
 /**
  * 番地の 1 つの数 (列か行)。**`formatAddress` が書く形だけ**を通す: 先頭に 0 を
- * 置かない整数、小数は末尾に 0 を置かない 1〜2 桁。`2.50` `02` `2.` `.5` は通さない
+ * 置かない整数、小数は末尾に 0 を置かない 1〜3 桁。`2.50` `02` `2.` `.5` は通さない
  * (同じ場所の綴りは 1 つ。ネットの名前も図どうしの突き合わせも綴りで見るため)。
  */
 const NUMBER = `[1-9][0-9]{0,2}(?:\\.[0-9]{0,${LIMITS.addressDecimals - 1}}[1-9])?`;
@@ -151,12 +151,15 @@ export function rowOfLetters(letters: string): number {
 /** 端数の 1 桁を表す英字。**`a` = 0** で、行の英字 (`a` = 0 行) と同じ数え方。 */
 const FRACTION_LETTERS = 'abcdefghij';
 
+/** 旧い綴りで書けた小数の桁。 */
+const LEGACY_DECIMALS = 2;
+
 /**
  * 旧い番地の綴り。`a1` の後ろに**「行の英字 + 列の数字」の組**を足すと交点の間を指す
  * (`a1a5` は列が半分、`a1f0` は行が半分、`a1f5` は両方)。組 1 つで小数第 1 位、
  * 2 つで第 2 位まで。
  */
-const LEGACY_ADDRESS = new RegExp(`^([a-z]+)([0-9]{1,3})((?:[a-j][0-9]){0,${LIMITS.addressDecimals}})$`);
+const LEGACY_ADDRESS = new RegExp(`^([a-z]+)([0-9]{1,3})((?:[a-j][0-9]){0,${LEGACY_DECIMALS}})$`);
 
 /** 組が 1 つも無いのと同じ意味になる末尾。`a1a0` は `a1` と同じ場所。 */
 const EMPTY_PAIR = 'a0';

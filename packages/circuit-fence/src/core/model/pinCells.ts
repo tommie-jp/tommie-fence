@@ -1,3 +1,4 @@
+import { LIMITS } from '../limits.ts';
 import { withCards } from 'fence-kit';
 import type { CardTable } from 'fence-kit';
 import { DEFAULT_STANDARD, partAnchorPoint } from '../draw/drawCircuit.ts';
@@ -25,7 +26,7 @@ export type PinCell = {
   /** ピンの出ている辺 (回した後の向き)。 */
   readonly side: PinSide;
   /**
-   * 番地の綴り (`6,4`)。小数 2 桁まで。**図の端に寄せた部品では 1 より小さくなる** (`5,0.5`) — 配線には書けない所だが、
+   * 番地の綴り (`6,4`)。小数 3 桁まで。**図の端に寄せた部品では 1 より小さくなる** (`5,0.5`) — 配線には書けない所だが、
    * 端へ丸めると嘘の位置を言うことになる (`formatAddress` は丸めるので使わない)。
    */
   readonly at: string;
@@ -46,8 +47,8 @@ export type PartPinCells = {
 /** 1 cm の pt (描き手の座標の単位)。 */
 const PT_PER_CM = 72.27 / 2.54;
 
-/** 番地は小数 2 桁まで。 */
-const rounded = (value: number): number => Math.round(value * 100) / 100;
+/** 番地に書ける桁に丸める。 */
+const rounded = (value: number): number => Number(value.toFixed(LIMITS.addressDecimals));
 const isExact = (value: number): boolean => Math.abs(value - rounded(value)) < 1e-6;
 
 const SIDES: readonly PinSide[] = ['left', 'right', 'top', 'bottom'];
