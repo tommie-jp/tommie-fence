@@ -345,3 +345,7 @@ export function kicadPinSpot(id: string, value: string | null, anchor: string, a
   const cells = kicadStepOf(pitch) / 2.54 / pitch;
   return { row: at.row - pin.y * cells, col: at.col + pin.x * cells };
 }
+
+/** 記号が「つながない」(`no_connect`) か「つながなくてよい」(`free`) とするピンのアンカー名。空いていても誤りではない。 */
+export const unconnectableAnchors = (id: string, type: string, value: string | null): ReadonlySet<string> => new Set(
+  (type === KICAD ? kicadUnitOf(id, value)?.pins ?? [] : []).filter(({ pin }) => pin.electrical === 'no_connect' || pin.electrical === 'free').map(({ anchor }) => anchor));

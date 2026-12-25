@@ -19,6 +19,27 @@ describe('openEndsOf', () => {
     expect(openEndsOf(fence([...PARTS, 'OUT: port 7,1'], ['1,1 -- 2,1']))).toEqual({ ends: [], symbols: [{ id: 'OUT', type: 'port', at: '7,1' }] });
   });
 
+  test('names a port left alone even when another port of the same name is wired', () => {
+    expect(openEndsOf(fence([...PARTS, 'IN: port 7,1'], ['1,1 -- 2,1']))).toEqual({ ends: [], symbols: [{ id: 'IN', type: 'port', at: '7,1' }] });
+  });
+
+  test('names a lone port in a drawing whose parts join only by sharing cells', () => {
+    const joined = 'parts:\n  R1: resistor 1,1 3,1 1k\n  C1: capacitor 3,1 3,3 1u';
+    expect(openEndsOf(`${joined}\n  OUT: port 5,1`).symbols).toEqual([{ id: 'OUT', type: 'port', at: '5,1' }]);
+    expect(openEndsOf(`${joined}\n  OUT: port 3,1\n  G1: ground 5,3`)).toEqual(NONE);
+    expect(openEndsOf(`${joined}\n  OUT: port 5,1\npoints:\n  out: 5,1`)).toEqual(NONE);
+  });
+
+  test('accepts a symbol on the corner of a bent wire', () => {
+    const parts = ['V1: battery 1,1 1,5 5V', 'R1: resistor 1,1 3,1 1k', 'OUT: port 5,1', 'R2: resistor 5,3 5,5 1k', 'G1: ground 1,7', 'R3: resistor 1,5 3,5 1k'];
+    expect(openEndsOf(fence(parts, ['3,1 -| 5,3', '1,5 |- 5,7', '5,7 -- 5,5']))).toEqual(NONE);
+  });
+
+  test('stays quiet about samples of symbols that share a net only by name', () => {
+    expect(openEndsOf('parts:\n  G1: ground 1,1\n  G2: ground 3,1\n  IN: port 5,1')).toEqual(NONE);
+    expect(openEndsOf('parts:\n  VCC: vcc 1,1 5V\n  VDD: vcc 3,1 5V\n  IN: port 5,1')).toEqual(NONE);
+  });
+
   test('accepts an end on the middle of another wire', () => {
     expect(openEndsOf(fence([...PARTS, 'OUT: port 7,1', 'R2: resistor 5,2 5,3 1k', 'G2: ground 5,3'], ['1,1 -- 2,1', '4,1 -- 7,1', '5,1 -- 5,2']))).toEqual(NONE);
   });

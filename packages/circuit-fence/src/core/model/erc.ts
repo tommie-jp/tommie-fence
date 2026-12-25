@@ -6,6 +6,7 @@ import { unusedNodes, usedAfterAll } from './unused.ts';
 import type { Net } from './nets.ts';
 import { wiringOf } from './nets.ts';
 import { formatAddress } from './address.ts';
+import { unconnectableAnchors } from '../kicadPart.ts';
 import { cellOf as addressOf, nameOfEndpoint } from '../types.ts';
 import type { FenceError, PartSpec } from '../types.ts';
 
@@ -14,7 +15,7 @@ import type { FenceError, PartSpec } from '../types.ts';
  * 描けなかったわけでもないので、エラーではなくお知らせで返す
  * (perfboard の `erc/erc.ts` と同じ立て付け。3 つのフェンスで同じ扱いにする)。
  *
- * ここで見るのは 4 つ (5 つ目の、描き忘れた電源のユニットは `powerUnits.ts`)。**どれも「書いた人が気づけない」種類の間違い**で、図としては
+ * ここで見るのは次の物 (描き忘れた電源のユニットは `powerUnits.ts`、出力どうしの衝突は `outputClash.ts`)。**どれも「書いた人が気づけない」種類の間違い**で、図としては
  * 成立してしまうものを選んである:
  *
  * - どこにも届いていないピン (2 端子・1 端子)
@@ -23,7 +24,7 @@ import type { FenceError, PartSpec } from '../types.ts';
  * - 部品のピンに届いていない配線
  * - 使わないと書いてあるのに、つながっているピン (`unused.ts`)
  *
- * `unused:` に書かれたピンは、空いていても言わない。
+ * `unused:` に書かれたピンと、KiCad の記号が「つながない」とするピン (`NC`) は、空いていても言わない。
  *
  * **うるさくしない線引きが本体。** 正しい図が毎回叱られると、帯を読まなくなる。
  */
@@ -114,8 +115,9 @@ function unusedPins(circuit: Circuit): FenceError[] {
     const type = partTypeOf(part);
     if (type === null || type === undefined) continue;
 
+    const free = unconnectableAnchors(part.id, part.type, part.value);
     const loose = pinPlaces(type)
-      .filter((place) => !used.has(`${part.id}.${place.anchor}`))
+      .filter((place) => !used.has(`${part.id}.${place.anchor}`) && !free.has(place.anchor))
       .map((place) => shownPinName(type, place.anchor));
     if (loose.length === 0) continue;
 

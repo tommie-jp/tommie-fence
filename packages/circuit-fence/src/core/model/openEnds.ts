@@ -4,7 +4,7 @@ import { normalizeNewlines } from '../newlines.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import { cellOf, nameOfEndpoint } from '../types.ts';
 import type { NoteSpec, TextNote, WireSpec } from '../types.ts';
-import { formatAddress } from './address.ts';
+import { cornerOf, formatAddress } from './address.ts';
 import type { Address } from './address.ts';
 import { buildCircuit, noteAnchorCell, resolveNoteTarget, wireContacts } from './circuit.ts';
 import type { Circuit } from './circuit.ts';
@@ -43,7 +43,7 @@ export function openEndsOf(input: string, cards?: CardTable): OpenEnds {
   return withCards(cards, () => {
     const { doc } = parseFence(normalizeNewlines(input));
     const { circuit } = buildCircuit(doc);
-    return circuit.wires.length === 0 || doc.style.check === false ? NONE : openIn(circuit);
+    return doc.style.check === false ? NONE : openIn(circuit);
   });
 }
 
@@ -102,9 +102,23 @@ function openIn(circuit: Circuit): OpenEnds {
     && [...idsAt.get(rootOf(at)) ?? []].some((id) => joined.has(id)));
 
   const names = new Set([...named].map((at) => rootOf(at)));
+  // 線の端と、折れ線の角 (`nets.ts` と同じく、角に置いた記号もつながる)。
+  const wired = new Set([...cells.map(({ at }) => at), ...circuit.wires.flatMap(({ from, to, operator }) => {
+    const [one, other] = [cellOf(from), cellOf(to)];
+    const corner = one === null || other === null ? null : cornerOf(one, other, operator);
+    return corner === null ? [] : [formatAddress(corner)];
+  })]);
+  // 部品の端が、番地で重なっている図か (GND や同じ電圧の電源は、離れていても名前でつながるので見ない)。
+  const isOverlaid = circuit.wires.length === 0 && members.some((one) => members.some((other) => other.cell === one.cell && other.part !== one.part));
   const symbols = circuit.parts.flatMap((part) => {
-    const at = part.kind === 'one-terminal' ? formatAddress(part.at) : null;
-    return at === null || names.has(rootOf(at)) || (idsAt.get(rootOf(at))?.size ?? 0) > 1 ? [] : [{ id: part.id, type: part.type, at }];
+    if (part.kind !== 'one-terminal') return [];
+    const at = formatAddress(part.at);
+    // 同じ名前の相手がほかの所でつながっていても、その番地に何も来ていない記号は、線を忘れた所。
+    const isBare = !named.has(at) && !wired.has(at) && !touched.has(at) && !members.some((one) => one.cell === at && one.part !== part);
+    const isLone = !names.has(rootOf(at)) && (idsAt.get(rootOf(at))?.size ?? 0) <= 1;
+    // 線の無い図は記号の見本のことが多い。部品の端を重ねて描いた回路の、裸の端子だけを言う。
+    const isOpen = circuit.wires.length === 0 ? isBare && part.type === 'port' && isOverlaid : isBare || isLone;
+    return isOpen ? [{ id: part.id, type: part.type, at }] : [];
   });
   return { ends: ends.map(({ wire, at }) => ({ wire: written(wire), at })), symbols };
 }
