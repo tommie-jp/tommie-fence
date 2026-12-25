@@ -3,6 +3,7 @@ import { partsOfPerfboard } from 'perfboard-fence/src/core';
 import { chargeDoubtsOf } from './charge.ts';
 import { deadLedLines, deadLedsOf } from './deadLeds.ts';
 import { sharedDoubts } from './doubts.ts';
+import { reversedLedsOf, reversedLines, supplyShortsOf } from './polarity.ts';
 import type { NetRow } from './ran.ts';
 
 /**
@@ -21,13 +22,17 @@ export function perfDoubtsOf(source: string, netlist: readonly NetRow[], cards?:
   const parts = partsOfPerfboard(source, cards === undefined ? {} : { cards });
   const idsOf = (matches: (type: string) => boolean): string[] => parts.filter(({ type }) => matches(type)).map(({ id }) => id);
   const leds = idsOf((type) => type === 'led');
+  const reversed = reversedLedsOf(netlist, parts, source);
+  const shorts = supplyShorts(netlist);
   const dead = deadLedsOf({
     nets: netlist, leds: leds.map((id) => ({ id, anode: '1', cathode: '2' })), through: new Set(idsOf((type) => THROUGH.test(type))),
   });
   return [
-    ...supplyShorts(netlist),
+    ...shorts,
+    ...(shorts.length > 0 ? [] : supplyShortsOf(netlist, parts).map(({ said }) => said)),
     ...sharedDoubts(leds, netlist),
-    ...deadLedLines(dead.filter(({ refs }) => refs.length > 1)),
+    ...reversedLines(reversed),
+    ...deadLedLines(dead.filter(({ id, refs }) => refs.length > 1 && !reversed.some((led) => led.id === id))),
     ...chargeDoubtsOf(netlist, new Set(idsOf((type) => type.startsWith('capacitor')))),
   ];
 }

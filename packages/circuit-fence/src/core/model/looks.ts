@@ -31,6 +31,8 @@ export type CircuitLooks = {
   readonly leds: readonly string[];
   /** 電流が両向きに通る 2 端子の部品 (抵抗・コイル・スイッチなど) の ID。 */
   readonly through: readonly string[];
+  /** 全部の部品の種類と値 (書いた順)。電源の記号・端子・機器も入る。電源の記号の値は符号付きの電圧 (`+5V`)。 */
+  readonly kinds: readonly { readonly id: string; readonly type: string; readonly value?: string }[];
   /** コンデンサーの ID。 */
   readonly capacitors: readonly string[];
 };
@@ -73,6 +75,10 @@ export function looksOfCircuit(input: string, cards?: CardTable): CircuitLooks |
         ? [{ id: part.id, type: part.type, value: part.value ?? '', plus: formatAddress(part.from), minus: formatAddress(part.to) }]
         : [])),
       through: circuit.parts.filter(({ kind, type }) => kind === 'two-terminal' && THROUGH.test(type)).map(({ id }) => id),
+      kinds: circuit.parts.map((part) => {
+        const value = part.kind === 'one-terminal' ? part.supply : part.value;
+        return { id: part.id, type: part.type, ...(value == null ? {} : { value }) };
+      }),
       capacitors: circuit.parts.filter(({ type }) => type.startsWith('capacitor')).map(({ id }) => id),
       leds: circuit.parts.filter(({ type }) => type === 'led').map(({ id }) => id),
     };

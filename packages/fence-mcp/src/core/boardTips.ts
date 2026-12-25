@@ -3,6 +3,8 @@ import type { BoardPart, BoardWire, BoardWireEnd, BoardWiring } from 'breadboard
 import type { CardTable } from 'fence-kit';
 import { chargeDoubtsOf } from './charge.ts';
 import { deadLedLines, deadLedsOf } from './deadLeds.ts';
+import { reversedLedsOf, reversedLines, supplyShortsOf } from './polarity.ts';
+import type { PolarNet, ReversedLed } from './polarity.ts';
 
 /**
  * ブレッドボード図の、**組みやすさと追いやすさの助言**と、組んでも動かないかもしれない所。
@@ -252,7 +254,7 @@ function looseDoubts({ parts, nets, wires }: BoardWiring): string[] {
 const THROUGH = /^(resistor|inductor|capacitor|switch|fuse|lamp|thermistor|photoresistor)/;
 
 /** 片側しか電源に届いていない LED。片方のピンが空いているだけの物は `looseDoubts` が言う。 */
-function deadDoubts({ parts, nets }: BoardWiring): string[] {
+function deadDoubts({ parts, nets }: BoardWiring, reversed: readonly ReversedLed[]): string[] {
   const leds = parts.filter(({ type, pins }) => type === 'led' && pins.length === 2)
     .map(({ id, pins }) => ({ id, anode: pins[0]!.name, cathode: pins[1]!.name }));
   const dead = deadLedsOf({
@@ -260,7 +262,7 @@ function deadDoubts({ parts, nets }: BoardWiring): string[] {
     leds,
     through: new Set(parts.filter(({ kind, type }) => kind === 'two-lead' && THROUGH.test(type)).map(({ id }) => id)),
   });
-  return deadLedLines(dead.filter(({ refs }) => refs.length > 1));
+  return deadLedLines(dead.filter(({ id, refs }) => refs.length > 1 && !reversed.some((led) => led.id === id)));
 }
 
 /** 電源か GND のピンに何も来ていない IC。1 本もつないでいない IC (形の見本) では言わない。 */
@@ -283,11 +285,23 @@ function powerDoubts({ parts, nets }: BoardWiring): string[] {
   });
 }
 
+/** レールの印を付けたネット (`polarity.ts` の形)。名前はレールの名前なので渡さない。 */
+const polarNets = ({ nets }: BoardWiring): (PolarNet & { readonly from: Net })[] => nets.map((net) => ({
+  from: net, refs: net.refs, rails: net.strips.flatMap((strip) => (strip.includes('rail:') ? [strip.includes('rail:+') ? '+' as const : '-' as const] : [])),
+}));
+
 /** 組んでも動かないかもしれない所。無ければ空。 */
 export const boardDoubtsOf = (source: string, cards?: CardTable): string[] =>
   wiringsOfBreadboard(source, cards === undefined ? {} : { cards })
     .flatMap((wiring) => {
-      const shorts = supplyShorts(wiring);
-      return [...shorts.map(({ said }) => said), ...shortDoubts(wiring, shorts.map(({ net }) => net)), ...railDoubts(wiring), ...looseDoubts(wiring), ...powerDoubts(wiring), ...sharedDoubts(wiring), ...deadDoubts(wiring),
+      const own = supplyShorts(wiring);
+      const nets = polarNets(wiring);
+      const others = supplyShortsOf(nets, wiring.parts).flatMap(({ net, said }) => {
+        const from = nets.find((one) => one === net)?.from;
+        return from === undefined || own.some((short) => short.net === from) ? [] : [{ said, net: from }];
+      });
+      const shorts = [...own, ...others];
+      const reversed = reversedLedsOf(nets, wiring.parts, source);
+      return [...shorts.map(({ said }) => said), ...shortDoubts(wiring, shorts.map(({ net }) => net)), ...railDoubts(wiring), ...looseDoubts(wiring), ...powerDoubts(wiring), ...sharedDoubts(wiring), ...reversedLines(reversed), ...deadDoubts(wiring, reversed),
         ...chargeDoubtsOf(wiring.nets, new Set(wiring.parts.filter(({ type }) => type.startsWith('capacitor')).map(({ id }) => id)))];
     });

@@ -5,11 +5,12 @@ import type { CardTable } from 'fence-kit';
 import { chargeDoubtsOf } from './charge.ts';
 import { deadLedLines, deadLedsOf } from './deadLeds.ts';
 import type { PinRow } from './pins.ts';
+import { reversedLedsOf, reversedLines, supplyShortsOf } from './polarity.ts';
 import type { NetRow, Ran } from './ran.ts';
 
 /**
  * 回路図の、**組んでも動かないかもしれない所**。短絡した部品と、ネットの違う線の重なりと、IC の電源・GND のピンの空きと、
- * 抵抗を共用する並列の LED と、片側しか電源に届いていない LED。
+ * 抵抗を共用する並列の LED と、片側しか電源に届いていない LED と、逆向きの LED と、電源と GND の短絡。
  *
  * コアの ERC は、ピンの多い箱の余ったピンを言わない (使わないピンがあるのが普通なので)。しかし電源と GND だけは
  * 要らないことがまず無く、図の上では GND の記号がピンに触れていても、番地が重なるだけではつながらない
@@ -88,8 +89,11 @@ export function doubtsOf(source: string, { netlist, erc }: Pick<Ran, 'netlist' |
   const wired = new Set(netlist.flatMap(({ refs }) => refs));
   const looks = looksOfCircuit(source, cards);
   const leds = looks?.leds ?? [];
+  const kinds = looks?.kinds ?? [];
+  const reversed = reversedLedsOf(netlist, kinds, source);
   const dead = deadLedsOf({ nets: netlist, leds: leds.map((id) => ({ id, anode: '1', cathode: '2' })), through: new Set(looks?.through) });
-  return [...shortDoubts(erc, netlist), ...overlapDoubts(source, netlist, cards), ...pins.flatMap((row) => powerDoubts(row, wired)), ...sharedDoubts(leds, netlist), ...deadLedLines(dead),
+  return [...supplyShortsOf(netlist, kinds).map(({ said }) => said), ...shortDoubts(erc, netlist), ...overlapDoubts(source, netlist, cards), ...pins.flatMap((row) => powerDoubts(row, wired)), ...sharedDoubts(leds, netlist), ...reversedLines(reversed),
+    ...deadLedLines(dead.filter(({ id }) => !reversed.some((led) => led.id === id))),
     ...chargeDoubtsOf(netlist, new Set(looks?.capacitors))];
 }
 
