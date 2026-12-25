@@ -1,4 +1,5 @@
 import { compileCircuit } from 'circuit-fence/src/core';
+import type { NoteLang } from 'circuit-fence/src/core/partNotes.ts';
 import { boardPartNames, bundledBoardNames, discreteDocTable, lookupBoardPart, moduleDocTable, pinoutDocTable, withCards } from 'fence-kit';
 import type { CardDocs, CardTable, DiscreteRow, ModuleRow, PinoutRow } from 'fence-kit';
 import { LIMITS } from './limits.ts';
@@ -227,7 +228,7 @@ function without(shown: string, kinds: readonly KindRow[], isListed: boolean): {
 const nearNote = ({ asked, model }: { readonly asked: string; readonly model: string }): string =>
   `「${asked}」という綴りは表に無いので、近い ${model} として引きました。74 シリーズは族 (LS・HCT など) が違っても DIP の並びは同じですが、末尾の字で胴とピンの並びが変わる品もあるので (LM317 と LM317L など)、データシートで確かめます。`;
 
-export function parts(args: { readonly query?: string | undefined }, cards?: CardTable): { readonly text: string; readonly report: PartsReport } {
+export function parts(args: { readonly query?: string | undefined }, cards?: CardTable, lang: NoteLang = 'ja'): { readonly text: string; readonly report: PartsReport } {
   return withCards(cards, () => {
     const rows = allRows(cards);
     const shown = (args.query ?? '').replace(/\s+/g, ' ').trim();
@@ -235,7 +236,7 @@ export function parts(args: { readonly query?: string | undefined }, cards?: Car
 
     const { rows: found, near, dropped, exact } = searchParts(rows, shown, textOf);
     // 型番がそのまま当たったら、種類の行は要らない (その部品の写せる行がある)。
-    const kinds = exact || near !== null ? [] : kindRowsOf(soughtOf(shown));
+    const kinds = exact || near !== null ? [] : kindRowsOf(soughtOf(shown), lang);
     if (found.length === 0) return without(shown, kinds, rows.some((row) => kinds.some(({ type }) => type === row.kind)));
     const full = found.slice(0, LIMITS.parts).map((row) => ({ ...row, circuit: circuitLine(row), breadboard: breadboardLine(row, cards), perfboard: perfboardLine(row, cards) }));
     const rest = found.slice(LIMITS.parts).map((row) => row.models[0] ?? '');

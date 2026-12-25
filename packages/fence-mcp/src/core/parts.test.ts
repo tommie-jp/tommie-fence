@@ -72,3 +72,18 @@ describe('fence_parts の言葉の引き方', () => {
     expect(text).not.toContain('表には載らない');
   });
 });
+
+describe('似た種類の選び方 (note)', () => {
+  it('種類の行に note を添え、言葉の設定に合わせる', () => {
+    const ja = parts({ query: 'イヤホン' });
+    expect(ja.text).toContain('  note: コイル型で低インピーダンス');
+    expect(ja.report.kinds[0]?.note).toContain('earphone-crystal');
+    expect(parts({ query: 'earphone' }, undefined, 'en').text).toContain('  note: Moving-coil, low impedance');
+  });
+
+  it('迷わない種類には付けない', () => {
+    const { text, report } = parts({ query: 'resistor' });
+    expect(text).not.toContain('note:');
+    expect(report.kinds[0]?.note).toBeNull();
+  });
+});

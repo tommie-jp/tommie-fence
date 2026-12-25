@@ -291,7 +291,7 @@ const partsOutput = {
     local: z.boolean(),
   })),
   kinds: z.array(z.object({
-    type: z.string(), name: z.string(), circuit: z.string(), breadboard: textOrNull('Line for a breadboard'), perfboard: textOrNull('Line for a perfboard'),
+    type: z.string(), name: z.string(), note: textOrNull('Which of the similar kinds to choose'), circuit: z.string(), breadboard: textOrNull('Line for a breadboard'), perfboard: textOrNull('Line for a perfboard'),
   })).describe('Parts written by their kind, not by a model number (LED, resistor and so on), with lines to copy'),
   more: z.array(z.string()),
   kicad: z.object({
@@ -443,7 +443,7 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
       outputSchema: partsOutput,
       run: guard(partsShape, (args) => {
         const cards = args.cards === undefined ? null : cardsOf(args.cards);
-        const { text: said, report } = parts({ query: args.query }, cards?.table);
+        const { text: said, report } = parts({ query: args.query }, cards?.table, lang);
         // 部品カードの誤りとお知らせは、文面と構造化した結果の両方に載せる。
         const found = args.query === undefined || args.query.trim() === '' ? null : host.kicad?.search(args.query) ?? null;
         // 探せない理由 (訳語の無い日本語など) は、部品の表にも当たらなかったときだけ言う。

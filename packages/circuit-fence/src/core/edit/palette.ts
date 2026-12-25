@@ -1,6 +1,7 @@
 import { element, escapeMarkup } from 'fence-kit';
 import { PART_ALIASES, PART_NAMES, lookupPartType, partTypeNames } from '../parts.ts';
 import type { PartTypeName } from '../parts.ts';
+import { partNoteOf } from '../partNotes.ts';
 import { drawGlyph, glyphOf } from './mapGlyphs.ts';
 
 /**
@@ -27,6 +28,10 @@ function aliasesOf(type: string): readonly string[] {
     .filter(([, name]) => name === type)
     .map(([alias]) => alias);
 }
+
+/** マウスを載せると出る字。名前と、似た種類のある部品だけ、その選び方。 */
+const titleOf = (type: string): string =>
+  escapeMarkup([`${PART_NAMES[type as PartTypeName]} (${type})`, partNoteOf(type)].filter((line) => line !== null).join('\n'));
 
 /** ボタン 1 つに載せる目印。**置き方は種類で決まる**ので、印も一緒に持たせる。 */
 const marks = (type: string): Record<string, string> => ({
@@ -67,7 +72,7 @@ function icon(type: string): string {
 export function renderPalette(): string {
   const featured = FEATURED.map((type) => element(
     'button',
-    { type: 'button', class: 'cf-pick', title: `${PART_NAMES[type as PartTypeName]} (${type})`, ...marks(type) },
+    { type: 'button', class: 'cf-pick', title: titleOf(type), ...marks(type) },
     icon(type),
   )).join('');
 
@@ -77,7 +82,7 @@ export function renderPalette(): string {
     const find = [type, ...aliasesOf(type), name].join(' ');
     return element('li', {}, element(
       'button',
-      { type: 'button', class: 'cf-pick', 'data-find': escapeMarkup(find.toLowerCase()), ...marks(type) },
+      { type: 'button', class: 'cf-pick', ...(partNoteOf(type) === null ? {} : { title: titleOf(type) }), 'data-find': escapeMarkup(find.toLowerCase()), ...marks(type) },
       // **名前の前に記号を出す。** よく使うものだけ絵で並べていたが、
       // 一覧のほうも記号が出ていれば名前を覚えていなくても選べる。
       icon(type) + `${escapeMarkup(name)} ${element('code', {}, escapeMarkup(type))}`,
