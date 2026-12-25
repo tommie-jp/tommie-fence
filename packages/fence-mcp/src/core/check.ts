@@ -9,7 +9,8 @@ import type { LayoutReport } from './layout.ts';
 import type { Doc, Job } from './document.ts';
 import { KIND_SPELLINGS, packageOf } from './kinds.ts';
 import type { Kind } from './kinds.ts';
-import { LIMITS } from './limits.ts';
+import { InputError } from './input.ts';
+import { LIMITS, TOO_LARGE_RESULT } from './limits.ts';
 import { pairDoubtsOf } from './pairs.ts';
 import { perfDoubtsOf } from './perfDoubts.ts';
 import { PERFBOARD_HOLES, holeLines, holeRowsOf, perfHoleRowsOf, pinLines, pinRowsOf } from './pins.ts';
@@ -62,7 +63,15 @@ export type Figure = Job & {
 /** 文書の図を全部確かめる (circuit は TeX まで。図は描かない)。 */
 export function runDocument(doc: Doc, context: Context = {}): { readonly figures: readonly Figure[]; readonly dropped: number } {
   const { jobs, dropped } = jobsOf(doc);
-  const figures = jobs.map((job) => runJob(job, context));
+  // **結果が上限を越えると分かった所で、残りの図を確かめずに断る。** 出口でも字の合計を測るが、そこまで行くと、
+  // 道具は数十 MB の結果を組み上げた後になる (ピンの多いボードを 200 個置いた回路図は、1 枚でピンの表が 0.7 MB)。
+  let weight = 0;
+  const figures = jobs.map((job) => {
+    const figure = runJob(job, context);
+    weight += weightOf(figure);
+    if (weight > LIMITS.outputChars) throw new InputError(TOO_LARGE_RESULT);
+    return figure;
+  });
   const pairs = pairDoubtsOf(figures, context.cards);
   return {
     figures: figures.map((figure) => {
@@ -72,6 +81,9 @@ export function runDocument(doc: Doc, context: Context = {}): { readonly figures
     dropped,
   };
 }
+
+/** 図 1 枚の結果の重さ (構造化した結果に載る、上限の無い欄の字数)。 */
+const weightOf = ({ pins, ran }: Figure): number => JSON.stringify(pins).length + JSON.stringify(ran.netlist).length;
 
 /** 図 1 枚を確かめる。 */
 export function runJob(job: Job, context: Context): Figure {
@@ -146,11 +158,19 @@ export function clipText(text: string, limit: number, note: (length: number) => 
   return `${text.slice(0, cut > 0 ? cut : limit)}\n${note(text.length)}`;
 }
 
-/** 件数の多い指摘を先頭の `LIMITS.listEntries` 件に切る。切ったら、最後の 1 件で残りの数を言う。 */
+/** 長すぎる 1 件を切る (入力の字をそのまま文に入れる指摘がある)。 */
+export const clippedEntry = (entry: string): string => (entry.length <= LIMITS.entryChars
+  ? entry
+  : `${entry.slice(0, LIMITS.entryChars)}…(長いので切りました。全部で ${entry.length} 字)`);
+
+/**
+ * 件数の多い指摘を先頭の `LIMITS.listEntries` 件に切り、長すぎる 1 件も切る。件数を切ったら、最後の 1 件で残りの数を言う。
+ * **先に件数を切ってから、残した分だけを見る** (何万件もの指摘の全部を読み直さない)。
+ */
 export function capped(entries: readonly string[]): string[] {
-  if (entries.length <= LIMITS.listEntries) return [...entries];
+  if (entries.length <= LIMITS.listEntries) return entries.map(clippedEntry);
   return [
-    ...entries.slice(0, LIMITS.listEntries),
+    ...entries.slice(0, LIMITS.listEntries).map(clippedEntry),
     `…ほか ${entries.length - LIMITS.listEntries} 件は省きました (全部で ${entries.length} 件。先頭の ${LIMITS.listEntries} 件だけを返しています)`,
   ];
 }
@@ -251,7 +271,8 @@ export const NO_FENCE = `図のフェンスが見つかりません。フェン�
 
 /** 文書の頭に添える行 (読むときに分かったこと・読み切れなかった図)。 */
 export function headLines(context: Context, dropped: number): string[] {
-  const lines = [...(context.notes ?? []), ...(context.lateNotes?.() ?? [])];
+  // 部品カードの誤りは、細工したカード 1 枚で何万件にもなる。ほかの指摘と同じ上限で切る。
+  const lines = capped([...(context.notes ?? []), ...(context.lateNotes?.() ?? [])]);
   if (dropped > 0) lines.push(`図が多いので、先頭の ${LIMITS.figures} 枚だけを読みました (残り ${dropped} 枚)。文書を分けて渡してください。`);
   return lines;
 }

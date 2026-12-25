@@ -5,7 +5,7 @@ import { VERSION } from './core/version.ts';
 import { ConfigError, HTTP_LIMITS, configOf } from './host/config.ts';
 import type { HttpConfig } from './host/config.ts';
 import { libraryNear } from './host/library.ts';
-import { bakePng } from './host/png.ts';
+import { bakePng, inTurn } from './host/png.ts';
 import type { PngBaker } from './host/png.ts';
 import { simulatorNear } from './host/simulator.ts';
 import { createToolThread, spawnToolThread } from './host/toolThread.ts';
@@ -36,15 +36,18 @@ function config(): HttpConfig {
 
 const settings = config();
 
-/** PNG を焼く。失敗の文面はサーバーの中の話なので、相手に返さず、種類と場所だけを標準エラーに書く。 */
-const png: PngBaker = async (svg, options) => {
+/**
+ * PNG を焼く。失敗の文面はサーバーの中の話なので、相手に返さず、種類と場所だけを標準エラーに書く。
+ * **同時には 1 枚だけ焼く** (`inTurn`)。大きな基板図は 1 枚で 100 MB を越えるメモリを使い、何枚も同時に焼くとコンテナの上限を越える。
+ */
+const png: PngBaker = inTurn(async (svg, options) => {
   try {
     return await bakePng(svg, options);
   } catch (error) {
     console.error(`fence-mcp: PNG に焼けませんでした: ${whereOf(error)}`);
     throw new Error('画像にする所で失敗しました');
   }
-};
+});
 const drawers = { png };
 
 // 道具も別のスレッドで動かす。重い図が来ても受け口は答え続け、返事が途絶えたらスレッドごと止める。

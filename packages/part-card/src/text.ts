@@ -21,6 +21,10 @@ export const MAX_CARD_BYTES = 64 * 1024;
 /** 大きすぎるときの文 (ファイルを読む前に断る側も使う)。 */
 export const cardTooLarge = (): string => TOO_LARGE_TEXT;
 
+/** 1 枚のカードについて言う YAML の誤りの数と、1 件の字数。 */
+const MAX_YAML_ERRORS = 10;
+const MAX_YAML_ERROR_CHARS = 300;
+
 const TOO_LARGE_TEXT = `部品カードが大きすぎます (${MAX_CARD_BYTES / 1024} KB まで)`;
 
 /** 字を読んで部品カードにする。読めなければ card は null で、行番号つきの理由が並ぶ。 */
@@ -29,13 +33,17 @@ export function readCardText(text: string): CardTextRead {
   const lineCounter = new LineCounter();
   const doc = parseDocument(text, { lineCounter, prettyErrors: false, uniqueKeys: true });
   if (doc.errors.length > 0) {
+    // 誤りは先頭の数件だけを言い、1 件の文も切る。`]` を 6 万個並べたカードは 6 万件の誤りになり、
+    // 読めない字を並べたカードは 1 件の文が 100 KB を越える (どちらも、言う側と受け取る側のメモリを食い潰す)。
+    const shown = doc.errors.slice(0, MAX_YAML_ERRORS).map((error) => ({
+      line: error.linePos?.[0].line ?? 1,
+      message: `YAML として読めません: ${(error.message.split('\n')[0] ?? '').slice(0, MAX_YAML_ERROR_CHARS)}`,
+      severity: 'error' as const,
+    }));
+    const rest = doc.errors.length - shown.length;
     return {
       card: null,
-      issues: doc.errors.map((error) => ({
-        line: error.linePos?.[0].line ?? 1,
-        message: `YAML として読めません: ${error.message.split('\n')[0] ?? ''}`,
-        severity: 'error' as const,
-      })),
+      issues: rest === 0 ? shown : [...shown, { line: 1, message: `YAML の誤りは、ほかに ${rest} 件あります (先頭の ${MAX_YAML_ERRORS} 件だけを言っています)`, severity: 'error' as const }],
     };
   }
 

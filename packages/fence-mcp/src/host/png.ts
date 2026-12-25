@@ -92,6 +92,20 @@ function sharpOf(): Promise<Sharp> {
 }
 
 /** SVG を PNG に焼く。地は白で埋める (透けたままだと、暗い画面で黒い字が読めない)。 */
+/**
+ * 仕事を 1 つずつ、頼まれた順に回す口にする。前の仕事が失敗しても、次の仕事は回る。
+ * 公開版が PNG を焼くのに使う (同時に焼く数を 1 つに決めて、焼く側のメモリを 1 枚ぶんに収める)。
+ */
+export function inTurn<Args extends readonly unknown[], Value>(work: (...args: Args) => Promise<Value>): (...args: Args) => Promise<Value> {
+  let last: Promise<unknown> = Promise.resolve();
+  return (...args) => {
+    const mine = last.then(() => work(...args));
+    // 次の番は、この仕事の成否を問わずに始める (失敗を列に残さない)。
+    last = mine.catch(() => undefined);
+    return mine;
+  };
+}
+
 export const bakePng: PngBaker = async (svg, options) => {
   const sharp = await sharpOf();
   const input = Buffer.from(svg);

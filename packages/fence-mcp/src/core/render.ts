@@ -173,6 +173,11 @@ async function drawFigure(figure: Figure, request: RenderRequest, drawers: Drawe
     return done(true, [{ type: 'text', text: out }], { svg: out });
   }
 
+  // 大きすぎる SVG は焼かない (焼く側のメモリが、SVG の字数の何百倍にもなる)。
+  if (svg.length > LIMITS.pngSvgChars) {
+    return failed(`  図が大きすぎて PNG に焼けません (SVG が ${svg.length} 字。${LIMITS.pngSvgChars} 字まで)。基板を小さくするか図を分けるか、CLI の render でファイルに書き出してください`);
+  }
+
   try {
     const painted = figure.ran.circuit === null ? svg : paintCircuit(figure.ran.circuit, svg);
     const png = await drawers.png(painted, { scale: request.scale, maxSide: LIMITS.maxSide, maxTokens: LIMITS.maxTokens });

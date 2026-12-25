@@ -70,7 +70,7 @@ export function setWireField(source: string, handle: string, field: string, text
   }
 
   const written = found.wire.color;
-  const body = found.text.replace(/\s+$/, '');
+  const body = found.text.trimEnd();
   // **書かれた色の綴りを探して差し替える。** 末尾から探すので、番地に色の名前が
   // 混じっていても取り違えない。
   const at = written === null ? body.length : body.toLowerCase().lastIndexOf(written.toLowerCase());

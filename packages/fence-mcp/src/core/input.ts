@@ -81,6 +81,33 @@ function dataOf(files: Readonly<Record<string, string>> | undefined): Pick<Conte
 }
 
 /** `markdown` か、`kind` と `source` の組から文書を作る (`path` は宿主が読む)。 */
+/** 1 行が長すぎる文書を断る (何行めかを言う)。全体の字数は呼ぶ側が先に見る。 */
+export function checkLines(text: string, what: string): void {
+  let start = 0;
+  for (let line = 1; ; line += 1) {
+    const end = text.indexOf('\n', start);
+    const length = (end === -1 ? text.length : end) - start;
+    if (length > LIMITS.lineChars) {
+      throw new InputError(`${what} の ${line} 行めが長すぎます (${length} 字。1 行は ${LIMITS.lineChars} 字まで)。行を分けてください`);
+    }
+    if (end === -1) return;
+    start = end + 1;
+  }
+}
+
+/** 文書の大きさの上限 (全体の字数と 1 行の字数)。`path` で読んだ文書にも同じ物を掛ける。 */
+export function checkDocSize(doc: Doc): void {
+  if (doc.whole) {
+    if (doc.source.length > LIMITS.sourceChars) throw new InputError(`source が長すぎます (${LIMITS.sourceChars} 字まで)`);
+    checkLines(doc.source, 'source');
+    return;
+  }
+  if (doc.markdown.length > LIMITS.markdownChars) {
+    throw new InputError(`markdown が長すぎます (${LIMITS.markdownChars} 字まで)。文書を分けて渡してください`);
+  }
+  checkLines(doc.markdown, 'markdown');
+}
+
 export function docOfArgs(args: DocArgs): { readonly doc: Doc; readonly context: Context } {
   const lang = langOf(args.lang);
   const cards = args.cards === undefined ? null : cardsOf(args.cards);
@@ -95,16 +122,16 @@ export function docOfArgs(args: DocArgs): { readonly doc: Doc; readonly context:
     throw new InputError('markdown と source は一緒に書けません (Markdown 1 本か、フェンス 1 枚か)');
   }
   if (args.markdown !== undefined) {
-    if (args.markdown.length > LIMITS.markdownChars) {
-      throw new InputError(`markdown が長すぎます (${LIMITS.markdownChars} 字まで)。文書を分けて渡してください`);
-    }
-    return { doc: { whole: false, name, markdown: args.markdown }, context };
+    const doc: Doc = { whole: false, name, markdown: args.markdown };
+    checkDocSize(doc);
+    return { doc, context };
   }
   if (args.source !== undefined) {
     const kind = kindOf(args.kind);
     if (kind === null) throw new InputError(`source を渡すときは kind も書きます (${KIND_SPELLINGS.join(' / ')})`);
-    if (args.source.length > LIMITS.sourceChars) throw new InputError(`source が長すぎます (${LIMITS.sourceChars} 字まで)`);
-    return { doc: { whole: true, name, kind, source: args.source }, context };
+    const doc: Doc = { whole: true, name, kind, source: args.source };
+    checkDocSize(doc);
+    return { doc, context };
   }
   throw new InputError('markdown (Markdown 1 本) か、kind と source (フェンス 1 枚の中身) を渡してください');
 }

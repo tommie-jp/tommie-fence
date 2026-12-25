@@ -17,8 +17,12 @@ import { readPinReference } from './pinReference.ts';
 import type { Endpoint, FenceError, NoteSpec, NoteTextStyle, PartSpec, PortDirection, Result, WireSpec } from '../types.ts';
 import { NOTE_MIRROR_WORD, isNoteRotation, noteRotationOf, type NoteAlign, type NoteLeading, type NoteSize } from '../notes.ts';
 
-/** 配線の演算子。TikZ と同じ 3 つだけ (学習コストを増やさない)。 */
-const WIRE_OPERATOR = /\s*(--|-\||\|-)\s*/;
+/**
+ * 配線の演算子。TikZ と同じ 3 つだけ (学習コストを増やさない)。
+ * **前後の空白は正規表現に入れない** (`\s*` を両側に付けると、演算子の続かない長い空白の並びで、長さの 2 乗の時間がかかる)。
+ * 分けた後で、語の側を `trim` する。
+ */
+const WIRE_OPERATOR = /(--|-\||\|-)/;
 
 const typeList = (): string => partTypeNames().join(' / ');
 
@@ -445,7 +449,7 @@ export function parseWireLine(
   points: Points = NO_POINTS,
 ): Result<readonly WireSpec[]> {
   // 端点 n 個と演算子 n-1 個が交互に並ぶので、割った結果は必ず奇数長になる。
-  const tokens = text.trim().split(WIRE_OPERATOR);
+  const tokens = text.trim().split(WIRE_OPERATOR).map((token) => token.trim());
   if (tokens.length < 3 || tokens.length % 2 === 0) {
     return fail(`配線は ${WIRE_FORM} で書きます`, line);
   }

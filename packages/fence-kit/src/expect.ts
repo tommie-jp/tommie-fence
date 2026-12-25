@@ -1,3 +1,4 @@
+import { dropComment } from './comment.ts';
 /**
  * 想定どおりのお知らせ (`expect:`) と、指摘でない知らせ (情報)。52 の docs/145。
  *
@@ -67,7 +68,7 @@ const valueOf = (text: string): string => {
     const close = trimmed.indexOf(quote, 1);
     if (close > 0) return trimmed.slice(1, close);
   }
-  return trimmed.replace(/\s+#.*$/, '').trim();
+  return dropComment(trimmed).trim();
 };
 
 /** 一番外側の `expect:` を読む。書いていなければ空。 */

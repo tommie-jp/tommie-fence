@@ -106,7 +106,7 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2028-\u2
  * (空の行を帯に並べても読み手の手がかりにならない)。
  */
 export const snippetOf = (rawLine: string): string | null => {
-  const kept = rawLine.replace(CONTROL, ' ').replace(/\s+$/u, '');
+  const kept = rawLine.replace(CONTROL, ' ').trimEnd();
   if (kept.trim().length === 0) return null;
 
   // 数えるのも切るのも**字**で行う。UTF-16 の数で切ると絵文字が真っ二つになり、

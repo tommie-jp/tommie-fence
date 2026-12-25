@@ -1,9 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { clipText } from './core/check.ts';
+import { capped, clipText } from './core/check.ts';
+import { checkLines } from './core/input.ts';
 import { LIMITS } from './core/limits.ts';
 import { collectLibrary } from './host/library.ts';
-import { toolsOf } from './tools.ts';
+import { TOO_LARGE_RESULT, toolsOf } from './tools.ts';
 import type { ToolResult } from './tools.ts';
 
 /**
@@ -113,3 +114,63 @@ describe('崩れの検査の上限', () => {
     expect(said(result)).not.toContain('見ていません');
   });
 });
+
+/**
+ * 公開版をメモリ不足で落とせた入力 (52 の docs/213)。どれも小さな要求から、大きすぎる結果か重すぎる計算を組ませる形で、
+ * 入口 (1 行の長さ・枚数)、途中 (件数・1 件の字数)、出口 (結果全体の字数) のどこかで止める。
+ */
+describe('小さな要求で大きな結果を組ませない', () => {
+  it('1 行が長すぎる文書は、何行めかを言って断る (markdown も source も)', async () => {
+    const long = `${'```'}${' '.repeat(LIMITS.lineChars)}x`;
+    const checked = await run('fence_check', { markdown: `# 題\n\n${long}\n` });
+    expect(checked.isError).toBe(true);
+    expect(said(checked)).toContain(`markdown の 3 行めが長すぎます (${long.length} 字。1 行は ${LIMITS.lineChars} 字まで)`);
+    const source = await run('fence_check', { kind: 'circuit', source: `#${' '.repeat(LIMITS.lineChars)}x\n` });
+    expect(said(source)).toContain('source の 1 行めが長すぎます');
+    // 上限ちょうどの行は通す。
+    expect(() => checkLines(`a\n${'x'.repeat(LIMITS.lineChars)}\nb`, 'markdown')).not.toThrow();
+  });
+
+  it('指摘は 1 件の字数も切る (入力の字をそのまま文に入れる指摘がある)', () => {
+    const [entry] = capped([`読めません: ${'#'.repeat(LIMITS.entryChars * 3)}`]);
+    expect(entry?.length).toBeLessThan(LIMITS.entryChars + 60);
+    expect(entry).toContain('長いので切りました');
+    expect(capped(['短い'])).toEqual(['短い']);
+  });
+
+  it('壊れた部品カードの誤りは、何万件あっても数件しか言わない (fence_parts も fence_check も)', async () => {
+    // `]` を 6 万個並べたカード 1 枚が、6 万件・10 MB の知らせになっていた。
+    const cards = { 'evil.part.yaml': ']'.repeat(60_000) };
+    const parts = await run('fence_parts', { query: 'x', cards });
+    const checked = await run('fence_check', { markdown: PERF_ONE, cards });
+    for (const result of [parts, checked]) {
+      expect(JSON.stringify(result).length).toBeLessThan(40_000);
+      expect(JSON.stringify(result)).toContain('YAML の誤りは、ほかに');
+    }
+  });
+
+  it('基板の枚数は上限まで描き、越えた分は描かずにそう言う', async () => {
+    const source = ['board: 5x7cm', 'sheets:', ...Array.from({ length: 40 }, (_, index) => `  - name: s${index}`)].join('\n');
+    const result = await run('fence_check', { kind: 'perfboard', source });
+    expect(said(result)).toContain('基板が 40 枚あります。1 つの図に描けるのは 12 枚までです');
+    expect((result.structuredContent as Report).ok).toBe(false);
+  });
+
+  it('結果の字の合計が上限を越えたら、送らずに短く断る (欄ごとの上限を置き忘れた所の、最後の守り)', async () => {
+    // ピンの多いボードを 200 個置いた回路図は、1 枚でピンの表が 0.7 MB になる。図を並べれば、上限を越える。
+    const board = ['```circuit', 'parts:', ...Array.from({ length: 200 }, (_, index) => `  U${index}: tang-nano-9k ${index * 20},5`), '```'].join('\n');
+    const result = await run('fence_check', { markdown: Array.from({ length: 6 }, () => board).join('\n\n') });
+    if (result.isError === true) expect(said(result)).toBe(TOO_LARGE_RESULT);
+    expect(JSON.stringify(result).length).toBeLessThan(LIMITS.outputChars + 10_000);
+  }, 60_000);
+
+  it('大きすぎる SVG は PNG に焼かない', async () => {
+    // 120x120 穴の基板は、SVG が 1 MB を越える。
+    const result = await run('fence_render', { kind: 'perfboard', source: 'board: 120x120\nstyle:\n  width: 4000\n' });
+    expect(said(result)).toContain('図が大きすぎて PNG に焼けません');
+    expect(result.content.some((part) => part.type === 'image')).toBe(false);
+  }, 60_000);
+});
+
+/** 部品 1 つのユニバーサル基板の図。 */
+const PERF_ONE = ['```perf', 'board:', '  size: 12x6', 'parts:', '  R1: resistor c3 c7 330', '```'].join('\n');

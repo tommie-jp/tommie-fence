@@ -12,13 +12,14 @@
  * 配る 2 つ (`fence-kit/shell` と `fence-kit/map.web.js`) だけ (52 の docs/59)。
  */
 export { normalizeNewlines } from './newlines.ts';
+export { dropComment } from './comment.ts';
 export { invisibleCharName, invisibleNotes } from './invisible.ts';
 export type { InvisibleNote } from './invisible.ts';
 export { sceneRectOf, sceneWireNames, shrinkRect } from './scene.ts';
 export type { Scene, SceneBody, SceneCaption, SceneEndKind, SceneFence, ScenePoint, SceneRect, SceneTerminal, SceneWire } from './scene.ts';
 export { applyExpectations, EXPECTED_MARK, isExpectedText, markExpected, markInfo, readExpectations, withoutExpected } from './expect.ts';
 export type { ExpectKit, ExpectLists, ExpectProblem, ExpectRead, Expectation, Said } from './expect.ts';
-export { SHEETS_ADVISED, SHEET_TOP_KEYS, hasSheets, mergeNetlists, renderSheets, splitSheets, stackSheets } from './sheets.ts';
+export { SHEETS_ADVISED, SHEETS_MAX, SHEET_TOP_KEYS, hasSheets, mergeNetlists, renderSheets, splitSheets, stackSheets } from './sheets.ts';
 export { linkColorOf } from './sheetLinks.ts';
 export type { LinkLook, SheetPoint } from './sheetLinks.ts';
 export type { SheetExtras, SheetKit, SheetOptions, SheetRenderOptions, SheetSource, SheetSplit, StackOptions } from './sheets.ts';

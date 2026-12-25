@@ -62,3 +62,18 @@ describe('the JSON Schema', () => {
     expect([...schema.required].sort()).toEqual(['models', 'package', 'pins', 'role', 'source']);
   });
 });
+
+describe('readCardText — 壊れた YAML の誤りの数と長さ', () => {
+  test('says only the first few errors, and how many more there are', () => {
+    // `]` を並べたカードは、1 字ごとに 1 件の誤りになる。
+    const { card, issues } = readCardText(']'.repeat(5000));
+    expect(card).toBeNull();
+    expect(issues.length).toBeLessThanOrEqual(11);
+    expect(issues[issues.length - 1]?.message).toMatch(/YAML の誤りは、ほかに \d+ 件あります/);
+  });
+
+  test('cuts a single long error message', () => {
+    const { issues } = readCardText(`a: ${'!'.repeat(60_000)}`);
+    expect(issues.every(({ message }) => message.length < 400)).toBe(true);
+  });
+});

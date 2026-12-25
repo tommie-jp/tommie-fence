@@ -1,3 +1,5 @@
+import { dropComment } from 'fence-kit';
+
 /**
  * **ピンの名前だけで書いた線**を読む (`- U1.TRIG -- U1.THRES`、`- +t -- U1.VCC`)。
  *
@@ -43,7 +45,7 @@ export function intentOf(source: string, parts: PinNames): Intent | null {
 }
 
 function readIntent(lines: readonly string[], parts: PinNames): Intent | null {
-  const written = lines.filter((line) => !/^\s*(#|$)/.test(line)).map((line) => WIRE.exec(line.replace(/\s+#.*$/, '')));
+  const written = lines.filter((line) => !/^\s*(#|$)/.test(line)).map((line) => WIRE.exec(dropComment(line)));
   if (written.length === 0 || written.some((wire) => wire === null)) return null;
   const unknown: string[] = [];
   const nameOf = (end: string): string | null => {

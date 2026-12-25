@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `sheets:` は 1 つの図に 12 枚まで。越えた分は描かずに、読めなかった所として言う (fence-kit の `SHEETS_MAX`)
+
 ### Security
 
 - CLI の `render` が、書く先がシンボリックリンクのときは書かない。入力の隣に `doc.svg -> ~/.bashrc` のようなリンクを置かれると、

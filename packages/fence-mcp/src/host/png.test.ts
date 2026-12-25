@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { bakePng, fontsConf, prepareFonts } from './png.ts';
+import { bakePng, fontsConf, inTurn, prepareFonts } from './png.ts';
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" width="200" height="100"><rect width="200" height="100" fill="#246"/></svg>';
 
@@ -53,5 +53,26 @@ describe('fontconfig の設定', () => {
     const env: NodeJS.ProcessEnv = { FONTCONFIG_FILE: '/somewhere/fonts.conf' };
     prepareFonts(env);
     expect(env['FONTCONFIG_FILE']).toBe('/somewhere/fonts.conf');
+  });
+});
+
+describe('1 つずつ順に回す (inTurn)', () => {
+  it('同時に頼まれても 1 つずつ、頼まれた順に回す。失敗した仕事があっても、次は回る', async () => {
+    let running = 0;
+    let most = 0;
+    const order: number[] = [];
+    const work = inTurn(async (id: number) => {
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((resolve) => setTimeout(resolve, id === 1 ? 20 : 1));
+      running -= 1;
+      order.push(id);
+      if (id === 2) throw new Error('焼けない');
+      return id * 10;
+    });
+    const settled = await Promise.allSettled([work(1), work(2), work(3)]);
+    expect(most).toBe(1);
+    expect(order).toEqual([1, 2, 3]);
+    expect(settled.map((one) => (one.status === 'fulfilled' ? one.value : 'failed'))).toEqual([10, 'failed', 30]);
   });
 });

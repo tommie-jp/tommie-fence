@@ -119,3 +119,14 @@ describe('outputStem', () => {
     expect(outputStem('01-rc-lowpass', 0, 1)).toBe('01-rc-lowpass');
   });
 });
+
+describe('extractFences — 長い 1 行', () => {
+  test('reads an opening line that carries U+2028, and stays fast on a long run of spaces', () => {
+    // 行の中に U+2028 が 1 つあると、開き記号の後ろの空白の並びを 1 字ずつ読み直していた (10 万字で 23 秒)。
+    const opening = `${'```'}${' '.repeat(100_000)}circuit x\u2028y`;
+    const started = Date.now();
+    const blocks = extractFences(`${opening}\nparts:\n${'```'}\n`, 'circuit');
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(blocks.map(({ source }) => source)).toEqual(['parts:\n']);
+  });
+});

@@ -7,13 +7,13 @@ import { compareDocument } from './core/compare.ts';
 import type { Doc } from './core/document.ts';
 import { examples } from './core/examples.ts';
 import { guide } from './core/guide.ts';
-import { InputError, docOfArgs, kindOf, langOf } from './core/input.ts';
+import { InputError, checkDocSize, docOfArgs, kindOf, langOf } from './core/input.ts';
 import { KIND_SPELLINGS } from './core/kinds.ts';
 import type { Kind } from './core/kinds.ts';
 import type { Library } from './core/library.ts';
 import { kicadLines } from './core/kicad.ts';
 import type { KicadLibrary } from './core/kicad.ts';
-import { LIMITS } from './core/limits.ts';
+import { LIMITS, TOO_LARGE_RESULT } from './core/limits.ts';
 import { parts } from './core/parts.ts';
 import { renderDocument } from './core/render.ts';
 import type { Content, Drawers } from './core/render.ts';
@@ -76,6 +76,20 @@ const text = (value: string): ToolResult => ({ content: [{ type: 'text', text: v
 
 const failure = (message: string): ToolResult => ({ content: [{ type: 'text', text: message }], isError: true });
 
+/** 結果の字の合計 (文面 + 構造化した結果)。画像は数えない (枚数と大きさを別に切っている)。 */
+function textSizeOf(result: ToolResult): number {
+  const said = result.content.reduce((sum, part) => sum + (part.type === 'text' ? part.text.length : 0), 0);
+  return said + (result.structuredContent === undefined ? 0 : JSON.stringify(result.structuredContent).length);
+}
+
+export { TOO_LARGE_RESULT };
+
+/**
+ * **出口の最後の守り。** 欄ごとの上限 (件数・1 件の字数・1 枚ぶんの字数) を置き忘れた欄があっても、大きすぎる結果は送らない。
+ * 小さな要求から数十 MB の結果を組ませると、受け口が運ぶだけでメモリを食い潰す。
+ */
+const bounded = (result: ToolResult): ToolResult => (textSizeOf(result) > LIMITS.outputChars ? failure(TOO_LARGE_RESULT) : result);
+
 /** 引数の誤りを、例外のまま出さずに「読めなかった」という結果にする。 */
 function guarded<Shape extends z.ZodRawShape>(
   shape: Shape,
@@ -87,7 +101,7 @@ function guarded<Shape extends z.ZodRawShape>(
     const parsed = schema.safeParse(raw ?? {});
     if (!parsed.success) return failure(`引数を読めませんでした: ${z.prettifyError(parsed.error)}`);
     try {
-      return await body(parsed.data);
+      return bounded(await body(parsed.data));
     } catch (error) {
       if (error instanceof InputError) return failure(error.message);
       if (onFailure !== undefined) {
@@ -156,6 +170,8 @@ function readDocument(raw: DocInput, host: Host, serverLang: ServerLang): { read
     throw new InputError('path を書くときは markdown / source / files / cards を書きません (隣のファイルと部品カードはそのまま読みます)');
   }
   const { doc, context } = host.local(args.path, kindOf(args.kind));
+  // 字で渡した文書と同じ上限を掛ける (ファイルの大きさの上限だけでは、字数と 1 行の長さの上限を越えた文書が通る)。
+  checkDocSize(doc);
   const lang = langOf(args.lang);
   return { doc, context: lang === undefined ? context : { ...context, lang } };
 }

@@ -59,9 +59,16 @@ export const CROWDED_MESSAGE = '呼び出しの順番待ちが混んでいます
 
 const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
+/**
+ * 道具のスレッドのヒープの上限。**コンテナの上限 (768 MB) より先に、スレッドが落ちる大きさにする** — スレッドが落ちれば
+ * その呼び出しが失敗するだけで立て直せるが、コンテナの上限に先に当たると、受け口ごとカーネルに止められて全員の呼び出しが切れる。
+ * 受け口と PNG を焼く側で 250 MB ほど使うので、道具には 384 MB + 若い世代 32 MB まで (実際の重い文書は 200 MB ほど)。
+ */
+export const TOOL_HEAP = { maxOldGenerationSizeMb: 384, maxYoungGenerationSizeMb: 32 } as const;
+
 /** 道具のスレッドを立てる。標準出力は捨てる (要求の記録に字を混ぜない)。 */
 export function spawnToolThread(path: string): Worker {
-  const worker = new Worker(path, { stdout: true, resourceLimits: { maxOldGenerationSizeMb: 512 } });
+  const worker = new Worker(path, { stdout: true, resourceLimits: TOOL_HEAP });
   worker.stdout.resume();
   return worker;
 }

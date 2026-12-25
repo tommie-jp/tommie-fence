@@ -1,5 +1,5 @@
 import { normalizeNewlines } from 'fence-kit';
-import { LIMITS } from '../limits.ts';
+import { LIMITS, clampText } from '../limits.ts';
 import { complex, polar } from './complex.ts';
 import type { Complex } from './complex.ts';
 import type { SPoint } from './sparams.ts';
@@ -47,7 +47,8 @@ function readOptions(line: string, at: number): Options | string {
     } else if (['Y', 'Z', 'H', 'G'].includes(word)) {
       return `${at} 行目: ${word} パラメータは読めません (S パラメータのファイルにします)`;
     } else {
-      return `${at} 行目: 頭の行の ${word} が読めません (# HZ S RI R 50 の形)`;
+      // 読めない語は切って言う (1 MB の頭の行がそのまま 1 件の文に入り、同じファイルを読む図の枚数だけ複製された)。
+      return `${at} 行目: 頭の行の ${clampText(word.slice(0, LIMITS.idLength * 2), LIMITS.idLength)} が読めません (# HZ S RI R 50 の形)`;
     }
   }
   return { unit, format, z0 };

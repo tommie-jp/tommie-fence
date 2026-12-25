@@ -9,6 +9,7 @@
  * **盤面には依らない。** 切り分けは行ごとの走査 (YAML の写しを作らない) なので、
  * 枚の中の行番号は元のフェンスの行へ戻せる。
  */
+import { dropComment } from './comment.ts';
 import type { Net } from './nets.ts';
 import { wireColor } from './colors.ts';
 import { isLang, type Lang } from './lang.ts';
@@ -44,7 +45,7 @@ const langOfLines = (lines: readonly string[]): Lang | null => {
   for (const line of lines) {
     const match = /^lang:\s*(.*)$/.exec(line);
     if (match === null) continue;
-    const value = unquote((match[1] ?? '').replace(/\s+#.*$/, ''));
+    const value = unquote(dropComment(match[1] ?? ''));
     return isLang(value) ? value : null;
   }
   return null;
@@ -55,6 +56,13 @@ const SHEET_GAP = 32;
 
 /** これより多い枚はお知らせする。縦に積むと画面何個ぶんにもなり、「図NN」で指しにくい。 */
 export const SHEETS_ADVISED = 3;
+
+/**
+ * 1 つの図に描く枚の上限。越えた分は描かずに、読めなかった所として言う。
+ * **上限を置いていない数はいつか無限になる** — 枚は 1 行 (`- name: x`) で増やせ、1 枚が大きな基板だと 1 枚で 1 MB を越える。
+ * 128 枚を 2 KB で書いた図 1 つで、描いた SVG が数百 MB になり、公開版の MCP がメモリ不足で落ちた。
+ */
+export const SHEETS_MAX = 12;
 
 type TopBlock = { readonly key: string; readonly rest: string; readonly start: number; readonly end: number };
 
@@ -187,7 +195,7 @@ export function splitSheets(source: string, extra: SheetOptions = {}): SheetSpli
       const { items, stray } = splitItems(lines, block);
       if (stray !== null) problems.push({ message: 'links: の下は `- ` で始まる並びにします', line: stray + 1 });
       for (const item of items) {
-        const text = (lines[item.from] ?? '').replace(ITEM_LINE, '').replace(/\s+#.*$/, '');
+        const text = dropComment((lines[item.from] ?? '').replace(ITEM_LINE, ''));
         const tokens = unquote(text).split(/\s+/).filter((t) => t !== '');
         // 末尾の色の名前 (`red`) は線の色。`.` を含まない語で、色の名前として読めるものだけ。
         const last = tokens[tokens.length - 1] ?? '';
@@ -195,7 +203,7 @@ export function splitSheets(source: string, extra: SheetOptions = {}): SheetSpli
         links.push({ tokens: color === null ? tokens : tokens.slice(0, -1), line: item.from + 1, color });
       }
     } else if (block.key === 'title') {
-      figureTitle = unquote(block.rest.replace(/\s+#.*$/, ''));
+      figureTitle = unquote(dropComment(block.rest));
     } else if (block.key === 'expect') {
       // 図全体の承知。枚には写さず、枚を重ねた後で全部の枚の報告に当てる (renderSheets)。
     } else if (sharedKeys.includes(block.key)) {
@@ -233,7 +241,7 @@ export function splitSheets(source: string, extra: SheetOptions = {}): SheetSpli
     for (let at = 0; at < body.length; at += 1) {
       const match = /^name:(.*)$/.exec(body[at] ?? '');
       if (match === null) continue;
-      name = unquote((match[1] ?? '').replace(/\s+#.*$/, ''));
+      name = unquote(dropComment(match[1] ?? ''));
       // 枚が `title:` を持つならそちらを使う。
       body[at] = titled || name === '' ? '' : titleLine(figureTitle === null ? name : `${figureTitle}${nameJoinOf(lang)}${name}`, index, lang);
       break;
@@ -241,7 +249,7 @@ export function splitSheets(source: string, extra: SheetOptions = {}): SheetSpli
     if (titled) {
       // 枚が書いた題にも `(N枚め)` を付ける。行の数は変えない (行番号を元のフェンスへ戻すため)。
       const at = body.findIndex((text) => /^title:/.test(text));
-      body[at] = titleLine(unquote((body[at] ?? '').slice('title:'.length).replace(/\s+#.*$/, '')), index, lang);
+      body[at] = titleLine(unquote(dropComment((body[at] ?? '').slice('title:'.length))), index, lang);
     }
     // **名前を書かなかった枚は `1枚め` `2枚め`。** links でもこの名前で指す。
     const unnamed = name === null || name === '';
@@ -495,7 +503,15 @@ export function renderSheets<E extends SheetError, R extends SheetResult<E>>(
   const split = splitSheets(source, options.lang === undefined ? sheetOptions : { ...sheetOptions, lang: options.lang });
   const own: E[] = split.problems.map((problem) => kit.makeError(problem.message, problem.line, false));
 
-  if (split.sheets.length > SHEETS_ADVISED) {
+  // 描くのは上限まで。越えた分は、描かずに誤りとして言う (図は出るが、全部は描けていない)。
+  const sheets = split.sheets.slice(0, SHEETS_MAX);
+  if (split.sheets.length > SHEETS_MAX) {
+    own.push(kit.makeError(
+      `基板が ${split.sheets.length} 枚あります。1 つの図に描けるのは ${SHEETS_MAX} 枚までです (${SHEETS_MAX + 1} 枚めからは描いていません。図を分けます)`,
+      split.sheetsLine,
+      false,
+    ));
+  } else if (split.sheets.length > SHEETS_ADVISED) {
     own.push(kit.makeError(
       `基板が ${split.sheets.length} 枚あります。1 つの図は ${SHEETS_ADVISED} 枚までを勧めます (縦に長くなり、図の番号で指しにくい。図を分けます)`,
       split.sheetsLine,
@@ -503,10 +519,10 @@ export function renderSheets<E extends SheetError, R extends SheetResult<E>>(
     ));
   }
 
-  const results = split.sheets.map((sheet, index) => {
+  const results = sheets.map((sheet, index) => {
     // 枚の中の行 k は元の行 firstLine + k - 1。足した既定の行の誤りは、あとで共通のキーの行へ寄せる。
     // **版の印は最後の枚 (積んだ図の右下) にだけ** 出す。枚ごとに出すと同じ印が並ぶ。
-    const result = renderOne(sheet.text, { offset: offset + sheet.firstLine - 1, stamp: index === split.sheets.length - 1 });
+    const result = renderOne(sheet.text, { offset: offset + sheet.firstLine - 1, stamp: index === sheets.length - 1 });
     const fix = (list: readonly E[]): E[] => list.map((error) => {
       const local = error.line === null ? null : error.line - offset - sheet.firstLine + 1;
       return local !== null && local > sheet.ownLines && sheet.sharedLine !== null

@@ -1,6 +1,7 @@
 import { EMPTY_CARD_TABLE, buildCardTable } from 'fence-kit';
 import type { CardTable } from 'fence-kit';
 import { readCardText } from 'part-card';
+import { capped } from './check.ts';
 import { InputError } from './input.ts';
 import { LIMITS } from './limits.ts';
 
@@ -24,8 +25,9 @@ export function cardsOf(cards: Readonly<Record<string, string>>): { readonly tab
     for (const issue of issues) notes.push(`${shown}:${issue.line}: ${issue.severity === 'error' ? '誤り' : 'お知らせ'}: ${issue.message}`);
     return card === null ? [] : [{ card, file: shown }];
   });
-  if (placed.length === 0) return { table: EMPTY_CARD_TABLE, notes };
+  if (placed.length === 0) return { table: EMPTY_CARD_TABLE, notes: capped(notes) };
   const { table, notices } = buildCardTable(placed);
   for (const notice of notices) notes.push(`${notice.file}: お知らせ: ${notice.message}`);
-  return { table, notes };
+  // 知らせは、どの道具もそのまま結果に載せる。件数と 1 件の字数をここで切る。
+  return { table, notes: capped(notes) };
 }

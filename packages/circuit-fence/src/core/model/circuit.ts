@@ -121,7 +121,7 @@ export function buildCircuit(doc: FenceDocument): BuildResult {
     .filter((wire): wire is WireSpec => wire !== null);
   // 指し先の無い注釈と、書き出せないフェンスを指した注釈は描けない。
   // 1 つ落としても残りは描く。
-  const sourceLines = doc.source.replace(/\s+$/, '').split('\n');
+  const sourceLines = doc.source.trimEnd().split('\n');
   const notes = doc.notes.filter(
     (note) => hasAnchor(note, byId, errors, doc.points) && canWriteSource(note, sourceLines, errors),
   );

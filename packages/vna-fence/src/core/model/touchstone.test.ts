@@ -67,6 +67,14 @@ describe('parseTouchstone', () => {
     expect(read.ok && read.value.points[0]?.f).toBe(1);
   });
 
+  test('cuts an unreadable word of the option line before saying it', () => {
+    // 1 MB の頭の行が、そのまま 1 件の文に入っていた。
+    const read = parseTouchstone(`# ${'x'.repeat(100_000)}\n1 0 0\n`, 1);
+    expect(read.ok).toBe(false);
+    expect(read.ok ? '' : read.reason).toMatch(/^1 行目: 頭の行の X{32}… が読めません/);
+    expect((read.ok ? '' : read.reason).length).toBeLessThan(120);
+  });
+
   test('refuses a file that is too large', () => {
     const read = parseTouchstone('!'.repeat(1_000_001), 1);
     expect(!read.ok && read.reason).toContain('大きすぎます');
