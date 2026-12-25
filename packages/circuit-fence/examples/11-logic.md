@@ -169,8 +169,10 @@ wires:
   - 1,7 |- U1.RCLK
   - U1.QA -| 10,3
   - U1.QB -| 9,4
-  - 6,1 |- U1.VCC
-  - U1.GND |- 6,9
+  - 6,1 -- 6,2 -- U1.VCC
+  - 6,2 -| U1.SRCLR
+  - U1.GND -- 6,8 -- 6,9
+  - 6,8 -| U1.OE
 style:
   grid: on
 ```
