@@ -316,6 +316,38 @@ describe('5. wires over pins and wire ends (52 docs/151)', () => {
   });
 });
 
+describe('5b. on a schematic, a wire over the tip of an IC pin', () => {
+  // 箱の右の縁が x = 0。ピンの先は x = -10 にあり、箱へ向かう短い線が右 (0 度) へ伸びる。
+  const chip = body('U1', 40, 20, 80, 80, []);
+  const trig = (net: string | null) => ({ part: 'U1', name: 'TRIG', at: { x: -10, y: 20 }, inward: 0 as const, net, line: 2 });
+  const on = (id: string, points: [number, number][], net: string): SceneWire => ({ ...wire(id, points), net });
+  const found = (net: string | null, wires: readonly SceneWire[]) => checkScene(scene({ fence: 'circuit', parts: [chip], terminals: [trig(net)], wires }))
+    .filter(({ kind }) => kind === 'wire-pin' || kind === 'junction4' || kind === 'crossing');
+
+  test('of another net looks joined, so it is a wire-pin', () => {
+    const wires = [on('w6', [[-10, 0], [-10, 40]], 'N2'), on('w2', [[-10, 20], [-40, 20]], 'N4')];
+    expect(found('N4', wires)).toEqual([expect.objectContaining({ kind: 'wire-pin', a: 'w6', b: 'U1.TRIG', amount: 1, unit: 'point' })]);
+  });
+
+  test('that nothing is wired to is a wire-pin too', () => {
+    expect(kinds(found(null, [on('w6', [[-10, 0], [-10, 40]], 'N2')]))).toEqual(['wire-pin']);
+  });
+
+  test('of the same net is a T, which is how the two pins are tied', () => {
+    expect(found('N2', [on('w6', [[-10, 0], [-10, 40]], 'N2')])).toEqual([]);
+  });
+
+  test('of the same net with a wire leaving the other way makes a cross (NE555, pins 2 and 6)', () => {
+    const wires = [on('w6', [[-10, 0], [-10, 40]], 'N2'), on('w2', [[-10, 20], [-40, 20]], 'N2')];
+    expect(found('N2', wires)).toEqual([expect.objectContaining({ kind: 'junction4' })]);
+  });
+
+  test('is fine when the wire ends there, or passes beside it', () => {
+    expect(found('N2', [on('w', [[-10, 0], [-10, 20]], 'N2')])).toEqual([]);
+    expect(found('N4', [on('w', [[-20, 0], [-20, 40]], 'N2')])).toEqual([]);
+  });
+});
+
 describe('6. a device box on the far side of the ravine (52 docs/151)', () => {
   const only = (found: readonly { kind: string }[]) => found.filter((one) => one.kind === 'device-side');
   const device = (pins: { x: number; y: number }[]): SceneBody => ({ ...body('SC', 0, -40, 100, 40, pins), offBoard: true });

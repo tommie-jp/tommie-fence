@@ -5,13 +5,16 @@ reader trips over but a parser never sees:
 
 1. `overlap` — two part bodies overlap
 2. `wire-part` — a wire runs through a part body (wires that end on one of the part's pins are fine)
-3. `crossing` — two wires cross mid-way; `junction4` — four arms meet at one point (schematics only)
+3. `crossing` — two wires cross mid-way; `junction4` — four arms meet at one point (schematics only).
+   At the tip of an IC pin the short line into the box is an arm too
 4. `caption` — a part's caption overlaps a body (its own or another), a wire, or another caption;
    `caption-gap` — two captions sit on one line less than 4 px apart, so they read as one word
    (the amount is the gap in px, 0 when they touch). On a schematic the value `240 µH` followed
    straight away by the next part's name reads as `240 µHVC1`
 5. `wire-pin` — a wire runs over a hole that holds something else: a pin of a part, or the end of another wire
-   (breadboard only; the amount is the number of holes). A wire routed half a hole aside is fine.
+   (breadboard; the amount is the number of holes). A wire routed half a hole aside is fine.
+   On a schematic: a wire runs over the tip of an IC pin of another net (or a pin nothing is wired to),
+   named `U1.TRIG`. It reads as a joint and is not one. A wire over a pin of its own net is a T, and fine.
    Perfboards are left out: a bare wire running along the pins of its own net is normal there,
    and the scene does not carry nets yet
 6. `device-side` — a wire from an off-board device box crosses the ravine in the middle of the breadboard,

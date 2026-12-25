@@ -139,3 +139,31 @@ describe('pin positions come from the drawer (52 docs/148)', () => {
     expect(scene?.wires.find((wire) => wire.id === 'wire(2,1-Q1.collector)')?.points).toHaveLength(3);
   });
 });
+
+describe('the pins of a multi-terminal part, wired or not', () => {
+  const chip = (...wires: string[]) => scenesOfCircuit(fence('parts:', '  U1: ic 6,4 NE555', ...(wires.length > 0 ? ['wires:', ...wires] : [])))[0]!.terminals!;
+
+  test('every pin has its name, the way into the box and its net', () => {
+    const pins = chip('  - U1.THRES |- 2,6', '  - U1.TRIG -- 2,4.5');
+    expect(pins).toHaveLength(8);
+    const [thres, trig, out, vcc] = ['THRES', 'TRIG', 'OUT', 'VCC'].map((name) => pins.find((pin) => pin.name === name)!);
+    expect([thres!.inward, out!.inward, vcc!.inward]).toEqual([0, 180, 90]);
+    expect(thres!.at.x).toBeCloseTo(trig!.at.x, 3);
+    expect(thres!.net).not.toBeNull();
+    expect(thres!.net).not.toBe(trig!.net);
+    expect(out!.net).toBeNull();
+  });
+
+  test('the net of a pin is written as the net of its wire', () => {
+    const [scene] = scenesOfCircuit(fence('parts:', '  U1: ic 6,4 NE555', 'wires:', '  - U1.TRIG -- 2,4.5'));
+    const pin = scene!.terminals!.find(({ name }) => name === 'TRIG')!;
+    expect(pin.net).toBe(scene!.wires[0]!.net);
+  });
+
+  test('a KiCad symbol gives the pins it shows, without the ones it hides', () => {
+    const names = (ref: string) => scenesOfCircuit(fence('parts:', `  U1: kicad 5,4 ${ref}`))[0]!.terminals!.map(({ name }) => name);
+    expect(names('Timer/NE555P')).toHaveLength(8);
+    // LM741 の 8 番 (NC) は隠れている。
+    expect(names('Amplifier_Operational/LM741')).toHaveLength(7);
+  });
+});

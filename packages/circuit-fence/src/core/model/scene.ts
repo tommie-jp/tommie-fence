@@ -1,17 +1,20 @@
 import { sceneWireNames, withCards } from 'fence-kit';
 import type { CardTable } from 'fence-kit';
-import type { Scene, SceneBody, SceneCaption, ScenePoint, SceneWire } from 'fence-kit';
+import type { Scene, SceneBody, SceneCaption, ScenePoint, SceneTerminal, SceneWire } from 'fence-kit';
 import { DEFAULT_STANDARD, captionsOfCircuit, partAnchorPoint } from '../draw/drawCircuit.ts';
 import { DEFAULT_WIRE_WIDTH } from '../draw/layout.ts';
 import { parseFence } from '../parser/parseFence.ts';
+import { hiddenKicadAnchors } from '../kicadPart.ts';
 import { normalizeNewlines } from '../newlines.ts';
+import type { PinSide } from '../parts.ts';
 import { cellOf, nameOfEndpoint } from '../types.ts';
 import type { Endpoint, PartSpec, StyleSpec } from '../types.ts';
 import { DEFAULT_PITCH, cornerOf } from './address.ts';
 import type { Address } from './address.ts';
 import { buildCircuit } from './circuit.ts';
 import type { Circuit } from './circuit.ts';
-import { wireNetsOf } from './nets.ts';
+import { netLookupOf, wireNetsOf } from './nets.ts';
+import { pinPlacesOnGrid } from './pinCells.ts';
 
 /**
  * 図の幾何 (fence-check が見る形。52 の docs/148)。
@@ -152,7 +155,24 @@ function scenesOf(input: string): readonly Scene[] {
     captions: captionsOf(read),
     approximate: true,
     skipped,
+    terminals: terminalsOf(read),
   }];
+}
+
+/** ピンの出ている辺 → ピンの先から胴へ向かう向き (度、y は下が +)。 */
+const INWARD: Readonly<Record<PinSide, SceneTerminal['inward']>> = { left: 0, right: 180, top: 90, bottom: 270 };
+
+/** 多端子部品の、見えているピンの全部。 */
+function terminalsOf({ circuit, style, anchorAt }: Read): readonly SceneTerminal[] {
+  const { ofPin } = netLookupOf(circuit);
+  return circuit.parts.flatMap((part): SceneTerminal[] => {
+    if (part.kind !== 'multi-terminal') return [];
+    const hidden = hiddenKicadAnchors(part.id, part.value);
+    return pinPlacesOnGrid(part, style).flatMap(({ anchor, name, side }) => {
+      const at = hidden.has(anchor) ? null : anchorAt(part, anchor);
+      return at === null ? [] : [{ part: part.id, name, at, inward: INWARD[side], net: ofPin(part.id, anchor), line: part.line }];
+    });
+  });
 }
 
 /** `-|` は先に横・`|-` は先に縦 (TikZ と同じ)。曲がり角が端に乗れば曲げない。 */

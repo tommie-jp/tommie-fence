@@ -26,7 +26,9 @@ const SAY: Readonly<Record<Kind, (a: string, b: string, row: FindingRow) => stri
   junction4: (a, b) => `${a} と ${b} が 1 点に集まり、4 方向の交点になっています`,
   caption: (a, b) => `${a}に ${b} が重なっています`,
   'caption-gap': (a, b) => `${a}と ${b}が近く、つながって読めます`,
-  'wire-pin': (a, b) => `${a} が、つながっていない ${b} の穴の上を通っています`,
+  'wire-pin': (a, b, { fence }) => (fence === 'circuit'
+    ? `${a} が ${b} のピンの先を通っています。つながって見えますが、つながっていません`
+    : `${a} が、つながっていない ${b} の穴の上を通っています`),
   'device-side': (a, b) => `${b} から出た ${a} が、板の真ん中の溝をまたいでいます`,
   'wire-overlap': (a, b) => `${a} と ${b} が同じ道に重なっています`,
   'power-branch': (a, _b, { amount }) => `電源か GND の ${a} が ${amount} 回曲がっています`,
@@ -41,7 +43,7 @@ const FIX: Readonly<Record<Kind, string>> = {
   junction4: '片方の線を少しずらして、T 字の分岐 2 つに分けます',
   caption: '線を字の無い所へ回すか、部品の間を空けます',
   'caption-gap': '部品の番地を離します',
-  'wire-pin': '線を挿す穴か道を変えて、ほかのピンの穴を避けます',
+  'wire-pin': '線の道か挿す穴を変えて、ほかのピンを避けます (回路図では、線を曲げる列か行をピンの先から離します)',
   'device-side': '機器の箱を、線を挿す側へ移します',
   'wire-overlap': '片方の線を別の行か列へ回します',
   'power-branch': 'レールから縦 1 本で届く穴に挿します',

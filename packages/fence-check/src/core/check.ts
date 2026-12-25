@@ -1,7 +1,8 @@
-import type { Scene, SceneBody, SceneCaption, SceneWire, ScenePoint } from 'fence-kit';
+import type { Scene, SceneBody, SceneCaption, SceneTerminal, SceneWire, ScenePoint } from 'fence-kit';
 import {
   crossingOf, distanceToSegment, gapInLine, headingOf, isInside, isSamePoint, lengthInside, penetration, segmentsOf,
 } from './geometry.ts';
+import { SAME_POINT } from './geometry.ts';
 import type { Segment } from './geometry.ts';
 
 /**
@@ -14,6 +15,7 @@ import type { Segment } from './geometry.ts';
  * - `caption` — 名札が部品・線・ほかの名札に重なる
  * - `caption-gap` — 名札どうしが同じ行に並び、間が語の間より狭い (重なってはいないが、1 語につながって読める)
  * - `wire-pin` — 線が、自分の端でない部品のピンかほかの線の端の穴の上を通る (bread。52 の docs/151。
+ *   circuit では、線が別のネットの IC のピンの先を通り、つながって見える所。
  *   perf は裸の線で同じネットのピンをなぞるのが普通なので、`Scene` にネットが載るまで見ない)
  * - `device-side` — 板の外の機器の箱から出た線が、板の真ん中の溝をまたぐ (bread。docs/151)
  */
@@ -67,7 +69,7 @@ export function checkScene(scene: Scene, options: CheckOptions = {}): readonly F
     ...overlaps(scene.parts, min, make),
     ...wireParts(scene.parts, scene.wires, min, make),
     ...crossings(scene.wires, make),
-    ...(scene.fence === 'circuit' ? junctions(scene.wires, make) : []),
+    ...(scene.fence === 'circuit' ? [...junctions(scene.wires, scene.terminals ?? [], make), ...pinPasses(scene, make)] : []),
     ...captions(scene, min, make),
     ...(scene.fence === 'breadboard' ? wirePins(scene, make) : []),
     ...deviceSides(scene, make),
@@ -333,13 +335,14 @@ const CROSS = [0, 90, 180, 270] as const;
 /**
  * 3'. 4 方向の交点 (circuit)。線の端が集まる点で、**上下左右の 4 方向がそろう十字**。
  * 途中を通り抜ける線は 2 方向に数える (T 字に通した線にもう 1 本足すと十字になる)。
+ * IC のピンの先では、胴へ向かう短い線も 1 方向に数える (ネットが同じピンだけ。違うピンは `pinPasses`)。
  *
  * 数えるのは十字だけ (52 の docs/149)。readable-schematic #7 が十字を避ける理由は、
  * つながっているかが黒丸の有無だけで決まる (黒丸を見落とすと「交差しているだけ」と読める)
  * から。コッククロフト・ウォルトンの梯子のように斜めの線が集まる形は、斜めの線が
  * 点を突き抜けないので交差とは読めない。よく見る定型でもあるので数えない。
  */
-function junctions(wires: readonly SceneWire[], make: Make): Finding[] {
+function junctions(wires: readonly SceneWire[], terminals: readonly SceneTerminal[], make: Make): Finding[] {
   const all = wires.flatMap((wire) => segmentsOf(wire.points).map((segment) => ({ wire, segment })));
   const ends: { point: ScenePoint; wire: SceneWire }[] = all.flatMap(({ wire, segment }) => [
     { point: segment.from, wire }, { point: segment.to, wire },
@@ -362,12 +365,31 @@ function junctions(wires: readonly SceneWire[], make: Make): Finding[] {
       names.add(wire.id);
       line = laterLine(line, wire.line);
     }
+    const nets = new Set(all.filter(({ wire, segment }) => wire.lead !== true && distanceToSegment(point, segment) <= SAME_POINT).map(({ wire }) => wire.net));
+    for (const { at, net, inward } of terminals) if (nets.size === 1 && nets.has(net) && isSamePoint(at, point)) headings.add(inward);
     if (CROSS.every((heading) => headings.has(heading))) {
       const [a = '', b = '', ...rest] = [...names];
       found.push(make('junction4', a, [b, ...rest].join('+'), 1, line, point));
     }
   }
   return found;
+}
+
+/**
+ * 5'. 線が、**別のネットの IC のピンの先**を通り抜ける (circuit)。ピンからは胴へ短い線が出ているので、図では
+ * T 字につながって見えるのに、つながっていない。線の来ていないピンも同じに見えるので数える。
+ * 同じネットなら、2 本のピンを縦 1 本で結ぶ普通の描き方なので数えない (十字になる所は `junctions`)。
+ */
+function pinPasses({ wires, terminals = [] }: Scene, make: Make): Finding[] {
+  return wires.filter(({ lead }) => lead !== true).flatMap((wire) => {
+    const segments = segmentsOf(wire.points);
+    const passed = terminals.filter(({ at }) => segments.some((segment) => isInside(at, segment)) && !endsOfWire(wire).some((end) => isSamePoint(end, at)));
+    // 同じ場所に重なったピン (KiCad の GND など) は、どれか 1 本が同じネットなら足りる。
+    const joined = passed.filter(({ net }) => net === wire.net);
+    return passed
+      .filter(({ at }, index) => !joined.some((one) => isSamePoint(one.at, at)) && passed.findIndex((one) => isSamePoint(one.at, at)) === index)
+      .map(({ part, name, at, line }) => make('wire-pin', wire.id, `${part}.${name}`, 1, laterLine(wire.line, line), at));
+  });
 }
 
 /**

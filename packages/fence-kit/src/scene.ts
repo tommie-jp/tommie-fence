@@ -20,6 +20,21 @@ export type SceneRect = {
   readonly angle: number;
 };
 
+/**
+ * 多端子部品のピン 1 本 (circuit)。胴の分からない部品 (KiCad の記号) のピンも、線の来ていないピンも入る。
+ * 線の側から見ると、**ピンの先には胴へ向かう短い線がもう 1 本ある** — `inward` はその向き (度。右が 0、y は下が +)。
+ */
+export type SceneTerminal = {
+  readonly part: string;
+  /** 配線に書く名前 (`U1.TRIG` の `TRIG`)。 */
+  readonly name: string;
+  readonly at: ScenePoint;
+  readonly inward: 0 | 90 | 180 | 270;
+  /** ネットの名前 (`SceneWire.net` と同じ綴り)。どこにもつながっていなければ null。 */
+  readonly net: string | null;
+  readonly line: number | null;
+};
+
 /** 部品 1 つの胴。`pins` は配線が来てよい点 (自分の足につながる線は横切りに数えない)。 */
 export type SceneBody = {
   readonly id: string;
@@ -84,6 +99,8 @@ export type Scene = {
   readonly skipped: number;
   /** 板の真ん中の溝の y (breadboard)。溝をまたぐ線を見るのに使う。無い図は書かない。 */
   readonly ravines?: readonly number[];
+  /** 多端子部品の、見えているピンの全部 (circuit)。線がよそのピンの上を通っていないかを見るのに使う。 */
+  readonly terminals?: readonly SceneTerminal[];
 };
 
 /**

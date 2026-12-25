@@ -14,6 +14,12 @@ describe('崩れを読める文にする', () => {
     expect(sayFinding(row('caption', 'caption:C1', 'C1(body)'))).toBe('C1 の名前の字に C1 の胴 が重なっています');
   });
 
+  it('ピンの上を通る線は、回路図ではピンの先、ブレッドボードでは穴と言う', () => {
+    const passed = row('wire-pin', 'wire(U1.pin 6-2,5)', 'U1.TRIG');
+    expect(sayFinding(passed)).toBe('線 U1.pin 6-2,5 が U1.TRIG のピンの先を通っています。つながって見えますが、つながっていません');
+    expect(sayFinding({ ...passed, fence: 'breadboard' })).toContain('穴の上');
+  });
+
   it('fence-check の項目の全部に、文と直し方がある', () => {
     for (const kind of KINDS) {
       expect(sayFinding(row(kind, 'wire(a1-a9)', 'R1'))).toContain('線 a1-a9');

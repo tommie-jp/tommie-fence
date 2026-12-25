@@ -237,6 +237,13 @@ export const kicadSideOf = (angle: number): PinSide =>
 /** 書ける綴り → アンカー。引く側 (`lookupPin`) は小文字にして引くので、小文字の別名も置く。 */
 const spellings = (written: string, anchor: string): (readonly [string, string])[] => [[written, anchor], [written.toLowerCase(), anchor]];
 
+/** 記号が見せないピンのアンカー。見えているピンと同じアンカーの物は入れない。KiCad の記号でなければ空。 */
+export function hiddenKicadAnchors(id: string, value: string | null): ReadonlySet<string> {
+  const pins = plainUnitOf(id, value)?.pins ?? [];
+  const shown = new Set(pins.filter(({ pin }) => !pin.hidden).map(({ anchor }) => anchor));
+  return new Set(pins.map(({ anchor }) => anchor).filter((anchor) => !shown.has(anchor)));
+}
+
 /** ピンの表 (名前でも番号でも指せる)。辺は回す前の物 (引く側が向きのぶん回す)。描けない部品は null。 */
 export function kicadChipOf(id: string, value: string | null): PartType | null {
   const unit = kicadUnitOf(id, value);
