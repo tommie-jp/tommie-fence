@@ -26,10 +26,13 @@ describe('内蔵の記号', () => {
     expect(KICAD_SOURCE.commit).toMatch(/^[0-9a-f]{40}$/);
   });
 
-  test.each(bundledKicadRefs())('%s は読め、ピンの番号が 1 から続く', (ref) => {
+  test.each(bundledKicadRefs())('%s は読め、ピンの番号が 1 から続くか、ピンの役の字 (B・C・E など) になっている', (ref) => {
     const read = bundledKicadSymbol(ref);
     if (!read.ok) throw new Error(read.error);
-    const numbers = [...new Set(read.value.pins.map((pin) => Number(pin.number)))].sort((a, b) => a - b);
+    const written = [...new Set(read.value.pins.map((pin) => pin.number))];
+    // 型番の無い汎用のトランジスターは、パッドの番号が決まらないので字で書いてある。
+    if (written.every((one) => /^[A-Z]\d?$/.test(one))) return;
+    const numbers = written.map(Number).sort((a, b) => a - b);
     expect(numbers).toEqual(numbers.map((_n, index) => index + 1));
   });
 
