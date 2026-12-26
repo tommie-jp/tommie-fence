@@ -86,6 +86,7 @@ GitHub Pages に置いた 1 枚の頁。サーバーは要らない。
 | デスクトップ拡張 | Windows (windows-latest) | 同じ `.mcpb` を開いた中身だけで起動・道具の一覧・回路図と基板図の PNG・読める範囲の外を断る | CI | [mcpb.yml](../.github/workflows/mcpb.yml)。Linux と Windows の PNG を成果物に上げる |
 | デスクトップ拡張 | Windows 11 + Claude Desktop | 回路図・ブレッドボード図・ユニバーサル基板図・スミスチャートを描く、会話の中に図の画面が出る | 手 (2026-12-17) | 日本語の値と BMP の外の漢字 (`𠮷`) も出た (2026-12-18) |
 | 公開版 | claude.ai のコネクタ | 道具を呼び、図が返る | 手 | |
+| 公開版 | iPhone・iPad mini の Claude アプリ | 会話で頼むと図が出る | 手 (2026-12-27) | 実機。Android は未確認 |
 | 公開版 | MCP Inspector | 道具の一覧・回路図の PNG | 手 | `fence_simulate` を足す前に確かめた |
 | 公開版 | ChatGPT・Cursor ほか、Claude 以外のクライアント | — | 未 | MCP の決まりどおりに作ってあるが、確かめていない |
 
