@@ -15,6 +15,8 @@ export { normalizeNewlines } from './newlines.ts';
 export { dropComment } from './comment.ts';
 export { invisibleCharName, invisibleNotes } from './invisible.ts';
 export type { InvisibleNote } from './invisible.ts';
+export { swallowedNotes } from './swallowed.ts';
+export type { SwallowedNote } from './swallowed.ts';
 export { sceneRectOf, sceneWireNames, shrinkRect } from './scene.ts';
 export type { Scene, SceneBody, SceneCaption, SceneEndKind, SceneFence, ScenePoint, SceneRect, SceneTerminal, SceneWire } from './scene.ts';
 export { applyExpectations, EXPECTED_MARK, isExpectedText, markExpected, markInfo, readExpectations, withoutExpected } from './expect.ts';

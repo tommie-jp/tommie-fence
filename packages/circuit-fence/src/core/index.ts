@@ -1,4 +1,4 @@
-import { applyExpectations, withCards } from 'fence-kit';
+import { applyExpectations, swallowedNotes, withCards } from 'fence-kit';
 import type { CardTable } from 'fence-kit';
 import { attachSourceText, fenceError } from './errors.ts';
 import { buildCircuit } from './model/circuit.ts';
@@ -161,6 +161,7 @@ function compile(fence: string, options: CompileOptions): CompileResult {
     notices: withSource([
       ...gridNotices(circuit, doc.style.grid, doc.style.gridTo).map((message) => fenceError(message, null)),
       ...notices,
+      ...swallowedNotes(source).map((one) => fenceError(one.message, one.line)),
       ...(doc.style.check === false ? [] : [...unjoinedPinTouches(circuit, doc.style), ...unjoinedWireTouches(circuit, doc.style)]),
     ]),
     erc: withSource(erc),
