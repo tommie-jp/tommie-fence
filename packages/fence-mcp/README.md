@@ -607,6 +607,7 @@ The local version can also search the **official KiCad symbols** (about 23,000) 
 with `part-card kicad-fetch` or `part-card kicad-index`
 ([guide, in Japanese](https://github.com/tommie-jp/tommie-fence/blob/main/packages/part-card/README.ja.md#kicad-の記号を探す)).
 With an index, symbols that are not copied into the workspace are drawn too, and the result names them. The public server does not have this.
+Without an index, and on the public server, a search that finds nothing says that the KiCad symbols were not searched.
 
 `kind` is one of `circuit` `breadboard` `perfboard` `copper` `vna` `scope` `spectrum`
 `graph` `logic`, or the short fence spellings `bread` `perf`.

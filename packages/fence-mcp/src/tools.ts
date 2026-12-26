@@ -1,4 +1,5 @@
 import type { EngineId } from 'fence-sim';
+import { kicadRefsIn } from 'part-index';
 import { z } from 'zod';
 import { cardsOf } from './core/cards.ts';
 import { checkDocument } from './core/check.ts';
@@ -11,7 +12,7 @@ import { InputError, checkDocSize, docOfArgs, kindOf, langOf } from './core/inpu
 import { KIND_SPELLINGS } from './core/kinds.ts';
 import type { Kind } from './core/kinds.ts';
 import type { Library } from './core/library.ts';
-import { kicadLines } from './core/kicad.ts';
+import { KICAD_UNSEARCHED, kicadLines, undrawnNote } from './core/kicad.ts';
 import type { KicadLibrary } from './core/kicad.ts';
 import { LIMITS, TOO_LARGE_RESULT } from './core/limits.ts';
 import { parts } from './core/parts.ts';
@@ -155,11 +156,17 @@ type DocInput = z.infer<z.ZodObject<LocalShape>>;
  */
 function documentOf(raw: DocInput, host: Host, serverLang: ServerLang): { readonly doc: Doc; readonly context: Context } {
   const read = readDocument(raw, host, serverLang);
-  if (host.kicad === undefined) return read;
   const { doc, context } = read;
-  const { cards, notes } = host.kicad.fill(doc.whole ? doc.source : doc.markdown, context.cards);
-  if (cards === undefined || (cards === context.cards && notes.length === 0)) return read;
-  return { doc, context: { ...context, cards, notes: [...(context.notes ?? []), ...notes] } };
+  const { cards, notes } = fillKicad(doc.whole ? doc.source : doc.markdown, context.cards, host);
+  if (cards === context.cards && notes.length === 0) return read;
+  return { doc, context: { ...context, ...(cards === undefined ? {} : { cards }), notes: [...(context.notes ?? []), ...notes] } };
+}
+
+/** 内蔵に無い KiCad の記号を足す。ライブラリを持たないサーバーは、足せない記号があることだけを言う。 */
+function fillKicad(text: string, cards: Context['cards'], host: Host): ReturnType<KicadLibrary['fill']> {
+  if (host.kicad !== undefined) return host.kicad.fill(text, cards);
+  const refs = kicadRefsIn(text).filter((ref) => !Object.hasOwn(cards?.kicad ?? {}, ref));
+  return { cards, notes: refs.length === 0 ? [] : [undrawnNote(refs, KICAD_UNSEARCHED.server)] };
 }
 
 function readDocument(raw: DocInput, host: Host, serverLang: ServerLang): { readonly doc: Doc; readonly context: Context } {
@@ -445,9 +452,9 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
         const cards = args.cards === undefined ? null : cardsOf(args.cards);
         const { text: said, report } = parts({ query: args.query }, cards?.table, lang);
         // 部品カードの誤りとお知らせは、文面と構造化した結果の両方に載せる。
-        const found = args.query === undefined || args.query.trim() === '' ? null : host.kicad?.search(args.query) ?? null;
-        // 探せない理由 (訳語の無い日本語など) は、部品の表にも当たらなかったときだけ言う。
-        const noted = [...(cards?.notes ?? []), ...(typeof found === 'string' && report.total === 0 ? [`KiCad の記号: ${found}`] : [])];
+        const found = args.query === undefined || args.query.trim() === '' ? null : host.kicad === undefined ? KICAD_UNSEARCHED.server : host.kicad.search(args.query);
+        // 探せない理由 (索引が無い・訳語の無い日本語など) は、部品の表にも種類の名前にも当たらなかったときだけ言う。
+        const noted = [...(cards?.notes ?? []), ...(typeof found === 'string' && report.total === 0 && report.kinds.length === 0 ? [found.startsWith('KiCad') ? found : `KiCad の記号: ${found}`] : [])];
         const kicad = found === null || typeof found === 'string' || found.total === 0 ? null : found;
         return {
           content: [{ type: 'text', text: [...noted, ...(kicad === null || report.total > 0 ? [] : kicadLines(kicad)), said, ...(kicad === null || report.total === 0 ? [] : kicadLines(kicad, true))].join('\n') }],
