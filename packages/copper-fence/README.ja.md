@@ -2,6 +2,8 @@
 
 [English](README.md) | [日本語](README.ja.md)
 
+> **試験中。** VS Code 拡張が 1.0 になった後も、書き方が変わることがある ([互換の約束](../../docs/compatibility.ja.md))。
+
 Markdown の ` ```copper ` フェンス (YAML) を、**銅張り基板の寸法図**として描く
 ライブラリ + CLI。マイクロストリップ・コプレーナ (CPW / CPWG)・Manhattan の島を、
 手で切る・剥がす・貼るための図にする。VS Code では拡張 `tommie-fence` の中で動く。

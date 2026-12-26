@@ -2,6 +2,8 @@
 
 [English](README.md) | [日本語](README.ja.md)
 
+> **試験中。** VS Code 拡張が 1.0 になった後も、書き方が変わることがある ([互換の約束](../../docs/compatibility.ja.md))。
+
 Markdown の ` ```spectrum ` フェンス (YAML) を **スペクトラムアナライザの画面** —
 FFT 型 (Analog Discovery の Spectrum) か掃引型 (tinySA) — として描くライブラリと CLI。
 VS Code では拡張 `tommie-fence` の中で動く。

@@ -15,7 +15,7 @@ Every tool is read-only; none of them changes a file.
 | `fence_compare` | Compares the wiring and part values of figures that draw the same circuit (schematic, breadboard, perfboard) |
 | `fence_parts` | Looks up, by model number or word, the parts whose pins get names from a model number. For an LED or a resistor it returns lines to copy |
 | `fence_render` | Checks, then draws: a PNG image or the SVG as text |
-| `fence_simulate` | Runs a schematic through ngspice and returns the operating point, gain or waveform figures and a `graph` fence of the result. Part values can be swept or replaced |
+| `fence_simulate` | (Experimental) Runs a schematic through ngspice and returns the operating point, gain or waveform figures and a `graph` fence of the result. Part values can be swept or replaced |
 
 The text of `fence_check` is the same as each fence's CLI `check` (a test compares standard
 output, standard error and the exit status over all the examples, including the error examples).

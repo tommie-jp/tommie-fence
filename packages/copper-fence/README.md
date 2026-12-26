@@ -2,6 +2,9 @@
 
 [English](README.md) | [日本語](README.ja.md)
 
+> **Experimental.** How you write this fence may change even after the VS Code extension reaches 1.0
+> ([compatibility](../../docs/compatibility.md)).
+
 A library and CLI that draws a Markdown ` ```copper ` fence (YAML) as a
 **dimensioned drawing of a copper-clad board** — microstrip, coplanar lines
 (CPW / CPWG) and Manhattan islands, drawn for cutting, peeling and gluing by hand.

@@ -79,12 +79,15 @@ MCP サーバー (AI のアプリに道具を足すしくみ) をつなぐと、
 | 回路図 | ` ```circuit ` | 部品を番地で置くと、ネットリストも出る | [例](packages/circuit-fence/examples/README.md)・[早見表](packages/circuit-fence/docs/02-cheatsheet.md)・[文法](packages/circuit-fence/docs/01-syntax.md) |
 | ブレッドボード | ` ```bread ` | 実体配線図。ボードの中の導通もたどる | [例](packages/breadboard-fence/examples/README.md)・[早見表](packages/breadboard-fence/docs/02-cheatsheet.md)・[文法](packages/breadboard-fence/docs/01-syntax.md) |
 | ユニバーサル基板 | ` ```perf ` | 実体配線図。穴は独立していて、配線した所だけがつながる | [例](packages/perfboard-fence/examples/README.md)・[早見表](packages/perfboard-fence/docs/02-cheatsheet.md)・[文法](packages/perfboard-fence/docs/01-syntax.md) |
-| 銅張り基板 | ` ```copper ` | mm で書く寸法図。線路の Z0 も出る | [例](packages/copper-fence/examples/README.md)・[早見表](packages/copper-fence/docs/02-cheatsheet.md)・[文法](packages/copper-fence/docs/01-syntax.md) |
-| VNA (NanoVNA) の画面 | ` ```vna ` | Log Mag・Smith チャート・SWR・TDR | [例](packages/vna-fence/examples/README.md)・[早見表](packages/vna-fence/docs/02-cheatsheet.md)・[文法](packages/vna-fence/docs/01-syntax.md) |
-| オシロスコープの画面 | ` ```scope ` | 時間波形・トリガ・カーソル・Measurements | [例](packages/scope-fence/examples/README.md)・[早見表](packages/scope-fence/docs/02-cheatsheet.md)・[文法](packages/scope-fence/docs/01-syntax.md) |
-| スペクトラムの画面 | ` ```spectrum ` | FFT 型 (Analog Discovery) と掃引型 (tinySA) | [例](packages/spectrum-fence/examples/README.md)・[早見表](packages/spectrum-fence/docs/02-cheatsheet.md)・[文法](packages/spectrum-fence/docs/01-syntax.md) |
-| x-y グラフ | ` ```graph ` | 教科書の共振曲線・ボード線図・特性曲線 | [例](packages/graph-fence/examples/README.md)・[早見表](packages/graph-fence/docs/02-cheatsheet.md)・[文法](packages/graph-fence/docs/01-syntax.md) |
-| ロジックアナライザの画面 | ` ```logic ` | レーン・バス・カーソル・トリガ・UART の読み下し | [例](packages/logic-fence/examples/README.md)・[早見表](packages/logic-fence/docs/02-cheatsheet.md)・[文法](packages/logic-fence/docs/01-syntax.md) |
+| 銅張り基板 | ` ```copper ` (試験中) | mm で書く寸法図。線路の Z0 も出る | [例](packages/copper-fence/examples/README.md)・[早見表](packages/copper-fence/docs/02-cheatsheet.md)・[文法](packages/copper-fence/docs/01-syntax.md) |
+| VNA (NanoVNA) の画面 | ` ```vna ` (試験中) | Log Mag・Smith チャート・SWR・TDR | [例](packages/vna-fence/examples/README.md)・[早見表](packages/vna-fence/docs/02-cheatsheet.md)・[文法](packages/vna-fence/docs/01-syntax.md) |
+| オシロスコープの画面 | ` ```scope ` (試験中) | 時間波形・トリガ・カーソル・Measurements | [例](packages/scope-fence/examples/README.md)・[早見表](packages/scope-fence/docs/02-cheatsheet.md)・[文法](packages/scope-fence/docs/01-syntax.md) |
+| スペクトラムの画面 | ` ```spectrum ` (試験中) | FFT 型 (Analog Discovery) と掃引型 (tinySA) | [例](packages/spectrum-fence/examples/README.md)・[早見表](packages/spectrum-fence/docs/02-cheatsheet.md)・[文法](packages/spectrum-fence/docs/01-syntax.md) |
+| x-y グラフ | ` ```graph ` (試験中) | 教科書の共振曲線・ボード線図・特性曲線 | [例](packages/graph-fence/examples/README.md)・[早見表](packages/graph-fence/docs/02-cheatsheet.md)・[文法](packages/graph-fence/docs/01-syntax.md) |
+| ロジックアナライザの画面 | ` ```logic ` (試験中) | レーン・バス・カーソル・トリガ・UART の読み下し | [例](packages/logic-fence/examples/README.md)・[早見表](packages/logic-fence/docs/02-cheatsheet.md)・[文法](packages/logic-fence/docs/01-syntax.md) |
+
+「試験中」のフェンスは、1.0 の後も書き方が変わることがある ([互換の約束](docs/compatibility.ja.md))。
+回路図の `kicad` 部品と `spice:` の欄、KiCad の回路図の読み書き、部品カード、MCP の `fence_simulate` も試験中。
 
 初めてなら **[例の一覧](examples/README.ja.md)** から。どのフェンスにも、それを描いた図が並べてある。
 
