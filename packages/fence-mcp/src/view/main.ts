@@ -14,6 +14,9 @@ import { isVector, modelOf, vectorOf, withImage } from './model.ts';
 
 const ZOOM = { min: 1, max: 6, step: 1.5 } as const;
 
+/** 横にしたスマホで、図の枠に使う高さ (画面の高さに対する割合)。残りは題とボタンとアプリの帯。 */
+const LANDSCAPE_SHARE = 0.65;
+
 const root = document.getElementById('app');
 const html = document.documentElement;
 
@@ -38,6 +41,10 @@ let fitWidth = 0;
  * null なら図に合わせて伸びる (ボタンの拡大)。
  */
 let frameHeight: number | null = null;
+/** 枠の真ん中に見えている所 (図の幅・高さに対する割合)。回したあとでは元の枠の幅が分からないので、先に控えておく。 */
+let centre = { u: 0.5, v: 0.5 };
+/** 最後に見た画面の幅。 */
+let seenWidth = window.innerWidth;
 /** 届いた結果の世代。古い結果のために取った SVG を、新しい図に差し込まない。 */
 let generation = 0;
 /** この結果で、SVG を取りに行った図の番号 (取れなくても 2 度は行かない)。 */
@@ -71,6 +78,15 @@ function reportSize(): void {
   link.sizeChanged(width, height);
 }
 
+function markCentre(): void {
+  const stage = document.getElementById('stage');
+  if (stage === null || window.innerWidth !== seenWidth) return;
+  centre = {
+    u: (stage.scrollLeft + stage.clientWidth / 2) / (stage.scrollWidth || 1),
+    v: (stage.scrollTop + stage.clientHeight / 2) / (stage.scrollHeight || 1),
+  };
+}
+
 function applyZoom(): void {
   const stage = document.getElementById('stage');
   const image = document.getElementById('figure');
@@ -85,6 +101,7 @@ function applyZoom(): void {
   stage.classList.add('zoomed');
   stage.style.height = frameHeight === null ? '' : `${frameHeight}px`;
   image.style.width = `${Math.round(fitWidth * zoom)}px`;
+  markCentre();
 }
 
 function paint(): void {
@@ -162,7 +179,14 @@ async function refine(): Promise<void> {
 }
 
 function applyContext(context: Bag): void {
-  const { theme, locale, styles } = context;
+  const { theme, locale, styles, safeAreaInsets } = context;
+  if (isBag(safeAreaInsets)) {
+    // 横にすると、カメラの切り欠きが左右に来る。
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      const inset = safeAreaInsets[side];
+      if (typeof inset === 'number') html.style.setProperty(`--safe-${side}`, `${inset}px`);
+    }
+  }
   if (theme === 'light' || theme === 'dark') html.dataset['theme'] = theme;
   if (isBag(styles) && isBag(styles['variables'])) {
     for (const [name, value] of Object.entries(styles['variables'])) {
@@ -182,6 +206,40 @@ async function openLink(url: string): Promise<void> {
   } catch {
     update({ unopened: url });
   }
+}
+
+/**
+ * 横にしたスマホでは、図の枠を画面の高さに収める。枠の中からは `vh` で画面の高さが分からない (枠の高さになる) ので、
+ * 画面の短い辺より枠が広ければ横向きと見る。`screen` の幅と高さは iOS では回しても入れ替わらない。
+ */
+function fitScreen(): void {
+  const short = Math.min(window.screen.width, window.screen.height);
+  const landscape = short > 0 && window.innerWidth > short;
+  if (landscape) html.style.setProperty('--cap', `${Math.min(560, Math.round(short * LANDSCAPE_SHARE))}px`);
+  else html.style.removeProperty('--cap');
+}
+
+/** 枠の幅が変わったら (スマホを回した)、収まる幅を測り直す。倍率と、枠の真ん中に見えていた所は保つ。 */
+function refit(): void {
+  const stage = document.getElementById('stage');
+  const image = document.getElementById('figure');
+  if (stage === null || image === null || zoom === 1) {
+    fitScreen();
+    fitWidth = 0;
+    return;
+  }
+  const { u, v } = centre;
+  const kept = zoom;
+  pinch = null;
+  fitScreen();
+  zoom = 1;
+  applyZoom();
+  fitWidth = image.clientWidth;
+  if (frameHeight !== null) frameHeight = stage.offsetHeight;
+  zoom = kept;
+  applyZoom();
+  stage.scrollLeft = u * stage.scrollWidth - stage.clientWidth / 2;
+  stage.scrollTop = v * stage.scrollHeight - stage.clientHeight / 2;
 }
 
 /** 2 本の指の間合いと真ん中。2 本が図の枠の上に無ければ null。 */
@@ -284,6 +342,16 @@ window.addEventListener('message', (event) => {
 });
 
 new ResizeObserver(reportSize).observe(html);
+
+// `scroll` は上へ伝わらないので、降りる途中で聞く。
+root?.addEventListener('scroll', markCentre, { capture: true, passive: true });
+window.addEventListener('resize', () => {
+  // 高さは宿主が中身に合わせて変えるので、幅が変わったときだけ。
+  if (window.innerWidth === seenWidth) return;
+  seenWidth = window.innerWidth;
+  refit();
+});
+fitScreen();
 
 paint();
 link.start().then((welcome) => {

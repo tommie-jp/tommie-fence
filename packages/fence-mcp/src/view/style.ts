@@ -8,7 +8,7 @@ export const STYLE = `
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:transparent}
 body{color:var(--fg);font:14px/1.5 var(--font-sans,system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif)}
-main{padding:12px;background:var(--bg)}
+main{padding:calc(12px + var(--safe-top,0px)) calc(12px + var(--safe-right,0px)) calc(12px + var(--safe-bottom,0px)) calc(12px + var(--safe-left,0px));background:var(--bg)}
 .head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0 0 8px}
 h2{font-size:15px;font-weight:600;margin:0;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 h3{font-size:13px;font-weight:600;margin:0 0 2px}
@@ -16,8 +16,8 @@ h3{font-size:13px;font-weight:600;margin:0 0 2px}
 .status{font-size:12px;white-space:nowrap}
 .status.good{color:var(--good)}
 .status.bad,.list.bad h3,.said.bad{color:var(--bad)}
-.stage{background:#ffffff;border:1px solid var(--line);border-radius:6px;overflow:auto;max-height:560px;text-align:center;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
-.stage img{display:inline-block;vertical-align:top;max-width:100%;max-height:556px;height:auto}
+.stage{background:#ffffff;border:1px solid var(--line);border-radius:6px;overflow:auto;max-height:var(--cap,560px);text-align:center;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+.stage img{display:inline-block;vertical-align:top;max-width:100%;max-height:calc(var(--cap,560px) - 4px);height:auto}
 .stage.zoomed img{max-width:none;max-height:none}
 .toolbar{display:flex;align-items:center;gap:6px;margin:8px 0 0;flex-wrap:wrap}
 .gap{flex:1 1 auto}

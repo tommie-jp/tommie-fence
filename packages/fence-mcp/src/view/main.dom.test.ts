@@ -162,6 +162,32 @@ describe('束ねた画面を、公式の宿主側の実装と本物のサーバ�
     touch('touchend');
   });
 
+  it('スマホを横にすると枠を画面の高さに合わせ、回しても倍率を保つ。縦に戻せば元の枠', () => {
+    const { window } = dom;
+    const cap = (): string => window.document.documentElement.style.getPropertyValue('--cap');
+    const image = $('#figure');
+    if (image === null) throw new Error('図がありません');
+    const width = (): string => (image as HTMLElement).style.width;
+    const turn = (innerWidth: number, fit: number): void => {
+      Object.defineProperty(window, 'innerWidth', { value: innerWidth, configurable: true });
+      Object.defineProperty(image, 'clientWidth', { value: fit, configurable: true });
+      window.dispatchEvent(new window.Event('resize'));
+    };
+    Object.defineProperty(window.screen, 'width', { value: 390, configurable: true });
+    Object.defineProperty(window.screen, 'height', { value: 844, configurable: true });
+    turn(360, 300);
+    expect(cap()).toBe('');
+    press('[data-act="zoom-in"]');
+    expect(width()).toBe('450px');
+    turn(720, 420);
+    expect(cap()).toBe('254px');
+    expect(width()).toBe('630px');
+    turn(360, 300);
+    expect(cap()).toBe('');
+    expect(width()).toBe('450px');
+    press('[data-act="fit"]');
+  });
+
   it('図は PNG で出たあと、画面が SVG を取りに行って差し替える (PNG と同じ幅のまま)', async () => {
     const asked: Record<string, unknown>[] = [];
     bridge.oncalltool = async (params) => {

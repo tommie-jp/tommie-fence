@@ -262,6 +262,8 @@ A client that does not ignores it and receives the PNG and the text as before.
 - **View only.** Zoom in, zoom out and fit (with the buttons, or by pinching on a phone); switch
   between figures when there are several. Lines that could not be read,
   inspection results (ERC) and notices are listed under the figure
+- With the phone held sideways, the figure frame fits the height of the screen. Turning the phone
+  keeps the zoom and the place you were looking at
 - "Open in the playground" opens the same figure in the
   [playground](https://tommie-jp.github.io/tommie-fence/) (if the client refuses to open it, the
   address is shown as text). **Edit the figure there.** It cannot be edited inside the view
