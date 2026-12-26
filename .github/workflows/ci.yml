@@ -242,7 +242,7 @@ jobs:
           - name: 描いた崩れ
             tests: kicad:check kicad:sweep
           - name: 結線とパッド
-            tests: kicad:pads kicad:nets kicad:find
+            tests: kicad:pads kicad:nets
           - name: 回路の中
             tests: kicad:circuits
             args: ' -- --no-kicad'
@@ -259,6 +259,9 @@ jobs:
           key: kicad-archives-${{ hashFiles('packages/part-index/src/node.ts', 'scripts/kicad-sweep/footprints.mjs') }}
       - run: npm ci
       - run: for test in ${{ matrix.tests }}; do npm run "$test"${{ matrix.args }}; done
+      # 早く終わるジョブに足す (結線とパッドは、それだけで上限の 15 分に近い)。
+      - if: matrix.name == '回路の中'
+        run: npm run kicad:find
 
   # **公開版と同じ ngspice でも試す。** 公開版のイメージ (packages/fence-mcp/Dockerfile) は Debian trixie の
   # 44 で、上の ubuntu-latest に入る版とは違う (2026-12 は 45.2)。版によって解析の答えや表の名前が
