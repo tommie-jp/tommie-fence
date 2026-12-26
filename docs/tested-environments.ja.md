@@ -80,7 +80,9 @@ GitHub Pages に置いた 1 枚の頁。サーバーは要らない。
 | 手元版 | Linux (ubuntu-latest) | 束ねたサーバーを起こして MCP で話し、各フェンスの CLI と結果を 1 字ずつ突き合わせる。PNG も焼く | CI | [ci.yml](../.github/workflows/ci.yml) の `check (fence-mcp)` |
 | 手元版 | Windows (windows-latest) | Linux と同じ試験 (サーバーを起こして話す・CLI との突き合わせ・PNG) | CI | `test (windows-latest)` |
 | 手元版 | Linux (WSL2) + Claude Code | 道具を普段使っている。`fence_simulate` はベンチマークの題で回した (2026-12-24) | 手 | |
-| 手元版 (npm) | Windows 11 (x64、Node 24) の `cmd /c npx` | 起動と、回路図・ブレッドボード図・ユニバーサル基板図・グラフの PNG | 手 (2026-12-26) | 0.33.1 は英数字が明朝体になる。直した束では、そろって出た。アプリに登録して使う所は未確認 |
+| 手元版 (npm) | Windows 11 (x64、Node 24) の `cmd /c npx` | 起動と、回路図・ブレッドボード図・ユニバーサル基板図・グラフの PNG | 手 (2026-12-26) | 0.33.1 は英数字が明朝体になる。直した束では、そろって出た (0.34.0 に入れた) |
+| 手元版 (npm) | Windows 11 (x64、Node 24) + Claude Code 2.1.358 | `claude mcp add` で `cmd /c npx -y tommie-fence-mcp` を登録し、会話からブレッドボード図を検査して描く。PNG も Claude に届く | 手 (2026-12-26) | fence-mcp 0.34.0。Claude Code 2.1.109 では、描画は通るが PNG が Claude に届かなかった (2.1.358 に更新すると届いた) |
+| 手元版 (npm) | Windows 11 + Claude Desktop | — | 未 | |
 | デスクトップ拡張 | Windows (windows-latest) | 同じ `.mcpb` を開いた中身だけで起動・道具の一覧・回路図と基板図の PNG・読める範囲の外を断る | CI | [mcpb.yml](../.github/workflows/mcpb.yml)。Linux と Windows の PNG を成果物に上げる |
 | デスクトップ拡張 | Windows 11 + Claude Desktop | 回路図・ブレッドボード図・ユニバーサル基板図・スミスチャートを描く、会話の中に図の画面が出る | 手 (2026-12-17) | 日本語の値と BMP の外の漢字 (`𠮷`) も出た (2026-12-18) |
 | 公開版 | claude.ai のコネクタ | 道具を呼び、図が返る | 手 | |
