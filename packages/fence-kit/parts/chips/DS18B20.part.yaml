@@ -1,0 +1,12 @@
+# 同梱の部品カード。TO-92 の並び。**資料の図は底面図 (BOTTOM VIEW)** だが、番号 (1 GND・2 DQ・3 VDD) は印字面を手前・足を下にして左から。
+# 8 ピンの SO・µSOP は並びが違う。3 本線の防水プローブは線の色で見る (並びはこの表と関係が無い)。
+models: [DS18B20, DS18B20+]
+package: sip3
+role: 温度センサ (1-Wire)
+role-en: temperature sensor (1-Wire)
+pins: [GND, DQ, VDD]
+look:
+  body: "#2b2b2b"
+  edge: "#111111"
+note: 温度センサ。黒い TO-92 の胴。`DQ` は開放ドレインで、4.7 kΩ で `VDD` へ吊る。逆に挿すと熱くなり、壊れることがある
+source: Maxim (Analog Devices) DS18B20 19-7487 Rev 6 (2019-07)、Pin Configurations と Pin Description (TO-92)

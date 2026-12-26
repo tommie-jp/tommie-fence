@@ -67,8 +67,9 @@ YAML のファイルで `part-card` と打つと、骨組みのスニペット�
 | `kind:` | 3 ピンで必須 | `npn` `pnp` `nch-mos` `pch-mos` `nch-jfet` `pch-jfet` `regulator` |
 | `case:` | 省ける | パッケージの名前 (`TO-92MOD`)。省けば `package:` の姿から |
 | `view:` `product:` | `device` で必須 | 並びを見る向き、標準に決めた品 |
-| `chip:` `row-span:` `usb:` | `board` で必須 | 載っているチップ、列の間のピッチの数、USB の口 (`micro-b` `usb-c` `usb-a`) |
-| `name:` `reach:` `reach-far:` `mark:` `hdmi:` `wireless:` | `board` で省ける | 図に刷る名前、縁の張り出し (既定 0.55。`reach-far:` を書くと `reach:` は 1 番ピンの USB の側、`reach-far:` は反対の端)、チップの刷り字など |
+| `chip:` `row-span:` `usb:` | `board` で必須 | 載っているチップ、列の間のピッチの数、USB の口 (`micro-b` `mini-b` `usb-c` `usb-a`) |
+| `usb-end:` | `board` で省ける | USB の口のある端。`near` は 1 番ピンの側 (既定)、`far` は反対の端。**番号は資料のまま保ち、口の側だけをこれで決める** (Arduino Nano、ESP32-DevKitC)。アンテナと HDMI は USB と反対の端に描く |
+| `name:` `reach:` `reach-far:` `mark:` `hdmi:` `wireless:` | `board` で省ける | 図に刷る名前、縁の張り出し (既定 0.55。`reach-far:` を書くと `reach:` は 1 番ピンの側、`reach-far:` は反対の端)、チップの刷り字など |
 | `pads:` | `board` で省ける | ヘッダの外のパッド (`names:` `along:` と、省ける `across:` `run:`)。線の端としてだけ指す。手本は `boards/tang-nano-20k.part.yaml` |
 | `onboard:` | `board` で省ける | ボードに載った部品 (スイッチ・LED・裏の TF の口)。図の目印で、線の相手ではない。`name:` `kind:` (`button` `led` `rgb-led` `slot`) `along:` と、省ける `across:` `side:` (`back` は既定で描かない) `count:` `step:` (負なら並びを逆の端から数える) `first:` (`led` だけ。形の中に刷る番号の最初。並びなら既定 0、`none` で刷らない) `run:` `size:` (`slot` だけ) `pins:` `note:` (そのピンを使ったときのお知らせに添える 1 文。`pins:` のある部品だけ)。手本は `boards/tang-nano-20k.part.yaml` |
 | `look:` | 省ける | 1 列のモジュールの基板の色 (`body:` `edge:`、`#rrggbb`) |

@@ -1,0 +1,23 @@
+# Arduino Nano (A000005、ATmega328P) の 2×15 ヘッダ。**番号は Arduino の手引き (Arduino Nano User Manual 2.3 の Pin Layout) のまま** —
+# 1 番 TX1 から 15 番 D12 まで進み、折り返して 16 番 D13 から 30 番 VIN まで。
+# **アナログの 19〜26 番は A0〜A7 の順。** 手引きの Pin Layout の表は 19 番を A7・26 番を A0 と逆に書いているが、
+# A000005 のピン配置図とデータシートの表 (3V3 の側から A0 … A7、次が 5V) が一致するので、そちらに合わせた。
+# **USB の口は 15 番・16 番の側 (1 番と反対の端)** なので `usb-end: far`。
+# 同じ印字が 2 本ある RST と GND は番号を付けて分ける (Pico の `GND3` と同じ)。A6・A7 はアナログ入力だけ。
+# 列の間は 15.24 mm = 6 ピッチ。縁の出は両端とも 3.81 mm = 1.5 ピッチ (KiCad の標準のフットプリント Module:Arduino_Nano の
+# F.Fab が y −3.81〜39.37、1 番のパッドが y 0・15 番が y 35.56)。足すと 43.18 mm = 1.70 インチで、手引きの基板の長さと同じ
+# (Arduino の仕様の 45 mm は USB の口の張り出しを含む)。
+# 互換品は USB の口が違う (USB-C・micro-B の品がある)。
+models: [arduino-nano]
+package: board
+name: Arduino Nano
+chip: ATmega328P
+row-span: 6
+reach: 1.5
+usb: mini-b
+usb-end: far
+mark: NANO
+role: マイコンボード (ATmega328P)
+role-en: microcontroller board (ATmega328P)
+pins: [TX1, RX0, RST3, GND4, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, 3V3, AREF, A0, A1, A2, A3, A4, A5, A6, A7, 5V, RST28, GND29, VIN]
+source: Arduino Nano User Manual 2.3 の Pin Layout (番号と名前) と A000005 のピン配置図 (2021-06-30)。列の間と縁の出は KiCad の標準のフットプリント Module:Arduino_Nano の F.Fab

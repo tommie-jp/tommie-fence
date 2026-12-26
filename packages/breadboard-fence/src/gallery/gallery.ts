@@ -1,4 +1,4 @@
-import { TRIMMER_CAP_HOLES, boardPartNames, discreteTable, moduleTable, pinoutTable } from 'fence-kit';
+import { TRIMMER_CAP_HOLES, boardPartNames, discreteTable, lookupBoardPart, moduleTable, pinoutTable } from 'fence-kit';
 import type { PinoutRow } from 'fence-kit';
 import { typesWithVariants, variantsOf } from '../core/parts/variants.ts';
 import { knownPartTypes, lookupFootprint } from '../core/placement/footprints.ts';
@@ -288,8 +288,12 @@ const segmentItem = (type: string, look: string): Item =>
     : anchored('DS', `${type}/${look}`, 10);
 
 function boardsFile(): GalleryFile {
-  // Tang Nano 9K は列の間が 9 ピッチなので b↔i に置く (ほかは溝をまたぐ e↔f)。
-  const boards = boardPartNames().map((name) => (name.startsWith('tang') ? { ...anchored('B', name, 30), row: 'b' } : anchored('B', name, 23)));
+  // 列の間が Pico (7 ピッチ) と違うボードは b の行に置く (9 ピッチなら b↔i)。ほかは溝をまたぐ e↔f。
+  const boards = boardPartNames().map((name) => {
+    if (name.startsWith('tang')) return { ...anchored('B', name, 30), row: 'b' };
+    const board = lookupBoardPart(name);
+    return board === null || board.rowSpan === 7 ? anchored('B', name, 23) : { ...anchored('B', name, board.pins.length / 2 + 6), row: 'b' };
+  });
   const NAMED_WIDTH: Readonly<Record<string, number>> = { relay: 11, photocoupler: 5, photocoupler6: 6, 'dip-switch4': 6, 'dip-switch8': 10 };
   const named = knownPartTypes().filter((type) => lookupFootprint(type)?.kind === 'named');
   const segments = named.filter((type) => type.startsWith('seg7'));

@@ -23,11 +23,11 @@ export type BoardPart = {
   readonly rowSpan: number;
   /**
    * 基板の縁がピン列の端から外へ出る量 (ピッチ数)。Pico は 0.55。`reachFar` が無ければ両端とも
-   * この値、あれば **1 番ピン (USB) の側の端**だけ。
+   * この値、あれば **1 番ピンの側の端**だけ。
    */
   readonly reach: number;
   /**
-   * USB と反対の端の縁の出 (ピッチ数)。両端で違うボードだけが持つ。Tang Nano 9K は USB-C の側が 1.0、
+   * 1 番ピンと反対の端の縁の出 (ピッチ数)。両端で違うボードだけが持つ。Tang Nano 9K は USB-C の側が 1.0、
    * HDMI の側が取り付け穴の分だけ長く 3.56 (定規を当てた写真の実測)。無ければ `reach` と同じ。
    */
   readonly reachFar?: number;
@@ -48,6 +48,11 @@ export type BoardPart = {
   readonly onboard?: readonly BoardOnboard[];
   /** USB の口の種類。**図の口の隣に刷る** (Pico は micro-B。Type-C のケーブルしか無いとつまずく所。52 の docs/157)。 */
   readonly usb: UsbKind;
+  /**
+   * USB の口が **1 番ピンと反対の端**にあるか。Arduino Nano と ESP32 の DevKitC は、資料の 1 番ピンが USB から遠い端なので、
+   * 番号を資料のまま保って口だけを反対の端に描く。無ければ 1 番ピンの側 (Pico・Tang Nano)。
+   */
+  readonly usbFar?: true;
   /** GPIO の機能 (ピンの名前 → 機能の名前の並び)。`use=` で選んだ機能をピンの名前の欄に出す。無いボードもある。 */
   readonly functions?: Readonly<Record<string, readonly string[]>>;
 };

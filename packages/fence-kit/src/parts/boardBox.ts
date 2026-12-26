@@ -21,8 +21,16 @@ export function pinOneNearStart(points: readonly ChipPoint[], first: ChipPoint, 
 }
 
 /**
+ * USB の口のある端が、並びの始めの側か。ふつうは 1 番ピンの側で、`usbFar` のボード (Arduino Nano など) は反対の端。
+ * **HDMI とアンテナは USB と反対の端**なので、これから決める。縁の出 (`boardBox`) は 1 番ピンから決め、これには依らない。
+ */
+export function usbNearStart(points: readonly ChipPoint[], first: ChipPoint, alongX: boolean, definition: BoardPart | null): boolean {
+  return pinOneNearStart(points, first, alongX) !== (definition?.usbFar === true);
+}
+
+/**
  * マイコンボードの外形。**当たり判定と描画で同じ形を使う**ので、外にも出す。
- * 縁の出は `reach` (1 番ピンの USB の側) と `reachFar` (反対の端。無ければ `reach`)。両端で違うので、
+ * 縁の出は `reach` (1 番ピンの側) と `reachFar` (反対の端。無ければ `reach`)。両端で違うので、
  * **1 番ピンの点 (`pinOne`) がどちらの端か**で張り出しを振り分ける。
  */
 export function boardBox(points: readonly ChipPoint[], pitch: number, definition: BoardPart | null = null, pinOne = 0): ChipBox {

@@ -24,6 +24,7 @@ export type UsbCableOptions = {
 /**
  * 差し込みの実寸 (mm)。金物 (`tip`) は USB-IF の規格書の値、胴 (オーバーモールド。根元を含む) はメーカー図の値。
  * - micro-B: 金物 6.85 × 5.4 (Micro-USB 1.01 Fig 4-7・4-8)、胴 10.6 × 25.6 (規格の幅の上限と Molex 68784)
+ * - mini-B: 金物 6.8 × 6.5、胴 10.6 × 25.6。**目安** — 金物の幅は口に入る幅で、長さと胴は micro-B に合わせた (規格書では確かめていない)
  * - USB-C: 金物 8.25 × 6.65 (Type-C 1.1 Fig 3-3)、胴 12.2 × 35 (Newnex の図。規格の上限は 12.35 × 35)
  * - USB-A: 金物 12.0 × 11.75 (USB 2.0 Fig 6-9)、胴 15.7 × 36 (USB 2.0 Fig 6-2 の典型。根元 9 mm を含む)
  * - HDMI (Type A): 金物 13.9 × 9.5、胴 21 × 38。**目安** — 金物の幅は口 (Type A の受け口 14 mm) に入る幅、
@@ -33,6 +34,7 @@ const PLUG: Readonly<Record<PlugKind, {
   readonly tipWidth: number; readonly tipLength: number; readonly bodyWidth: number; readonly bodyLength: number; readonly round: number;
 }>> = {
   'micro-b': { tipWidth: 6.85, tipLength: 5.4, bodyWidth: 10.6, bodyLength: 25.6, round: 0.4 },
+  'mini-b': { tipWidth: 6.8, tipLength: 6.5, bodyWidth: 10.6, bodyLength: 25.6, round: 0.8 },
   'usb-c': { tipWidth: 8.25, tipLength: 6.65, bodyWidth: 12.2, bodyLength: 35, round: 1.2 },
   'usb-a': { tipWidth: 12.0, tipLength: 11.75, bodyWidth: 15.7, bodyLength: 36, round: 0.3 },
   hdmi: { tipWidth: 13.9, tipLength: 9.5, bodyWidth: 21, bodyLength: 38, round: 0.6 },

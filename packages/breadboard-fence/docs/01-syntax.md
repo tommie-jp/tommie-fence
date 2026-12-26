@@ -89,7 +89,7 @@ wires:
   - 巻き物 (変圧器) — `transformer` (4 ピン) / `transformer-ct` (5 ピン。2 次に中点) / `transformer-ct2` (6 ピン。両側に中点)。
     書かれた穴がそのままピンで、中点タップ付きは**穴を書く順がピンの名前の順** (`A1 A2 B1 CT B2` / `A1 ACT A2 B1 BCT B2`。circuit と同じ綴り)。`/toroid` の姿でトロイダルコアに巻いた形になる → [部品の姿](#部品の姿-variant)
   - まとまったピン — `button` (a 接点) / `button-nc` (b 接点) / `dipN` / `sipN`
-  - マイコンボード — `pico` / `pico-w` / `pico2` / `pico2-w` / `tang-nano-9k` / `tang-nano-20k` (FPGA)
+  - マイコンボード — `pico` / `pico-w` / `pico2` / `pico2-w` / `arduino-nano` / `esp32-devkitc` / `esp32-s3-devkitc-1` / `tang-nano-9k` / `tang-nano-20k` (FPGA)
   - ボード外の機器 — `device`
 - 略記でも書ける → [種類の略記](#種類の略記)。図・部品リスト・エラーには
   正式名だけが出る。
@@ -937,6 +937,30 @@ wires:
   - U1.SPEAKER_N -- a44 blue
 ```
 
+## マイコンボード (Arduino Nano・ESP32-DevKitC・ESP32-S3-DevKitC-1)
+
+3 つとも **USB の口が 1 番ピンと反対の端**にある。番号は資料のヘッダの順のままで、USB の側の端は図の口で見分ける。
+
+| 種類 | 実物 | ピン | 列の間 | 溝をまたぐ行 |
+| --- | --- | --- | --- | --- |
+| `arduino-nano` | Arduino Nano (ATmega328P) | 30 | 15.24 mm = 6 ピッチ | b↔f・c↔g・d↔h・e↔i |
+| `esp32-s3-devkitc-1` | ESP32-S3-DevKitC-1 | 44 | 22.86 mm = 9 ピッチ | a↔h・b↔i・c↔j |
+| `esp32-devkitc` | ESP32-DevKitC V4 | 38 | 25.40 mm = 10 ピッチ | a↔i・b↔j |
+
+- ピンは実物の印字で呼ぶ (`U1.D13` `U2.IO21`)。ESP32-S3 の印字は数字だけなので `IO4` のように `IO` を付ける
+- 同じ印字が何本もあるピンは番号で分ける (`GND4` `GND29`、`RST3` `RST28`、`3V3_1` `3V3_2`)
+- **`esp32-devkitc` は幅が広く、ブレッドボード 1 枚では片側の列の外に穴が残らない。** その側の配線は、ボードの下の穴から先に引き出す
+- `esp32-devkitc` の `D0`〜`D3` `CMD` `CLK` は中のフラッシュが使っているので、つながない
+- `esp32-s3-devkitc-1` の USB の口は実物では 2 つ (UART と USB) 並ぶ。図は 1 つだけ描く
+- 互換品は、ピンの本数・並び・USB の口の種類が違うことがある。手元の品の印字と見比べる
+
+```yaml
+board: full
+parts:
+  U1: arduino-nano @ d5
+  U2: esp32-s3-devkitc-1 @ b25
+```
+
 ## マイコンボード (Pico シリーズ)
 
 `pico` / `pico-w` / `pico2` / `pico2-w` の 4 つ。**40 ピンの並びはシリーズで共通**なので、
@@ -1381,8 +1405,8 @@ parts:
 
 | 項目 | 書き方 | 既定 |
 | --- | --- | --- |
-| `from:` | 挿す口 (`部品の ID.USB`)。口を持つのはマイコンボード (`pico` `pico2` ほか、`tang-nano-9k` `tang-nano-20k`) と、帯に並べた `model: RPI-DEBUG-PROBE` | 必須 |
-| `plug:` | 向こうの端 (パソコンや充電器の側) の差し込み。`usb-c` `usb-a` `micro-b` | `usb-c` |
+| `from:` | 挿す口 (`部品の ID.USB`)。口を持つのはマイコンボード (`pico` `pico2` `arduino-nano` `esp32-devkitc` `tang-nano-20k` など) と、帯に並べた `model: RPI-DEBUG-PROBE` | 必須 |
+| `plug:` | 向こうの端 (パソコンや充電器の側) の差し込み。`usb-c` `usb-a` `micro-b` `mini-b` | `usb-c` |
 | `label:` | 部品表の値の欄に出す字 | `USB-C – micro-B` のように両端の種類 |
 | `size:` | 差し込みの大きさ。`large` (実寸)・`medium` (金物と胴の幅は実寸、胴を短く)・`small` (金物も胴も小さく) | `medium` |
 

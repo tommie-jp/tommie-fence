@@ -12,7 +12,7 @@
 
 ```perf
 # ユニバーサル基板の実体配線図 (tommie-fence の perf フェンス)
-title: 図01 マイコンボード (1/2)
+title: 図01 マイコンボード (1/3)
 board:
   size: 46x24
   h: 1.6mm
@@ -27,11 +27,29 @@ parts:
   U4: pico2-w o25
 ```
 
-![図01 マイコンボード (1/2)](out/16-gallery-boards-1.svg)
+![図01 マイコンボード (1/3)](out/16-gallery-boards-1.svg)
 
 ```perf
 # ユニバーサル基板の実体配線図 (tommie-fence の perf フェンス)
-title: 図02 マイコンボード (2/2)
+title: 図02 マイコンボード (2/3)
+board:
+  size: 46x24
+  h: 1.6mm
+  material: FR-4
+  slots: on
+style:
+  check: off
+parts:
+  U1: arduino-nano b2
+  U2: esp32-devkitc b20
+  U3: esp32-s3-devkitc-1 o2
+```
+
+![図02 マイコンボード (2/3)](out/16-gallery-boards-2.svg)
+
+```perf
+# ユニバーサル基板の実体配線図 (tommie-fence の perf フェンス)
+title: 図03 マイコンボード (3/3)
 board:
   size: 46x24
   h: 1.6mm
@@ -44,7 +62,7 @@ parts:
   U2: tang-nano-9k o2
 ```
 
-![図02 マイコンボード (2/2)](out/16-gallery-boards-2.svg)
+![図03 マイコンボード (3/3)](out/16-gallery-boards-3.svg)
 
 ## ピンに名前のある DIP 型
 
@@ -52,7 +70,7 @@ parts:
 
 ```perf
 # ユニバーサル基板の実体配線図 (tommie-fence の perf フェンス)
-title: 図03 ピンに名前のある DIP 型
+title: 図04 ピンに名前のある DIP 型
 board:
   size: 46x6
   h: 1.6mm
@@ -68,7 +86,7 @@ parts:
   SW2: dip-switch8/slide b27
 ```
 
-![図03 ピンに名前のある DIP 型](out/16-gallery-boards-3.svg)
+![図04 ピンに名前のある DIP 型](out/16-gallery-boards-4.svg)
 
 ## 7 セグ
 
@@ -76,7 +94,7 @@ parts:
 
 ```perf
 # ユニバーサル基板の実体配線図 (tommie-fence の perf フェンス)
-title: 図04 7 セグ
+title: 図05 7 セグ
 board:
   size: 46x10
   h: 1.6mm
@@ -89,7 +107,7 @@ parts:
   DS2: seg7x4/osl40562 b17
 ```
 
-![図04 7 セグ](out/16-gallery-boards-4.svg)
+![図05 7 セグ](out/16-gallery-boards-5.svg)
 
 ## 基板の外の機器
 
@@ -97,7 +115,7 @@ parts:
 
 ```perf
 # ユニバーサル基板の実体配線図 (tommie-fence の perf フェンス)
-title: 図05 基板の外の機器
+title: 図06 基板の外の機器
 board:
   size: 46x4
   h: 1.6mm
@@ -140,4 +158,4 @@ parts:
       model: ULN2003-BOARD
 ```
 
-![図05 基板の外の機器](out/16-gallery-boards-5.svg)
+![図06 基板の外の機器](out/16-gallery-boards-6.svg)

@@ -1,0 +1,22 @@
+# Espressif ESP32-DevKitC V4 の 2×19 ヘッダ (38 ピン)。**1〜19 番は J2 の 1〜19 番** (3V3 から 5V)、折り返して
+# **20〜38 番は J3 の 19〜1 番** (CLK から GND)。名前は資料の表 (J2・J3) の印字のまま。
+# **USB の口は 19 番・20 番の側 (1 番と反対の端)** なので `usb-end: far`。1 番の側の端にモジュールのアンテナが張り出す。
+# 同じ印字が 3 本ある GND は番号を付けて分ける。D0〜D3・CMD・CLK は中のフラッシュが使うので、つながない (資料の表の注)。
+# 寸法は Espressif の寸法図 (esp32_devkitc_v4_dimensions.pdf): 列の間 25.40 mm = 10 ピッチ、基板の長さ 48.26 mm、
+# USB の側は端のピンから 1.29 mm (0.51 ピッチ)。1 番の側は 48.26 − 45.72 (18 ピッチ) − 1.29 = 1.25 mm (0.49 ピッチ)。
+# **ブレッドボード 1 枚では片側の列の外に穴が 1 行しか残らない。** 30 ピンや 36 ピンの互換品は並びが違う。
+models: [esp32-devkitc]
+package: board
+name: ESP32-DevKitC
+chip: ESP32
+row-span: 10
+reach: 0.49
+reach-far: 0.51
+usb: micro-b
+usb-end: far
+mark: ESP32
+wireless: true
+role: マイコンボード (ESP32)
+role-en: microcontroller board (ESP32)
+pins: [3V3, EN, VP, VN, IO34, IO35, IO32, IO33, IO25, IO26, IO27, IO14, IO12, GND14, IO13, D2, D3, CMD, 5V, CLK, D0, D1, IO15, IO2, IO0, IO4, IO16, IO17, IO5, IO18, IO19, GND32, IO21, RX, TX, IO22, IO23, GND38]
+source: Espressif の ESP32-DevKitC V4 User Guide の Header Block (J2・J3) の表と、寸法図 esp32_devkitc_v4_dimensions.pdf (2026-12-26 に確かめた)

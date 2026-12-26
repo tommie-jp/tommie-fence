@@ -1,0 +1,8 @@
+# 同梱の部品カード。TTL (LS) は電源とレベルが 74HC と違う別の品なので、74HC の別名にしない (74LS00 と同じ)。
+models: [74LS04, SN74LS04, SN74LS04N]
+package: dip14
+role: NOT ×6
+role-en: NOT ×6
+pins: [1A, 1Y, 2A, 2Y, 3A, 3Y, GND, 4Y, 4A, 5Y, 5A, 6Y, 6A, VCC]
+note: TTL。並びは `74HC04` と同じだが、電源は 5 V だけ・静止電流は mA で別の品
+source: TI SN74LS04 (SDLS029C)、端子図 (N)

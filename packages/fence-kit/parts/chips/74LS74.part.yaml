@@ -1,0 +1,9 @@
+# 同梱の部品カード。TTL (LS) は電源とレベルが 74HC と違う別の品なので、74HC の別名にしない (74LS00 と同じ)。
+# 今の品は 74LS74A (末尾の A は特性を改めた版で、並びは同じ)。CLR・PRE は上に線 (L で効く)。
+models: [74LS74, SN74LS74, SN74LS74N, 74LS74A, SN74LS74A, SN74LS74AN]
+package: dip14
+role: D フリップフロップ ×2
+role-en: D flip-flop ×2
+pins: [1CLR, 1D, 1CLK, 1PRE, 1Q, /1Q, GND, /2Q, 2Q, 2PRE, 2CLK, 2D, 2CLR, VCC]
+note: TTL。並びは `74HC74` と同じだが、電源は 5 V だけ・静止電流は mA で別の品。`CLR` `PRE` は上に線
+source: TI SN74LS74A (SDLS119)、端子図 (N)

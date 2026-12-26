@@ -134,7 +134,7 @@ parts:
 - ターミナルブロック (ピンは番号 `1` `2` …。ねじの頭を描いた箱)
   `terminal2` `terminal3` `terminal4`
 - マイコンボード (ピンは実物の印字で `U1.GP0`。図には `01 GP0` と番号も出る)
-  `pico` `pico-w` `pico2` `pico2-w` `tang-nano-9k` `tang-nano-20k` (FPGA。ピンは `IO38` など)
+  `pico` `pico-w` `pico2` `pico2-w` `arduino-nano` `esp32-devkitc` `esp32-s3-devkitc-1` `tang-nano-9k` `tang-nano-20k` (FPGA。ピンは `IO38` など)
 - ピンに名前のある部品 (名前でも実物のピンの番号でも可。下の表)
   `relay` `photocoupler` `photocoupler6` `seg7` `seg7x4` `dip-switch4` `dip-switch8`
 
@@ -234,6 +234,11 @@ parts:
 | `74HC85` (`CD74HC85` `CD74HC85E`) | `dip16` | `B3` `LTIN` `EQIN` `GTIN` `GTOUT` `EQOUT` `LTOUT` `GND` `B0` `A0` `B1` `A1` `A2` `B2` `A3` `VCC` (`LTIN` `EQIN` `GTIN` は印字の `(A < B) IN` `(A = B) IN` `(A > B) IN`、`GTOUT` `EQOUT` `LTOUT` は `(A > B) OUT` …) |
 | `74HC86` (`SN74HC86` `SN74HC86N`) | `dip14` | `1A` `1B` `1Y` `2A` `2B` `2Y` `GND` `3Y` `3A` `3B` `4Y` `4A` `4B` `VCC` |
 | `74LS00` (`SN74LS00` `SN74LS00N`) | `dip14` | `1A` `1B` `1Y` `2A` `2B` `2Y` `GND` `3Y` `3A` `3B` `4Y` `4A` `4B` `VCC` (TTL。並びは `74HC00` と同じだが、電源は 5 V だけ・静止電流は mA で別の品) |
+| `74LS02` (`SN74LS02` `SN74LS02N`) | `dip14` | `1Y` `1A` `1B` `2Y` `2A` `2B` `GND` `3A` `3B` `3Y` `4A` `4B` `4Y` `VCC` (TTL。並びは `74HC02` と同じ (Y が A・B より前) だが、電源は 5 V だけ・静止電流は mA で別の品) |
+| `74LS04` (`SN74LS04` `SN74LS04N`) | `dip14` | `1A` `1Y` `2A` `2Y` `3A` `3Y` `GND` `4Y` `4A` `5Y` `5A` `6Y` `6A` `VCC` (TTL。並びは `74HC04` と同じだが、電源は 5 V だけ・静止電流は mA で別の品) |
+| `74LS08` (`SN74LS08` `SN74LS08N`) | `dip14` | `1A` `1B` `1Y` `2A` `2B` `2Y` `GND` `3Y` `3A` `3B` `4Y` `4A` `4B` `VCC` (TTL。並びは `74HC08` と同じだが、電源は 5 V だけ・静止電流は mA で別の品) |
+| `74LS32` (`SN74LS32` `SN74LS32N`) | `dip14` | `1A` `1B` `1Y` `2A` `2B` `2Y` `GND` `3Y` `3A` `3B` `4Y` `4A` `4B` `VCC` (TTL。並びは `74HC32` と同じだが、電源は 5 V だけ・静止電流は mA で別の品) |
+| `74LS74` (`SN74LS74` `SN74LS74N` `74LS74A` …) | `dip14` | `1CLR` `1D` `1CLK` `1PRE` `1Q` `/1Q` `GND` `/2Q` `2Q` `2PRE` `2CLK` `2D` `2CLR` `VCC` (TTL。並びは `74HC74` と同じだが、電源は 5 V だけ・静止電流は mA で別の品。`CLR` `PRE` は上に線) |
 | `A1324` (`A1324LUA-T` `A1325` `A1326`) | `sip3` | `VCC` `GND` `VOUT` (リニアホールセンサ。**出力は 3 番**。磁界が無いと `VCC` の半分を出す) |
 | `A3144` (`A3144E` `A3144EUA` `OH3144`) | `sip3` | `VCC` `GND` `OUT` (ホールスイッチ。黒い胴 (実物は TO-92 より小さい UA)。`OUT` は開放コレクタで、プルアップが要る) |
 | `ADAFRUIT-1782` (`MCP9808-BREAKOUT`) | `sip8` | `VDD` `GND` `SCL` `SDA` `ALERT` `A0` `A1` `A2` (Adafruit の MCP9808 ブレークアウト。濃い青の帯で描く。SCL・SDA は基板に 10 kΩ のプルアップ。既定のアドレスは 0x18) |
@@ -260,6 +265,7 @@ parts:
 | `CD74HC283` (`CD74HC283E` `74HC283`) | `dip16` | `S1` `B1` `A1` `S0` `A0` `B0` `CIN` `GND` `COUT` `S3` `B3` `A3` `S2` `A2` `B2` `VCC` |
 | `CFULA455` (`CFULA455KE4A` `CFULA455KE4A-B0`) | `sip3` | `IN` `GND` `OUT` (村田のセラミックフィルタ 455 kHz。**実物の足は三角の配置で、一直線の図は目安**。入出力 1.5 kΩ) |
 | `DHT11` | `sip4` | `VCC` `DATA` `NC` `GND` (温湿度センサ。青の胴で描く。3 番は `NC` で、番号で呼ぶ。`DATA` は 4.7 kΩ〜10 kΩ で `VCC` へ。4 本足の単体の並びで、3 本足の基板 (秋月 AE-DHT11-BO など) は並びが違う) |
+| `DS18B20` (`DS18B20+`) | `sip3` | `GND` `DQ` `VDD` (温度センサ。黒い TO-92 の胴。`DQ` は開放ドレインで、4.7 kΩ で `VDD` へ吊る。逆に挿すと熱くなり、壊れることがある) |
 | `GY-9833` (`GY9833`) | `sip7` | `VCC` `DGND` `SDATA` `SCLK` `FSYNC` `AGND` `OUT` (AD9833 の DDS モジュール。紫の帯で描く。印字に `DGND` `AGND` がある版。**実物で確かめる: 製造元の図が無く、並びは個人の KiCad データ 5 つの一致による。CJMCU-9833 の名の基板は REF VCC GND DAT CLK FNC OUT の別の並びが多い。実物は基板の印字で確かめる**) |
 | `HC-SR04` (`HCSR04`) | `sip4` | `VCC` `TRIG` `ECHO` `GND` (超音波距離センサのモジュール。青の帯で描く。センサの筒の面から見て左から並ぶ (裏から見ると逆)。`ECHO` は 5 V 出力) |
 | `HC-SR501` (`HCSR501`) | `sip3` | `VCC` `OUT` `GND` (人感 (焦電) センサのモジュール。緑の帯で描く (基板のピンヘッダだけ)。電源は 4.5〜20 V、`OUT` は 3.3 V の H。見る向きで左右が逆になるので、基板の印字で確かめる) |

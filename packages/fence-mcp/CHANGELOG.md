@@ -7,6 +7,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- `fence_parts` と図の道具で、`arduino-nano` `esp32-devkitc` `esp32-s3-devkitc-1` と `74LS02` `74LS04` `74LS08` `74LS32` `74LS74` `DS18B20` が引ける
+  (`74LS04` は、今までは近い `74HC04` を答えていた)
+
 ## [0.34.0] - 2026-12-26
 
 ### Added

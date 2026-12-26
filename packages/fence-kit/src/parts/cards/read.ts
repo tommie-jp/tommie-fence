@@ -22,7 +22,7 @@ const BY_KIND: Readonly<Record<PartCard['kind'], readonly string[]>> = {
   chip: ['look', 'outline', 'smd', 'ic'],
   discrete: ['kind', 'case'],
   module: ['view', 'product'],
-  board: ['name', 'chip', 'row-span', 'reach', 'reach-far', 'usb', 'mark', 'hdmi', 'wireless', 'pads', 'onboard'],
+  board: ['name', 'chip', 'row-span', 'reach', 'reach-far', 'usb', 'usb-end', 'mark', 'hdmi', 'wireless', 'pads', 'onboard'],
 };
 
 /** 書ける欄 (JSON Schema と食い違わないことを `part-card` の試験が見張る)。 */
@@ -30,7 +30,9 @@ export const cardFields = (): { readonly common: readonly string[]; readonly byK
   ({ common: COMMON, byKind: BY_KIND });
 
 const DISCRETE_KINDS: readonly DiscreteKind[] = ['npn', 'pnp', 'nch-mos', 'pch-mos', 'nch-jfet', 'pch-jfet', 'regulator'];
-const USB_KINDS: readonly UsbKind[] = ['micro-b', 'usb-c', 'usb-a'];
+const USB_KINDS: readonly UsbKind[] = ['micro-b', 'mini-b', 'usb-c', 'usb-a'];
+/** USB の口のある端 (`near` は 1 番ピンの側)。 */
+const USB_ENDS = ['near', 'far'] as const;
 const DIP_RANGE = { min: 4, max: 40 } as const;
 const SIP_RANGE = { min: 2, max: 40 } as const;
 const MAX_MODELS = 40;
@@ -410,11 +412,15 @@ function buildBoard(reader: Reader, fields: Fields, base: Base, pins: readonly s
   // 両端で違うボード (Tang Nano 9K) だけが書く。書くなら reach (1 番の側) も書かせる — 片方だけだと既定の 0.55 と組むことになる。
   const reachFar = reader.number(fields, 'reach-far');
   if (reachFar !== undefined && fields['reach'] === undefined) {
-    reader.error(['reach-far'], 'reach-far: を書くなら reach: (1 番ピンの USB の側の張り出し) も書きます (例: reach: 1.0 と reach-far: 3.56)');
+    reader.error(['reach-far'], 'reach-far: を書くなら reach: (1 番ピンの側の張り出し) も書きます (例: reach: 1.0 と reach-far: 3.56)');
   }
   const usbText = reader.text(fields, 'usb', true);
   const usb = USB_KINDS.find((kind) => kind === usbText);
   if (usbText !== undefined && usb === undefined) reader.error(['usb'], `usb: ${usbText} は書けません (${USB_KINDS.join(' ')})`);
+  const usbEnd = reader.text(fields, 'usb-end', false);
+  if (usbEnd !== undefined && !(USB_ENDS as readonly string[]).includes(usbEnd)) {
+    reader.error(['usb-end'], `usb-end: ${usbEnd} は書けません (near は 1 番ピンの側、far は反対の端)`);
+  }
   const mark = reader.text(fields, 'mark', false);
   const hdmi = reader.bool(fields, 'hdmi') ?? false;
   const wireless = reader.bool(fields, 'wireless') ?? false;
@@ -423,7 +429,7 @@ function buildBoard(reader: Reader, fields: Fields, base: Base, pins: readonly s
   const onboard = fields['onboard'] === undefined ? undefined : readOnboard(reader, fields['onboard'], pins, pads?.pads ?? []);
   if (chip === undefined || rowSpan === undefined || usb === undefined) return null;
   return {
-    kind: 'board', ...base, pins, name, chip, rowSpan, reach, ...only('reachFar', reachFar), usb, ...only('mark', mark), hdmi, wireless,
+    kind: 'board', ...base, pins, name, chip, rowSpan, reach, ...only('reachFar', reachFar), usb, ...only('usbFar', usbEnd === 'far' ? true : undefined), ...only('mark', mark), hdmi, wireless,
     ...only('pads', pads), ...only('onboard', onboard),
   };
 }

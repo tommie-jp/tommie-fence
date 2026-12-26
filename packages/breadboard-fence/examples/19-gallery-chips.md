@@ -108,7 +108,7 @@ parts:
   U4: dip14 @ e29 74HC74
   U5: dip14 @ e38 74HC86
   U6: dip14 @ e47 74LS00
-  U7: dip14 @ e56 CD4001B
+  U7: dip14 @ e56 74LS02
 ```
 
 ![図06 DIP14 の型番 (3/5)](out/19-gallery-chips-6.svg)
@@ -118,13 +118,13 @@ parts:
 title: 図07 DIP14 の型番 (4/5)
 board: full
 parts:
-  U1: dip14 @ e2 CD40106B
-  U2: dip14 @ e11 CD4011B
-  U3: dip14 @ e20 CD4013B
-  U4: dip14 @ e29 CD4069UB
-  U5: dip14 @ e38 CD4070B
-  U6: dip14 @ e47 CD4071B
-  U7: dip14 @ e56 CD4081B
+  U1: dip14 @ e2 74LS04
+  U2: dip14 @ e11 74LS08
+  U3: dip14 @ e20 74LS32
+  U4: dip14 @ e29 74LS74
+  U5: dip14 @ e38 CD4001B
+  U6: dip14 @ e47 CD40106B
+  U7: dip14 @ e56 CD4011B
 ```
 
 ![図07 DIP14 の型番 (4/5)](out/19-gallery-chips-7.svg)
@@ -134,7 +134,12 @@ parts:
 title: 図08 DIP14 の型番 (5/5)
 board: full
 parts:
-  U1: dip14 @ e2 LM324
+  U1: dip14 @ e2 CD4013B
+  U2: dip14 @ e11 CD4069UB
+  U3: dip14 @ e20 CD4070B
+  U4: dip14 @ e29 CD4071B
+  U5: dip14 @ e38 CD4081B
+  U6: dip14 @ e47 LM324
 ```
 
 ![図08 DIP14 の型番 (5/5)](out/19-gallery-chips-8.svg)
@@ -309,17 +314,18 @@ parts:
   U5: sip6 @ a31 AE-PULSE-DIP-CN2
   U6: sip3 @ a40 CFULA455
   U7: sip4 @ a46 DHT11
-  U8: sip7 @ a52 GY-9833
-  U9: sip4 @ e2 HC-SR04
-  U10: sip3 @ e8 HC-SR501
-  U11: sip5 @ e14 KY-040
-  U12: sip3 @ e21 LM35
-  U13: sip4 @ e26 OSTA5131A
-  U14: sip4 @ e32 OSTAMA5B31A
-  U15: sip3 @ e39 SFELF10M7
-  U16: sip3 @ e45 SFU455B
-  U17: sip3 @ e51 SG90
-  U18: sip3 @ e56 TA7642
+  U8: sip3 @ a52 DS18B20
+  U9: sip7 @ e2 GY-9833
+  U10: sip4 @ e11 HC-SR04
+  U11: sip3 @ e17 HC-SR501
+  U12: sip5 @ e23 KY-040
+  U13: sip3 @ e30 LM35
+  U14: sip4 @ e35 OSTA5131A
+  U15: sip4 @ e41 OSTAMA5B31A
+  U16: sip3 @ e48 SFELF10M7
+  U17: sip3 @ e54 SFU455B
+  U18: sip3 @ e60 SG90
+  U19: sip3 @ i2 TA7642
 ```
 
 ![図19 1 列の型番](out/19-gallery-chips-19.svg)

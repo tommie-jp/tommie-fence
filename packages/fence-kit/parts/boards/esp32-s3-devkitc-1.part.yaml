@@ -1,0 +1,23 @@
+# Espressif ESP32-S3-DevKitC-1 (v1.1) の 2×22 ヘッダ (44 ピン)。**1〜22 番は J1 の 1〜22 番** (3V3 から G)、折り返して
+# **23〜44 番は J3 の 22〜1 番** (G から G)。印字が数字だけのピン (`4`) は、ピンの番号と紛れるので `IO4` と呼ぶ。
+# 印字の `G` は `GND` で、4 本あるので番号を付けて分ける。3V3 も 2 本ある。
+# **USB の口は 22 番・23 番の側 (1 番と反対の端)** なので `usb-end: far`。実物は micro-B が 2 つ (UART と USB) 並ぶが、図は 1 つだけ描く。
+# 寸法は Espressif の寸法図 (DXF_ESP32-S3-DevKitC-1_V1.1_20220429.pdf): 基板 25.40 × 62.74 mm、両脇の縁 1.27 mm で
+# 列の間は 22.86 mm = 9 ピッチ。USB の側は端のピンから 8.00 mm (3.15 ピッチ)。1 番の側は 62.74 − 53.34 (21 ピッチ) − 8.00 = 1.40 mm
+# (0.55 ピッチ)。
+# IO35・IO36・IO37 は、8 線の PSRAM の付いた版では中で使われていて、つなげない。
+models: [esp32-s3-devkitc-1]
+package: board
+name: ESP32-S3-DevKitC-1
+chip: ESP32-S3
+row-span: 9
+reach: 0.55
+reach-far: 3.15
+usb: micro-b
+usb-end: far
+mark: ESP32-S3
+wireless: true
+role: マイコンボード (ESP32-S3)
+role-en: microcontroller board (ESP32-S3)
+pins: [3V3_1, 3V3_2, RST, IO4, IO5, IO6, IO7, IO15, IO16, IO17, IO18, IO8, IO3, IO46, IO9, IO10, IO11, IO12, IO13, IO14, 5V, GND22, GND23, GND24, IO19, IO20, IO21, IO47, IO48, IO45, IO0, IO35, IO36, IO37, IO38, IO39, IO40, IO41, IO42, IO2, IO1, RX, TX, GND44]
+source: Espressif の ESP32-S3-DevKitC-1 v1.1 User Guide の Header Block (J1・J3) の表と、寸法図 DXF_ESP32-S3-DevKitC-1_V1.1_20220429.pdf (2026-12-26 に確かめた)
