@@ -9,6 +9,8 @@
 #   scripts/apt-install.sh fonts-noto-cjk ngspice
 #
 #   APT_TIMEOUT    1 回の取得にかけてよい秒数 (既定 120)
+#   APT_ARCHIVES   取った .deb の置き場 (絶対パス)。CI がキャッシュで戻す所 (.github/actions/noto-cjk)。
+#                  合う版があれば apt は取りに行かず、無ければ取ってここに残す
 #
 set -euo pipefail
 
@@ -21,6 +23,11 @@ retry="$(dirname "$0")/retry.sh"
 seconds="${APT_TIMEOUT:-120}"
 # 応答が 20 秒無ければ、apt が自分でつなぎ直す。ロックは、ほかの apt が終わるまで待つ。
 options=(-q -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o DPkg::Lock::Timeout=60)
+if [ -n "${APT_ARCHIVES:-}" ]; then
+  # root になる前に作る。キャッシュを戻す側 (root でない) も書ける所にしておく。
+  mkdir -p "$APT_ARCHIVES"
+  options+=(-o "Dir::Cache::archives=$APT_ARCHIVES" -o APT::Keep-Downloaded-Packages=true)
+fi
 
 # コンテナの中は初めから root で、sudo が入っていない。
 sudo=(sudo)
