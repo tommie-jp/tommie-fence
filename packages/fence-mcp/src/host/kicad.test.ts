@@ -32,9 +32,43 @@ const call = async (name: string, args: unknown, kicad: Host['kicad'] | undefine
 };
 const FENCE = '```circuit\nparts:\n  U1: kicad 5,4 My/TMP2\n```\n';
 
-test('索引が無ければ、今までと同じに答える', async () => {
-  expect(await call('fence_parts', { query: '温度' })).toEqual(await call('fence_parts', { query: '温度' }, undefined));
-  expect((await call('fence_check', { markdown: FENCE })).said).toContain('内蔵にも手元の写しにもありません');
+describe('探す先が無いとき', () => {
+  const PUBLIC = (name: string, args: unknown) => toolsOf(host()).find((tool) => tool.name === name)?.run(args);
+  const notesOf = (out: Readonly<Record<string, unknown>> | undefined): string => (out?.['notes'] as string[]).join('\n');
+
+  test('索引が無ければ、KiCad は探していないことと、索引の作り方を言う', async () => {
+    const { said, out } = await call('fence_parts', { query: 'neon' });
+    expect(said).toContain('「neon」に当たる部品は表にありません');
+    expect(said).toContain('まだ探していません');
+    expect(notesOf(out)).toContain('part-card kicad-fetch');
+  });
+
+  test('公開版は、このサーバーでは探していないことを言い、索引の作り方は言わない', async () => {
+    const out = (await PUBLIC('fence_parts', { query: 'neon' }))?.structuredContent;
+    expect(notesOf(out)).toContain('このサーバーでは探していません');
+    expect(notesOf(out)).not.toContain('kicad-fetch');
+  });
+
+  test('部品の表か種類の名前に当たれば、何も足さない', async () => {
+    for (const query of ['NE555', 'LED', '']) {
+      expect((await call('fence_parts', { query })).said).not.toContain('探していません');
+      expect(JSON.stringify(await PUBLIC('fence_parts', { query }))).not.toContain('探していません');
+    }
+  });
+
+  test('内蔵に無い記号を書いたら、断る文に加えて、探していないわけを言う', async () => {
+    const { said } = await call('fence_check', { markdown: FENCE });
+    expect(said).toContain('内蔵にも手元の写しにもありません');
+    expect(said).toContain('My/TMP2 は内蔵の記号ではありません');
+    expect(said).toContain('part-card kicad-fetch');
+    expect(JSON.stringify(await PUBLIC('fence_check', { markdown: FENCE }))).toContain('このサーバーでは探していません');
+  });
+
+  test('内蔵の記号だけの図には言わない', async () => {
+    const markdown = FENCE.replace('My/TMP2', 'Timer/NE555P');
+    expect((await call('fence_check', { markdown })).said).not.toContain('探していません');
+    expect(JSON.stringify(await PUBLIC('fence_check', { markdown }))).not.toContain('探していません');
+  });
 });
 
 describe('索引があるとき', () => {

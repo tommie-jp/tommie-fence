@@ -8,6 +8,11 @@ describe('termsOf', () => {
     expect(termsOf('ｵﾍﾟｱﾝﾌﾟ').groups[0]).toContain('operational amplifier');
   });
 
+  test('ネオン管とランプは、それぞれの英語で探す', () => {
+    expect(termsOf('ネオン管')).toEqual({ named: null, groups: [['neon']], unknown: [] });
+    expect(termsOf('ネオンランプ').groups).toEqual([['neon'], ['lamp']]);
+  });
+
   test('日本語に続けた英字と、離して書いた英字は、書いたまま', () => {
     expect(termsOf('I2C温度').groups).toEqual([['i2c'], ['temperature']]);
     expect(termsOf('NE555 タイマ')).toEqual({ named: 'NE555', groups: [['NE555'], ['timer']], unknown: [] });
