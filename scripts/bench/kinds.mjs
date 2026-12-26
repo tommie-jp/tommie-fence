@@ -48,6 +48,7 @@ export const KINDS = [
   { name: 'kicad-nets', group: 'kicad', script: 'kicad:nets', inAll: true, about: '全部のピンに線を引いて、ネットリストを確かめる' },
   { name: 'kicad-pads', group: 'kicad', script: 'kicad:pads', inAll: true, about: 'ピンの番号を、フットプリントのパッドと突き合わせる' },
   { name: 'kicad-circuits', group: 'kicad', script: 'kicad:circuits', inAll: true, about: '資料で確かめた部品を回路の中で使い、つながりと計算の数を確かめる' },
+  { name: 'kicad-find', group: 'kicad', script: 'kicad:find', inAll: true, about: '公式ライブラリの部品を言葉で探し、回路図と実体図に描けるかを 100 点満点で採点する' },
   { name: 'kicad-every', group: 'kicad', script: 'kicad:every', about: '記号の全部を回路に入れて、全部のピンがつながるかを確かめる (KiCad 込みで 6 分ほど)' },
   { name: 'kicad-compare', group: 'kicad', script: 'kicad:compare', about: 'KiCad の描いた図と比べる (Docker が要る)' },
   { name: 'kicad-roundtrip', group: 'kicad', script: 'kicad:roundtrip', about: '図を KiCad の回路図に書き、KiCad のネットリストと比べて 100 点満点で採点する (Docker が要る)' },

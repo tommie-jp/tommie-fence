@@ -175,6 +175,7 @@ npm run kicad:nets                           # 同じ記号の全部のピンに
 npm run kicad:pads                           # ピンの番号を、KiCad のフットプリントのパッドと突き合わせる
 npm run kicad:circuits                       # 資料で確かめた部品 (約 1,900 個) を回路の中で使い、つながり・計算した数・KiCad のネットリストを確かめる
 npm run kicad:every                          # 全部の記号を回路に入れて、全部のピンがつながるかを確かめる (約 6 分。`-- --no-kicad` なら 2 分半)
+npm run kicad:find                           # 部品を言葉で探して、回路図と実体図に描けるかを採点する (100 点満点)
 npm run kicad:compare                        # 同じ記号を KiCad 自身に描かせて、線と字の置き場を比べる (Docker が要る)
 npm run kicad:all                            # 上の KiCad の試験を全部、順に (使い方は scripts/kicad-sweep/README.md)
 ./doBuild.sh                                 # .vsix を作って入れ直す (拡張は 1 つ)
