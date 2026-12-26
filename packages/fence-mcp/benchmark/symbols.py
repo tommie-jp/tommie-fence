@@ -25,3 +25,18 @@ def native(kind, rest):
     library, _, name = words[at].partition("/")
     value = " ".join(words[at + 1:]) or ("" if library == "Device" else name)  # 値を書かなければ、記号の名前が型番になる
     return known, value, PINS.get(known, {})
+
+
+def plain(parts, netlist):
+    """部品の並びとネットリストを、ふつうの種類とピンの名前に読みかえる。知らない記号 (IC など) は `kicad` のまま。"""
+    read = {name: native(kind, rest) for name, kind, rest in parts}
+
+    def pin(ref):
+        name, dot, leg = ref.partition(".")
+        kind, _, legs = read.get(name, ("", "", {}))
+        if kind in ("ground", "vcc"):  # 電源の記号は、ピンを書かずに名前だけで指す
+            return name
+        return f"{name}{dot}{legs.get(leg, leg)}"
+
+    return ([(name, *read[name][:2]) for name, _, _ in parts],
+            [{**net, "refs": [pin(ref) for ref in net["refs"]]} for net in netlist])

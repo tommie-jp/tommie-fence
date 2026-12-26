@@ -8,11 +8,18 @@ GERMANIUM = re.compile(r"1N34|1N60|1N270|1K60|1K188|OA\d+|SD46|ゲルマ|Ge\b", 
 AERIAL_NAME = re.compile(r"ANT(ENNA)?\d*|AE(RIAL)?\d*|アンテナ", re.I)
 BAR_ANTENNA = re.compile(r"アンテナ|antenna|ferrite|フェライト", re.I)
 LOW_OHMS = re.compile(r"(?<![\d.,])\d{1,2}(\s*(Ω|ohm))?\s*$", re.I)  # 8Ω などのスピーカー。イヤホンは絵が同じなので、値で見分ける
+LABELS = re.compile(r"\s[liv](?:\^|_|<|>)*=.*$")  # 値の後ろの l= i= v= (名札と矢印)
+EIGHT_OHMS = re.compile(r"(?<![\d.])8(\s*(Ω|ohm))?\s*$")
 WINDINGS = (("A1", "A2"), ("B1", "B2"), ("A1", "CT"), ("CT", "A2"), ("B1", "CT"), ("CT", "B2"))
 
 
 def missing(checks):
     return [message for passed, message in checks if not passed]
+
+
+def says(pattern, rest):
+    """値を読む。値は行の終わりか `l=8Ω` の中にあり、値の後ろに名札が付くこともあるので、両方を見る。"""
+    return bool(pattern.search(rest) or pattern.search(LABELS.sub("", rest)))
 
 
 def branches(parts, nets, *kinds):
@@ -93,7 +100,7 @@ def check_crystal_set(parts, netlist):
     phones = branches(parts, nets, "earphone", "earphone-crystal", "speaker", "speaker-piezo")
     powered = [name for name, kind, _ in parts if kind.startswith(SUPPLIES)]
     spec = missing([*_common(parts), (not powered, "電源がある (ゲルマラジオには要らない)"),
-                    (any(kind in ("earphone", "earphone-crystal", "speaker-piezo") or kind == "speaker" and not LOW_OHMS.search(rest) for _, kind, rest in parts), "イヤホンが無い")])
+                    (any(kind in ("earphone", "earphone-crystal", "speaker-piezo") or kind == "speaker" and not says(LOW_OHMS, rest) for _, kind, rest in parts), "イヤホンが無い")])
     heard = any(ground & set(ends) and (set(ends) - ground) & reach(out, branches(parts, nets, "capacitor"), ground)
                 for ends in phones for out in outs)
     return spec, wrong + missing([(heard, "イヤホンが検波の出口と GND の間に無い")])
@@ -119,7 +126,7 @@ def check_speaker_radio(parts, netlist):
     spec = missing([
         *_common(parts), (pin, "LM386 が無い"), (pots, "音量の可変抵抗が無い"),
         (any(re.search(r"(?<![\d.])9(\.0)?V?(?!\S)", rest.split(",")[-1]) for rest in supplies), "電源に 9V と書いていない"),
-        (any(kind == "speaker" and re.search(r"(?<![\d.])8(\s*(Ω|ohm))?\s*$", rest) for _, kind, rest in parts), "8Ω のスピーカーが無い"),
+        (any(kind == "speaker" and says(EIGHT_OHMS, rest) for _, kind, rest in parts), "8Ω のスピーカーが無い"),
     ])
     return spec, wrong + missing([
         (pin.get("VS") in plus - {None}, "LM386 の 6 番 (VS) が 9V につながっていない"),

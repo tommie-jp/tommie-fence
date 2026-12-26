@@ -63,6 +63,12 @@ class SpeakerRadioTest(unittest.TestCase):
     def test_accepts_reference(self):
         self.assertEqual(check_speaker_radio(LOUD, nets(*LOUD_NETS)), ([], []))
 
+    def test_reads_speaker_ohms_before_label(self):
+        labelled = [("SP1", "speaker", r"21,6 21,8 8 l=$\mathrm{LS}_1$") if p[0] == "SP1" else p for p in LOUD]
+        self.assertEqual(check_speaker_radio(labelled, nets(*LOUD_NETS)), ([], []))
+        wrong = [("SP1", "speaker", r"21,6 21,8 32 l=$\mathrm{LS}_1$") if p[0] == "SP1" else p for p in LOUD]
+        self.assertEqual(check_speaker_radio(wrong, nets(*LOUD_NETS))[0], ["8Ω のスピーカーが無い"])
+
     def test_accepts_bar_antenna(self):
         bar = [("L1", "inductor", "2,1 2,3 330u l=バーアンテナ") if p[0] == "L1" else p for p in LOUD if p[0] != "ANT"]
         self.assertEqual(check_speaker_radio(bar, nets("L1.1 VC1.1 D1.1", *LOUD_NETS[1:])), ([], []))

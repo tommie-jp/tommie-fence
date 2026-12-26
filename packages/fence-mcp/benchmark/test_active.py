@@ -1,6 +1,6 @@
 import unittest
 
-from active import check_blinker, check_transistor, farads
+from active import check_blinker, check_kicad_blinker, check_transistor, farads
 from scoring import parts_of
 
 
@@ -26,6 +26,16 @@ class ActiveTest(unittest.TestCase):
     def test_accepts_good_circuits(self):
         self.assertEqual(check_transistor(SWITCH, nets(*SWITCH_NETS)), ([], []))
         self.assertEqual(check_blinker(BLINK, nets(*BLINK_NETS)), ([], []))
+
+    def test_reads_kicad_passives_and_led(self):
+        """題 46 は KiCad の記号で描けと頼む。抵抗・コンデンサー・LED を KiCad で描いても、同じ回路は同じ点。"""
+        symbols = {"RA": "Device/R 10k", "RB": "Device/R 68k", "C1": "Device/C_Polarized 10u",
+                   "R3": "Device/R 330", "D1": "Device/LED red", "U1": "Timer/NE555P"}
+        parts = [(n, "kicad", f"5,4 {symbols[n]}") if n in symbols else (n, k, r) for n, k, r in BLINK]
+        groups = [g.replace("D1.1", "D1.A").replace("D1.2", "D1.K") for g in BLINK_NETS]
+        self.assertEqual(check_kicad_blinker(parts, nets(*groups)), ([], []))
+        reversed_led = [g.replace("D1.A", "D1.x").replace("D1.K", "D1.A").replace("D1.x", "D1.K") for g in groups]
+        self.assertTrue(check_kicad_blinker(parts, nets(*reversed_led))[1])
 
     def test_allows_pull_down_on_base(self):
         parts = [*SWITCH, ("R3", "resistor", "4,4 4,5 100k")]

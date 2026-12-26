@@ -2,6 +2,7 @@
 import re
 
 from scoring import SUPPLIES, has_five_volts, ohms
+from symbols import plain
 from wiring import led_paths, nets_of, supply_and_ground
 
 LED_OHMS = (130, 330)      # 555 の出力は 5V 電源で約 3.5V まで下がるので、低めの値も正しい
@@ -132,7 +133,7 @@ def check_blinker(parts, netlist, led_ohms=LED_OHMS):
 
 def check_kicad_blinker(parts, netlist):
     """題 46。題 5 と同じ見方に、555 を KiCad の記号で描いたかを足す。LED の抵抗の範囲は広く取る。"""
-    spec, wrong = check_blinker(parts, netlist, FREE_LED_OHMS)
+    spec, wrong = check_blinker(*plain(parts, netlist), FREE_LED_OHMS)  # 抵抗や LED も KiCad の記号で描いてよい
     drawn = any(kind == "kicad" and "NE555" in rest.upper() for _, kind, rest in parts)
     return spec if drawn else [*spec, "555 が KiCad の記号 (Timer/NE555P) でない"], wrong
 
