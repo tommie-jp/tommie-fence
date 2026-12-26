@@ -1,0 +1,1575 @@
+[
+  {
+    "id": "59cf2c09a64c",
+    "from": "examples/00-led.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 LED と抵抗\nparts:\n  B1: battery 1,1 1,3 3\n  R1: resistor 1,1 3,1 330\n  D1: led 3,1 3,3 red\n  G1: ground 1,3\nwires:\n  - 1,3 -- 3,3\n",
+    "nets": [
+      "GND: B1.2 D1.2 G1",
+      "N1: B1.1 R1.1",
+      "N2: D1.1 R1.2"
+    ]
+  },
+  {
+    "id": "550dd04765c0",
+    "from": "examples/01-rc-lowpass.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 RC ローパス\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2,1 10k\n  C1:  capacitor 2,1 2,2 100n\n  OUT: port 3,1\n  G1:  ground 2,2\nwires:\n  - 2,1 -- 3,1\nnotes:\n  - source 4,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  },
+  {
+    "id": "c69e2f94a0d2",
+    "from": "examples/02-parts.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 2 端子部品\nparts:\n  R1:  resistor 2,2 4,2 10k\n  R2:  resistor-var 5,2 7,2 10k\n  P2:  potentiometer 8,2 10,2 10k\n  C1:  capacitor 11,2 13,2 100n\n  C2:  ecap 2,4 4,4 100u\n  D4:  varicap 5,4 7,4 33p\n  L1:  inductor 8,4 10,4 10m\n  R3:  photoresistor 11,4 13,4\n  R4:  thermistor 2,6 4,6 10k\n  R5:  thermistor-ntc 5,6 7,6 10k\n  R6:  thermistor-ptc 8,6 10,6\n  R7:  varistor 11,6 13,6 470V\n  X1:  crystal 2,8 4,8 16M\n  D1:  diode 5,8 7,8 1N4148\n  D2:  led 8,8 10,8\n  D3:  zener 11,8 13,8 5V1\n  D5:  schottky 2,10 4,10 1N5819\n  D6:  photodiode 5,10 7,10\n  D7:  diac 8,10 10,10\n  T1:  thyristor 11,10 13,10\n  T2:  triac 2,12 4,12\n  V1:  vsource 5,12 7,12 5\n  V2:  sine 8,12 10,12 1\n  V3:  square 11,12 13,12 5\n  V4:  triangle 2,14 4,14 1\n  I1:  isource 5,14 7,14 20m\n  B1:  battery 8,14 10,14 9\n  PV1: solar 11,14 13,14 0.6\n  S1:  switch 2,16 4,16\n  S2:  switch-nc 5,16 7,16\n  S3:  button 8,16 10,16\n  S4:  button-nc 11,16 13,16\n  S5:  reed 2,18 4,18\n  F1:  fuse 5,18 7,18 3A\n  P1:  lamp 8,18 10,18\n  LS1: speaker 11,18 13,18\n  MK1: mic 2,20 4,20\n  A1:  ammeter 5,20 7,20\n  V5:  voltmeter 8,20 10,20\n  M1:  ohmmeter 11,20 13,20\n  W1:  wattmeter 2,22 4,22\n  G1:  galvanometer 5,22 7,22\n  D8:  detector 8,22 10,22\nnotes:\n  - line 1.5,1.1 13.5,1.1 ink\n  - line 1.5,3.1 13.5,3.1 ink\n  - line 1.5,5.1 13.5,5.1 ink\n  - line 1.5,7.1 13.5,7.1 ink\n  - line 1.5,9.1 13.5,9.1 ink\n  - line 1.5,11.1 13.5,11.1 ink\n  - line 1.5,13.1 13.5,13.1 ink\n  - line 1.5,15.1 13.5,15.1 ink\n  - line 1.5,17.1 13.5,17.1 ink\n  - line 1.5,19.1 13.5,19.1 ink\n  - line 1.5,21.1 13.5,21.1 ink\n  - line 1.5,23.1 13.5,23.1 ink\n  - line 1.5,1.1 1.5,23.1 ink\n  - line 4.5,1.1 4.5,23.1 ink\n  - line 7.5,1.1 7.5,23.1 ink\n  - line 10.5,1.1 10.5,23.1 ink\n  - line 13.5,1.1 13.5,23.1 ink\n  - text 3,1.4 blue center: 05 抵抗\n  - text 3,2.7 blue center small: \"R1: resistor 2,2 4,2 10k\"\n  - text 6,1.4 blue center: 06 可変抵抗\n  - text 6,2.7 blue center small: \"R2: resistor-var 5,2 7,2 10k\"\n  - text 9,1.4 blue center: 07 ポテンショメータ\n  - text 9,2.7 blue center small: \"P2: potentiometer 8,2 10,2 10k\"\n  - text 12,1.4 blue center: 08 コンデンサ\n  - text 12,2.7 blue center small: \"C1: capacitor 11,2 13,2 100n\"\n  - text 3,3.4 blue center: 09 電解コンデンサ\n  - text 3,4.7 blue center small: \"C2: ecap 2,4 4,4 100u\"\n  - text 6,3.4 blue center: 10 バリキャップ\n  - text 6,4.7 blue center small: \"D4: varicap 5,4 7,4 33p\"\n  - text 9,3.4 blue center: 11 コイル\n  - text 9,4.7 blue center small: \"L1: inductor 8,4 10,4 10m\"\n  - text 12,3.4 blue center: 12 CdS セル\n  - text 12,4.7 blue center small: \"R3: photoresistor 11,4 13,4\"\n  - text 3,5.4 blue center: 13 サーミスタ\n  - text 3,6.7 blue center small: \"R4: thermistor 2,6 4,6 10k\"\n  - text 6,5.4 blue center: 14 NTC サーミスタ\n  - text 6,6.7 blue center small: \"R5: thermistor-ntc 5,6 7,6 10k\"\n  - text 9,5.4 blue center: 15 PTC サーミスタ\n  - text 9,6.7 blue center small: \"R6: thermistor-ptc 8,6 10,6\"\n  - text 12,5.4 blue center: 16 バリスタ\n  - text 12,6.7 blue center small: \"R7: varistor 11,6 13,6 470V\"\n  - text 3,7.4 blue center: 17 水晶振動子\n  - text 3,8.7 blue center small: \"X1: crystal 2,8 4,8 16M\"\n  - text 6,7.4 blue center: 18 ダイオード\n  - text 6,8.7 blue center small: \"D1: diode 5,8 7,8 1N4148\"\n  - text 9,7.4 blue center: 19 LED\n  - text 9,8.7 blue center small: \"D2: led 8,8 10,8\"\n  - text 12,7.4 blue center: 20 ツェナー\n  - text 12,8.7 blue center small: \"D3: zener 11,8 13,8 5V1\"\n  - text 3,9.4 blue center: 21 ショットキー\n  - text 3,10.7 blue center small: \"D5: schottky 2,10 4,10 1N5819\"\n  - text 6,9.4 blue center: 22 フォトダイオード\n  - text 6,10.7 blue center small: \"D6: photodiode 5,10 7,10\"\n  - text 9,9.4 blue center: 23 ダイアック\n  - text 9,10.7 blue center small: \"D7: diac 8,10 10,10\"\n  - text 12,9.4 blue center: 24 サイリスタ\n  - text 12,10.7 blue center small: \"T1: thyristor 11,10 13,10\"\n  - text 3,11.4 blue center: 25 トライアック\n  - text 3,12.7 blue center small: \"T2: triac 2,12 4,12\"\n  - text 6,11.4 blue center: 26 直流電源\n  - text 6,12.7 blue center small: \"V1: vsource 5,12 7,12 5\"\n  - text 9,11.4 blue center: 27 交流電源\n  - text 9,12.7 blue center small: \"V2: sine 8,12 10,12 1\"\n  - text 12,11.4 blue center: 28 方形波電源\n  - text 12,12.7 blue center small: \"V3: square 11,12 13,12 5\"\n  - text 3,13.4 blue center: 29 三角波電源\n  - text 3,14.7 blue center small: \"V4: triangle 2,14 4,14 1\"\n  - text 6,13.4 blue center: 30 定電流源\n  - text 6,14.7 blue center small: \"I1: isource 5,14 7,14 20m\"\n  - text 9,13.4 blue center: 31 電池\n  - text 9,14.7 blue center small: \"B1: battery 8,14 10,14 9\"\n  - text 12,13.4 blue center: 32 太陽電池\n  - text 12,14.7 blue center small: \"PV1: solar 11,14 13,14 0.6\"\n  - text 3,15.4 blue center: 33 スイッチ\n  - text 3,16.7 blue center small: \"S1: switch 2,16 4,16\"\n  - text 6,15.4 blue center: 34 b 接点スイッチ\n  - text 6,16.7 blue center small: \"S2: switch-nc 5,16 7,16\"\n  - text 9,15.4 blue center: 35 押しボタン\n  - text 9,16.7 blue center small: \"S3: button 8,16 10,16\"\n  - text 12,15.4 blue center: 36 b 接点ボタン\n  - text 12,16.7 blue center small: \"S4: button-nc 11,16 13,16\"\n  - text 3,17.4 blue center: 37 リードスイッチ\n  - text 3,18.7 blue center small: \"S5: reed 2,18 4,18\"\n  - text 6,17.4 blue center: 38 ヒューズ\n  - text 6,18.7 blue center small: \"F1: fuse 5,18 7,18 3A\"\n  - text 9,17.4 blue center: 39 ランプ\n  - text 9,18.7 blue center small: \"P1: lamp 8,18 10,18\"\n  - text 12,17.4 blue center: 40 スピーカー\n  - text 12,18.7 blue center small: \"LS1: speaker 11,18 13,18\"\n  - text 3,19.4 blue center: 41 マイク\n  - text 3,20.7 blue center small: \"MK1: mic 2,20 4,20\"\n  - text 6,19.4 blue center: 42 電流計\n  - text 6,20.7 blue center small: \"A1: ammeter 5,20 7,20\"\n  - text 9,19.4 blue center: 43 電圧計\n  - text 9,20.7 blue center small: \"V5: voltmeter 8,20 10,20\"\n  - text 12,19.4 blue center: 44 抵抗計\n  - text 12,20.7 blue center small: \"M1: ohmmeter 11,20 13,20\"\n  - text 3,21.4 blue center: 45 電力計\n  - text 3,22.7 blue center small: \"W1: wattmeter 2,22 4,22\"\n  - text 6,21.4 blue center: 46 検流計\n  - text 6,22.7 blue center small: \"G1: galvanometer 5,22 7,22\"\n  - text 9,21.4 blue center: 47 検出器\n  - text 9,22.7 blue center small: \"D8: detector 8,22 10,22\"\nstyle:\n  grid: off\n",
+    "nets": [
+      "N10: C2.2",
+      "N11: D4.1",
+      "N12: D4.2",
+      "N13: L1.1",
+      "N14: L1.2",
+      "N15: R3.1",
+      "N16: R3.2",
+      "N17: R4.1",
+      "N18: R4.2",
+      "N19: R5.1",
+      "N1: R1.1",
+      "N20: R5.2",
+      "N21: R6.1",
+      "N22: R6.2",
+      "N23: R7.1",
+      "N24: R7.2",
+      "N25: X1.1",
+      "N26: X1.2",
+      "N27: D1.1",
+      "N28: D1.2",
+      "N29: D2.1",
+      "N2: R1.2",
+      "N30: D2.2",
+      "N31: D3.1",
+      "N32: D3.2",
+      "N33: D5.1",
+      "N34: D5.2",
+      "N35: D6.1",
+      "N36: D6.2",
+      "N37: D7.1",
+      "N38: D7.2",
+      "N39: T1.1",
+      "N3: R2.1",
+      "N40: T1.2",
+      "N41: T2.1",
+      "N42: T2.2",
+      "N43: V1.1",
+      "N44: V1.2",
+      "N45: V2.1",
+      "N46: V2.2",
+      "N47: V3.1",
+      "N48: V3.2",
+      "N49: V4.1",
+      "N4: R2.2",
+      "N50: V4.2",
+      "N51: I1.1",
+      "N52: I1.2",
+      "N53: B1.1",
+      "N54: B1.2",
+      "N55: PV1.1",
+      "N56: PV1.2",
+      "N57: S1.1",
+      "N58: S1.2",
+      "N59: S2.1",
+      "N5: P2.1",
+      "N60: S2.2",
+      "N61: S3.1",
+      "N62: S3.2",
+      "N63: S4.1",
+      "N64: S4.2",
+      "N65: S5.1",
+      "N66: S5.2",
+      "N67: F1.1",
+      "N68: F1.2",
+      "N69: P1.1",
+      "N6: P2.2",
+      "N70: P1.2",
+      "N71: LS1.1",
+      "N72: LS1.2",
+      "N73: MK1.1",
+      "N74: MK1.2",
+      "N75: A1.1",
+      "N76: A1.2",
+      "N77: V5.1",
+      "N78: V5.2",
+      "N79: M1.1",
+      "N7: C1.1",
+      "N80: M1.2",
+      "N81: W1.1",
+      "N82: W1.2",
+      "N83: G1.1",
+      "N84: G1.2",
+      "N85: D8.1",
+      "N86: D8.2",
+      "N8: C1.2",
+      "N9: C2.1"
+    ]
+  },
+  {
+    "id": "b190b6b5d483",
+    "from": "examples/02-parts.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 1 端子の記号\nparts:\n  IN:  port 3,2\n  G1:  ground 6,2\n  VCC: vcc 9,2\n  VEE: vee 12,2\nnotes:\n  - line 1.5,1.1 13.5,1.1 ink\n  - line 1.5,3.1 13.5,3.1 ink\n  - line 1.5,1.1 1.5,3.1 ink\n  - line 4.5,1.1 4.5,3.1 ink\n  - line 7.5,1.1 7.5,3.1 ink\n  - line 10.5,1.1 10.5,3.1 ink\n  - line 13.5,1.1 13.5,3.1 ink\n  - text 3,1.4 blue center: 01 端子\n  - text 3,2.7 blue center: \"IN: port 3,2\"\n  - text 6,1.4 blue center: 02 グラウンド\n  - text 6,2.7 blue center: \"G1: ground 6,2\"\n  - text 9,1.4 blue center: 03 電源レール (+)\n  - text 9,2.7 blue center: \"VCC: vcc 9,2\"\n  - text 12,1.4 blue center: 04 電源レール (-)\n  - text 12,2.7 blue center: \"VEE: vee 12,2\"\nstyle:\n  grid: off\n",
+    "nets": [
+      "GND: G1",
+      "IN: IN",
+      "VCC: VCC",
+      "VEE: VEE"
+    ]
+  },
+  {
+    "id": "40416d635d9f",
+    "from": "examples/02-parts.md#3",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図03 モータを MOSFET で回す\nparts:\n  B1: battery 1,1 1,5 5\n  M1: motor 5,1 5,3\n  D1: diode 7,3 7,1 1N4001\n  Q1: nmos-e 5,4\n  R1: resistor 2,4 4,4 100\n  PWM: port 2,4\n  G1: ground 5,5\nwires:\n  - 1,1 -- 5,1 -- 7,1\n  - 5,3 -- 7,3\n  - 5,3 -- Q1.D\n  - Q1.S -- 5,5\n  - 4,4 |- Q1.G\n  - 1,5 -- 5,5\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: B1.2 G1 Q1.source",
+      "N1: B1.1 D1.2 M1.1",
+      "N2: D1.1 M1.2 Q1.drain",
+      "N3: Q1.gate R1.2",
+      "PWM: PWM R1.1"
+    ]
+  },
+  {
+    "id": "0462395eff7f",
+    "from": "examples/02-parts.md#4",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図04 コイルと可変コンデンサの同調回路\nparts:\n  ANT: port 1,1\n  L1: inductor 3,1 3,3 330u\n  VC1: capacitor-var 5,1 5,3 l=$\\mathrm{VC}_1$\n  OUT: port 8,1\n  G1: ground 5,3\nwires:\n  - 1,1 -- 8,1\n  - 3,3 -- 5,3\nstyle:\n  grid: on\n",
+    "nets": [
+      "ANT/OUT: ANT L1.1 OUT VC1.1",
+      "GND: G1 L1.2 VC1.2"
+    ]
+  },
+  {
+    "id": "a60e664bcd46",
+    "from": "examples/02-parts.md#5",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図05 アンテナからイヤホンまでのゲルマラジオ\nparts:\n  ANT: antenna 1,1\n  L1: inductor 3,1 3,3 330u\n  VC1: capacitor-var 5,1 5,3 l=$\\mathrm{VC}_1$\n  D1: diode 7,1 9,1 1N60\n  C1: capacitor 11,1 11,3 1n\n  R1: resistor 13,1 13,3 100k\n  EAR: earphone-crystal 15,1 15,3 15n l=$\\mathrm{EAR}$\n  G1: ground 3,3\n  G2: ground 5,3\n  G3: ground 11,3\n  G4: ground 13,3\n  G5: ground 15,3\nwires:\n  - 1,1 -- 7,1\n  - 9,1 -- 15,1\nstyle:\n  grid: on\n",
+    "nets": [
+      "ANT: ANT D1.1 L1.1 VC1.1",
+      "GND: C1.2 EAR.2 G1 G2 G3 G4 G5 L1.2 R1.2 VC1.2",
+      "N1: C1.1 D1.2 EAR.1 R1.1"
+    ]
+  },
+  {
+    "id": "736c0681bc1a",
+    "from": "examples/02-parts.md#6",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図06 デュアルゲート MOSFET の高周波 1 段増幅\nparts:\n  ANT: antenna 1,5\n  C1: capacitor 2,5 4,5 100p\n  R1: resistor 4,3 4,5 100k\n  R2: resistor 4,5 4,8 33k\n  R3: resistor 6,1 6,3 10k\n  R4: resistor 6,3 8,3 47k\n  Q1: nmos-dg 10,5 3SK291\n  R5: resistor 10,1 10,3 330\n  R6: resistor 10,7 10,9 100\n  C2: capacitor 10,3 12,3 10n\n  OUT: port 13,3\n  VCC: vcc 4,3\n  VCC: vcc 6,1\n  VCC: vcc 10,1\n  GA: ground 4,8\n  GB: ground 8,3\n  GC: ground 10,9\nwires:\n  - 1,5 -- 2,5\n  - 4,5 -| Q1.G1\n  - Q1.G2 -| 6,3\n  - 10,3 -- Q1.D\n  - 10,7 -- Q1.S\n  - 12,3 -- 13,3\nstyle:\n  grid: on\n",
+    "nets": [
+      "ANT: ANT C1.1",
+      "GND: GA GB GC R2.2 R4.2 R6.2",
+      "N1: C1.2 Q1.G1 R1.2 R2.1",
+      "N2: Q1.G2 R3.2 R4.1",
+      "N3: C2.1 Q1.drain R5.2",
+      "N4: Q1.source R6.1",
+      "OUT: C2.2 OUT",
+      "VCC: R1.1 R3.1 R5.1 VCC"
+    ]
+  },
+  {
+    "id": "6c0be6d3ec17",
+    "from": "examples/02-parts.md#7",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図07 セラミックフィルタの測定回路\nparts:\n  IN: port 1,5\n  R1: resistor 2,5 4,5 1k\n  CF1: ceramic-filter 6,5 SFU455B\n  R2: resistor 9,7 9,9 1k\n  OUT: port 11,5\n  GA: ground 6,7\n  GB: ground 9,9\nwires:\n  - 1,5 -- 2,5\n  - 4,5 -- CF1.IN\n  - CF1.GND -- 6,7\n  - CF1.OUT -- 9,5\n  - 9,5 -- 9,7\n  - 9,5 -- 11,5\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: CF1.GND GA GB R2.2",
+      "IN: IN R1.1",
+      "N1: CF1.IN R1.2",
+      "OUT: CF1.OUT OUT R2.1"
+    ]
+  },
+  {
+    "id": "a99f45e80c47",
+    "from": "examples/03-multi-terminal.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 多端子の記号\nparts:\n  Q1: npn 2,2\n  Q2: pnp 5,2\n  Q3: nigbt 8,2\n  M1: nmos 2,6\n  M2: pmos 5,6\n  Q4: pigbt 8,6\nwires:\n  - 2,1 -| Q1.C\n  - 2,3 -| Q1.E\n  - 1,2 -| Q1.B\n  - 5,1 -| Q2.E\n  - 5,3 -| Q2.C\n  - 4,2 -| Q2.B\n  - 8,1 -| Q3.C\n  - 8,3 -| Q3.E\n  - 7,2 -| Q3.G\n  - 2,5 -| M1.D\n  - 2,7 -| M1.S\n  - 1,6 -| M1.G\n  - 5,5 -| M2.S\n  - 5,7 -| M2.D\n  - 4,6 -| M2.G\n  - 8,5 -| Q4.E\n  - 8,7 -| Q4.C\n  - 7,6 -| Q4.G\nnotes:\n  - text 2,3.5 blue center: \"Q1: npn 2,2\"\n  - text 5,3.5 blue center: \"Q2: pnp 5,2\"\n  - text 8,3.5 blue center: \"Q3: nigbt 8,2\"\n  - text 2,7.5 blue center: \"M1: nmos 2,6\"\n  - text 5,7.5 blue center: \"M2: pmos 5,6\"\n  - text 8,7.5 blue center: \"Q4: pigbt 8,6\"\n  - source 10,1 blue\nstyle:\n  grid: on\n  pitch: 1.2\n",
+    "nets": [
+      "N10: M1.drain",
+      "N11: M1.source",
+      "N12: M1.gate",
+      "N13: M2.source",
+      "N14: M2.drain",
+      "N15: M2.gate",
+      "N16: Q4.emitter",
+      "N17: Q4.collector",
+      "N18: Q4.gate",
+      "N1: Q1.collector",
+      "N2: Q1.emitter",
+      "N3: Q1.base",
+      "N4: Q2.emitter",
+      "N5: Q2.collector",
+      "N6: Q2.base",
+      "N7: Q3.collector",
+      "N8: Q3.emitter",
+      "N9: Q3.gate"
+    ]
+  },
+  {
+    "id": "b740e294f37d",
+    "from": "examples/03-multi-terminal.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 オペアンプとトランス\nparts:\n  U1: opamp 2,2 LM358\n  T1: transformer 7,2 1to1\nwires:\n  - 1,1 |- U1.-\n  - 1,3 |- U1.+\n  - U1.out -| 4,2\n  - 6,1 |- T1.A1\n  - 6,3 |- T1.A2\n  - 9,1 |- T1.B1\n  - 9,3 |- T1.B2\nnotes:\n  - text 1,4 blue: \"U1: opamp 2,2 LM358\"\n  - text 6,4 blue: \"T1: transformer 7,2 1to1\"\n  - source 11,1 blue\nstyle:\n  grid: on\n  pitch: 1.2\n",
+    "nets": [
+      "N1: U1.-",
+      "N2: U1.+",
+      "N3: U1.out",
+      "N4: T1.A1",
+      "N5: T1.A2",
+      "N6: T1.B1",
+      "N7: T1.B2"
+    ]
+  },
+  {
+    "id": "07aad37bff7a",
+    "from": "examples/03-multi-terminal.md#3",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図03 FET の種類\nparts:\n  J1: njfet 2,2\n  J2: pjfet 5,2\n  M1: nmos-e 2,6\n  M2: pmos-e 5,6\n  M3: nmos-d 2,10\n  M4: pmos-d 5,10\nwires:\n  - 2,1 -| J1.D\n  - 2,3 -| J1.S\n  - 1,2 -| J1.G\n  - 5,1 -| J2.S\n  - 5,3 -| J2.D\n  - 4,2 -| J2.G\n  - 2,5 -| M1.D\n  - 2,7 -| M1.S\n  - 1,6 -| M1.G\n  - 5,5 -| M2.S\n  - 5,7 -| M2.D\n  - 4,6 -| M2.G\n  - 2,9 -| M3.D\n  - 2,11 -| M3.S\n  - 1,10 -| M3.G\n  - 5,9 -| M4.S\n  - 5,11 -| M4.D\n  - 4,10 -| M4.G\nnotes:\n  - text 2,3.5 blue center: \"J1: njfet 2,2\"\n  - text 5,3.5 blue center: \"J2: pjfet 5,2\"\n  - text 2,7.5 blue center: \"M1: nmos-e 2,6\"\n  - text 5,7.5 blue center: \"M2: pmos-e 5,6\"\n  - text 2,11.5 blue center: \"M3: nmos-d 2,10\"\n  - text 5,11.5 blue center: \"M4: pmos-d 5,10\"\nstyle:\n  grid: on\n  pitch: 1.2\n",
+    "nets": [
+      "N10: M2.source",
+      "N11: M2.drain",
+      "N12: M2.gate",
+      "N13: M3.drain",
+      "N14: M3.source",
+      "N15: M3.gate",
+      "N16: M4.source",
+      "N17: M4.drain",
+      "N18: M4.gate",
+      "N1: J1.drain",
+      "N2: J1.source",
+      "N3: J1.gate",
+      "N4: J2.source",
+      "N5: J2.drain",
+      "N6: J2.gate",
+      "N7: M1.drain",
+      "N8: M1.source",
+      "N9: M1.gate"
+    ]
+  },
+  {
+    "id": "93a90fb7cb17",
+    "from": "examples/03-multi-terminal.md#4",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図04 2 端子でも足を持つもの\nparts:\n  P1: potentiometer 1,2 3,2 10k\n  T1: thyristor 1,5 3,5\n  T2: triac 1,8 3,8\nwires:\n  - P1.w -- 2,1\n  - T1.g |- 2,4\n  - T2.g |- 2,7\nnotes:\n  - text 1,3 blue: \"P1: potentiometer 1,2 3,2 10k\"\n  - text 1,6 blue: \"T1: thyristor 1,5 3,5\"\n  - text 1,9 blue: \"T2: triac 1,8 3,8\"\nstyle:\n  grid: on\n",
+    "nets": [
+      "N1: P1.1",
+      "N2: P1.2",
+      "N3: T1.1",
+      "N4: T1.2",
+      "N5: T2.1",
+      "N6: T2.2",
+      "N7: P1.wiper",
+      "N8: T1.gate",
+      "N9: T2.gate"
+    ]
+  },
+  {
+    "id": "55da57ea9f19",
+    "from": "examples/03-multi-terminal.md#5",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図05 USB-C から 5V をもらう\nparts:\n  J1: usb-c 2,4\n  R1: resistor 4,2 6,2 330\n  D1: led 6,2 8,2\n  R2: resistor 6,5 6,7 5.1k\n  R3: resistor 4,5 4,7 5.1k\n  G1: ground 8,7\nwires:\n  - J1.VBUS -| 4,2\n  - 8,2 -- 8,7\n  - J1.GND -| 7,7\n  - J1.CC1 -| 6,5\n  - J1.CC2 -| 4,5\n  - 4,7 -- 8,7\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: D1.2 G1 J1.GND R2.2 R3.2",
+      "N1: J1.VBUS R1.1",
+      "N2: D1.1 R1.2",
+      "N3: J1.CC1 R2.1",
+      "N4: J1.CC2 R3.1"
+    ]
+  },
+  {
+    "id": "ceef4ee958e7",
+    "from": "examples/03-multi-terminal.md#6",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図06 超音波センサーの ECHO を 3.3V に落とす\nparts:\n  M1:\n    type: device\n    at: 2,3\n    label: HC-SR04\n    pins: [VCC, TRIG, ECHO, GND]\n    turn: mirror\n  VBUS: port 7,1\n  GP14: port 8,2\n  GP15: port 8,4\n  R1: resistor 6,3.25 6,4 1k\n  R2: resistor 6,4 6,6 2k\n  G1: ground 6,6\nwires:\n  - M1.VCC -| 7,1\n  - M1.TRIG -| 8,2\n  - M1.ECHO -- 6,3.25\n  - 6,4 -- 8,4\n  - M1.GND -| 4,6 -- 6,6\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: G1 M1.GND R2.2",
+      "GP14: GP14 M1.TRIG",
+      "GP15: GP15 R1.2 R2.1",
+      "N1: M1.ECHO R1.1",
+      "VBUS: M1.VCC VBUS"
+    ]
+  },
+  {
+    "id": "86c813187822",
+    "from": "examples/03-multi-terminal.md#7",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図07 光が当たると出力が下がる\nparts:\n  VCC: vcc 3,1\n  R1:  resistor 3,1 3,3 10k\n  Q1:  phototransistor 3,5\n  G1:  ground 3,7\n  OUT: port 6,3\nwires:\n  - 3,3 -- Q1.C\n  - Q1.E -- 3,7\n  - 3,3 -- 6,3\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: G1 Q1.emitter",
+      "OUT: OUT Q1.collector R1.2",
+      "VCC: R1.1 VCC"
+    ]
+  },
+  {
+    "id": "a4fb2c68c46a",
+    "from": "examples/03-multi-terminal.md#8",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図08 温度センサー (LM35) の出力を取り出す\nparts:\n  VCC: vcc 2,1\n  U1:\n    type: ic3\n    at: 4,3\n    label: LM35\n    pins: [+Vs, Vout, GND]\n  G1: ground 7,3\n  OUT: port 7,5\n  C1: capacitor 4,5 4,7 100n\n  G2: ground 4,7\nwires:\n  - 2,1 |- U1.+Vs\n  - U1.GND -| 7,3\n  - U1.Vout -- 4,5 -- 7,5\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: C1.2 G1 G2 U1.GND",
+      "OUT: C1.1 OUT U1.Vout",
+      "VCC: U1.+Vs VCC"
+    ]
+  },
+  {
+    "id": "80f5c605a273",
+    "from": "examples/04-non-inverting-amp.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 非反転アンプ\nparts:\n  IN:  port 1,2\n  C1:  capacitor 1,2 2,2 1u\n  Rb:  resistor 2,2 2,4 100k\n  G1:  ground 2,4\n  U1:  opamp 4,2 +up\n  R2:  resistor 3,3 3,4 1k\n  G2:  ground 3,4\n  R3:  resistor 3,3 5,3 10k\n  OUT: port 6,2\nwires:\n  - 2,2 |- U1.+\n  - 3,3 |- U1.-\n  - U1.out -- 5,2 -- 6,2\n  - 5,3 -- 5,2\nnotes:\n  - source 7,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: G1 G2 R2.2 Rb.2",
+      "IN: C1.1 IN",
+      "N1: C1.2 Rb.1 U1.+",
+      "N2: R2.1 R3.1 U1.-",
+      "OUT: OUT R3.2 U1.out"
+    ]
+  },
+  {
+    "id": "b76374405df4",
+    "from": "examples/05-labels.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 ID と値の出方\nparts:\n  R1:    resistor 1,1 2,1 10k\n  Rload: resistor 5,1 6,1 4.7\n  R:     resistor 9,1 10,1 1M\n  L1:    inductor 1,3 2,3 10m\n  C1:    capacitor 5,3 6,3 2.2u\n  D1:    diode 9,3 10,3 1N4148\nnotes:\n  - text 1,2 blue: \"R1: resistor 1,1 2,1 10k\"\n  - text 5,2 blue: \"Rload: resistor 5,1 6,1 4.7\"\n  - text 9,2 blue: \"R: resistor 9,1 10,1 1M\"\n  - text 1,4 blue: \"L1: inductor 1,3 2,3 10m\"\n  - text 5,4 blue: \"C1: capacitor 5,3 6,3 2.2u\"\n  - text 9,4 blue: \"D1: diode 9,3 10,3 1N4148\"\n  - source 13,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "N10: C1.2",
+      "N11: D1.1",
+      "N12: D1.2",
+      "N1: R1.1",
+      "N2: R1.2",
+      "N3: Rload.1",
+      "N4: Rload.2",
+      "N5: R.1",
+      "N6: R.2",
+      "N7: L1.1",
+      "N8: L1.2",
+      "N9: C1.1"
+    ]
+  },
+  {
+    "id": "2725845ab3ee",
+    "from": "examples/05-labels.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 ラベルを ID と別に書く\nparts:\n  E:   sine 1,1 2,1\n  SW:  switch 4,1 5,1\n  Z:   resistor 7,1 8,1\n  R:   resistor 10,1 11,1\n  E1:  sine 1,3 2,3 l=$\\dot{E}$\n  SW1: switch 4,3 5,3 l=$\\mathrm{SW}$\n  Z1:  resistor 7,3 8,3 l=$\\dot{Z}_L$\n  R1:  resistor 10,3 11,3 l=RL\nnotes:\n  - text 1,1.7 blue left: ラベル無し (ID がそのまま出る)\n  - text 1,3.7 blue left: ラベル有り (図に出る字だけが変わる)\n  - source 13,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "N10: E1.2",
+      "N11: SW1.1",
+      "N12: SW1.2",
+      "N13: Z1.1",
+      "N14: Z1.2",
+      "N15: R1.1",
+      "N16: R1.2",
+      "N1: E.1",
+      "N2: E.2",
+      "N3: SW.1",
+      "N4: SW.2",
+      "N5: Z.1",
+      "N6: Z.2",
+      "N7: R.1",
+      "N8: R.2",
+      "N9: E1.1"
+    ]
+  },
+  {
+    "id": "b385cdcacd7d",
+    "from": "examples/06-bends.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 折れた配線\nparts:\n  R1: resistor 1,1 2,1\n  R2: resistor 5,3 6,3\n  R3: resistor 1,4 2,4\n  R4: resistor 5,2 6,2\nwires:\n  - 2,1 -| 5,3\n  - 2,4 |- 5,2\nnotes:\n  - source 7,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2 R2.1 R3.2 R4.1",
+      "N3: R2.2",
+      "N4: R3.1",
+      "N5: R4.2"
+    ]
+  },
+  {
+    "id": "0dce1a7268e3",
+    "from": "examples/06-bends.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 1 行につないで書く\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2,1\n  C1:  capacitor 3,1 3,2\n  G1:  ground 3,2\n  R2:  resistor 4,1 5,1\n  OUT: port 5,1\nwires:\n  - 2,1 -- 3,1 -- 4,1\nnotes:\n  - source 6,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "N1: C1.1 R1.2 R2.1",
+      "OUT: OUT R2.2"
+    ]
+  },
+  {
+    "id": "3bd836d67c5f",
+    "from": "examples/07-diagonal.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 斜めに置く\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 3,2\n  R2:  resistor 3,2 5,1\n  OUT: port 5,1\nwires:\n  - 1,1 -- 5,1\nnotes:\n  - source 6,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "IN/OUT: IN OUT R1.1 R2.2",
+      "N1: R1.2 R2.1"
+    ]
+  },
+  {
+    "id": "80d162de3dd4",
+    "from": "examples/08-themes.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 テーマ auto\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2,1 10k\n  C1:  capacitor 2,1 2,2 100n\n  OUT: port 3,1\n  G1:  ground 2,2\nwires:\n  - 2,1 -- 3,1\nnotes:\n  - source 4,1 blue\nstyle:\n  theme: auto\n  grid: on\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  },
+  {
+    "id": "95de7f66cd8b",
+    "from": "examples/08-themes.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 テーマ light\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2,1 10k\n  C1:  capacitor 2,1 2,2 100n\n  OUT: port 3,1\n  G1:  ground 2,2\nwires:\n  - 2,1 -- 3,1\nnotes:\n  - source 4,1 blue\nstyle:\n  theme: light\n  grid: on\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  },
+  {
+    "id": "68537a58bf7f",
+    "from": "examples/08-themes.md#3",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図03 テーマ dark\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2,1 10k\n  C1:  capacitor 2,1 2,2 100n\n  OUT: port 3,1\n  G1:  ground 2,2\nwires:\n  - 2,1 -- 3,1\nnotes:\n  - source 4,1 blue\nstyle:\n  theme: dark\n  grid: on\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  },
+  {
+    "id": "876584c2ecfb",
+    "from": "examples/08-themes.md#4",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図04 テーマ mono\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2,1 10k\n  C1:  capacitor 2,1 2,2 100n\n  OUT: port 3,1\n  G1:  ground 2,2\nwires:\n  - 2,1 -- 3,1\nnotes:\n  - source 4,1 blue\nstyle:\n  theme: mono\n  grid: on\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  },
+  {
+    "id": "28ea93ac6328",
+    "from": "examples/09-style.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 色の上書き\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2,1 10k\n  C1:  capacitor 2,1 2,2 100n\n  OUT: port 3,1\n  G1:  ground 2,2\nwires:\n  - 2,1 -- 3,1\nnotes:\n  - source 4,1 blue\nstyle:\n  ink-color: '#14532d'\n  paper-color: '#f0fdf4'\n  grid-color: '#86efac'\n  grid: on\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  },
+  {
+    "id": "dc4222138417",
+    "from": "examples/09-style.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 pitch と wire-width\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 3,1 10k\n  C1:  capacitor 3,1 3,3 100n\n  OUT: port 4,1\n  G1:  ground 3,3\nwires:\n  - 3,1 -- 4,1\nnotes:\n  - source 5,1 blue\nstyle:\n  grid: on\n  pitch: 1.2\n  wire-width: 1.6\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  },
+  {
+    "id": "939a030b518a",
+    "from": "examples/09-style.md#3",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図03 記号の流儀 american\nparts:\n  R1: resistor 1,1 2,1 10k\n  L1: inductor 4,1 5,1 10m\nnotes:\n  - source 6,1 blue\nstyle:\n  grid: on\n  standard: american\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2",
+      "N3: L1.1",
+      "N4: L1.2"
+    ]
+  },
+  {
+    "id": "db068e391836",
+    "from": "examples/09-style.md#4",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図04 記号の流儀 european\nparts:\n  R1: resistor 1,1 2,1 10k\n  L1: inductor 4,1 5,1 10m\nnotes:\n  - source 6,1 blue\nstyle:\n  grid: on\n  standard: european\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2",
+      "N3: L1.1",
+      "N4: L1.2"
+    ]
+  },
+  {
+    "id": "a908a012ff41",
+    "from": "examples/09-style.md#5",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図05 記号の流儀 jis\nparts:\n  R1: resistor 1,1 2,1 10k\n  L1: inductor 4,1 5,1 10m\nnotes:\n  - source 6,1 blue\nstyle:\n  grid: on\n  standard: jis\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2",
+      "N3: L1.1",
+      "N4: L1.2"
+    ]
+  },
+  {
+    "id": "5ecd0c65b61b",
+    "from": "examples/09-style.md#6",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図06 出力の横幅\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2,1 10k\n  C1:  capacitor 2,1 2,2 100n\n  OUT: port 3,1\n  G1:  ground 2,2\nwires:\n  - 2,1 -- 3,1\nnotes:\n  - source 4,1 blue\nstyle:\n  grid: on\n  width: 320\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  },
+  {
+    "id": "665d50622733",
+    "from": "examples/09-style.md#7",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図07 版の刻印\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2,1 10k\n  C1:  capacitor 2,1 2,2 100n\n  OUT: port 3,1\n  G1:  ground 2,2\nwires:\n  - 2,1 -- 3,1\nnotes:\n  - source 4,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  },
+  {
+    "id": "b86c139ba04e",
+    "from": "examples/10-grid.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 グリッド\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2,1 10k\n  C1:  capacitor 2,1 2,2 100n\n  OUT: port 3,1\n  G1:  ground 2,2\nwires:\n  - 2,1 -- 3,1\nnotes:\n  - source 4,1 blue\nstyle:\n  grid: on\n  grid-to: 4,3\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  },
+  {
+    "id": "098e69e0911c",
+    "from": "examples/11-logic.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 ロジックゲート\nparts:\n  U1: and 2,2 7408\n  U2: or 5,2 7432\n  U3: nand 8,2 7400\n  U4: nor 11,2 7402\n  U5: xor 2,5 7486\n  U6: xnor 5,5 74266\n  U7: not 8,5 7404\n  U8: buffer 11,5 7407\nwires:\n  - 1,1 |- U1.a\n  - 1,3 |- U1.b\n  - U1.out -| 3,2\n  - 4,1 |- U2.a\n  - 4,3 |- U2.b\n  - U2.out -| 6,2\n  - 7,1 |- U3.a\n  - 7,3 |- U3.b\n  - U3.out -| 9,2\n  - 10,1 |- U4.a\n  - 10,3 |- U4.b\n  - U4.out -| 12,2\n  - 1,4 |- U5.a\n  - 1,6 |- U5.b\n  - U5.out -| 3,5\n  - 4,4 |- U6.a\n  - 4,6 |- U6.b\n  - U6.out -| 6,5\n  - 7,4 |- U7.in\n  - U7.out -| 9,5\n  - 10,4 |- U8.in\n  - U8.out -| 12,5\nnotes:\n  - text 2,3 blue center: \"U1: and 2,2 7408\"\n  - text 5,3 blue center: \"U2: or 5,2 7432\"\n  - text 8,3 blue center: \"U3: nand 8,2 7400\"\n  - text 11,3 blue center: \"U4: nor 11,2 7402\"\n  - text 2,6 blue center: \"U5: xor 2,5 7486\"\n  - text 5,6 blue center: \"U6: xnor 5,5 74266\"\n  - text 8,6 blue center: \"U7: not 8,5 7404\"\n  - text 11,6 blue center: \"U8: buffer 11,5 7407\"\nstyle:\n  grid: on\n",
+    "nets": [
+      "N10: U4.in 1",
+      "N11: U4.in 2",
+      "N12: U4.out",
+      "N13: U5.in 1",
+      "N14: U5.in 2",
+      "N15: U5.out",
+      "N16: U6.in 1",
+      "N17: U6.in 2",
+      "N18: U6.out",
+      "N19: U7.in",
+      "N1: U1.in 1",
+      "N20: U7.out",
+      "N21: U8.in",
+      "N22: U8.out",
+      "N2: U1.in 2",
+      "N3: U1.out",
+      "N4: U2.in 1",
+      "N5: U2.in 2",
+      "N6: U2.out",
+      "N7: U3.in 1",
+      "N8: U3.in 2",
+      "N9: U3.out"
+    ]
+  },
+  {
+    "id": "39b8a2bae328",
+    "from": "examples/11-logic.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 DIP の IC\nparts:\n  U1: dip8 3,3 NE555\nwires:\n  - 1,1 |- U1.GND\n  - 1,5 |- U1.RESET\n  - U1.CONT -| 5,5\n  - U1.VCC -| 5,1\nnotes:\n  - text 1,6 blue: \"U1: dip8 3,3 NE555\"\n  - source 7,1 blue\nstyle:\n  grid: on\n  pitch: 1\n",
+    "nets": [
+      "N1: U1.GND",
+      "N2: U1.RESET",
+      "N3: U1.CONT",
+      "N4: U1.VCC"
+    ]
+  },
+  {
+    "id": "e7d4f769ef9f",
+    "from": "examples/11-logic.md#3",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図03 切り替えスイッチ\nparts:\n  S1: spdt 2,2\nwires:\n  - 1,2 |- S1.in\n  - S1.1 -| 4,1\n  - S1.2 -| 4,3\nnotes:\n  - text 1,4 blue: \"S1: spdt 2,2\"\n  - source 6,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "N1: S1.in",
+      "N2: S1.out 1",
+      "N3: S1.out 2"
+    ]
+  },
+  {
+    "id": "e026f75409c0",
+    "from": "examples/11-logic.md#4",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図04 ゲートの足の番号\nparts:\n  IN1: port 1,2\n  U1A: not 4,2 74HC14\n  U1B: not 8,2 74HC14\n  OUT1: port 12,2\n  IN2: port 1,3\n  IN3: port 1,5\n  U2A: nand 6,4 74HC00\n  OUT2: port 11,4\nwires:\n  - 1,2 -- U1A.in\n  - U1A.out -- U1B.in\n  - U1B.out -- 12,2\n  - 1,3 |- U2A.in1\n  - 1,5 |- U2A.in2\n  - U2A.out -- 11,4\nstyle:\n  grid: on\n",
+    "nets": [
+      "IN1: IN1 U1A.in",
+      "IN2: IN2 U2A.in 1",
+      "IN3: IN3 U2A.in 2",
+      "N1: U1A.out U1B.in",
+      "OUT1: OUT1 U1B.out",
+      "OUT2: OUT2 U2A.out"
+    ]
+  },
+  {
+    "id": "978bec551b64",
+    "from": "examples/11-logic.md#5",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図05 74HC595 の箱\nparts:\n  SER: port 1,3\n  SRCLK: port 1,5\n  RCLK: port 1,7\n  U1: ic 6,5 74HC595\n  QA: port 10,3\n  QB: port 9,4\n  VCC: vcc 6,1\n  G1: ground 6,9\nwires:\n  - 1,3 |- U1.SER\n  - 1,5 |- U1.SRCLK\n  - 1,7 |- U1.RCLK\n  - U1.QA -| 10,3\n  - U1.QB -| 9,4\n  - 6,1 -- 6,2 -- U1.VCC\n  - 6,2 -| U1.SRCLR\n  - U1.GND -- 6,8 -- 6,9\n  - 6,8 -| U1.OE\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: G1 U1.GND U1.OE",
+      "QA: QA U1.QA",
+      "QB: QB U1.QB",
+      "RCLK: RCLK U1.RCLK",
+      "SER: SER U1.SER",
+      "SRCLK: SRCLK U1.SRCLK",
+      "VCC: U1.SRCLR U1.VCC VCC"
+    ]
+  },
+  {
+    "id": "4070c3536ec6",
+    "from": "examples/11-logic.md#6",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図06 CD4013B で 2 分周\nparts:\n  CLK: port 1,4\n  U1: ic 6,5 CD4013B\n  OUT: port 11,5\n  VDD: vcc 6,1\n  G1: ground 6,9\nwires:\n  - 1,4 -| U1.CLOCK1\n  - U1./Q1 -| 9,5\n  - 9,5 -- 11,5\n  - 9,5 -- 9,2\n  - 9,2 -- 3,2\n  - 3,2 |- U1.D1\n  - U1.SET1 -| 4,6\n  - U1.RESET1 -| 4,6\n  - 4,6 -- 4,8\n  - 4,8 -- 6,8\n  - 6,1 |- U1.VDD\n  - U1.VSS |- 6,8 -- 6,9\nstyle:\n  grid: on\n",
+    "nets": [
+      "CLK: CLK U1.CLOCK1",
+      "GND: G1 U1.RESET1 U1.SET1 U1.VSS",
+      "OUT: OUT U1./Q1 U1.D1",
+      "VDD: U1.VDD VDD"
+    ]
+  },
+  {
+    "id": "c234c359f827",
+    "from": "examples/11-logic.md#7",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図07 CD4040B のリプルカウンタ\nparts:\n  CLK: port 1,3\n  U1: ic 6,5 CD4040B\n  Q1: port 11,3\n  Q4: port 11,5\n  Q12: port 11,9\n  VDD: vcc 6,1\n  G1: ground 6,11\n  G2: ground 3,11\nwires:\n  - 1,3 -| U1.CLOCK\n  - U1.R -| 3,11\n  - U1.Q1 -| 11,3\n  - U1.Q4 -| 11,5\n  - U1.Q12 -| 11,9\n  - 6,1 |- U1.VDD\n  - U1.VSS |- 6,11\nstyle:\n  grid: on\n",
+    "nets": [
+      "CLK: CLK U1.CLOCK",
+      "GND: G1 G2 U1.R U1.VSS",
+      "Q12: Q12 U1.Q12",
+      "Q1: Q1 U1.Q1",
+      "Q4: Q4 U1.Q4",
+      "VDD: U1.VDD VDD"
+    ]
+  },
+  {
+    "id": "c123af82de24",
+    "from": "examples/12-notes.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 注釈\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2,1 10k\n  C1:  capacitor 2,1 2,2 100n\n  OUT: port 3,1\n  G1:  ground 2,2\nwires:\n  - 2,1 -- 3,1\nnotes:\n  - source 4,1 blue\n  - circle R1\n  - text 1,3: ここでカットオフ 159 Hz\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  },
+  {
+    "id": "ecb90980e51a",
+    "from": "examples/12-notes.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 注釈の色\nparts:\n  R1: resistor 1,1 3,1\n  R2: resistor 4,1 6,1\n  R3: resistor 1,3 3,3\n  R4: resistor 4,3 6,3\nnotes:\n  - circle R1 red\n  - circle R2 blue\n  - circle R3 green\n  - circle R4 orange\n  - text 2,1.7 red center: red\n  - text 5,1.7 blue center: blue\n  - text 1,2 blue: \"R1: resistor 1,1 3,1\"\n  - text 4,2 blue: \"R2: resistor 4,1 6,1\"\n  - text 2,3.7 green center: green\n  - text 5,3.7 orange center: orange\n  - text 1,4 blue: \"R3: resistor 1,3 3,3\"\n  - text 4,4 blue: \"R4: resistor 4,3 6,3\"\nstyle:\n  grid: on\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2",
+      "N3: R2.1",
+      "N4: R2.2",
+      "N5: R3.1",
+      "N6: R3.2",
+      "N7: R4.1",
+      "N8: R4.2"
+    ]
+  },
+  {
+    "id": "c1d6960454eb",
+    "from": "examples/12-notes.md#3",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図03 日本語\nparts:\n  V1: battery 1,1 1,2 9\n  R1: resistor 1,1 3,1 470\n  D1: led 3,1 3,2\n  G1: ground 1,2\nwires:\n  - 1,2 -- 3,2\nnotes:\n  - source 5,1 blue\n  - circle D1 orange\n  - text 1,3: LED の順方向電圧は 2 V ぐらい\n  - text 1,4: 電流は (9 - 2) / 470 で 15 mA\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: D1.2 G1 V1.2",
+      "N1: R1.1 V1.1",
+      "N2: D1.1 R1.2"
+    ]
+  },
+  {
+    "id": "5bfcb8f66d78",
+    "from": "examples/12-notes.md#4",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図04 字の大きさ\nparts:\n  R1: resistor 1,1 2,1 10k\nnotes:\n  - text 1,2 tiny: tiny (極小)\n  - text 1,3 small: small (小)\n  - text 1,4: 書かなければ普通\n  - text 1,5 large: large (大)\n  - text 1,6 huge: huge (極大)\n  - source 3,1 blue\nstyle:\n  grid: on\n  grid-to: 2,6\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2"
+    ]
+  },
+  {
+    "id": "d7cc9c02c7e1",
+    "from": "examples/12-notes.md#5",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図05 寄せと太字\nparts:\n  R1: resistor 1,1 2,1 10k\nnotes:\n  - circle 2,2\n  - text 2,2 left: left (番地が左端)\n  - circle 2,3\n  - text 2,3 center: center (番地が真ん中)\n  - circle 2,4\n  - text 2,4 right: right (番地が右端)\n  - text 2,5 bold: bold で太字になる\n  - source 5,1 blue\nstyle:\n  grid: on\n  grid-to: 3,5\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2"
+    ]
+  },
+  {
+    "id": "d25ec2cc8ba9",
+    "from": "examples/12-notes.md#6",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図06 枠と指し棒\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2,1 10k\n  C1:  capacitor 2,1 2,2 100n\n  OUT: port 3,1\n  G1:  ground 2,2\nwires:\n  - 2,1 -- 3,1\nnotes:\n  - box 1,1 3,3 blue\n  - text 2,4 blue center: box a1 c3 blue\n  - arrow 4,2 R1\n  - text 4,2 red: R1のコメント\n  - source 7,1 blue\nstyle:\n  grid: on\n  grid-to: 6,3\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  },
+  {
+    "id": "f307c1f7635e",
+    "from": "examples/12-notes.md#7",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図07 直線と実線の枠\nparts:\n  R1: resistor 2,2 4,2 10k\n  R2: resistor 2,4 4,4 4.7k\nnotes:\n  - box 1,1 5,5 ink solid\n  - line 1,1 5,1 ink\n  - line 1,3 5,3 ink\n  - line 1,5 5,5 ink\n  - text 1,2.5 blue left: line で仕切る\n  - text 1,6 blue: box a1 e5 ink solid\n  - source 8,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2",
+      "N3: R2.1",
+      "N4: R2.2"
+    ]
+  },
+  {
+    "id": "dbc043d9bc5f",
+    "from": "examples/12-notes.md#8",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図08 行送り\nparts:\n  R1: resistor 1,1 2,1 10k\nnotes:\n  - text 3,1 blue bold: tight\n  - source 3,2 tight\n  - text 10,1 blue bold: loose\n  - source 10,2 loose\nstyle:\n  pitch: 1\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2"
+    ]
+  },
+  {
+    "id": "039e1505ae30",
+    "from": "examples/13-points.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 名前で組んだ非反転アンプ\npoints:\n  vin: 1,2\n  fb:  3,3\nparts:\n  IN:  port vin\n  C1:  capacitor vin 2,2 1u\n  Rb:  resistor 2,2 2,4 100k\n  G1:  ground 2,4\n  U1:  opamp 4,2 +up\n  R2:  resistor fb 3,4 1k\n  G2:  ground 3,4\n  R3:  resistor fb 5,3 10k\n  OUT: port 6,2\nwires:\n  - 2,2 -| U1.+\n  - fb |- U1.-\n  - U1.out -- 5,2 -- 6,2\n  - 5,3 -- 5,2\nnotes:\n  - source 7,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: G1 G2 R2.2 Rb.2",
+      "IN: C1.1 IN",
+      "N1: C1.2 Rb.1 U1.+",
+      "OUT: OUT R3.2 U1.out",
+      "fb: R2.1 R3.1 U1.-"
+    ]
+  },
+  {
+    "id": "5387d73cf2bc",
+    "from": "examples/14-half-step.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 交点の間に節点を置く\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2.5,1 10k\n  C1:  capacitor 2.5,1 2.5,3 100n\n  G1:  ground 2.5,3\n  OUT: port 4,1\nwires:\n  - 2.5,1 -- 4,1\nnotes:\n  - source 5,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  },
+  {
+    "id": "515ec6a29e2a",
+    "from": "examples/14-half-step.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 並んだ枝の間に 1 本足す\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 5,1 1k\n  R2:  resistor 1,2 5,2 2k\n  R3:  resistor 1,2.5 5,2.5 3k\n  R4:  resistor 1,3 5,3 4.7k\n  OUT: port 5,1\nwires:\n  - 1,1 -- 1,2 -- 1,3\n  - 5,1 -- 5,2 -- 5,3\nnotes:\n  - source 6,1 blue\nstyle:\n  grid: on\n  pitch: 3\n",
+    "nets": [
+      "IN: IN R1.1 R2.1 R3.1 R4.1",
+      "OUT: OUT R1.2 R2.2 R3.2 R4.2"
+    ]
+  },
+  {
+    "id": "3f16d17b8ffe",
+    "from": "examples/14-half-step.md#3",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図03 x は右へ、y は下へ\nparts:\n  P1: port 1,1\n  P2: port 3.5,1\n  P3: port 6,1.5\n  P4: port 9.5,1.5\nnotes:\n  - text 1,2 blue center: 交点\n  - text 3,2 blue center: x を .5 (右へ)\n  - text 6,2 blue center: y を .5 (下へ)\n  - text 9,2 blue center: 両方 .5\n  - source 11,1 blue\nstyle:\n  grid: on\n  pitch: 3\n",
+    "nets": [
+      "P1: P1",
+      "P2: P2",
+      "P3: P3",
+      "P4: P4"
+    ]
+  },
+  {
+    "id": "cd9231551dbd",
+    "from": "examples/15-arrows.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 電流の矢と電圧の符号\nparts:\n  E: battery 1,2 1,4\n  S: switch 1,2 2,2\n  R: resistor 2,2 3,2 i=i\n  C: capacitor 3,2 3,4 v=vC\nwires:\n  - 1,4 -- 3,4\nnotes:\n  - source 5,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "N1: E.1 S.1",
+      "N2: C.2 E.2",
+      "N3: R.1 S.2",
+      "N4: C.1 R.2"
+    ]
+  },
+  {
+    "id": "c6de6eb5fc44",
+    "from": "examples/15-arrows.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 番地を入れ替えて矢を返す\nparts:\n  R1: resistor 1,1 3,1 i=i1\n  R2: resistor 3,3 1,3 i=i2\nnotes:\n  - source 5,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2",
+      "N3: R2.1",
+      "N4: R2.2"
+    ]
+  },
+  {
+    "id": "bcafe80768d4",
+    "from": "examples/15-arrows.md#3",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図03 値と電流の矢は並べて書ける\nparts:\n  R1: resistor 1,1 3,1 10k i=i1\n  L1: inductor 1,3 3,3 10m i=i2\nnotes:\n  - source 5,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2",
+      "N3: L1.1",
+      "N4: L1.2"
+    ]
+  },
+  {
+    "id": "fe9c74b7d860",
+    "from": "examples/15-arrows.md#4",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図04 jis では電圧も矢になる\nparts:\n  E: battery 1,2 1,4\n  S: switch 1,2 2,2\n  R: resistor 2,2 3,2 i=i\n  C: capacitor 3,2 3,4 v=vC\nwires:\n  - 1,4 -- 3,4\nnotes:\n  - source 5,1 blue\nstyle:\n  grid: on\n  standard: jis\n",
+    "nets": [
+      "N1: E.1 S.1",
+      "N2: C.2 E.2",
+      "N3: R.1 S.2",
+      "N4: C.1 R.2"
+    ]
+  },
+  {
+    "id": "b0e1a4be1396",
+    "from": "examples/16-orientation.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 記号を回す\nparts:\n  Q1: npn 2,2\n  Q2: npn 5,2 r90\n  Q3: npn 8,2 r180\n  Q4: npn 11,2 r270\nnotes:\n  - text 2,4 blue center: \"npn 2,2\"\n  - text 5,4 blue center: \"npn 5,2 r90\"\n  - text 8,4 blue center: \"npn 8,2 r180\"\n  - text 11,4 blue center: \"npn 11,2 r270\"\n  - source 13,1 blue\nstyle:\n  grid: on\n",
+    "nets": []
+  },
+  {
+    "id": "213d86ad7e4a",
+    "from": "examples/16-orientation.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 裏返す\nparts:\n  U1: opamp 3,2\n  U2: opamp 8,2 mirror\n  Q1: npn 3,6\n  Q2: npn 8,6 r180 mirror\nnotes:\n  - text 3,4 blue center: \"opamp 3,2\"\n  - text 8,4 blue center: \"opamp 8,2 mirror\"\n  - text 3,8 blue center: \"npn 3,6\"\n  - text 8,8 blue center: \"npn 8,6 r180 mirror\"\n  - source 11,1 blue\nstyle:\n  grid: on\n",
+    "nets": []
+  },
+  {
+    "id": "5e4c5eac9347",
+    "from": "examples/16-orientation.md#3",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図03 回した記号に配線を引く\nparts:\n  IN:  port 5,1\n  R1:  resistor 5,1 5,2 10k\n  Q1:  npn 5,3 r90\n  RC:  resistor 7,3 9,3 1k\n  VCC: vcc 9,3\n  G1:  ground 3,3 r90\nwires:\n  - 5,2 -- Q1.b\n  - Q1.c -- 7,3\n  - Q1.e -- 3,3\nnotes:\n  - source 11,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: G1 Q1.emitter",
+      "IN: IN R1.1",
+      "N1: Q1.base R1.2",
+      "N2: Q1.collector RC.1",
+      "VCC: RC.2 VCC"
+    ]
+  },
+  {
+    "id": "7cc8875aa2b7",
+    "from": "examples/17-named-chips.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 トランジスタでリレーを駆動する\nparts:\n  VCC: vcc 3,1\n  D1:  diode 2,4 2,2 1N4148\n  K1:  relay 4,3 G5V-2\n  Q1:  npn 3,6\n  R1:  resistor 1,6 2,6 1k\n  IN:  port 1,6\n  G1:  ground 3,8\n  R2:  resistor 7,1 7,2 330\n  D2:  led 7,2 6,2\n  G2:  ground 5,5\nwires:\n  - 3,1 -- 3,2 -- 2,2\n  - 3,1 -- 7,1\n  - K1.A1 |- 3,2\n  - K1.A2 |- 3,4\n  - 2,4 -- 3,4 -- Q1.C\n  - 2,6 -- Q1.B\n  - Q1.E -- 3,8\n  - K1.NO1 |- 6,2\n  - K1.COM1 |- 5,5\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: G1 G2 K1.COM1 Q1.emitter",
+      "IN: IN R1.1",
+      "N1: D1.1 K1.A2 Q1.collector",
+      "N2: Q1.base R1.2",
+      "N3: D2.1 R2.2",
+      "N4: D2.2 K1.NO1",
+      "VCC: D1.2 K1.A1 R2.1 VCC"
+    ]
+  },
+  {
+    "id": "e523c8dfa42e",
+    "from": "examples/17-named-chips.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 フォトカプラで絶縁する\nparts:\n  IN:   port 1,2\n  R1:   resistor 1,2 3,2 1k\n  U1:   photocoupler 5,3 PC817\n  G1:   ground 3,5\n  VDD:  vcc 8,1\n  R2:   resistor 8,1 8,2 10k\n  OUT:  port 10,2\n  GND2: port 8,5\nwires:\n  - 3,2 -| U1.A\n  - U1.K |- 3,5\n  - U1.C |- 8,2\n  - 8,2 -- 10,2\n  - U1.E |- 8,5\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND2: GND2 U1.E",
+      "GND: G1 U1.K",
+      "IN: IN R1.1",
+      "N1: R1.2 U1.A",
+      "OUT: OUT R2.2 U1.C",
+      "VDD: R2.1 VDD"
+    ]
+  },
+  {
+    "id": "ab02619c7454",
+    "from": "examples/17-named-chips.md#3",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図03 7 セグメント LED\nparts:\n  GP0: port 1,1\n  R1:  resistor 1,1 3,1 330\n  DS1: seg7 5,3 5161AS\n  G1:  ground 3,5\nwires:\n  - 3,1 -| DS1.a\n  - DS1.COM1 -| 3,5\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: DS1.COM1 G1",
+      "GP0: GP0 R1.1",
+      "N1: DS1.a R1.2"
+    ]
+  },
+  {
+    "id": "0b8dc2b539be",
+    "from": "examples/18-port-direction.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 入力・出力・双方向の端子\nparts:\n  CLK: port 1,2 in\n  EN: port 1,4 in\n  U1A: and 5,3.24 74HC08\n  Y: port 9,3.24 out\n  D0: port 1,6 inout\n  U2: ic 8,8 74HC245\n  B1: port 12,6.5 inout\n  VM: port 1,9.5\n  R1: resistor 3,9.5 5,9.5 10k\nwires:\n  - 1,2 |- U1A.a\n  - 1,4 |- U1A.b\n  - U1A.out -- 9,3.24\n  - 1,6 -| U2.A1\n  - U2.B1 -| 12,6.5\n  - 1,9.5 -- 3,9.5\nstyle:\n  pitch: 1\n",
+    "nets": [
+      "B1: B1 U2.B1",
+      "CLK: CLK U1A.in 1",
+      "D0: D0 U2.A1",
+      "EN: EN U1A.in 2",
+      "N1: R1.2",
+      "VM: R1.1 VM",
+      "Y: U1A.out Y"
+    ]
+  },
+  {
+    "id": "d93fc1139f36",
+    "from": "examples/19-gallery-symbols.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 ギャラリー 2 端子の記号 (1/2)\nparts:\n  R1: resistor 1.5,2 3.5,2\n  R2: resistor-var 4.75,2 6.75,2\n  P1: potentiometer 8.25,2 10.25,2\n  C1: capacitor 11.5,2 13.5,2\n  C2: ecap 1.5,4.5 3.5,4.5\n  C3: capacitor-var 4.75,4.5 6.75,4.5\n  D1: varicap 8.25,4.5 10.25,4.5\n  L1: inductor 11.5,4.5 13.5,4.5\n  R3: photoresistor 1.5,7 3.5,7\n  R4: thermistor 4.75,7 6.75,7\n  R5: thermistor-ntc 8.25,7 10.25,7\n  R6: thermistor-ptc 11.5,7 13.5,7\n  R7: varistor 1.5,9.5 3.5,9.5\n  X1: crystal 4.75,9.5 6.75,9.5\n  D2: diode 8.25,9.5 10.25,9.5\n  D3: led 11.5,9.5 13.5,9.5\n  D4: zener 1.5,12 3.5,12\n  D5: schottky 4.75,12 6.75,12\n  D6: photodiode 8.25,12 10.25,12\n  D7: diac 11.5,12 13.5,12\n  T1: thyristor 1.5,14.5 3.5,14.5\n  T2: triac 4.75,14.5 6.75,14.5\n  V1: vsource 8.25,14.5 10.25,14.5\n  V2: sine 11.5,14.5 13.5,14.5\n  V3: square 1.5,17 3.5,17\n  V4: triangle 4.75,17 6.75,17\n  I1: isource 8.25,17 10.25,17\n  B1: battery 11.5,17 13.5,17\n  PV1: solar 1.5,19.5 3.5,19.5\n  S1: switch 4.75,19.5 6.75,19.5\n  S2: switch-nc 8.25,19.5 10.25,19.5\n  S3: button 11.5,19.5 13.5,19.5\nnotes:\n  - text 2.5,1.33 small blue center: 抵抗\n  - text 2.5,2.78 small center: resistor\n  - text 5.75,1.33 small blue center: 可変抵抗 (2 端子)\n  - text 5.75,2.78 small center: resistor-var\n  - text 9.25,1.33 small blue center: ポテンショメータ (3 端子)\n  - text 9.25,2.78 small center: potentiometer\n  - text 12.5,1.33 small blue center: コンデンサ\n  - text 12.5,2.78 small center: capacitor\n  - text 2.5,3.83 small blue center: 電解コンデンサ\n  - text 2.5,5.28 small center: ecap\n  - text 5.75,3.83 small blue center: 可変コンデンサ (バリコン)\n  - text 5.75,5.28 small center: capacitor-var\n  - text 9.25,3.83 small blue center: バリキャップ\n  - text 9.25,5.28 small center: varicap\n  - text 12.5,3.83 small blue center: コイル\n  - text 12.5,5.28 small center: inductor\n  - text 2.5,6.33 small blue center: CdS セル\n  - text 2.5,7.78 small center: photoresistor\n  - text 5.75,6.33 small blue center: サーミスタ\n  - text 5.75,7.78 small center: thermistor\n  - text 9.25,6.33 small blue center: NTC サーミスタ\n  - text 9.25,7.78 small center: thermistor-ntc\n  - text 12.5,6.33 small blue center: PTC サーミスタ\n  - text 12.5,7.78 small center: thermistor-ptc\n  - text 2.5,8.83 small blue center: バリスタ\n  - text 2.5,10.28 small center: varistor\n  - text 5.75,8.83 small blue center: 水晶振動子\n  - text 5.75,10.28 small center: crystal\n  - text 9.25,8.83 small blue center: ダイオード\n  - text 9.25,10.28 small center: diode\n  - text 12.5,8.83 small blue center: LED\n  - text 12.5,10.28 small center: led\n  - text 2.5,11.33 small blue center: ツェナー\n  - text 2.5,12.78 small center: zener\n  - text 5.75,11.33 small blue center: ショットキー\n  - text 5.75,12.78 small center: schottky\n  - text 9.25,11.33 small blue center: フォトダイオード\n  - text 9.25,12.78 small center: photodiode\n  - text 12.5,11.33 small blue center: ダイアック\n  - text 12.5,12.78 small center: diac\n  - text 2.5,13.83 small blue center: サイリスタ (SCR)\n  - text 2.5,15.28 small center: thyristor\n  - text 5.75,13.83 small blue center: トライアック\n  - text 5.75,15.28 small center: triac\n  - text 9.25,13.83 small blue center: 直流電源\n  - text 9.25,15.28 small center: vsource\n  - text 12.5,13.83 small blue center: 交流電源 (正弦波)\n  - text 12.5,15.28 small center: sine\n  - text 2.5,16.33 small blue center: 方形波電源\n  - text 2.5,17.78 small center: square\n  - text 5.75,16.33 small blue center: 三角波電源\n  - text 5.75,17.78 small center: triangle\n  - text 9.25,16.33 small blue center: 定電流源\n  - text 9.25,17.78 small center: isource\n  - text 12.5,16.33 small blue center: 電池\n  - text 12.5,17.78 small center: battery\n  - text 2.5,18.83 small blue center: 太陽電池\n  - text 2.5,20.28 small center: solar\n  - text 5.75,18.83 small blue center: スイッチ (a 接点)\n  - text 5.75,20.28 small center: switch\n  - text 9.25,18.83 small blue center: スイッチ (b 接点)\n  - text 9.25,20.28 small center: switch-nc\n  - text 12.5,18.83 small blue center: 押しボタン (a 接点)\n  - text 12.5,20.28 small center: button\n",
+    "nets": [
+      "N10: C2.2",
+      "N11: C3.1",
+      "N12: C3.2",
+      "N13: D1.1",
+      "N14: D1.2",
+      "N15: L1.1",
+      "N16: L1.2",
+      "N17: R3.1",
+      "N18: R3.2",
+      "N19: R4.1",
+      "N1: R1.1",
+      "N20: R4.2",
+      "N21: R5.1",
+      "N22: R5.2",
+      "N23: R6.1",
+      "N24: R6.2",
+      "N25: R7.1",
+      "N26: R7.2",
+      "N27: X1.1",
+      "N28: X1.2",
+      "N29: D2.1",
+      "N2: R1.2",
+      "N30: D2.2",
+      "N31: D3.1",
+      "N32: D3.2",
+      "N33: D4.1",
+      "N34: D4.2",
+      "N35: D5.1",
+      "N36: D5.2",
+      "N37: D6.1",
+      "N38: D6.2",
+      "N39: D7.1",
+      "N3: R2.1",
+      "N40: D7.2",
+      "N41: T1.1",
+      "N42: T1.2",
+      "N43: T2.1",
+      "N44: T2.2",
+      "N45: V1.1",
+      "N46: V1.2",
+      "N47: V2.1",
+      "N48: V2.2",
+      "N49: V3.1",
+      "N4: R2.2",
+      "N50: V3.2",
+      "N51: V4.1",
+      "N52: V4.2",
+      "N53: I1.1",
+      "N54: I1.2",
+      "N55: B1.1",
+      "N56: B1.2",
+      "N57: PV1.1",
+      "N58: PV1.2",
+      "N59: S1.1",
+      "N5: P1.1",
+      "N60: S1.2",
+      "N61: S2.1",
+      "N62: S2.2",
+      "N63: S3.1",
+      "N64: S3.2",
+      "N6: P1.2",
+      "N7: C1.1",
+      "N8: C1.2",
+      "N9: C2.1"
+    ]
+  },
+  {
+    "id": "3c0be58480ca",
+    "from": "examples/19-gallery-symbols.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 ギャラリー 2 端子の記号 (2/2)\nparts:\n  S1: button-nc 1.5,2 3.5,2\n  S2: reed 4.75,2 6.75,2\n  F1: fuse 8.25,2 10.25,2\n  FB1: ferrite-bead 11.5,2 13.5,2\n  P1: lamp 1.5,4.5 3.5,4.5\n  LS1: speaker 4.75,4.5 6.75,4.5\n  LS2: speaker-piezo 8.25,4.5 10.25,4.5\n  MK1: mic 11.5,4.5 13.5,4.5\n  M1: motor 1.5,7 3.5,7\n  TL1: tline 4.75,7 6.75,7\n  A1: ammeter 8.25,7 10.25,7\n  V1: voltmeter 11.5,7 13.5,7\n  M2: ohmmeter 1.5,9.5 3.5,9.5\n  W1: wattmeter 4.75,9.5 6.75,9.5\n  G1: galvanometer 8.25,9.5 10.25,9.5\n  D1: detector 11.5,9.5 13.5,9.5\n  SH1: short 1.5,12 3.5,12\n  B1: buzzer 4.75,12 6.75,12\n  EAR1: earphone 8.25,12 10.25,12\n  EAR2: earphone-crystal 11.5,12 13.5,12\nnotes:\n  - text 2.5,1.33 small blue center: 押しボタン (b 接点)\n  - text 2.5,2.78 small center: button-nc\n  - text 5.75,1.33 small blue center: リードスイッチ\n  - text 5.75,2.78 small center: reed\n  - text 9.25,1.33 small blue center: ヒューズ\n  - text 9.25,2.78 small center: fuse\n  - text 12.5,1.33 small blue center: フェライトビーズ\n  - text 12.5,2.78 small center: ferrite-bead\n  - text 2.5,3.83 small blue center: ランプ\n  - text 2.5,5.28 small center: lamp\n  - text 5.75,3.83 small blue center: スピーカー\n  - text 5.75,5.28 small center: speaker\n  - text 9.25,3.83 small blue center: 圧電スピーカー\n  - text 9.25,5.28 small center: speaker-piezo\n  - text 12.5,3.83 small blue center: マイク\n  - text 12.5,5.28 small center: mic\n  - text 2.5,6.33 small blue center: モータ\n  - text 2.5,7.78 small center: motor\n  - text 5.75,6.33 small blue center: 伝送線路\n  - text 5.75,7.78 small center: tline\n  - text 9.25,6.33 small blue center: 電流計\n  - text 9.25,7.78 small center: ammeter\n  - text 12.5,6.33 small blue center: 電圧計\n  - text 12.5,7.78 small center: voltmeter\n  - text 2.5,8.83 small blue center: 抵抗計\n  - text 2.5,10.28 small center: ohmmeter\n  - text 5.75,8.83 small blue center: 電力計\n  - text 5.75,10.28 small center: wattmeter\n  - text 9.25,8.83 small blue center: 検流計\n  - text 9.25,10.28 small center: galvanometer\n  - text 12.5,8.83 small blue center: 検出器 (交流ブリッジ)\n  - text 12.5,10.28 small center: detector\n  - text 2.5,11.33 small blue center: 素の線 (記号なし)\n  - text 2.5,12.78 small center: short\n  - text 5.75,11.33 small blue center: ブザー\n  - text 5.75,12.78 small center: buzzer\n  - text 9.25,11.33 small blue center: イヤホン\n  - text 9.25,12.78 small center: earphone\n  - text 12.5,11.33 small blue center: クリスタルイヤホン\n  - text 12.5,12.78 small center: earphone-crystal\n",
+    "nets": [
+      "N10: P1.2",
+      "N11: LS1.1",
+      "N12: LS1.2",
+      "N13: LS2.1",
+      "N14: LS2.2",
+      "N15: MK1.1",
+      "N16: MK1.2",
+      "N17: M1.1",
+      "N18: M1.2",
+      "N19: TL1.1",
+      "N1: S1.1",
+      "N20: TL1.2",
+      "N21: A1.1",
+      "N22: A1.2",
+      "N23: V1.1",
+      "N24: V1.2",
+      "N25: M2.1",
+      "N26: M2.2",
+      "N27: W1.1",
+      "N28: W1.2",
+      "N29: G1.1",
+      "N2: S1.2",
+      "N30: G1.2",
+      "N31: D1.1",
+      "N32: D1.2",
+      "N33: SH1.1",
+      "N34: SH1.2",
+      "N35: B1.1",
+      "N36: B1.2",
+      "N37: EAR1.1",
+      "N38: EAR1.2",
+      "N39: EAR2.1",
+      "N3: S2.1",
+      "N40: EAR2.2",
+      "N4: S2.2",
+      "N5: F1.1",
+      "N6: F1.2",
+      "N7: FB1.1",
+      "N8: FB1.2",
+      "N9: P1.1"
+    ]
+  },
+  {
+    "id": "30a360a89f20",
+    "from": "examples/19-gallery-symbols.md#3",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図03 ギャラリー 1 端子の記号\nparts:\n  IN: port 3,2.5\n  ANT: antenna 7.25,2.5\n  G1: ground 11,2.5\n  VCC: vcc 3,5\n  VEE: vee 7,5\nnotes:\n  - text 2.85,1.27 small blue center: 端子 (白丸 + 名前)\n  - text 2.85,3.18 small center: port\n  - text 7.1,1.27 small blue center: アンテナ\n  - text 7.1,3.18 small center: antenna\n  - text 11,1.27 small blue center: グラウンド\n  - text 11,3.18 small center: ground\n  - text 3,4.23 small blue center: 電源レール (上向きの矢印 + 名前)\n  - text 3,5.78 small center: vcc\n  - text 7,4.23 small blue center: 電源レール (下向きの矢印 + 名前)\n  - text 7,5.78 small center: vee\n",
+    "nets": [
+      "ANT: ANT",
+      "GND: G1",
+      "IN: IN",
+      "VCC: VCC",
+      "VEE: VEE"
+    ]
+  },
+  {
+    "id": "5c402ff666bb",
+    "from": "examples/19-gallery-symbols.md#4",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図04 ギャラリー 多端子の記号\nparts:\n  Q1: npn 2.75,2\n  Q2: pnp 6.75,2\n  Q3: phototransistor 10.5,2\n  M1: nmos 14.5,2\n  M2: pmos 2.75,4.5\n  J1: njfet 6.75,4.5\n  J2: pjfet 10.5,4.5\n  M3: nmos-e 14.5,4.5\n  M4: pmos-e 2.75,7\n  M5: nmos-d 6.75,7\n  M6: pmos-d 10.5,7\n  U1: opamp 14.5,7\n  T1: transformer 2.75,9.5\n  T2: transformer-ct 6.75,9.5\n  T3: transformer-ct2 10.5,9.5\n  Q4: nigbt 14.5,9.5\n  Q5: pigbt 2.75,12\n  S1: spdt 6.75,12\n  SW1: slide-switch 10.5,12\n  J3: sma 14.5,12\n  U2: regulator 2.75,15\n  U3: ic3 6.75,15\n  CF1: ceramic-filter 10.5,15\n  M7: nmos-dg 14.5,15\nnotes:\n  - text 2.75,1.22 small blue center: バイポーラトランジスタ (NPN)\n  - text 2.75,2.78 small center: npn\n  - text 6.75,1.22 small blue center: バイポーラトランジスタ (PNP)\n  - text 6.75,2.78 small center: pnp\n  - text 10.5,1.22 small blue center: フォトトランジスタ\n  - text 10.5,2.78 small center: phototransistor\n  - text 14.5,1.22 small blue center: MOSFET (N・簡易記号)\n  - text 14.5,2.78 small center: nmos\n  - text 2.75,3.73 small blue center: MOSFET (P・簡易記号)\n  - text 2.75,5.28 small center: pmos\n  - text 6.75,3.73 small blue center: 接合型 FET (N)\n  - text 6.75,5.28 small center: njfet\n  - text 10.5,3.73 small blue center: 接合型 FET (P)\n  - text 10.5,5.28 small center: pjfet\n  - text 14.5,3.73 small blue center: MOSFET (N・エンハンスメント型)\n  - text 14.5,5.28 small center: nmos-e\n  - text 2.75,6.08 small blue center: MOSFET (P・エンハンスメント型)\n  - text 2.75,7.78 small center: pmos-e\n  - text 6.75,6.08 small blue center: MOSFET (N・デプレッション型)\n  - text 6.75,7.78 small center: nmos-d\n  - text 10.5,6.08 small blue center: MOSFET (P・デプレッション型)\n  - text 10.5,7.78 small center: pmos-d\n  - text 14.5,6.08 small blue center: オペアンプ\n  - text 14.5,7.78 small center: opamp\n  - text 2.75,8.63 small blue center: トランス\n  - text 2.75,10.28 small center: transformer\n  - text 6.75,8.63 small blue center: 中点タップ付きトランス (2 次)\n  - text 6.75,10.28 small center: transformer-ct\n  - text 10.5,8.63 small blue center: 中点タップ付きトランス (両側)\n  - text 10.5,10.28 small center: transformer-ct2\n  - text 14.5,8.63 small blue center: IGBT (N チャネル)\n  - text 14.5,10.28 small center: nigbt\n  - text 2.75,11.13 small blue center: IGBT (P チャネル)\n  - text 2.75,12.88 small center: pigbt\n  - text 6.75,11.13 small blue center: 切り替えスイッチ\n  - text 6.75,12.88 small center: spdt\n  - text 10.5,11.13 small blue center: スライドスイッチ\n  - text 10.5,12.88 small center: slide-switch\n  - text 14.5,11.13 small blue center: SMA コネクタ\n  - text 14.5,12.88 small center: sma\n  - text 2.75,13.98 small blue center: 三端子レギュレータ\n  - text 2.75,15.93 small center: regulator\n  - text 6.75,13.98 small blue center: 3 ピンの IC\n  - text 6.75,15.93 small center: ic3\n  - text 10.5,13.98 small blue center: セラミックフィルタ\n  - text 10.5,15.93 small center: ceramic-filter\n  - text 14.4,13.98 small blue center: デュアルゲート MOSFET (N)\n  - text 14.4,15.93 small center: nmos-dg\n",
+    "nets": []
+  },
+  {
+    "id": "c81ebd88f614",
+    "from": "examples/19-gallery-symbols.md#5",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図05 ギャラリー ロジックゲート\nparts:\n  U1: and 1.75,2\n  U2: or 4,2\n  U3: nand 6,2\n  U4: nor 8.25,2\n  U5: xor 10.25,2\n  U6: xnor 12.25,2\n  U7: not 14.5,2\n  U8: buffer 1.75,4.5\nnotes:\n  - text 1.75,1.22 small blue center: AND ゲート\n  - text 1.75,2.78 small center: and\n  - text 4,1.22 small blue center: OR ゲート\n  - text 4,2.78 small center: or\n  - text 6,1.22 small blue center: NAND ゲート\n  - text 6,2.78 small center: nand\n  - text 8.25,1.22 small blue center: NOR ゲート\n  - text 8.25,2.78 small center: nor\n  - text 10.25,1.22 small blue center: XOR ゲート\n  - text 10.25,2.78 small center: xor\n  - text 12.25,1.22 small blue center: XNOR ゲート\n  - text 12.25,2.78 small center: xnor\n  - text 14.5,1.22 small blue center: NOT ゲート\n  - text 14.5,2.78 small center: not\n  - text 1.75,3.73 small blue center: バッファ\n  - text 1.75,5.28 small center: buffer\n",
+    "nets": []
+  },
+  {
+    "id": "d1c5a0474a71",
+    "from": "examples/19-gallery-symbols.md#6",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図06 ギャラリー standard european の記号\nparts:\n  R1: resistor 1.5,2 3.5,2\n  R2: resistor-var 4.75,2 6.75,2\n  P1: potentiometer 8.25,2 10.25,2\n  L1: inductor 11.5,2 13.5,2\n  I1: isource 1.5,4.5 3.5,4.5\n  U1: and 5.75,4.5\n  U2: or 9.25,4.5\n  U3: nand 12.5,4.5\n  U4: nor 2.5,7\n  U5: xor 5.75,7\n  U6: xnor 9.25,7\n  U7: not 12.5,7\n  U8: buffer 2.5,9.5\nnotes:\n  - text 2.5,1.33 small blue center: 抵抗\n  - text 2.5,2.78 small center: resistor\n  - text 5.75,1.33 small blue center: 可変抵抗 (2 端子)\n  - text 5.75,2.78 small center: resistor-var\n  - text 9.25,1.33 small blue center: ポテンショメータ (3 端子)\n  - text 9.25,2.78 small center: potentiometer\n  - text 12.5,1.33 small blue center: コイル\n  - text 12.5,2.78 small center: inductor\n  - text 2.5,3.73 small blue center: 定電流源\n  - text 2.5,5.28 small center: isource\n  - text 5.75,3.73 small blue center: AND ゲート\n  - text 5.75,5.28 small center: and\n  - text 9.25,3.73 small blue center: OR ゲート\n  - text 9.25,5.28 small center: or\n  - text 12.5,3.73 small blue center: NAND ゲート\n  - text 12.5,5.28 small center: nand\n  - text 2.5,6.23 small blue center: NOR ゲート\n  - text 2.5,7.78 small center: nor\n  - text 5.75,6.23 small blue center: XOR ゲート\n  - text 5.75,7.78 small center: xor\n  - text 9.25,6.23 small blue center: XNOR ゲート\n  - text 9.25,7.78 small center: xnor\n  - text 12.5,6.23 small blue center: NOT ゲート\n  - text 12.5,7.78 small center: not\n  - text 2.5,8.73 small blue center: バッファ\n  - text 2.5,10.28 small center: buffer\nstyle:\n  standard: european\n",
+    "nets": [
+      "N10: I1.2",
+      "N1: R1.1",
+      "N2: R1.2",
+      "N3: R2.1",
+      "N4: R2.2",
+      "N5: P1.1",
+      "N6: P1.2",
+      "N7: L1.1",
+      "N8: L1.2",
+      "N9: I1.1"
+    ]
+  },
+  {
+    "id": "049104e9a258",
+    "from": "examples/19-gallery-symbols.md#7",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図07 ギャラリー standard jis の記号\nparts:\n  R1: resistor 1.5,2 3.5,2\n  R2: resistor-var 4.75,2 6.75,2\n  P1: potentiometer 8.25,2 10.25,2\n  L1: inductor 11.5,2 13.5,2\n  I1: isource 1.5,4.5 3.5,4.5\nnotes:\n  - text 2.5,1.33 small blue center: 抵抗\n  - text 2.5,2.78 small center: resistor\n  - text 5.75,1.33 small blue center: 可変抵抗 (2 端子)\n  - text 5.75,2.78 small center: resistor-var\n  - text 9.25,1.33 small blue center: ポテンショメータ (3 端子)\n  - text 9.25,2.78 small center: potentiometer\n  - text 12.5,1.33 small blue center: コイル\n  - text 12.5,2.78 small center: inductor\n  - text 2.5,3.83 small blue center: 定電流源\n  - text 2.5,5.28 small center: isource\nstyle:\n  standard: jis\n",
+    "nets": [
+      "N10: I1.2",
+      "N1: R1.1",
+      "N2: R1.2",
+      "N3: R2.1",
+      "N4: R2.2",
+      "N5: P1.1",
+      "N6: P1.2",
+      "N7: L1.1",
+      "N8: L1.2",
+      "N9: I1.1"
+    ]
+  },
+  {
+    "id": "40221ca3b9df",
+    "from": "examples/20-gallery-boxes.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 ギャラリー 番号だけの DIP\nparts:\n  U1: dip4 1.75,3\n  U2: dip6 3.5,3\n  U3: dip8 5.25,3\n  U4: dip14 7.25,3\n  U5: dip16 9,3\n  U6: dip18 10.75,3\n  U7: dip20 12.75,3\n  U8: dip24 14.5,3\n  U9: dip28 1.75,8.5\n  U10: dip40 3.5,8.5\nnotes:\n  - text 1.75,3.63 small center: dip4\n  - text 3.5,3.63 small center: dip6\n  - text 5.25,3.88 small center: dip8\n  - text 7.25,4.13 small center: dip14\n  - text 9,4.38 small center: dip16\n  - text 10.75,4.38 small center: dip18\n  - text 12.75,4.63 small center: dip20\n  - text 14.5,4.88 small center: dip24\n  - text 1.75,10.63 small center: dip28\n  - text 3.5,11.38 small center: dip40\n",
+    "nets": []
+  },
+  {
+    "id": "2635ad2ef59f",
+    "from": "examples/20-gallery-boxes.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 ギャラリー ピンヘッダ\nparts:\n  J1: sip2 1.75,6.5\n  J2: sip3 3,6.5\n  J3: sip4 4.5,6.5\n  J4: sip5 5.75,6.5\n  J5: sip6 7.25,6.5\n  J6: sip8 8.75,6.5\n  J7: sip10 10,6.5\n  J8: sip20 11.5,6.5\n  J9: sip40 12.75,6.5\nnotes:\n  - text 1.63,7.13 small center: sip2\n  - text 2.88,7.13 small center: sip3\n  - text 4.38,7.38 small center: sip4\n  - text 5.63,7.38 small center: sip5\n  - text 7.13,7.63 small center: sip6\n  - text 8.63,7.88 small center: sip8\n  - text 9.88,8.13 small center: sip10\n  - text 11.38,9.38 small center: sip20\n  - text 12.63,11.88 small center: sip40\n",
+    "nets": []
+  },
+  {
+    "id": "3814a9f9599d",
+    "from": "examples/20-gallery-boxes.md#3",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図03 ギャラリー コネクタ\nparts:\n  J1: usb-a 2.25,2.5\n  J2: usb-c 5,2.5\n  J3: terminal2 7.75,2.5\n  J4: terminal3 10.5,2.5\n  J5: terminal4 13.5,2.5\nnotes:\n  - text 2.2,1.58 small blue center: USB Type-A コネクタ\n  - text 2.2,3.38 small center: usb-a\n  - text 4.95,1.33 small blue center: USB Type-C コネクタ\n  - text 4.95,3.63 small center: usb-c\n  - text 7.7,1.82 small blue center: ターミナルブロック 2P\n  - text 7.7,3.13 small center: terminal2\n  - text 10.45,1.58 small blue center: ターミナルブロック 3P\n  - text 10.45,3.13 small center: terminal3\n  - text 13.45,1.58 small blue center: ターミナルブロック 4P\n  - text 13.45,3.38 small center: terminal4\n",
+    "nets": []
+  },
+  {
+    "id": "3b24c70ceb94",
+    "from": "examples/20-gallery-boxes.md#4",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図04 ギャラリー ピンに名前のある部品\nparts:\n  K1: relay 2.25,3.5\n  U1: photocoupler 4.75,3.5\n  U2: photocoupler6 7,3.5\n  DS1: seg7 9.75,3.5\n  DS2: seg7x4 12.25,3.5\n  SW1: dip-switch4 14.5,3.5\n  SW2: dip-switch8 1.75,8\nnotes:\n  - text 2.1,2.68 small blue center: リレー\n  - text 2.1,4.32 small center: relay\n  - text 4.75,2.58 small blue center: フォトカプラ\n  - text 4.75,4.32 small center: photocoupler\n  - text 7,2.58 small blue center: フォトカプラ\n  - text 7,4.32 small center: photocoupler6\n  - text 9.63,1.82 small blue center: 7 セグメント LED\n  - text 9.63,5.13 small center: seg7\n  - text 12.13,1.58 small blue center: 4 桁 7 セグメント LED\n  - text 12.13,5.38 small center: seg7x4\n  - text 14.5,2.53 small blue center: DIP スイッチ\n  - text 14.5,4.56 small center: dip-switch4\n  - text 1.75,6.6 small blue center: DIP スイッチ\n  - text 1.75,9.5 small center: dip-switch8\n",
+    "nets": []
+  },
+  {
+    "id": "52d946dc3614",
+    "from": "examples/20-gallery-boxes.md#5",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図05 ギャラリー マイコンボード\nparts:\n  U1: pico 2,4.5\n  U2: pico-w 4.75,4.5\n  U3: pico2 7.25,4.5\n  U4: pico2-w 9.75,4.5\n  U5: tang-nano-20k 12.25,4.5\n  U6: tang-nano-9k 14.75,4.5\nnotes:\n  - text 2,7.38 small center: pico\n  - text 4.75,7.38 small center: pico-w\n  - text 7.25,7.38 small center: pico2\n  - text 9.75,7.38 small center: pico2-w\n  - text 12.25,7.38 small center: tang-nano-20k\n  - text 14.75,7.88 small center: tang-nano-9k\n",
+    "nets": []
+  },
+  {
+    "id": "0bfe1453c3be",
+    "from": "examples/21-gallery-chips.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 ギャラリー DIP4・DIP8 の型番\nparts:\n  U1: dip4 1.75,2 3SK291\n  U2: dip8 3.5,2 AE-SI5351A-B\n  U3: dip8 5.5,2 ATtiny85\n  U4: dip8 7.25,2 ISO7721\n  U5: dip8 9.25,2 LM358\n  U6: dip8 11.25,2 LM386\n  U7: dip8 13.25,2 LM393\n  U8: dip8 15.25,2 LM741\n  U9: dip8 1.75,4 LM75\n  U10: dip8 3.75,4 MCP6002\n  U11: dip8 5.75,4 MCP9808\n  U12: dip8 7.5,4 NE5532\n  U13: dip8 9.5,4 NE555\n  U14: dip8 11.5,4 NJM4556A\n  U15: dip8 13.25,4 PIC12F1822\n  U16: dip8 15.25,4 PIC12F683\n  U17: dip8 1.75,6 SA612\n  U18: dip8 3.75,6 TL071\n  U19: dip8 5.75,6 TL072\n  U20: dip8 7.5,6 TLC555\n",
+    "nets": []
+  },
+  {
+    "id": "35385d5e7c4b",
+    "from": "examples/21-gallery-chips.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 ギャラリー DIP14 の型番\nparts:\n  U1: dip14 1.75,2.5 74HC00\n  U2: dip14 3.75,2.5 74HC02\n  U3: dip14 5.5,2.5 74HC04\n  U4: dip14 7.5,2.5 74HC08\n  U5: dip14 9.25,2.5 74HC10\n  U6: dip14 11.25,2.5 74HC11\n  U7: dip14 13.25,2.5 74HC125\n  U8: dip14 15,2.5 74HC126\n  U9: dip14 1.75,5.5 74HC132\n  U10: dip14 3.75,5.5 74HC14\n  U11: dip14 5.5,5.5 74HC164\n  U12: dip14 7.5,5.5 74HC20\n  U13: dip14 9.25,5.5 74HC27\n  U14: dip14 11.25,5.5 74HC30\n  U15: dip14 13.25,5.5 74HC32\n  U16: dip14 15,5.5 74HC393\n  U17: dip14 1.75,8.5 74HC4066\n  U18: dip14 3.75,8.5 74HC74\n  U19: dip14 5.75,8.5 74HC86\n  U20: dip14 7.5,8.5 74LS00\n  U21: dip14 9.5,8.5 CD4001B\n  U22: dip14 11.25,8.5 CD40106B\n  U23: dip14 13.25,8.5 CD4011B\n  U24: dip14 15.25,8.5 CD4013B\n  U25: dip14 1.75,11.5 CD4069UB\n  U26: dip14 3.75,11.5 CD4070B\n  U27: dip14 5.5,11.5 CD4071B\n  U28: dip14 7.5,11.5 CD4081B\n  U29: dip14 9.5,11.5 LM324\n",
+    "nets": []
+  },
+  {
+    "id": "67ed8a48c177",
+    "from": "examples/21-gallery-chips.md#3",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図03 ギャラリー DIP16 の型番\nparts:\n  U1: dip16 1.75,2.5 74HC112\n  U2: dip16 3.75,2.5 74HC123\n  U3: dip16 5.75,2.5 74HC138\n  U4: dip16 7.75,2.5 74HC139\n  U5: dip16 9.75,2.5 74HC151\n  U6: dip16 11.5,2.5 74HC153\n  U7: dip16 13.5,2.5 74HC157\n  U8: dip16 15.5,2.5 74HC161\n  U9: dip16 1.75,5.5 74HC163\n  U10: dip16 4,5.5 74HC165\n  U11: dip16 6,5.5 74HC174\n  U12: dip16 7.75,5.5 74HC175\n  U13: dip16 9.75,5.5 74HC193\n  U14: dip16 11.75,5.5 74HC194\n  U15: dip16 13.75,5.5 74HC390\n  U16: dip16 15.75,5.5 74HC4040\n  U17: dip16 1.75,8.5 74HC4051\n  U18: dip16 3.75,8.5 74HC4052\n  U19: dip16 5.5,8.5 74HC4053\n  U20: dip16 7.5,8.5 74HC4060\n  U21: dip16 9.75,8.5 74HC595\n  U22: dip16 11.75,8.5 74HC85\n  U23: dip16 13.75,8.5 CD4017B\n  U24: dip16 1.75,11.5 CD4040B\n  U25: dip16 4.25,11.5 CD4511B\n  U26: dip16 6.5,11.5 CD74HC283\n  U27: dip16 8.5,11.5 L293D\n  U28: dip16 10.75,11.5 MCP3008\n  U29: dip16 12.75,11.5 ULN2003A\n",
+    "nets": []
+  },
+  {
+    "id": "59c6ef45d3d8",
+    "from": "examples/21-gallery-chips.md#4",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図04 ギャラリー DIP18・DIP20 の型番\nparts:\n  U1: dip20 1.75,2.5 74HC240\n  U2: dip20 3.75,2.5 74HC244\n  U3: dip20 5.5,2.5 74HC245\n  U4: dip20 7.5,2.5 74HC273\n  U5: dip20 9.25,2.5 74HC541\n  U6: dip20 11.25,2.5 74HC573\n  U7: dip20 13.25,2.5 74HC574\n  U8: dip18 15,2.5 PIC16F628A\n  U9: dip18 1.75,6 PIC16F84A\n",
+    "nets": []
+  },
+  {
+    "id": "3588d0b2a44c",
+    "from": "examples/21-gallery-chips.md#5",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図05 ギャラリー DIP24・DIP28 の型番\nparts:\n  U1: dip24 1.75,3 6116\n  U2: dip28 3.75,3 62256\n  U3: dip24 5.5,3 74HC154\n  U4: dip28 7.5,3 ATmega328P\n  U5: dip28 9.5,3 PIC16F57\n  U6: dip28 11.5,3 PIC16F886\n",
+    "nets": []
+  },
+  {
+    "id": "967bb955f532",
+    "from": "examples/22-gallery-ic.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 ギャラリー ic の型番 (1/3)\nparts:\n  U1: ic 2.25,3.5 NE555\n  U2: ic 5.5,3.5 TLC555\n  U3: ic 8.5,3.5 CD4511B\n  U4: ic 11.75,3.5 74HC163\n  U5: ic 15,3.5 74HC161\n  U6: ic 2.5,9 74HC595\n  U7: ic 5.5,9 74HC164\n  U8: ic 8.75,9 74HC165\n  U9: ic 11.75,9 74HC194\n  U10: ic 15,9 74HC138\n  U11: ic 2.5,15.5 74HC139\n  U12: ic 5.5,15.5 74HC157\n  U13: ic 8.75,15.5 74HC153\n  U14: ic 11.75,15.5 74HC151\n  U15: ic 14.75,15.5 CD74HC283\n",
+    "nets": []
+  },
+  {
+    "id": "75e8cca75d42",
+    "from": "examples/22-gallery-ic.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 ギャラリー ic の型番 (2/3)\nparts:\n  U1: ic 2.25,5 74HC85\n  U2: ic 5.5,5 74HC393\n  U3: ic 8.75,5 74HC4040\n  U4: ic 12,5 74HC4060\n  U5: ic 3,11.5 74HC74\n  U6: ic 6.75,11.5 74HC174\n  U7: ic 9.75,11.5 74HC193\n  U8: ic 14,11.5 74HC4051\n",
+    "nets": []
+  },
+  {
+    "id": "3653306a687b",
+    "from": "examples/22-gallery-ic.md#3",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図03 ギャラリー ic の型番 (3/3)\nparts:\n  U1: ic 2.25,5 CD4040B\n  U2: ic 5.25,5 CD4013B\n  U3: ic 8.75,5 74HC4052\n  U4: ic 12.25,5 SA612\n  U5: ic 2.5,10.5 LM386\n",
+    "nets": []
+  },
+  {
+    "id": "3f2c6f804166",
+    "from": "examples/22-gallery-ic.md#4",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図04 ギャラリー ic の型番 (20 ピン以上)\nparts:\n  U1: ic 2.5,6 74HC154\n  U2: ic 6,6 62256\n  U3: ic 9.75,6 74HC573\n  U4: ic 12.75,6 74HC574\n  U5: ic 2.25,13.5 74HC273\n  U6: ic 5.5,13.5 74HC245\n",
+    "nets": []
+  },
+  {
+    "id": "6784de485547",
+    "from": "examples/23-gallery-modules.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 ギャラリー トランジスタ・FET・レギュレータの型番\nparts:\n  Q1: npn 2,2 2N2222A\n  Q2: npn 4.25,2 2N3866\n  Q3: npn 6.5,2 2N3904\n  Q4: pnp 8.75,2 2N3906\n  Q5: npn 11.25,2 2N5109\n  Q6: nmos 13.5,2 2N7000\n  Q7: nmos 2,4.5 2N7002\n  Q8: pnp 4.25,4.5 2SA1015\n  Q9: pnp 6.5,4.5 2SA1020\n  Q10: pnp 8.75,4.5 2SA950\n  Q11: pnp 11.25,4.5 2SB772\n  Q12: npn 13.5,4.5 2SC1008\n  Q13: npn 2,7 2SC1815\n  Q14: npn 4.25,7 2SC2120\n  Q15: npn 6.5,7 2SC2655\n  Q16: npn 8.75,7 2SC3355\n  Q17: npn 11.25,7 2SD882\n  Q18: pjfet 13.5,7 2SJ74\n  Q19: njfet 2,10 2SK117\n  Q20: njfet 4.25,10 2SK170\n  Q21: nmos 6.5,10 2SK2231\n  Q22: njfet 8.75,10 2SK30A\n  U1: regulator 11.25,10 7805\n  U2: regulator 13.5,10 78L05\n  U3: regulator 2,13 7905\n  U4: regulator 4.25,13 79L05\n  Q23: nmos 6.5,13 BS170\n  Q24: pmos 8.75,13 BSS84\n  Q25: nmos 11.25,13 IRF520\n  Q26: pmos 13.5,13 IRF9540\n  Q27: njfet 2,16 J310\n  U5: regulator 4.25,16 LM317\n  Q28: npn 6.5,16 P2N2222A\nnotes:\n  - text 2,3.08 small center: npn\n  - text 4.25,3.08 small center: npn\n  - text 6.5,3.08 small center: npn\n  - text 8.75,3.08 small center: pnp\n  - text 11.25,3.08 small center: npn\n  - text 13.5,3.08 small center: nmos\n  - text 2,5.57 small center: nmos\n  - text 4.25,5.57 small center: pnp\n  - text 6.5,5.57 small center: pnp\n  - text 8.75,5.57 small center: pnp\n  - text 11.25,5.57 small center: pnp\n  - text 13.5,5.57 small center: npn\n  - text 2,8.07 small center: npn\n  - text 4.25,8.07 small center: npn\n  - text 6.5,8.07 small center: npn\n  - text 8.75,8.07 small center: npn\n  - text 11.25,8.07 small center: npn\n  - text 13.5,8.07 small center: pjfet\n  - text 2,11.08 small center: njfet\n  - text 4.25,11.08 small center: njfet\n  - text 6.5,11.08 small center: nmos\n  - text 8.75,11.08 small center: njfet\n  - text 11.25,11.08 small center: regulator\n  - text 13.5,11.08 small center: regulator\n  - text 2,14.08 small center: regulator\n  - text 4.25,14.08 small center: regulator\n  - text 6.5,14.08 small center: nmos\n  - text 8.75,14.08 small center: pmos\n  - text 11.25,14.08 small center: nmos\n  - text 13.5,14.08 small center: pmos\n  - text 2,17.08 small center: njfet\n  - text 4.25,17.08 small center: regulator\n  - text 6.5,17.08 small center: npn\n",
+    "nets": []
+  },
+  {
+    "id": "6f565bd04c08",
+    "from": "examples/23-gallery-modules.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 ギャラリー ic3 の型番\nparts:\n  U1:\n      type: ic3\n      at: 2,2\n      model: A1324\n  U2:\n      type: ic3\n      at: 4.25,2\n      model: A3144\n  U3:\n      type: ic3\n      at: 6.5,2\n      model: CFULA455\n  U4:\n      type: ic3\n      at: 8.75,2\n      model: HC-SR501\n  U5:\n      type: ic3\n      at: 11.25,2\n      model: LM35\n  U6:\n      type: ic3\n      at: 13.5,2\n      model: SFELF10M7\n  U7:\n      type: ic3\n      at: 2,4\n      model: SFU455B\n  U8:\n      type: ic3\n      at: 4.25,4\n      model: SG90\n  U9:\n      type: ic3\n      at: 6.5,4\n      model: TA7642\n",
+    "nets": []
+  },
+  {
+    "id": "f03c9df0dd1a",
+    "from": "examples/23-gallery-modules.md#3",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図03 ギャラリー device の型番 (1 列)\nparts:\n  M1:\n      type: device\n      at: 2,2.5\n      model: A1324\n  M2:\n      type: device\n      at: 3.75,2.5\n      model: A3144\n  M3:\n      type: device\n      at: 6,2.5\n      model: ADAFRUIT-1782\n  M4:\n      type: device\n      at: 8.5,2.5\n      model: ADAFRUIT-2045\n  M5:\n      type: device\n      at: 11.25,2.5\n      model: AE-DC-POWER-JACK-DIP\n  M6:\n      type: device\n      at: 14.25,2.5\n      model: AE-PHONE-JACK-DIP\n  M7:\n      type: device\n      at: 2.5,5.5\n      model: AE-PULSE-DIP-CN1\n  M8:\n      type: device\n      at: 5.5,5.5\n      model: AE-PULSE-DIP-CN2\n  M9:\n      type: device\n      at: 8.25,5.5\n      model: AE-RJ-45-LAN-DIP-A\n  M10:\n      type: device\n      at: 10.75,5.5\n      model: CFULA455\n  M11:\n      type: device\n      at: 12.75,5.5\n      model: DHT11\n  M12:\n      type: device\n      at: 14.75,5.5\n      model: GY-9833\n  M13:\n      type: device\n      at: 2,8\n      model: HC-SR04\n  M14:\n      type: device\n      at: 4,8\n      model: HC-SR501\n  M15:\n      type: device\n      at: 6,8\n      model: KY-040\n  M16:\n      type: device\n      at: 8,8\n      model: LM35\n  M17:\n      type: device\n      at: 9.75,8\n      model: OSTA5131A\n  M18:\n      type: device\n      at: 12,8\n      model: OSTAMA5B31A\n  M19:\n      type: device\n      at: 14,8\n      model: SFELF10M7\n  M20:\n      type: device\n      at: 2,10\n      model: SFU455B\n  M21:\n      type: device\n      at: 3.75,10\n      model: SG90\n  M22:\n      type: device\n      at: 5.75,10\n      model: TA7642\n",
+    "nets": []
+  },
+  {
+    "id": "ccea9b2ff39b",
+    "from": "examples/23-gallery-modules.md#4",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図04 ギャラリー device のモジュール\nparts:\n  M1:\n      type: device\n      at: 2.25,3.5\n      model: RPI-DEBUG-PROBE\n  M2:\n      type: device\n      at: 4.75,3.5\n      model: 28BYJ-48\n  M3:\n      type: device\n      at: 7.25,3.5\n      model: DRV8833-POLOLU\n  M4:\n      type: device\n      at: 9.25,3.5\n      model: EC11\n  M5:\n      type: device\n      at: 11.25,3.5\n      model: MBC2596-01\n  M6:\n      type: device\n      at: 13.5,3.5\n      model: NRF24L01+\n  M7:\n      type: device\n      at: 2.25,8\n      model: TP4056-MODULE\n  M8:\n      type: device\n      at: 4.75,8\n      model: ULN2003-BOARD\n",
+    "nets": []
+  },
+  {
+    "id": "136951f12405",
+    "from": "examples/24-japanese.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 日本語の値とラベル\nparts:\n  V1: vsource 1,1 1,3 電池9V\n  R1: resistor 1,1 4,1 1k l=保護 i=電流\n  D1: led 4,1 4,3 赤色 l=表示\n  G1: ground 1,3\nwires:\n  - 1,3 -- 4,3\n",
+    "nets": [
+      "GND: D1.2 G1 V1.2",
+      "N1: R1.1 V1.1",
+      "N2: D1.1 R1.2"
+    ]
+  },
+  {
+    "id": "0c46f368d37b",
+    "from": "examples/24-japanese.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 機器の名前\nparts:\n  DUT:\n    type: device\n    at: 2,5\n    label: クラップ発振器\n    pins: [VCC, OUT, GND]\n    turn: mirror\n",
+    "nets": []
+  },
+  {
+    "id": "d9da0b896026",
+    "from": "docs/00-quickstart.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\n# 回路の説明は # のコメントで書く (図には出ない)。\n# R1 が押す前のゲートを 0 V に保ち、S1 を押すと Q1 が ON になってモーターが回る。\ntitle: 図01 押している間だけモーターを回す\nparts:\n  VCC: vcc 1,1 5V\n  S1: button 1,1 1,3\n  R1: resistor 1,3 1,5 10k\n  G1: ground 1,5\n  VM: vcc 4,1 5V\n  M1: motor 4,1 4,2.5\n  Q1: nmos 4,3 2N7000\n  G2: ground 4,5\nwires:\n  - 1,3 -- Q1.G\n  - 4,2.5 -- Q1.D\n  - Q1.S -- 4,5\nstyle:\n  pitch: 1.2\n",
+    "nets": [
+      "GND: G1 G2 Q1.source R1.2",
+      "N1: Q1.gate R1.1 S1.2",
+      "N2: M1.2 Q1.drain",
+      "VCC/VM: M1.1 S1.1 VCC VM"
+    ]
+  },
+  {
+    "id": "823d9cc91fc4",
+    "from": "docs/00-quickstart.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\n# 74HC4040 がクロックを数え、QC に 8 分の 1 の周波数が出る。CLR は 0 V に落として、いつも数えさせる。\ntitle: 図02 74HC4040 で 8 分周\nparts:\n  CLK: port 2,5 in\n  U1: ic 5,5 74HC4040\n  VCC: vcc 5,1 5V\n  G1: ground 5,9\n  OUT: port 8,3.5 out\nwires:\n  - 2,5 -- U1.CLK\n  - 5,1 -- U1.VCC\n  - U1.GND -- 5,9\n  - U1.CLR |- 5,9\n  - U1.QC -- 8,3.5\nstyle:\n  pitch: 1.2\n",
+    "nets": [
+      "CLK: CLK U1.CLK",
+      "GND: G1 U1.CLR U1.GND",
+      "OUT: OUT U1.QC",
+      "VCC: U1.VCC VCC"
+    ]
+  },
+  {
+    "id": "26b1045ccd2f",
+    "from": "docs/01-syntax.md#1",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図01 circuit フェンスの書き方\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2,1 10k\n  C1:  capacitor 2,1 2,2 100n\n  OUT: port 3,1\n  G1:  ground 2,2\nwires:\n  - 2,1 -- 3,1\nnotes:\n  - source 4,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  },
+  {
+    "id": "8048cc7ad30b",
+    "from": "docs/01-syntax.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 番地に名前を付ける\npoints:\n  vin: 1,1\n  fb:  2,2\nparts:\n  IN: port vin\n  R1: resistor vin 2,1\n  C1: capacitor 2,1 fb\n  G1: ground fb\nnotes:\n  - source 3,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "N1: C1.1 R1.2"
+    ]
+  },
+  {
+    "id": "cf8ed2d4289e",
+    "from": "docs/01-syntax.md#3",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図03 1 端子の記号\nparts:\n  IN:  port 3,2\n  G1:  ground 6,2\n  VCC: vcc 9,2\n  VEE: vee 12,2\nnotes:\n  - line 1.5,1.1 13.5,1.1 ink\n  - line 1.5,3.1 13.5,3.1 ink\n  - line 1.5,1.1 1.5,3.1 ink\n  - line 4.5,1.1 4.5,3.1 ink\n  - line 7.5,1.1 7.5,3.1 ink\n  - line 10.5,1.1 10.5,3.1 ink\n  - line 13.5,1.1 13.5,3.1 ink\n  - text 3,1.4 blue center: 01 端子\n  - text 3,2.7 blue center: \"IN: port 3,2\"\n  - text 6,1.4 blue center: 02 グラウンド\n  - text 6,2.7 blue center: \"G1: ground 6,2\"\n  - text 9,1.4 blue center: 03 電源レール (+)\n  - text 9,2.7 blue center: \"VCC: vcc 9,2\"\n  - text 12,1.4 blue center: 04 電源レール (-)\n  - text 12,2.7 blue center: \"VEE: vee 12,2\"\nstyle:\n  grid: off\n",
+    "nets": [
+      "GND: G1",
+      "IN: IN",
+      "VCC: VCC",
+      "VEE: VEE"
+    ]
+  },
+  {
+    "id": "b508eac60de5",
+    "from": "docs/01-syntax.md#4",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図04 2 端子部品\nparts:\n  R1:  resistor 2,2 4,2 10k\n  R2:  resistor-var 5,2 7,2 10k\n  P2:  potentiometer 8,2 10,2 10k\n  C1:  capacitor 11,2 13,2 100n\n  C2:  ecap 2,4 4,4 100u\n  D4:  varicap 5,4 7,4 33p\n  L1:  inductor 8,4 10,4 10m\n  R3:  photoresistor 11,4 13,4\n  R4:  thermistor 2,6 4,6 10k\n  R5:  thermistor-ntc 5,6 7,6 10k\n  R6:  thermistor-ptc 8,6 10,6\n  R7:  varistor 11,6 13,6 470V\n  X1:  crystal 2,8 4,8 16M\n  D1:  diode 5,8 7,8 1N4148\n  D2:  led 8,8 10,8\n  D3:  zener 11,8 13,8 5V1\n  D5:  schottky 2,10 4,10 1N5819\n  D6:  photodiode 5,10 7,10\n  D7:  diac 8,10 10,10\n  T1:  thyristor 11,10 13,10\n  T2:  triac 2,12 4,12\n  V1:  vsource 5,12 7,12 5\n  V2:  sine 8,12 10,12 1\n  V3:  square 11,12 13,12 5\n  V4:  triangle 2,14 4,14 1\n  I1:  isource 5,14 7,14 20m\n  B1:  battery 8,14 10,14 9\n  PV1: solar 11,14 13,14 0.6\n  S1:  switch 2,16 4,16\n  S2:  switch-nc 5,16 7,16\n  S3:  button 8,16 10,16\n  S4:  button-nc 11,16 13,16\n  S5:  reed 2,18 4,18\n  F1:  fuse 5,18 7,18 3A\n  P1:  lamp 8,18 10,18\n  LS1: speaker 11,18 13,18\n  MK1: mic 2,20 4,20\n  A1:  ammeter 5,20 7,20\n  V5:  voltmeter 8,20 10,20\n  M1:  ohmmeter 11,20 13,20\n  W1:  wattmeter 2,22 4,22\n  G1:  galvanometer 5,22 7,22\n  D8:  detector 8,22 10,22\nnotes:\n  - line 1.5,1.1 13.5,1.1 ink\n  - line 1.5,3.1 13.5,3.1 ink\n  - line 1.5,5.1 13.5,5.1 ink\n  - line 1.5,7.1 13.5,7.1 ink\n  - line 1.5,9.1 13.5,9.1 ink\n  - line 1.5,11.1 13.5,11.1 ink\n  - line 1.5,13.1 13.5,13.1 ink\n  - line 1.5,15.1 13.5,15.1 ink\n  - line 1.5,17.1 13.5,17.1 ink\n  - line 1.5,19.1 13.5,19.1 ink\n  - line 1.5,21.1 13.5,21.1 ink\n  - line 1.5,23.1 13.5,23.1 ink\n  - line 1.5,1.1 1.5,23.1 ink\n  - line 4.5,1.1 4.5,23.1 ink\n  - line 7.5,1.1 7.5,23.1 ink\n  - line 10.5,1.1 10.5,23.1 ink\n  - line 13.5,1.1 13.5,23.1 ink\n  - text 3,1.4 blue center: 05 抵抗\n  - text 3,2.7 blue center small: \"R1: resistor 2,2 4,2 10k\"\n  - text 6,1.4 blue center: 06 可変抵抗\n  - text 6,2.7 blue center small: \"R2: resistor-var 5,2 7,2 10k\"\n  - text 9,1.4 blue center: 07 ポテンショメータ\n  - text 9,2.7 blue center small: \"P2: potentiometer 8,2 10,2 10k\"\n  - text 12,1.4 blue center: 08 コンデンサ\n  - text 12,2.7 blue center small: \"C1: capacitor 11,2 13,2 100n\"\n  - text 3,3.4 blue center: 09 電解コンデンサ\n  - text 3,4.7 blue center small: \"C2: ecap 2,4 4,4 100u\"\n  - text 6,3.4 blue center: 10 バリキャップ\n  - text 6,4.7 blue center small: \"D4: varicap 5,4 7,4 33p\"\n  - text 9,3.4 blue center: 11 コイル\n  - text 9,4.7 blue center small: \"L1: inductor 8,4 10,4 10m\"\n  - text 12,3.4 blue center: 12 CdS セル\n  - text 12,4.7 blue center small: \"R3: photoresistor 11,4 13,4\"\n  - text 3,5.4 blue center: 13 サーミスタ\n  - text 3,6.7 blue center small: \"R4: thermistor 2,6 4,6 10k\"\n  - text 6,5.4 blue center: 14 NTC サーミスタ\n  - text 6,6.7 blue center small: \"R5: thermistor-ntc 5,6 7,6 10k\"\n  - text 9,5.4 blue center: 15 PTC サーミスタ\n  - text 9,6.7 blue center small: \"R6: thermistor-ptc 8,6 10,6\"\n  - text 12,5.4 blue center: 16 バリスタ\n  - text 12,6.7 blue center small: \"R7: varistor 11,6 13,6 470V\"\n  - text 3,7.4 blue center: 17 水晶振動子\n  - text 3,8.7 blue center small: \"X1: crystal 2,8 4,8 16M\"\n  - text 6,7.4 blue center: 18 ダイオード\n  - text 6,8.7 blue center small: \"D1: diode 5,8 7,8 1N4148\"\n  - text 9,7.4 blue center: 19 LED\n  - text 9,8.7 blue center small: \"D2: led 8,8 10,8\"\n  - text 12,7.4 blue center: 20 ツェナー\n  - text 12,8.7 blue center small: \"D3: zener 11,8 13,8 5V1\"\n  - text 3,9.4 blue center: 21 ショットキー\n  - text 3,10.7 blue center small: \"D5: schottky 2,10 4,10 1N5819\"\n  - text 6,9.4 blue center: 22 フォトダイオード\n  - text 6,10.7 blue center small: \"D6: photodiode 5,10 7,10\"\n  - text 9,9.4 blue center: 23 ダイアック\n  - text 9,10.7 blue center small: \"D7: diac 8,10 10,10\"\n  - text 12,9.4 blue center: 24 サイリスタ\n  - text 12,10.7 blue center small: \"T1: thyristor 11,10 13,10\"\n  - text 3,11.4 blue center: 25 トライアック\n  - text 3,12.7 blue center small: \"T2: triac 2,12 4,12\"\n  - text 6,11.4 blue center: 26 直流電源\n  - text 6,12.7 blue center small: \"V1: vsource 5,12 7,12 5\"\n  - text 9,11.4 blue center: 27 交流電源\n  - text 9,12.7 blue center small: \"V2: sine 8,12 10,12 1\"\n  - text 12,11.4 blue center: 28 方形波電源\n  - text 12,12.7 blue center small: \"V3: square 11,12 13,12 5\"\n  - text 3,13.4 blue center: 29 三角波電源\n  - text 3,14.7 blue center small: \"V4: triangle 2,14 4,14 1\"\n  - text 6,13.4 blue center: 30 定電流源\n  - text 6,14.7 blue center small: \"I1: isource 5,14 7,14 20m\"\n  - text 9,13.4 blue center: 31 電池\n  - text 9,14.7 blue center small: \"B1: battery 8,14 10,14 9\"\n  - text 12,13.4 blue center: 32 太陽電池\n  - text 12,14.7 blue center small: \"PV1: solar 11,14 13,14 0.6\"\n  - text 3,15.4 blue center: 33 スイッチ\n  - text 3,16.7 blue center small: \"S1: switch 2,16 4,16\"\n  - text 6,15.4 blue center: 34 b 接点スイッチ\n  - text 6,16.7 blue center small: \"S2: switch-nc 5,16 7,16\"\n  - text 9,15.4 blue center: 35 押しボタン\n  - text 9,16.7 blue center small: \"S3: button 8,16 10,16\"\n  - text 12,15.4 blue center: 36 b 接点ボタン\n  - text 12,16.7 blue center small: \"S4: button-nc 11,16 13,16\"\n  - text 3,17.4 blue center: 37 リードスイッチ\n  - text 3,18.7 blue center small: \"S5: reed 2,18 4,18\"\n  - text 6,17.4 blue center: 38 ヒューズ\n  - text 6,18.7 blue center small: \"F1: fuse 5,18 7,18 3A\"\n  - text 9,17.4 blue center: 39 ランプ\n  - text 9,18.7 blue center small: \"P1: lamp 8,18 10,18\"\n  - text 12,17.4 blue center: 40 スピーカー\n  - text 12,18.7 blue center small: \"LS1: speaker 11,18 13,18\"\n  - text 3,19.4 blue center: 41 マイク\n  - text 3,20.7 blue center small: \"MK1: mic 2,20 4,20\"\n  - text 6,19.4 blue center: 42 電流計\n  - text 6,20.7 blue center small: \"A1: ammeter 5,20 7,20\"\n  - text 9,19.4 blue center: 43 電圧計\n  - text 9,20.7 blue center small: \"V5: voltmeter 8,20 10,20\"\n  - text 12,19.4 blue center: 44 抵抗計\n  - text 12,20.7 blue center small: \"M1: ohmmeter 11,20 13,20\"\n  - text 3,21.4 blue center: 45 電力計\n  - text 3,22.7 blue center small: \"W1: wattmeter 2,22 4,22\"\n  - text 6,21.4 blue center: 46 検流計\n  - text 6,22.7 blue center small: \"G1: galvanometer 5,22 7,22\"\n  - text 9,21.4 blue center: 47 検出器\n  - text 9,22.7 blue center small: \"D8: detector 8,22 10,22\"\nstyle:\n  grid: off\n",
+    "nets": [
+      "N10: C2.2",
+      "N11: D4.1",
+      "N12: D4.2",
+      "N13: L1.1",
+      "N14: L1.2",
+      "N15: R3.1",
+      "N16: R3.2",
+      "N17: R4.1",
+      "N18: R4.2",
+      "N19: R5.1",
+      "N1: R1.1",
+      "N20: R5.2",
+      "N21: R6.1",
+      "N22: R6.2",
+      "N23: R7.1",
+      "N24: R7.2",
+      "N25: X1.1",
+      "N26: X1.2",
+      "N27: D1.1",
+      "N28: D1.2",
+      "N29: D2.1",
+      "N2: R1.2",
+      "N30: D2.2",
+      "N31: D3.1",
+      "N32: D3.2",
+      "N33: D5.1",
+      "N34: D5.2",
+      "N35: D6.1",
+      "N36: D6.2",
+      "N37: D7.1",
+      "N38: D7.2",
+      "N39: T1.1",
+      "N3: R2.1",
+      "N40: T1.2",
+      "N41: T2.1",
+      "N42: T2.2",
+      "N43: V1.1",
+      "N44: V1.2",
+      "N45: V2.1",
+      "N46: V2.2",
+      "N47: V3.1",
+      "N48: V3.2",
+      "N49: V4.1",
+      "N4: R2.2",
+      "N50: V4.2",
+      "N51: I1.1",
+      "N52: I1.2",
+      "N53: B1.1",
+      "N54: B1.2",
+      "N55: PV1.1",
+      "N56: PV1.2",
+      "N57: S1.1",
+      "N58: S1.2",
+      "N59: S2.1",
+      "N5: P2.1",
+      "N60: S2.2",
+      "N61: S3.1",
+      "N62: S3.2",
+      "N63: S4.1",
+      "N64: S4.2",
+      "N65: S5.1",
+      "N66: S5.2",
+      "N67: F1.1",
+      "N68: F1.2",
+      "N69: P1.1",
+      "N6: P2.2",
+      "N70: P1.2",
+      "N71: LS1.1",
+      "N72: LS1.2",
+      "N73: MK1.1",
+      "N74: MK1.2",
+      "N75: A1.1",
+      "N76: A1.2",
+      "N77: V5.1",
+      "N78: V5.2",
+      "N79: M1.1",
+      "N7: C1.1",
+      "N80: M1.2",
+      "N81: W1.1",
+      "N82: W1.2",
+      "N83: G1.1",
+      "N84: G1.2",
+      "N85: D8.1",
+      "N86: D8.2",
+      "N8: C1.2",
+      "N9: C2.1"
+    ]
+  },
+  {
+    "id": "27ebae59f261",
+    "from": "docs/01-syntax.md#5",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図05 3 本目の足を持つ 2 端子部品\nparts:\n  P1: potentiometer 2,3 4,3 10k\n  T1: thyristor 5,3 7,3\n  T2: triac 8,3 10,3\nwires:\n  - P1.w -- 3,2\n  - T1.g |- 6,2\n  - T2.g |- 9,2\nnotes:\n  - line 1.5,1.1 10.5,1.1 ink\n  - line 1.5,5.1 10.5,5.1 ink\n  - line 1.5,1.1 1.5,5.1 ink\n  - line 4.5,1.1 4.5,5.1 ink\n  - line 7.5,1.1 7.5,5.1 ink\n  - line 10.5,1.1 10.5,5.1 ink\n  - text 3,1.4 blue center: 07 ポテンショメータ\n  - text 3,4.7 blue center: \"P1: potentiometer 2,3 4,3 10k\"\n  - text 6,1.4 blue center: 24 サイリスタ\n  - text 6,4.7 blue center: \"T1: thyristor 5,3 7,3\"\n  - text 9,1.4 blue center: 25 トライアック\n  - text 9,4.7 blue center: \"T2: triac 8,3 10,3\"\nstyle:\n  grid: off\n",
+    "nets": [
+      "N1: P1.1",
+      "N2: P1.2",
+      "N3: T1.1",
+      "N4: T1.2",
+      "N5: T2.1",
+      "N6: T2.2",
+      "N7: P1.wiper",
+      "N8: T1.gate",
+      "N9: T2.gate"
+    ]
+  },
+  {
+    "id": "32a8941eb1e3",
+    "from": "docs/01-syntax.md#6",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図06 FET の記号\nparts:\n  J1: njfet 3,3\n  J2: pjfet 6,3\n  M1: nmos-e 9,3\n  M2: pmos-e 3,7\n  M3: nmos-d 6,7\n  M4: pmos-d 9,7\nwires:\n  - 3,2 -| J1.D\n  - 3,4 -| J1.S\n  - 2,3 -| J1.G\n  - 6,2 -| J2.S\n  - 6,4 -| J2.D\n  - 5,3 -| J2.G\n  - 9,2 -| M1.D\n  - 9,4 -| M1.S\n  - 8,3 -| M1.G\n  - 3,6 -| M2.S\n  - 3,8 -| M2.D\n  - 2,7 -| M2.G\n  - 6,6 -| M3.D\n  - 6,8 -| M3.S\n  - 5,7 -| M3.G\n  - 9,6 -| M4.S\n  - 9,8 -| M4.D\n  - 8,7 -| M4.G\nnotes:\n  - line 1.5,1.1 10.5,1.1 ink\n  - line 1.5,5.1 10.5,5.1 ink\n  - line 1.5,9.1 10.5,9.1 ink\n  - line 1.5,1.1 1.5,9.1 ink\n  - line 4.5,1.1 4.5,9.1 ink\n  - line 7.5,1.1 7.5,9.1 ink\n  - line 10.5,1.1 10.5,9.1 ink\n  - text 3,1.4 blue center: 55 接合型 FET (N)\n  - text 3,4.7 blue center: \"J1: njfet 3,3\"\n  - text 6,1.4 blue center: 56 接合型 FET (P)\n  - text 6,4.7 blue center: \"J2: pjfet 6,3\"\n  - text 9,1.4 blue center: 57 MOSFET (N・E 型)\n  - text 9,4.7 blue center: \"M1: nmos-e 9,3\"\n  - text 3,5.4 blue center: 58 MOSFET (P・E 型)\n  - text 3,8.7 blue center: \"M2: pmos-e 3,7\"\n  - text 6,5.4 blue center: 59 MOSFET (N・D 型)\n  - text 6,8.7 blue center: \"M3: nmos-d 6,7\"\n  - text 9,5.4 blue center: 60 MOSFET (P・D 型)\n  - text 9,8.7 blue center: \"M4: pmos-d 9,7\"\nstyle:\n  grid: off\n",
+    "nets": [
+      "N10: M2.source",
+      "N11: M2.drain",
+      "N12: M2.gate",
+      "N13: M3.drain",
+      "N14: M3.source",
+      "N15: M3.gate",
+      "N16: M4.source",
+      "N17: M4.drain",
+      "N18: M4.gate",
+      "N1: J1.drain",
+      "N2: J1.source",
+      "N3: J1.gate",
+      "N4: J2.source",
+      "N5: J2.drain",
+      "N6: J2.gate",
+      "N7: M1.drain",
+      "N8: M1.source",
+      "N9: M1.gate"
+    ]
+  },
+  {
+    "id": "614bd469e327",
+    "from": "docs/01-syntax.md#7",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図07 ロジックゲートの記号\nparts:\n  U1: and 3,2 7408\n  U2: or 6,2 7432\n  U3: nand 9,2 7400\n  U4: nor 12,2 7402\n  U5: xor 3,4 7486\n  U6: xnor 6,4 74266\n  U7: not 9,4 7404\n  U8: buffer 12,4 7407\nnotes:\n  - line 1.5,1.1 13.5,1.1 ink\n  - line 1.5,3.1 13.5,3.1 ink\n  - line 1.5,5.1 13.5,5.1 ink\n  - line 1.5,1.1 1.5,5.1 ink\n  - line 4.5,1.1 4.5,5.1 ink\n  - line 7.5,1.1 7.5,5.1 ink\n  - line 10.5,1.1 10.5,5.1 ink\n  - line 13.5,1.1 13.5,5.1 ink\n  - text 3,1.4 blue center: 63 AND\n  - text 3,2.7 blue center: \"U1: and 3,2 7408\"\n  - text 6,1.4 blue center: 64 OR\n  - text 6,2.7 blue center: \"U2: or 6,2 7432\"\n  - text 9,1.4 blue center: 65 NAND\n  - text 9,2.7 blue center: \"U3: nand 9,2 7400\"\n  - text 12,1.4 blue center: 66 NOR\n  - text 12,2.7 blue center: \"U4: nor 12,2 7402\"\n  - text 3,3.4 blue center: 67 XOR\n  - text 3,4.7 blue center: \"U5: xor 3,4 7486\"\n  - text 6,3.4 blue center: 68 XNOR\n  - text 6,4.7 blue center: \"U6: xnor 6,4 74266\"\n  - text 9,3.4 blue center: 69 NOT\n  - text 9,4.7 blue center: \"U7: not 9,4 7404\"\n  - text 12,3.4 blue center: 70 バッファ\n  - text 12,4.7 blue center: \"U8: buffer 12,4 7407\"\nstyle:\n  grid: off\n",
+    "nets": []
+  },
+  {
+    "id": "8275f939705c",
+    "from": "docs/01-syntax.md#8",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図08 DIP の IC の記号\nparts:\n  U1: dip8 3,6\n  U2: dip14 6,6\n  U3: dip16 9,6\n  U4: dip20 12,6\n  U5: dip28 15,6\n  U6: dip40 18,6\nnotes:\n  - line 1.5,1.1 19.5,1.1 ink\n  - line 1.5,11.1 19.5,11.1 ink\n  - line 1.5,1.1 1.5,11.1 ink\n  - line 4.5,1.1 4.5,11.1 ink\n  - line 7.5,1.1 7.5,11.1 ink\n  - line 10.5,1.1 10.5,11.1 ink\n  - line 13.5,1.1 13.5,11.1 ink\n  - line 16.5,1.1 16.5,11.1 ink\n  - line 19.5,1.1 19.5,11.1 ink\n  - text 3,1.4 blue center: 72 DIP (8 ピン)\n  - text 3,10.7 blue center: \"U1: dip8 3,6\"\n  - text 6,1.4 blue center: 73 DIP (14 ピン)\n  - text 6,10.7 blue center: \"U2: dip14 6,6\"\n  - text 9,1.4 blue center: 74 DIP (16 ピン)\n  - text 9,10.7 blue center: \"U3: dip16 9,6\"\n  - text 12,1.4 blue center: 75 DIP (20 ピン)\n  - text 12,10.7 blue center: \"U4: dip20 12,6\"\n  - text 15,1.4 blue center: 76 DIP (28 ピン)\n  - text 15,10.7 blue center: \"U5: dip28 15,6\"\n  - text 18,1.4 blue center: 77 DIP (40 ピン)\n  - text 18,10.7 blue center: \"U6: dip40 18,6\"\nstyle:\n  grid: off\n  pitch: 1.2\n",
+    "nets": []
+  },
+  {
+    "id": "d57600be2ade",
+    "from": "docs/01-syntax.md#9",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図09 オペアンプの向き\nparts:\n  IN:  port 1,2\n  Rb:  resistor 3,2 3,5 100k\n  G1:  ground 3,5\n  U1:  opamp 5,3 +up\n  R2:  resistor 4,4 4,5 1k\n  G2:  ground 4,5\n  R3:  resistor 4,4 7,4 10k\n  OUT: port 9,3\nwires:\n  - 1,2 -- 3,2 |- U1.+\n  - 4,4 |- U1.-\n  - U1.out -- 7,3 -- 9,3\n  - 7,4 -- 7,3\nnotes:\n  - source 10,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: G1 G2 R2.2 Rb.2",
+      "IN: IN Rb.1 U1.+",
+      "N1: R2.1 R3.1 U1.-",
+      "OUT: OUT R3.2 U1.out"
+    ]
+  },
+  {
+    "id": "87925ee56b7f",
+    "from": "docs/01-syntax.md#10",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図10 略記で書いた図\nparts:\n  V1: dc 1,2 1,4 9\n  S1: sw 1,2 2,2\n  R1: r 2,2 3,2 10k\n  C1: c 3,2 3,4 100n\n  G1: gnd 3,4\nwires:\n  - 1,4 -- 3,4\nnotes:\n  - source 5,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: C1.2 G1 V1.2",
+      "N1: S1.1 V1.1",
+      "N2: R1.1 S1.2",
+      "N3: C1.1 R1.2"
+    ]
+  },
+  {
+    "id": "d26fb6cae6e9",
+    "from": "docs/01-syntax.md#11",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図11 ID の出方\nparts:\n  R1:    resistor 1,1 2,1\n  Rload: resistor 4,1 5,1\n  R:     resistor 7,1 8,1\n  Vcc2:  vsource 1,3 2,3\nnotes:\n  - text 1.5,1.7 blue center: \"R1: resistor 1,1 2,1\"\n  - text 4.5,1.7 blue center: \"Rload: resistor 4,1 5,1\"\n  - text 7.5,1.7 blue center: \"R: resistor 7,1 8,1\"\n  - text 1.5,3.7 blue center: \"Vcc2: vsource 1,3 2,3\"\n  - source 10,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2",
+      "N3: Rload.1",
+      "N4: Rload.2",
+      "N5: R.1",
+      "N6: R.2",
+      "N7: Vcc2.1",
+      "N8: Vcc2.2"
+    ]
+  },
+  {
+    "id": "75faddef2627",
+    "from": "docs/01-syntax.md#12",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図12 ラベルを ID と別に書く\nparts:\n  E:   sine 1,1 2,1\n  SW:  switch 4,1 5,1\n  Z:   resistor 7,1 8,1\n  R:   resistor 10,1 11,1\n  E1:  sine 1,3 2,3 l=$\\dot{E}$\n  SW1: switch 4,3 5,3 l=$\\mathrm{SW}$\n  Z1:  resistor 7,3 8,3 l=$\\dot{Z}_L$\n  R1:  resistor 10,3 11,3 l=RL\nnotes:\n  - text 1,1.7 blue left: ラベル無し (ID がそのまま出る)\n  - text 1,3.7 blue left: ラベル有り (図に出る字だけが変わる)\n  - source 13,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "N10: E1.2",
+      "N11: SW1.1",
+      "N12: SW1.2",
+      "N13: Z1.1",
+      "N14: Z1.2",
+      "N15: R1.1",
+      "N16: R1.2",
+      "N1: E.1",
+      "N2: E.2",
+      "N3: SW.1",
+      "N4: SW.2",
+      "N5: Z.1",
+      "N6: Z.2",
+      "N7: R.1",
+      "N8: R.2",
+      "N9: E1.1"
+    ]
+  },
+  {
+    "id": "1dfcc54a7ddc",
+    "from": "docs/01-syntax.md#13",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図13 電流の矢と電圧の符号\nparts:\n  E: battery 1,2 1,4\n  S: switch 1,2 2,2\n  R: resistor 2,2 3,2 i=i\n  C: capacitor 3,2 3,4 v=vC\nwires:\n  - 1,4 -- 3,4\nnotes:\n  - source 5,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "N1: E.1 S.1",
+      "N2: C.2 E.2",
+      "N3: R.1 S.2",
+      "N4: C.1 R.2"
+    ]
+  },
+  {
+    "id": "b5a9ddd226c1",
+    "from": "docs/01-syntax.md#14",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図14 配線でつなぐ\nparts:\n  R1: resistor 1,1 3,1\n  R2: resistor 5,1 7,1\nwires:\n  - 3,1 -- 5,1\nnotes:\n  - source 8,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2 R2.1",
+      "N3: R2.2"
+    ]
+  },
+  {
+    "id": "b84c65664678",
+    "from": "docs/01-syntax.md#15",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図15 斜めに置く\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 3,2\n  R2:  resistor 3,2 5,1\n  OUT: port 5,1\nwires:\n  - 1,1 -- 5,1\nnotes:\n  - source 6,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "IN/OUT: IN OUT R1.1 R2.2",
+      "N1: R1.2 R2.1"
+    ]
+  },
+  {
+    "id": "5eb18663b088",
+    "from": "docs/01-syntax.md#16",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図16 注釈\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2,1 10k\n  C1:  capacitor 2,1 2,2 100n\n  OUT: port 3,1\n  G1:  ground 2,2\nwires:\n  - 2,1 -- 3,1\nnotes:\n  - source 4,1 blue\n  - circle R1\n  - text 1,3: ここでカットオフ 159 Hz\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  },
+  {
+    "id": "dda94c76de9c",
+    "from": "docs/01-syntax.md#17",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図17 印\nparts:\n  R1: resistor 1,1 2,1 10k\n  C1: capacitor 4,1 4,2 100n\nnotes:\n  - circle R1\n  - circle C1 blue\n  - circle 1,2 green\n  - text 1,3 green center: circle b1 green\n  - source 6,1 blue\nstyle:\n  grid: on\n  grid-to: 5,3\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2",
+      "N3: C1.1",
+      "N4: C1.2"
+    ]
+  },
+  {
+    "id": "692a6dc5067b",
+    "from": "docs/01-syntax.md#18",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図18 枠\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2,1 10k\n  C1:  capacitor 2,1 2,2 100n\n  OUT: port 3,1\n  G1:  ground 2,2\nwires:\n  - 2,1 -- 3,1\nnotes:\n  - box 1,1 3,3 blue\n  - text 2,4 blue center: box a1 c3 blue\n  - source 5,1 blue\nstyle:\n  grid: on\n  grid-to: 4,3\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  },
+  {
+    "id": "90b94ca2b42a",
+    "from": "docs/01-syntax.md#19",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図19 指し棒\nparts:\n  R1: resistor 1,1 2,1 10k\n  C1: capacitor 4,1 4,2 100n\nnotes:\n  - arrow 1,2 R1\n  - text 1,2 red center: R1のコメント\n  - arrow 4,3 C1 blue\n  - text 4,3 blue center: C1へ\n  - source 6,1 blue\nstyle:\n  grid: on\n  grid-to: 5,3\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2",
+      "N3: C1.1",
+      "N4: C1.2"
+    ]
+  },
+  {
+    "id": "d56844c63452",
+    "from": "docs/01-syntax.md#20",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図20 直線\nparts:\n  R1: resistor 2,2 4,2 10k\n  R2: resistor 2,4 4,4 4.7k\nnotes:\n  - line 1,1 5,1 ink\n  - line 1,3 5,3 ink\n  - line 1,5 5,5 ink\n  - text 1,1.5 blue left: 罫線で仕切る\n  - source 7,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2",
+      "N3: R2.1",
+      "N4: R2.2"
+    ]
+  },
+  {
+    "id": "ab16687fdf6e",
+    "from": "docs/01-syntax.md#21",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図21 字の大きさ\nparts:\n  R1: resistor 1,1 2,1 10k\nnotes:\n  - text 1,2 tiny: tiny (極小)\n  - text 1,3 small: small (小)\n  - text 1,4: 書かなければ普通\n  - text 1,5 large: large (大)\n  - text 1,6 huge: huge (極大)\n  - source 3,1 blue\nstyle:\n  grid: on\n  grid-to: 2,6\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2"
+    ]
+  },
+  {
+    "id": "0c27358037f7",
+    "from": "docs/01-syntax.md#22",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図22 寄せ・太字・向き\nparts:\n  R1: resistor 1,1 2,1 10k\nnotes:\n  - circle 2,2\n  - text 2,2 left: left (番地が左端)\n  - circle 2,3\n  - text 2,3 center: center (番地が真ん中)\n  - circle 2,4\n  - text 2,4 right: right (番地が右端)\n  - text 2,5 bold: bold で太字になる\n  - text 4,1 r90: r90 で縦\n  - text 5,5 r270: r270 で逆さ\n  - source 7,1 blue\nstyle:\n  grid: on\n  grid-to: 3,5\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2"
+    ]
+  },
+  {
+    "id": "22b7225aad6c",
+    "from": "docs/01-syntax.md#23",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図23 行送り\nparts:\n  R1: resistor 1,1 2,1 10k\nnotes:\n  - text 3,1 blue bold: tight\n  - source 3,2 tight\n  - text 10,1 blue bold: loose\n  - source 10,2 loose\nstyle:\n  pitch: 1\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2"
+    ]
+  },
+  {
+    "id": "7e3029ba3a80",
+    "from": "docs/01-syntax.md#24",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図24 注釈の色\nparts:\n  R1: resistor 1,1 3,1\n  R2: resistor 4,1 6,1\n  R3: resistor 1,3 3,3\n  R4: resistor 4,3 6,3\nnotes:\n  - circle R1 red\n  - circle R2 blue\n  - circle R3 green\n  - circle R4 orange\n  - text 2,1.7 red center: red\n  - text 5,1.7 blue center: blue\n  - text 1,2 blue: \"R1: resistor 1,1 3,1\"\n  - text 4,2 blue: \"R2: resistor 4,1 6,1\"\n  - text 2,3.7 green center: green\n  - text 5,3.7 orange center: orange\n  - text 1,4 blue: \"R3: resistor 1,3 3,3\"\n  - text 4,4 blue: \"R4: resistor 4,3 6,3\"\nstyle:\n  grid: on\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: R1.2",
+      "N3: R2.1",
+      "N4: R2.2",
+      "N5: R3.1",
+      "N6: R3.2",
+      "N7: R4.1",
+      "N8: R4.2"
+    ]
+  },
+  {
+    "id": "3dbf381b24ec",
+    "from": "docs/01-syntax.md#25",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図25 グリッド\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2,1 10k\n  C1:  capacitor 2,1 2,2 100n\n  OUT: port 3,1\n  G1:  ground 2,2\nwires:\n  - 2,1 -- 3,1\nnotes:\n  - source 4,1 blue\nstyle:\n  grid: on\n  grid-to: 4,3\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  },
+  {
+    "id": "3882bcc4ab7e",
+    "from": "docs/01-syntax.md#26",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図26 グリッドの字の大きさと色\nparts:\n  R1: resistor 1,1 3,1 10k\n  C1: capacitor 3,1 3,3 100n\nnotes:\n  - source 5,1 blue\nstyle:\n  grid: on large red\n",
+    "nets": [
+      "N1: R1.1",
+      "N2: C1.1 R1.2",
+      "N3: C1.2"
+    ]
+  },
+  {
+    "id": "4b7baab6ba59",
+    "from": "docs/01-syntax.md#27",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図27 版の刻印\nparts:\n  IN:  port 1,1\n  R1:  resistor 1,1 2,1 10k\n  C1:  capacitor 2,1 2,2 100n\n  OUT: port 3,1\n  G1:  ground 2,2\nwires:\n  - 2,1 -- 3,1\nnotes:\n  - source 4,1 blue\nstyle:\n  grid: on\n",
+    "nets": [
+      "GND: C1.2 G1",
+      "IN: IN R1.1",
+      "OUT: C1.1 OUT R1.2"
+    ]
+  }
+]
