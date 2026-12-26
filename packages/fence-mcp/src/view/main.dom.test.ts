@@ -59,7 +59,7 @@ beforeAll(async () => {
   await Promise.all([server.connect(far), client.connect(near)]);
 
   bridge = new AppBridge(client, { name: 'host', version: '0' }, { openLinks: {}, serverTools: {} }, {
-    hostContext: { theme: 'dark', locale: 'ja-JP', styles: { variables: { '--color-text-primary': '#eeeeee' } } as never },
+    hostContext: { theme: 'dark', locale: 'ja-JP', availableDisplayModes: ['inline', 'fullscreen'], displayMode: 'inline', styles: { variables: { '--color-text-primary': '#eeeeee' } } as never },
   });
   const wire: Transport = {
     start: () => Promise.resolve(),
@@ -126,6 +126,32 @@ describe('束ねた画面を、公式の宿主側の実装と本物のサーバ�
     press('[data-act="zoom-in"]');
     press('[data-act="fit"]');
     expect($('#stage')?.classList.contains('zoomed')).toBe(false);
+  });
+
+  it('「全画面」を押すと宿主に全画面を頼み、もう 1 度押すと会話の中へ戻る。宿主が閉じたときも追う', async () => {
+    const asked: string[] = [];
+    bridge.onrequestdisplaymode = ({ mode }) => {
+      asked.push(mode);
+      return Promise.resolve({ mode });
+    };
+    const root = dom.window.document.documentElement;
+    const label = (): string => $('[data-act="fullscreen"]')?.textContent ?? '';
+    expect(label()).toBe('全画面');
+    press('[data-act="zoom-in"]');
+    press('[data-act="fullscreen"]');
+    await vi.waitFor(() => expect(label()).toBe('元に戻す'));
+    expect(root.dataset['display']).toBe('fullscreen');
+    // 枠の大きさが変わるので、倍率は戻す。
+    expect($('#stage')?.classList.contains('zoomed')).toBe(false);
+    press('[data-act="fullscreen"]');
+    await vi.waitFor(() => expect(label()).toBe('全画面'));
+    expect(root.dataset['display']).toBe('inline');
+    expect(asked).toEqual(['fullscreen', 'inline']);
+
+    press('[data-act="fullscreen"]');
+    await vi.waitFor(() => expect(label()).toBe('元に戻す'));
+    await bridge.sendHostContextChange({ displayMode: 'inline' });
+    await vi.waitFor(() => expect(label()).toBe('全画面'));
   });
 
   it('図の上の 2 本指のピンチで拡大し、つまむと元の大きさに戻る。1 本指には手を出さない', () => {

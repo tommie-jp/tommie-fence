@@ -32,6 +32,9 @@ export type LinkHandlers = {
   readonly onContext?: (changed: Bag) => void;
 };
 
+/** 画面の出し方。会話の中か、全画面か。 */
+export type DisplayMode = 'inline' | 'fullscreen';
+
 export type Link = {
   /** 握手をする。 */
   readonly start: () => Promise<Welcome>;
@@ -41,6 +44,8 @@ export type Link = {
   readonly callTool: (name: string, args: Bag) => Promise<Bag>;
   /** 宿主に、外のリンクを開いてもらう。 */
   readonly openLink: (url: string) => Promise<Bag>;
+  /** 宿主に、画面の出し方を替えてもらう。返事の `mode` が、実際になった出し方。 */
+  readonly requestDisplayMode: (mode: DisplayMode) => Promise<Bag>;
   /** 中身の大きさが変わったと知らせる。 */
   readonly sizeChanged: (width: number, height: number) => void;
 };
@@ -120,7 +125,8 @@ export function createLink(
     async start() {
       const result = await request('ui/initialize', {
         appInfo: info,
-        appCapabilities: {},
+        // ここに書いた出し方だけを頼める。
+        appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
         protocolVersion: UI_PROTOCOL_VERSION,
       }, WAIT_MS.handshake);
       notify('ui/notifications/initialized', {});
@@ -140,6 +146,7 @@ export function createLink(
         told(method, isBag(message['params']) ? message['params'] : {});
       }
     },
+    requestDisplayMode: (mode) => request('ui/request-display-mode', { mode }, WAIT_MS.link),
     callTool: (name, args) => request('tools/call', { name, arguments: args }, WAIT_MS.tool),
     openLink: (url) => request('ui/open-link', { url }, WAIT_MS.link),
     sizeChanged(width, height) {
