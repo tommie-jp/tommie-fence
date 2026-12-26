@@ -1571,5 +1571,29 @@
       "IN: IN R1.1",
       "OUT: C1.1 OUT R1.2"
     ]
+  },
+  {
+    "id": "fd5ce338be46",
+    "from": "examples/20-gallery-boxes.md#5",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図05 ギャラリー マイコンボード\nparts:\n  U1: pico 2,4\n  U2: pico-w 4.75,4\n  U3: pico2 7.25,4\n  U4: pico2-w 9.75,4\n  U5: arduino-nano 12.25,4\n  U6: esp32-devkitc 14.75,4\n  U7: esp32-s3-devkitc-1 2,11\n  U8: tang-nano-20k 4.75,11\n  U9: tang-nano-9k 7.25,11\nnotes:\n  - text 2,6.88 small center: pico\n  - text 4.75,6.88 small center: pico-w\n  - text 7.25,6.88 small center: pico2\n  - text 9.75,6.88 small center: pico2-w\n  - text 12.25,6.13 small center: arduino-nano\n  - text 14.75,6.63 small center: esp32-devkitc\n  - text 2,14.13 small center: esp32-s3-devkitc-1\n  - text 4.75,13.88 small center: tang-nano-20k\n  - text 7.25,14.38 small center: tang-nano-9k\n",
+    "nets": []
+  },
+  {
+    "id": "4fba6efc591c",
+    "from": "examples/21-gallery-chips.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 ギャラリー DIP14 の型番\nparts:\n  U1: dip14 1.75,2.5 74HC00\n  U2: dip14 3.75,2.5 74HC02\n  U3: dip14 5.5,2.5 74HC04\n  U4: dip14 7.5,2.5 74HC08\n  U5: dip14 9.25,2.5 74HC10\n  U6: dip14 11.25,2.5 74HC11\n  U7: dip14 13.25,2.5 74HC125\n  U8: dip14 15,2.5 74HC126\n  U9: dip14 1.75,5.5 74HC132\n  U10: dip14 3.75,5.5 74HC14\n  U11: dip14 5.5,5.5 74HC164\n  U12: dip14 7.5,5.5 74HC20\n  U13: dip14 9.25,5.5 74HC27\n  U14: dip14 11.25,5.5 74HC30\n  U15: dip14 13.25,5.5 74HC32\n  U16: dip14 15,5.5 74HC393\n  U17: dip14 1.75,8.5 74HC4066\n  U18: dip14 3.75,8.5 74HC74\n  U19: dip14 5.75,8.5 74HC86\n  U20: dip14 7.5,8.5 74LS00\n  U21: dip14 9.5,8.5 74LS02\n  U22: dip14 11.25,8.5 74LS04\n  U23: dip14 13.25,8.5 74LS08\n  U24: dip14 15.25,8.5 74LS32\n  U25: dip14 1.75,11.5 74LS74\n  U26: dip14 3.75,11.5 CD4001B\n  U27: dip14 5.75,11.5 CD40106B\n  U28: dip14 7.5,11.5 CD4011B\n  U29: dip14 9.5,11.5 CD4013B\n  U30: dip14 11.75,11.5 CD4069UB\n  U31: dip14 13.5,11.5 CD4070B\n  U32: dip14 15.5,11.5 CD4071B\n  U33: dip14 1.75,14.5 CD4081B\n  U34: dip14 3.75,14.5 LM324\n",
+    "nets": []
+  },
+  {
+    "id": "a15a104cb7c2",
+    "from": "examples/23-gallery-modules.md#2",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図02 ギャラリー ic3 の型番\nparts:\n  U1:\n      type: ic3\n      at: 2,2\n      model: A1324\n  U2:\n      type: ic3\n      at: 4.25,2\n      model: A3144\n  U3:\n      type: ic3\n      at: 6.5,2\n      model: CFULA455\n  U4:\n      type: ic3\n      at: 8.75,2\n      model: DS18B20\n  U5:\n      type: ic3\n      at: 11.25,2\n      model: HC-SR501\n  U6:\n      type: ic3\n      at: 13.5,2\n      model: LM35\n  U7:\n      type: ic3\n      at: 2,4\n      model: SFELF10M7\n  U8:\n      type: ic3\n      at: 4.25,4\n      model: SFU455B\n  U9:\n      type: ic3\n      at: 6.5,4\n      model: SG90\n  U10:\n      type: ic3\n      at: 8.75,4\n      model: TA7642\n",
+    "nets": []
+  },
+  {
+    "id": "52b8ffd62a2b",
+    "from": "examples/23-gallery-modules.md#3",
+    "source": "# 回路図 (tommie-fence の circuit フェンス)\ntitle: 図03 ギャラリー device の型番 (1 列)\nparts:\n  M1:\n      type: device\n      at: 2,2.5\n      model: A1324\n  M2:\n      type: device\n      at: 3.75,2.5\n      model: A3144\n  M3:\n      type: device\n      at: 6,2.5\n      model: ADAFRUIT-1782\n  M4:\n      type: device\n      at: 8.5,2.5\n      model: ADAFRUIT-2045\n  M5:\n      type: device\n      at: 11.25,2.5\n      model: AE-DC-POWER-JACK-DIP\n  M6:\n      type: device\n      at: 14.25,2.5\n      model: AE-PHONE-JACK-DIP\n  M7:\n      type: device\n      at: 2.5,5.5\n      model: AE-PULSE-DIP-CN1\n  M8:\n      type: device\n      at: 5.5,5.5\n      model: AE-PULSE-DIP-CN2\n  M9:\n      type: device\n      at: 8.25,5.5\n      model: AE-RJ-45-LAN-DIP-A\n  M10:\n      type: device\n      at: 10.75,5.5\n      model: CFULA455\n  M11:\n      type: device\n      at: 12.75,5.5\n      model: DHT11\n  M12:\n      type: device\n      at: 14.75,5.5\n      model: DS18B20\n  M13:\n      type: device\n      at: 2,8.5\n      model: GY-9833\n  M14:\n      type: device\n      at: 4,8.5\n      model: HC-SR04\n  M15:\n      type: device\n      at: 6.25,8.5\n      model: HC-SR501\n  M16:\n      type: device\n      at: 8.25,8.5\n      model: KY-040\n  M17:\n      type: device\n      at: 10,8.5\n      model: LM35\n  M18:\n      type: device\n      at: 12,8.5\n      model: OSTA5131A\n  M19:\n      type: device\n      at: 14,8.5\n      model: OSTAMA5B31A\n  M20:\n      type: device\n      at: 2,10.5\n      model: SFELF10M7\n  M21:\n      type: device\n      at: 4,10.5\n      model: SFU455B\n  M22:\n      type: device\n      at: 6,10.5\n      model: SG90\n  M23:\n      type: device\n      at: 7.75,10.5\n      model: TA7642\n",
+    "nets": []
   }
 ]
