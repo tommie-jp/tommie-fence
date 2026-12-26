@@ -16,8 +16,13 @@ describe('fence_parts の型番の引き方', () => {
   });
 
   it('74 シリーズは、族が違っても番号で引ける', () => {
-    expect(first('74LS04')).toBe('74HC04');
+    expect(first('74LS14')).toBe('74HC14');
     expect(first('SN74HCT595N')).toBe('74HC595');
+  });
+
+  it('その族のカードがあれば、近い物ではなくそのものを答える', () => {
+    expect(first('74LS04')).toBe('74LS04');
+    expect(first('SN74LS02N')).toBe('74LS02');
   });
 
   it('末尾の L は胴の違う別の品なので、同じ物として答えない', () => {

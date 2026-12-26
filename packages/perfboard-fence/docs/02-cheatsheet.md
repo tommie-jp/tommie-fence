@@ -129,6 +129,7 @@ USB      usb-a (穴は VBUS GND D+ D- の順に 2〜4 つ) usb-c (穴は GND D+ 
 端子台    terminal2 terminal3 terminal4 (5.08 mm ピッチ。ピンは番号 J1.1 J1.2)
 まとまり  button button-nc dipN (4〜40 の偶数) sipN (2〜40)
 ボード    pico pico-w pico2 pico2-w tang-nano-9k tang-nano-20k
+          arduino-nano esp32-devkitc esp32-s3-devkitc-1 (この 3 つは USB が 1 番と反対の端)
 名前つき  relay photocoupler photocoupler6 seg7 seg7x4 dip-switch4 dip-switch8
 基板の外  device (マップ形式)
 ```
@@ -236,7 +237,7 @@ parts:
   W1:
     type: usb-cable
     from: MCU.USB      # 必須。マイコンボードか、帯に並べた RPI-DEBUG-PROBE の口
-    plug: usb-a        # 向こうの端。usb-c (既定) / usb-a / micro-b
+    plug: usb-a        # 向こうの端。usb-c (既定) / usb-a / micro-b / mini-b
     size: small        # large / medium (既定) / small。ほかに label:
 ```
 

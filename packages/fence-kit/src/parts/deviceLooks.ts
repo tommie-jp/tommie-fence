@@ -15,10 +15,10 @@ import { num, svgText } from '../svg.ts';
 export type DeviceLookName = 'rpi-debug-probe';
 
 /** USB の口と差し込みの種類。 */
-export type UsbKind = 'micro-b' | 'usb-c' | 'usb-a';
+export type UsbKind = 'micro-b' | 'mini-b' | 'usb-c' | 'usb-a';
 
 /** 図に刷る種類の名前。 */
-export const USB_STAMP: Readonly<Record<UsbKind, string>> = { 'micro-b': 'micro-B', 'usb-c': 'USB-C', 'usb-a': 'USB-A' };
+export const USB_STAMP: Readonly<Record<UsbKind, string>> = { 'micro-b': 'micro-B', 'mini-b': 'mini-B', 'usb-c': 'USB-C', 'usb-a': 'USB-A' };
 
 /**
  * ケーブルの差し込みの種類 (USB と HDMI)。**`usb-cable` の `plug:` で選べるのは `UsbKind` だけ** —
@@ -30,7 +30,7 @@ export type PlugKind = UsbKind | 'hdmi';
 export const PLUG_STAMP: Readonly<Record<PlugKind, string>> = { ...USB_STAMP, hdmi: 'HDMI' };
 
 /** 書ける種類の綴り (`usb-c`)。 */
-export const usbKinds = (): readonly UsbKind[] => ['micro-b', 'usb-c', 'usb-a'];
+export const usbKinds = (): readonly UsbKind[] => ['micro-b', 'mini-b', 'usb-c', 'usb-a'];
 
 /** 綴りから種類を引く。知らない綴りは null。 */
 export const lookupUsbKind = (written: string): UsbKind | null => {

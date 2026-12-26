@@ -159,10 +159,10 @@ describe('ピンの名前の表', () => {
     const all = pinoutModels();
 
     // 並びは同梱の部品カードのファイルの名前の順 (52 の docs/160。ギャラリーの順にはこだわらない)。並びに依らず中身を見る。
-    expect(all.length).toBe(115);
+    expect(all.length).toBe(121);
     expect(all).toEqual(expect.arrayContaining(['NE555', 'TLC555', 'LM358', '62256', '6116', '74HC245', '3SK291', 'KY-040', '74LS00']));
     expect(new Set(all).size).toBe(all.length);
-    expect([...pinoutModels(3)].sort()).toEqual(['A1324', 'A3144', 'CFULA455', 'HC-SR501', 'LM35', 'SFELF10M7', 'SFU455B', 'SG90', 'TA7642']);
+    expect([...pinoutModels(3)].sort()).toEqual(['A1324', 'A3144', 'CFULA455', 'DS18B20', 'HC-SR501', 'LM35', 'SFELF10M7', 'SFU455B', 'SG90', 'TA7642']);
     expect([...pinoutModels(4)].sort()).toEqual(['3SK291', 'AE-DC-POWER-JACK-DIP', 'AE-PHONE-JACK-DIP', 'DHT11', 'HC-SR04', 'OSTA5131A', 'OSTAMA5B31A']);
     expect(pinoutModels(5)).toEqual(['KY-040']);
     expect([...pinoutModels(20)].sort()).toEqual(['74HC240', '74HC244', '74HC245', '74HC273', '74HC541', '74HC573', '74HC574']);

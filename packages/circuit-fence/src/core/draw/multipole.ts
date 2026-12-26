@@ -19,7 +19,7 @@ import type { Canvas } from './canvas.ts';
 import { CAP_HEIGHT, DEG, PT_PER_CM } from './metrics.ts';
 import { hasPinFont, placeOf, putGateNumbers, putNode, putPinNames } from './place.ts';
 import type { Place } from './place.ts';
-import { dipShape, isDip, putDipNumbers, showsDipNumbers } from './dip.ts';
+import { dipShape, dipchipShape, isDip, putDipNumbers, showsDipNumbers } from './dip.ts';
 import { drawHeader, headerPinPoint, isDrawableHeader, isHeaderType } from './header.ts';
 import { drawKicad, isDrawableKicad, isKicadType, kicadPinPoint } from './kicad.ts';
 import type { CaptionShift } from './captionMove.ts';
@@ -77,6 +77,11 @@ function multipoleOf(part: MultiTerminalPart, standard: Standard, pitch: number)
   const mirrored = part.turn.mirror ? lookup(`${key}${MIRRORED}`, standard) : undefined;
   if (mirrored !== undefined) return { symbol: scaleToStep(mirrored, ratio), turn: { ...part.turn, mirror: false } };
   const symbol = lookup(key, standard);
+  // 表に無いボードは、DIP と同じ式で組む (表は TeX から取り出した物で、もう増やせない)。
+  const board = symbol === undefined ? partTypeOf(part) : null;
+  if (board !== null && board.symbol === 'dipchip' && board.pinLabels !== undefined) {
+    return { symbol: dipchipShape(board, board.pinLabels.length, pitch), turn: part.turn };
+  }
   return symbol === undefined ? null : { symbol: scaleToStep(symbol, ratio), turn: part.turn };
 }
 

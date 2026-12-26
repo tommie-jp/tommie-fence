@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Arduino Nano (`arduino-nano`)・ESP32-DevKitC (`esp32-devkitc`)・ESP32-S3-DevKitC-1 (`esp32-s3-devkitc-1`)** が種類になった
+- 型番 `74LS02` `74LS04` `74LS08` `74LS32` `74LS74` `DS18B20` でピンの名前が付く
+
 ### Fixed
 
 - 線の詰まった図で、KiCad の記号の名札と値、端子と電源の印の名前が、まだ線やほかの字に掛かっていた。今までの置き場で空かないときだけ、

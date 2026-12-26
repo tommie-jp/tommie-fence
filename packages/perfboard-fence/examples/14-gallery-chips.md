@@ -107,22 +107,27 @@ parts:
 # ユニバーサル基板の実体配線図 (tommie-fence の perf フェンス)
 title: 図04 DIP14 の型番 (2/2)
 board:
-  size: 46x10
+  size: 46x15
   h: 1.6mm
   material: FR-4
   slots: on
 style:
   check: off
 parts:
-  U1: dip14 b2 CD4001B
-  U2: dip14 b11 CD40106B
-  U3: dip14 b20 CD4011B
-  U4: dip14 b29 CD4013B
-  U5: dip14 b38 CD4069UB
-  U6: dip14 g2 CD4070B
-  U7: dip14 g11 CD4071B
-  U8: dip14 g20 CD4081B
-  U9: dip14 g29 LM324
+  U1: dip14 b2 74LS02
+  U2: dip14 b11 74LS04
+  U3: dip14 b20 74LS08
+  U4: dip14 b29 74LS32
+  U5: dip14 b38 74LS74
+  U6: dip14 g2 CD4001B
+  U7: dip14 g11 CD40106B
+  U8: dip14 g20 CD4011B
+  U9: dip14 g29 CD4013B
+  U10: dip14 g38 CD4069UB
+  U11: dip14 l2 CD4070B
+  U12: dip14 l11 CD4071B
+  U13: dip14 l20 CD4081B
+  U14: dip14 l29 LM324
 ```
 
 ![図04 DIP14 の型番 (2/2)](out/14-gallery-chips-4.svg)
@@ -303,17 +308,18 @@ parts:
   U5: sip6 c31 AE-PULSE-DIP-CN2
   U6: sip3 c40 CFULA455
   U7: sip4 g2 DHT11
-  U8: sip7 g8 GY-9833
-  U9: sip4 g17 HC-SR04
-  U10: sip3 g23 HC-SR501
-  U11: sip5 g29 KY-040
-  U12: sip3 g36 LM35
-  U13: sip4 g41 OSTA5131A
-  U14: sip4 k2 OSTAMA5B31A
-  U15: sip3 k9 SFELF10M7
-  U16: sip3 k15 SFU455B
-  U17: sip3 k21 SG90
-  U18: sip3 k26 TA7642
+  U8: sip3 g8 DS18B20
+  U9: sip7 g14 GY-9833
+  U10: sip4 g23 HC-SR04
+  U11: sip3 g29 HC-SR501
+  U12: sip5 g35 KY-040
+  U13: sip3 g42 LM35
+  U14: sip4 k2 OSTA5131A
+  U15: sip4 k8 OSTAMA5B31A
+  U16: sip3 k15 SFELF10M7
+  U17: sip3 k21 SFU455B
+  U18: sip3 k27 SG90
+  U19: sip3 k32 TA7642
 ```
 
 ![図11 1 列の型番](out/14-gallery-chips-11.svg)

@@ -35,7 +35,7 @@ const TOP_MARK = 0.2;
 const DIP_TYPE = /^dip(\d+)$/;
 const WIDTH_OPTION = /^\/tikz\/circuitikz\/multipoles\/dipchip\/width=([\d.]+)$/;
 
-/** 式で組む DIP か (ボードは取り出した表で描く)。 */
+/** 式で組む DIP か。 */
 export const isDip = (type: string): boolean => DIP_TYPE.test(type);
 
 const round = (value: number): number => Math.round(value * 1000) / 1000;
@@ -43,7 +43,14 @@ const round = (value: number): number => Math.round(value * 1000) / 1000;
 /** DIP の形とアンカーと外枠。 */
 export function dipShape(type: PartType, partType: string, pitch: number): CapturedMultipole | null {
   const count = Number(DIP_TYPE.exec(partType)?.[1] ?? 0);
-  if (count === 0) return null;
+  return count === 0 ? null : dipchipShape(type, count, pitch);
+}
+
+/**
+ * ピンの数から組む `dipchip` の形。取り出した表に無いボード (`arduino-nano` など) もこれで描く —
+ * 表の `pico` や `tang-nano-9k` と同じ形になる (dip.test.ts が突き合わせる)。
+ */
+export function dipchipShape(type: PartType, count: number, pitch: number): CapturedMultipole {
   const rlen = BIPOLE_LENGTH * PT_PER_CM;
   const width = Number((type.options ?? []).map((option) => WIDTH_OPTION.exec(option)?.[1]).find((found) => found !== undefined) ?? DEFAULT_DIP_WIDTH);
   const step = headerStepOf(pitch) * PT_PER_CM;

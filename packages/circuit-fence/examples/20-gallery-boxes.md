@@ -139,19 +139,25 @@ notes:
 # 回路図 (tommie-fence の circuit フェンス)
 title: 図05 ギャラリー マイコンボード
 parts:
-  U1: pico 2,4.5
-  U2: pico-w 4.75,4.5
-  U3: pico2 7.25,4.5
-  U4: pico2-w 9.75,4.5
-  U5: tang-nano-20k 12.25,4.5
-  U6: tang-nano-9k 14.75,4.5
+  U1: pico 2,4
+  U2: pico-w 4.75,4
+  U3: pico2 7.25,4
+  U4: pico2-w 9.75,4
+  U5: arduino-nano 12.25,4
+  U6: esp32-devkitc 14.75,4
+  U7: esp32-s3-devkitc-1 2,11
+  U8: tang-nano-20k 4.75,11
+  U9: tang-nano-9k 7.25,11
 notes:
-  - text 2,7.38 small center: pico
-  - text 4.75,7.38 small center: pico-w
-  - text 7.25,7.38 small center: pico2
-  - text 9.75,7.38 small center: pico2-w
-  - text 12.25,7.38 small center: tang-nano-20k
-  - text 14.75,7.88 small center: tang-nano-9k
+  - text 2,6.88 small center: pico
+  - text 4.75,6.88 small center: pico-w
+  - text 7.25,6.88 small center: pico2
+  - text 9.75,6.88 small center: pico2-w
+  - text 12.25,6.13 small center: arduino-nano
+  - text 14.75,6.63 small center: esp32-devkitc
+  - text 2,14.13 small center: esp32-s3-devkitc-1
+  - text 4.75,13.88 small center: tang-nano-20k
+  - text 7.25,14.38 small center: tang-nano-9k
 ```
 
 ![図05 ギャラリー マイコンボード](out/20-gallery-boxes-5.png)

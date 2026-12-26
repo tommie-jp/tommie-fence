@@ -3,6 +3,9 @@
 import type { CardDocs } from './types.ts';
 
 export const BUNDLED_CARD_DOCS: Readonly<Record<string, CardDocs>> = {
+  "board:arduino-nano": {"source":"Arduino Nano User Manual 2.3 の Pin Layout (番号と名前) と A000005 のピン配置図 (2021-06-30)。列の間と縁の出は KiCad の標準のフットプリント Module:Arduino_Nano の F.Fab"},
+  "board:esp32-devkitc": {"source":"Espressif の ESP32-DevKitC V4 User Guide の Header Block (J2・J3) の表と、寸法図 esp32_devkitc_v4_dimensions.pdf (2026-12-26 に確かめた)"},
+  "board:esp32-s3-devkitc-1": {"source":"Espressif の ESP32-S3-DevKitC-1 v1.1 User Guide の Header Block (J1・J3) の表と、寸法図 DXF_ESP32-S3-DevKitC-1_V1.1_20220429.pdf (2026-12-26 に確かめた)"},
   "board:tang-nano-20k": {"source":"Sipeed の wiki の Tang Nano 20K のピン配置図 (tang_nano_20k_pinlabel.png) と仕様の表 (基板 22.55 × 54.04 mm)。列の間 20.32 mm は KiCad のフットプリント (MiSTle-Dev/Boards の tang nano 20k.kicad_mod、ksr/P32W の Sipeed_Tang_Nano_20K_Socket.kicad_mod) で、足の並びも同じ。名前は FPGA のピン番号に IO を付けた物"},
   "board:tang-nano-9k": {"source":"Sipeed の wiki のピン配置図と寸法図 (列の間 22.8169 mm = 9 ピッチ、基板 26.0 × 70.0 mm)。名前は FPGA のピン番号に IO を付けた物"},
   "chip:3SK291": {"source":"東芝 3SK291 (2014-03-01)、外形図の端子の番号 (SMQ。1 G1・2 G2・3 D・4 S)。変換基板が SMQ の番号をそのまま DIP / SIP の番号にしている前提","note":"SMQ の 1〜4 番。基板が番号を変えていれば `pins:` で名前を書く。1 列の変換基板なら `sip4`。面実装しか無いので、実体配線図は緑の変換基板に実寸の胴 (2.9 mm 角、印字 `U.F`) を載せた姿で描く。回路図の記号は `nmos-dg` で、`dip4` には書かない"},
@@ -58,6 +61,11 @@ export const BUNDLED_CARD_DOCS: Readonly<Record<string, CardDocs>> = {
   "chip:74HC85": {"source":"TI の CD74HC30 / CD74HC4066 / CD74HC194 / CD74HC390 / CD74HC85 / CD74HC123 / CD74HC573 (SN74HC は無い)。4066 は D・PW の端子図 (14 ピンで PDIP と同じ番号)","note":"`LTIN` `EQIN` `GTIN` は印字の `(A < B) IN` `(A = B) IN` `(A > B) IN`、`GTOUT` `EQOUT` `LTOUT` は `(A > B) OUT` …"},
   "chip:74HC86": {"source":"TI SN74HC14 などの Pin Functions (N)。74HC74・86・02 は 2026-10-04 に突き合わせ済み"},
   "chip:74LS00": {"source":"TI SN74LS00 (SDLS025)、端子図 (N)","note":"TTL。並びは `74HC00` と同じだが、電源は 5 V だけ・静止電流は mA で別の品"},
+  "chip:74LS02": {"source":"TI SN74LS02 (SDLS027)、端子図 (N)","note":"TTL。並びは `74HC02` と同じ (Y が A・B より前) だが、電源は 5 V だけ・静止電流は mA で別の品"},
+  "chip:74LS04": {"source":"TI SN74LS04 (SDLS029C)、端子図 (N)","note":"TTL。並びは `74HC04` と同じだが、電源は 5 V だけ・静止電流は mA で別の品"},
+  "chip:74LS08": {"source":"TI SN74LS08 (SDLS033)、端子図 (N)","note":"TTL。並びは `74HC08` と同じだが、電源は 5 V だけ・静止電流は mA で別の品"},
+  "chip:74LS32": {"source":"TI SN74LS32 (SDLS100)、端子図 (N)","note":"TTL。並びは `74HC32` と同じだが、電源は 5 V だけ・静止電流は mA で別の品"},
+  "chip:74LS74": {"source":"TI SN74LS74A (SDLS119)、端子図 (N)","note":"TTL。並びは `74HC74` と同じだが、電源は 5 V だけ・静止電流は mA で別の品。`CLR` `PRE` は上に線"},
   "chip:A1324": {"source":"Allegro A1324-DS Rev. 9 の Pinout Diagrams (UA、足を下にした正面図)。A1325・A1326 は感度だけ違う。","note":"リニアホールセンサ。**出力は 3 番**。磁界が無いと `VCC` の半分を出す"},
   "chip:A3144": {"source":"Allegro の資料は「印字面から見た図」(Dwg. PH-003A)。A3144 は生産終了で、OH3144 などの互換品が出回る。","note":"ホールスイッチ。黒い胴 (実物は TO-92 より小さい UA)。`OUT` は開放コレクタで、プルアップが要る"},
   "chip:ADAFRUIT-1782": {"source":"Adafruit 1782 (MCP9808 のブレークアウト、0.8 × 0.5 インチ)。Adafruit の GitHub の基板データ (Adafruit-MCP9808-Breakout-PCB の Breakout.brd、JP2 と部品面のシルク) で、左から並ぶ。","note":"Adafruit の MCP9808 ブレークアウト。濃い青の帯で描く。SCL・SDA は基板に 10 kΩ のプルアップ。既定のアドレスは 0x18"},
@@ -84,6 +92,7 @@ export const BUNDLED_CARD_DOCS: Readonly<Record<string, CardDocs>> = {
   "chip:CD74HC283": {"source":"SCHS176E、4 Pin Configuration (PDIP)"},
   "chip:CFULA455": {"source":"村田 P05E-16 の CFULA の外形図。**足は一直線でなく三角** ((1)(2) が 2.7 mm の列、(3) が 4.2 mm 離れた列)。","note":"村田のセラミックフィルタ 455 kHz。**実物の足は三角の配置で、一直線の図は目安**。入出力 1.5 kΩ"},
   "chip:DHT11": {"source":"温湿度センサ。青い樹脂の胴にピン 4 本 (正面から見て左から VCC DATA NC GND)。3 番は NC。 製造元 Aosong のデータシート V1.3 (2017-03-31、秋月 107003 の付属資料) の外形図と Pin description で確かめた。","note":"温湿度センサ。青の胴で描く。3 番は `NC` で、番号で呼ぶ。`DATA` は 4.7 kΩ〜10 kΩ で `VCC` へ。4 本足の単体の並びで、3 本足の基板 (秋月 AE-DHT11-BO など) は並びが違う"},
+  "chip:DS18B20": {"source":"Maxim (Analog Devices) DS18B20 19-7487 Rev 6 (2019-07)、Pin Configurations と Pin Description (TO-92)","note":"温度センサ。黒い TO-92 の胴。`DQ` は開放ドレインで、4.7 kΩ で `VDD` へ吊る。逆に挿すと熱くなり、壊れることがある"},
   "chip:GY-9833": {"source":"AD9833 の DDS モジュール (GY-9833、1 列 7 本。印字に DGND と AGND がある版)。製造元の図は無く、独立した 5 つの個人の KiCad データ (daumemo/DIY-Signal-Generator・Sonicators/UltrasonicSystem・ ostojaatanasijevic/analog_solder_station・LTVA1/STM32CrapSynth・jonsag/myCAD) と hirakuni45/R8C の GY-9833 の結線のコメントで並びが一致した (2026-10-22)。 **`CJMCU-9833` の名で売られる基板は REF・VCC・GND・DAT・CLK・FNC・OUT の別の並びが多い**ので別名に入れない (protosupplies・s59mz/kicad-clocks-pmod・lpires211002/CHIDORI)。","note":"AD9833 の DDS モジュール。紫の帯で描く。印字に `DGND` `AGND` がある版。**実物で確かめる: 製造元の図が無く、並びは個人の KiCad データ 5 つの一致による。CJMCU-9833 の名の基板は REF VCC GND DAT CLK FNC OUT の別の並びが多い。実物は基板の印字で確かめる**"},
   "chip:HC-SR04": {"source":"超音波距離センサのモジュール。ピンは 1 列 4 本 (VCC Trig Echo GND)。2026-10-22 に秋月 111009 の付属資料 (HC-SR04 の取扱説明書 V-2020、中国語: 1 Vcc 2 Trig 3 Echo 4 Gnd、外形図は裏から見て逆)・ElecFreaks・Cytron V1.0 で確かめた。","note":"超音波距離センサのモジュール。青の帯で描く。センサの筒の面から見て左から並ぶ (裏から見ると逆)。`ECHO` は 5 V 出力"},
   "chip:HC-SR501": {"source":"人感センサのモジュール。ピンは 1 列 3 本。HK Shan Hai の資料の写真 (レンズを外した部品面、ヘッダが上) は 左から GND・OUT・+Power で、ヘッダを手前にすると逆 (VCC OUT GND)。番号は Components101 の 1 Vcc・2 Dout・3 GND。","note":"人感 (焦電) センサのモジュール。緑の帯で描く (基板のピンヘッダだけ)。電源は 4.5〜20 V、`OUT` は 3.3 V の H。見る向きで左右が逆になるので、基板の印字で確かめる"},

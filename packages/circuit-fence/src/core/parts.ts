@@ -847,6 +847,15 @@ const TUNABLE_LATEX: TunableTurns = { right: [], left: ['mirror', 'invert'], dow
 const TUNABLE_FENCE_ZIGZAG: TunableTurns = { right: ['mirror', 'invert'], left: [], down: ['mirror'], up: ['invert'] };
 const TUNABLE_FENCE_PLATES: TunableTurns = { right: ['mirror'], left: ['invert'], down: ['mirror', 'invert'], up: [] };
 
+/** マイコンボードの種類。**名前とピンは fence-kit の表から引く** (ここに書くのは綴りだけ)。 */
+const BOARD_TYPES = [
+  'pico', 'pico-w', 'pico2', 'pico2-w', 'tang-nano-9k', 'tang-nano-20k', 'arduino-nano', 'esp32-devkitc', 'esp32-s3-devkitc-1',
+] as const;
+
+/** ボードごとの値の表 (種類・名前・ID の頭の 3 つの表に同じ綴りを並べない)。 */
+const perBoard = <T>(of: (board: BoardPart) => T): Readonly<Record<(typeof BOARD_TYPES)[number], T>> =>
+  Object.fromEntries(BOARD_TYPES.map((type) => [type, of(lookupBoardPart(type) as BoardPart)])) as Record<(typeof BOARD_TYPES)[number], T>;
+
 export const PART_TYPES = {
   // 受動部品
   resistor: { kind: 'two-terminal', symbol: 'R', unitTex: OHM, unitSi: SI_OHM },
@@ -1218,12 +1227,7 @@ export const PART_TYPES = {
   terminal4: connectorchip('terminal4'),
 
   // マイコンボード。**表は実体配線図の 2 つと共通** (fence-kit)。
-  pico: boardchip(lookupBoardPart('pico') as BoardPart),
-  'pico-w': boardchip(lookupBoardPart('pico-w') as BoardPart),
-  pico2: boardchip(lookupBoardPart('pico2') as BoardPart),
-  'pico2-w': boardchip(lookupBoardPart('pico2-w') as BoardPart),
-  'tang-nano-9k': boardchip(lookupBoardPart('tang-nano-9k') as BoardPart),
-  'tang-nano-20k': boardchip(lookupBoardPart('tang-nano-20k') as BoardPart),
+  ...perBoard(boardchip),
 } as const satisfies Record<string, PartType>;
 
 export type PartTypeName = keyof typeof PART_TYPES;
@@ -1350,12 +1354,7 @@ export const PART_NAMES: Readonly<Record<PartTypeName, string>> = {
   terminal3: 'ターミナルブロック 3P',
   terminal4: 'ターミナルブロック 4P',
   // 製品名は実体配線図の 2 つと同じ字 (fence-kit の表)。
-  pico: 'Pico',
-  'pico-w': 'Pico W',
-  pico2: 'Pico 2',
-  'pico2-w': 'Pico 2 W',
-  'tang-nano-9k': 'Tang Nano 9K',
-  'tang-nano-20k': 'Tang Nano 20K',
+  ...perBoard(({ name }) => name),
   // ピンに名前のある DIP 型も実体配線図の 2 つと同じ字 (fence-kit の表)。
   relay: namedChipOf('relay').kindName,
   photocoupler: namedChipOf('photocoupler').kindName,
@@ -1489,12 +1488,7 @@ export const PART_PREFIXES: Readonly<Record<PartTypeName, string | null>> = {
   terminal2: 'J',
   terminal3: 'J',
   terminal4: 'J',
-  pico: 'U',
-  'pico-w': 'U',
-  pico2: 'U',
-  'pico2-w': 'U',
-  'tang-nano-9k': 'U',
-  'tang-nano-20k': 'U',
+  ...perBoard(() => 'U'),
   relay: namedChipOf('relay').prefix,
   photocoupler: namedChipOf('photocoupler').prefix,
   photocoupler6: namedChipOf('photocoupler6').prefix,

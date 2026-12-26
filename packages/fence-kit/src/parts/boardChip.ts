@@ -5,7 +5,7 @@ import type { BoardPart } from './boards.ts';
 import { USB_STAMP } from './deviceLooks.ts';
 import type { UsbPort } from './deviceLooks.ts';
 import { boardHdmiMouth, drawBoardHdmi } from './boardHdmi.ts';
-import { boardBox, pinOneNearStart } from './boardBox.ts';
+import { boardBox, usbNearStart } from './boardBox.ts';
 import { boardLegends, boardPadNames, boardPads, drawPads, PAD_NAME_GAP } from './boardPads.ts';
 import type { BoardPad } from './boardPads.ts';
 import { drawOnboard, placeOnboard } from './boardOnboard.ts';
@@ -26,8 +26,26 @@ const USB_MM = { jut: 1.3, onBoard: 4.7, width: 7.5 } as const;
 const MM_PER_PITCH = 2.54;
 const usbMm = (value: number, pitch: number): number => (value / MM_PER_PITCH) * pitch;
 const CHIP_SIDE = 2.2;
+/** チップの型番の 1 字の幅 (em) の見積もり。長い型番 (`ATmega328P`) をチップの幅に収めるときに使う。 */
+const CHIP_NAME_ADVANCE = 0.6;
+/** 両側のピンの名前が USB の口の幅まで伸びてくる、2 列の間 (ピッチ数)。Pico (7) は届かない。 */
+const USB_NARROW_ROW_SPAN = 6;
+/** 端のピンの名前の半分の太さと間 (ピッチ数)。 */
+const USB_NAME_ROOM = 0.35;
 /** ピンの番号の桁 (`01` `40`)。揃えると名前の頭が縦に並ぶ。 */
 const PIN_NUMBER_DIGITS = 2;
+
+/**
+ * USB の口が基板の上に載る長さ (px)。**列の間の狭いボード** (Arduino Nano) は、実物の長さで描くと口が端のピンの名前
+ * (`D12` `D13`) を覆うので、端のピンの手前で止める。縁の張り出しが短くて止める場所の無いボードは実物の長さのまま。
+ */
+function usbOnBoardOf(definition: BoardPart | null, pitch: number): number {
+  const real = usbMm(USB_MM.onBoard, pitch);
+  if (definition === null || definition.rowSpan > USB_NARROW_ROW_SPAN) return real;
+  const reach = definition.usbFar === true ? definition.reachFar ?? definition.reach : definition.reach;
+  const room = ((reach ?? 0) - USB_NAME_ROOM) * pitch;
+  return room >= pitch ? Math.min(real, room) : real;
+}
 
 export type BoardChipOptions = {
   readonly points: readonly ChipPoint[];
@@ -56,7 +74,7 @@ export type BoardChipOptions = {
 
 /**
  * マイコンボード。**ピン名は基板の中に縦書きで置く**: 外に出すと、隣の列の穴
- * (実際に配線を挿すところ) を字が覆ってしまう。USB は必ずピン 1 の側の端に描く。
+ * (実際に配線を挿すところ) を字が覆ってしまう。USB はピン 1 の側の端に描く (`usbFar` のボードは反対の端)。
  * 実物のピンアウト図と同じ向きで読めるようにするため。
  *
  * **部品の名前 (`U1`) はここでは描かない。** 基板の中に置くと長いピンの名前
@@ -72,12 +90,12 @@ export function boardChip(options: BoardChipOptions): string {
   const box = boardBox(points, pitch, definition, pinOne);
   const centre = centreOf(box);
   const alongX = chipAlongX(points);
-  // **USB はピン 1 の側の端。** 回すと 1 番も回るので、点から見る。
-  const nearStart = pinOneNearStart(points, first, alongX);
+  // **USB はピン 1 の側の端** (`usbFar` なら反対の端)。回すと 1 番も回るので、点から見る。
+  const nearStart = usbNearStart(points, first, alongX, definition);
 
   // USB は基板の下から出ているので、本体より先に描いて縁を隠す。
   const usbJut = usbMm(USB_MM.jut, pitch);
-  const usbOnBoard = usbMm(USB_MM.onBoard, pitch);
+  const usbOnBoard = usbOnBoardOf(definition, pitch);
   const usbLong = usbJut + usbOnBoard;
   const usbThick = usbMm(USB_MM.width, pitch);
   const usbStart = (start: number, size: number): number =>
@@ -102,7 +120,9 @@ export function boardChip(options: BoardChipOptions): string {
     rx: 2, fill: '#0d1014', stroke: '#3a4049',
   });
   const chipName = definition
-    ? svgText(centre.x, centre.y + 3, definition.chip, { 'font-size': num(scale * 7), fill: ink.chipText })
+    ? svgText(centre.x, centre.y + 3, definition.chip, {
+      'font-size': num(Math.min(scale * 7, chipSide / (definition.chip.length * CHIP_NAME_ADVANCE))), fill: ink.chipText,
+    })
     : '';
   const productName = definition && definition.rowSpan >= PRODUCT_MIN_ROW_SPAN
     ? boardProductName(definition, centre, chipSide, scale, ink)
@@ -193,7 +213,7 @@ function boardUsbStamp(
   definition: BoardPart, box: ChipBox, centre: ChipPoint, alongX: boolean, nearStart: boolean, pitch: number, scale: number,
 ): string {
   const jut = usbMm(USB_MM.jut, pitch);
-  const onBoard = usbMm(USB_MM.onBoard, pitch);
+  const onBoard = usbOnBoardOf(definition, pitch);
   const width = usbMm(USB_MM.width, pitch);
   const text = USB_STAMP[definition.usb];
   // 口の長い辺 (幅 7.5 mm) に沿って書き、短い辺 (6 mm) の真ん中に置く。
@@ -210,7 +230,7 @@ const USB_STAMP_INK = '#2b2f36';
 
 /**
  * マイコンボードの USB の口 (差し込みが入る縁の真ん中と、ケーブルが出ていく向き)。
- * **`boardChip` と同じ決め方** — USB は 1 番ピンの側の端。
+ * **`boardChip` と同じ決め方** — USB は 1 番ピンの側の端 (`usbFar` なら反対の端)。
  */
 export function boardUsbPort(
   points: readonly ChipPoint[], pitch: number, definition: BoardPart, pinOne = 0,
@@ -220,7 +240,7 @@ export function boardUsbPort(
   const box = boardBox(points, pitch, definition, pinOne);
   const centre = centreOf(box);
   const alongX = chipAlongX(points);
-  const nearStart = pinOneNearStart(points, first, alongX);
+  const nearStart = usbNearStart(points, first, alongX, definition);
   if (alongX) {
     return nearStart
       ? { x: box.x - usbMm(USB_MM.jut, pitch), y: centre.y, dir: 'left', kind: definition.usb }
@@ -238,7 +258,7 @@ export function boardHdmiPort(points: readonly ChipPoint[], pitch: number, defin
   const box = boardBox(points, pitch, definition, pinOne);
   const centre = centreOf(box);
   const alongX = chipAlongX(points);
-  return boardHdmiMouth(box, centre, alongX, pinOneNearStart(points, first, alongX));
+  return boardHdmiMouth(box, centre, alongX, usbNearStart(points, first, alongX, definition));
 }
 
 /** 無線つきの版は USB と反対の端にアンテナが載っている。 */

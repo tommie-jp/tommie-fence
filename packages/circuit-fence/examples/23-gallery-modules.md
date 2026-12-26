@@ -110,26 +110,30 @@ parts:
   U4:
       type: ic3
       at: 8.75,2
-      model: HC-SR501
+      model: DS18B20
   U5:
       type: ic3
       at: 11.25,2
-      model: LM35
+      model: HC-SR501
   U6:
       type: ic3
       at: 13.5,2
-      model: SFELF10M7
+      model: LM35
   U7:
       type: ic3
       at: 2,4
-      model: SFU455B
+      model: SFELF10M7
   U8:
       type: ic3
       at: 4.25,4
-      model: SG90
+      model: SFU455B
   U9:
       type: ic3
       at: 6.5,4
+      model: SG90
+  U10:
+      type: ic3
+      at: 8.75,4
       model: TA7642
 ```
 
@@ -190,46 +194,50 @@ parts:
   M12:
       type: device
       at: 14.75,5.5
-      model: GY-9833
+      model: DS18B20
   M13:
       type: device
-      at: 2,8
-      model: HC-SR04
+      at: 2,8.5
+      model: GY-9833
   M14:
       type: device
-      at: 4,8
-      model: HC-SR501
+      at: 4,8.5
+      model: HC-SR04
   M15:
       type: device
-      at: 6,8
-      model: KY-040
+      at: 6.25,8.5
+      model: HC-SR501
   M16:
       type: device
-      at: 8,8
-      model: LM35
+      at: 8.25,8.5
+      model: KY-040
   M17:
       type: device
-      at: 9.75,8
-      model: OSTA5131A
+      at: 10,8.5
+      model: LM35
   M18:
       type: device
-      at: 12,8
-      model: OSTAMA5B31A
+      at: 12,8.5
+      model: OSTA5131A
   M19:
       type: device
-      at: 14,8
-      model: SFELF10M7
+      at: 14,8.5
+      model: OSTAMA5B31A
   M20:
       type: device
-      at: 2,10
-      model: SFU455B
+      at: 2,10.5
+      model: SFELF10M7
   M21:
       type: device
-      at: 3.75,10
-      model: SG90
+      at: 4,10.5
+      model: SFU455B
   M22:
       type: device
-      at: 5.75,10
+      at: 6,10.5
+      model: SG90
+  M23:
+      type: device
+      at: 7.75,10.5
       model: TA7642
 ```
 

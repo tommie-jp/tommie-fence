@@ -227,6 +227,19 @@ describe('readCard', () => {
     expect(alone.issues).toContainEqual(expect.objectContaining({ path: ['reach-far'], message: expect.stringContaining('reach:') }));
   });
 
+  test('reads the end of the USB port, near pin 1 by default, and refuses other words', () => {
+    const pins = Array.from({ length: 8 }, (_, index) => `IO${index}`);
+    const board = { models: ['test-mcu'], package: 'board', pins, role: 'b', source: 's', chip: 'X', 'row-span': 6, usb: 'mini-b' };
+
+    expect(cardOf({ ...board, 'usb-end': 'far' })).toMatchObject({ usb: 'mini-b', usbFar: true });
+    expect(cardOf(board)).not.toHaveProperty('usbFar');
+    expect(cardOf({ ...board, 'usb-end': 'near' })).not.toHaveProperty('usbFar');
+
+    const bad = readCard({ ...board, 'usb-end': 'left' });
+    expect(bad.card).toBeNull();
+    expect(bad.issues).toContainEqual(expect.objectContaining({ path: ['usb-end'], message: expect.stringContaining('far') }));
+  });
+
   test('checks that spice nodes and ic sides name pins of the card', () => {
     const { issues } = readCard({ ...CHIP, spice: { model: 'XY', nodes: ['1A', 'OUT'] }, ic: { left: ['1A', 'Q'] } });
     expect(issues.map((issue) => issue.path)).toEqual(expect.arrayContaining([['spice', 'nodes', 1], ['ic', 'left', 1]]));
