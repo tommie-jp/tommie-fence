@@ -33,10 +33,21 @@ let ready = false;
 let zoom = 1;
 /** 枠に収めたときの図の幅 (px)。拡大はこの幅から数える。 */
 let fitWidth = 0;
+/**
+ * ピンチで拡大しているときの枠の高さ (px)。枠が図と一緒に伸びると、つまんだ点が指の下から逃げる。
+ * null なら図に合わせて伸びる (ボタンの拡大)。
+ */
+let frameHeight: number | null = null;
 /** 届いた結果の世代。古い結果のために取った SVG を、新しい図に差し込まない。 */
 let generation = 0;
 /** この結果で、SVG を取りに行った図の番号 (取れなくても 2 度は行かない)。 */
 const sharpened = new Set<number>();
+
+/**
+ * 2 本指のピンチ。始めの間合いと倍率、始めに指の真ん中にあった図の上の点 (図の幅・高さに対する割合) を覚える。
+ * 前の出来事との差を積まないので、指が 1 本ずつ動いても倍率と場所が揺れない。
+ */
+let pinch: { readonly gap: number; readonly zoom: number; readonly u: number; readonly v: number } | null = null;
 
 const link = createLink((message) => {
   window.parent.postMessage(message, '*');
@@ -66,11 +77,13 @@ function applyZoom(): void {
   if (stage === null || !(image instanceof HTMLImageElement)) return;
   if (zoom === 1) {
     stage.classList.remove('zoomed');
+    stage.style.height = '';
     image.style.width = '';
     return;
   }
   if (fitWidth === 0) fitWidth = image.clientWidth;
   stage.classList.add('zoomed');
+  stage.style.height = frameHeight === null ? '' : `${frameHeight}px`;
   image.style.width = `${Math.round(fitWidth * zoom)}px`;
 }
 
@@ -96,6 +109,7 @@ function update(changed: Partial<ViewState>): void {
 
 function show(result: Bag): void {
   zoom = 1;
+  frameHeight = null;
   fitWidth = 0;
   generation += 1;
   sharpened.clear();
@@ -170,6 +184,64 @@ async function openLink(url: string): Promise<void> {
   }
 }
 
+/** 2 本の指の間合いと真ん中。2 本が図の枠の上に無ければ null。 */
+function spanOf(event: TouchEvent): { readonly gap: number; readonly x: number; readonly y: number } | null {
+  const [one, two] = [event.touches[0], event.touches[1]];
+  if (one === undefined || two === undefined) return null;
+  if (!(event.target instanceof Element) || event.target.closest('#stage') === null) return null;
+  return {
+    gap: Math.hypot(two.clientX - one.clientX, two.clientY - one.clientY),
+    x: (one.clientX + two.clientX) / 2,
+    y: (one.clientY + two.clientY) / 2,
+  };
+}
+
+function startPinch(event: TouchEvent): void {
+  const span = spanOf(event);
+  const stage = document.getElementById('stage');
+  const image = document.getElementById('figure');
+  pinch = null;
+  if (span === null || span.gap === 0 || stage === null || image === null) return;
+  event.preventDefault();
+  frameHeight = stage.offsetHeight;
+  const box = image.getBoundingClientRect();
+  pinch = {
+    gap: span.gap,
+    zoom,
+    u: box.width === 0 ? 0 : (span.x - box.left) / box.width,
+    v: box.height === 0 ? 0 : (span.y - box.top) / box.height,
+  };
+}
+
+/** 間合いの比で拡大し、始めにつまんだ点が指の真ん中に来るようにスクロールする (2 本指で動かすのも兼ねる)。 */
+function movePinch(event: TouchEvent): void {
+  const span = spanOf(event);
+  if (pinch === null || span === null) return;
+  event.preventDefault();
+  zoom = Math.min(ZOOM.max, Math.max(ZOOM.min, pinch.zoom * (span.gap / pinch.gap)));
+  if (zoom < 1.01) zoom = 1;
+  applyZoom();
+  const stage = document.getElementById('stage');
+  const image = document.getElementById('figure');
+  if (stage === null || image === null) return;
+  const box = image.getBoundingClientRect();
+  stage.scrollLeft += box.left + pinch.u * box.width - span.x;
+  stage.scrollTop += box.top + pinch.v * box.height - span.y;
+}
+
+// 1 本指はブラウザーのスクロールに任せ、2 本指だけを受け取る。既定の動き (頁ごとの拡大) を止めるので passive にしない。
+root?.addEventListener('touchstart', startPinch, { passive: false });
+root?.addEventListener('touchmove', movePinch, { passive: false });
+// 指が減ったら終わり。3 本から 2 本に減ったときは、残った 2 本で始め直す。
+root?.addEventListener('touchend', startPinch, { passive: false });
+root?.addEventListener('touchcancel', () => {
+  pinch = null;
+});
+// iOS の Safari は、ピンチを独自の知らせでも送ってくる。断らないと頁ごと拡大される。
+root?.addEventListener('gesturestart', (event) => {
+  if (event.target instanceof Element && event.target.closest('#stage') !== null) event.preventDefault();
+}, { passive: false });
+
 root?.addEventListener('click', (event) => {
   const button = event.target instanceof Element ? event.target.closest('button[data-act]') : null;
   if (!(button instanceof HTMLElement)) return;
@@ -177,6 +249,7 @@ root?.addEventListener('click', (event) => {
   switch (button.dataset['act']) {
     case 'pick':
       zoom = 1;
+      frameHeight = null;
       fitWidth = 0;
       update({ selected: Number(button.dataset['value'] ?? 0), unopened: null });
       void sharpen();
@@ -184,10 +257,12 @@ root?.addEventListener('click', (event) => {
     case 'zoom-in':
       // 枠に収めた幅は、最初に拡大するときに測る。
       zoom = Math.min(ZOOM.max, zoom * ZOOM.step);
+      frameHeight = null;
       applyZoom();
       break;
     case 'zoom-out':
       zoom = Math.max(ZOOM.min, zoom / ZOOM.step);
+      frameHeight = null;
       if (zoom < 1.01) zoom = 1;
       applyZoom();
       break;

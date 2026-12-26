@@ -128,6 +128,40 @@ describe('束ねた画面を、公式の宿主側の実装と本物のサーバ�
     expect($('#stage')?.classList.contains('zoomed')).toBe(false);
   });
 
+  it('図の上の 2 本指のピンチで拡大し、つまむと元の大きさに戻る。1 本指には手を出さない', () => {
+    const image = $('#figure');
+    if (image === null) throw new Error('図がありません');
+    Object.defineProperty(image, 'clientWidth', { value: 300, configurable: true });
+    const width = (): string => (image as HTMLElement).style.width;
+    /** 横に並べた指。`true` が返れば、画面が受け取った (ブラウザーのスクロールや頁の拡大に渡さない)。 */
+    const touch = (type: string, ...xs: readonly number[]): boolean => {
+      const event = new dom.window.Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'touches', { value: xs.map((clientX) => ({ clientX, clientY: 50 })) });
+      image.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    expect(touch('touchstart', 100)).toBe(false);
+    expect(touch('touchmove', 140)).toBe(false);
+    expect(width()).toBe('');
+
+    expect(touch('touchstart', 100, 200)).toBe(true);
+    expect(touch('touchmove', 50, 250)).toBe(true);
+    expect(width()).toBe('600px');
+    // 倍率は始めの間合いとの比。上限 (6 倍) で止まる。
+    touch('touchmove', 0, 1000);
+    expect(width()).toBe('1800px');
+    touch('touchend', 100);
+    expect(touch('touchmove', 140)).toBe(false);
+    expect(width()).toBe('1800px');
+
+    touch('touchstart', 0, 600);
+    touch('touchmove', 0, 60);
+    expect($('#stage')?.classList.contains('zoomed')).toBe(false);
+    expect(width()).toBe('');
+    touch('touchend');
+  });
+
   it('図は PNG で出たあと、画面が SVG を取りに行って差し替える (PNG と同じ幅のまま)', async () => {
     const asked: Record<string, unknown>[] = [];
     bridge.oncalltool = async (params) => {

@@ -16,7 +16,7 @@ h3{font-size:13px;font-weight:600;margin:0 0 2px}
 .status{font-size:12px;white-space:nowrap}
 .status.good{color:var(--good)}
 .status.bad,.list.bad h3,.said.bad{color:var(--bad)}
-.stage{background:#ffffff;border:1px solid var(--line);border-radius:6px;overflow:auto;max-height:560px;text-align:center;-webkit-overflow-scrolling:touch}
+.stage{background:#ffffff;border:1px solid var(--line);border-radius:6px;overflow:auto;max-height:560px;text-align:center;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
 .stage img{display:inline-block;vertical-align:top;max-width:100%;max-height:556px;height:auto}
 .stage.zoomed img{max-width:none;max-height:none}
 .toolbar{display:flex;align-items:center;gap:6px;margin:8px 0 0;flex-wrap:wrap}
