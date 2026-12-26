@@ -11,7 +11,7 @@ node packages/fence-sim/dist/cli.cjs run amp.md --set R3=4.7k --analysis "tran 2
 
 The fence says what to run in its `spice:` section (see `packages/circuit-fence/docs/01-syntax.md`). `circuit-fence` writes
 the netlist, an engine runs it, and this package reads the vectors: operating point, gain peak and −3 dB points,
-peak / mean / RMS / THD / clipping of a waveform, or the figures of `fft` `noise` `pz` `tf` `sens` `disto` `sp`
+transistors that are cut off (`src/core/measure/cutoff.ts`), peak / mean / RMS / THD / clipping of a waveform, or the figures of `fft` `noise` `pz` `tf` `sens` `disto` `sp`
 (`src/outcomes.ts`). `--set` and `--sweep` rewrite the value in the fence itself and read it
 again, so the schematic you get back and the circuit that was simulated cannot differ.
 

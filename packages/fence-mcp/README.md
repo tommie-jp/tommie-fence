@@ -129,6 +129,8 @@ named `out`. The syntax is in [circuit-fence](../circuit-fence/docs/01-syntax.md
 - **Some answers are checked before they are returned.** ngspice's `pz` can silently miss poles, so poles that do not match the
   frequency response are refused instead of returned. `sens` is DC only (in ngspice 42 the AC sensitivities did not match
   the difference between two runs)
+- **Transistors and FETs that are cut off at the operating point are named** (except in `tran`, `fft` and `dc`), so an amplifier with a
+  wrong bias does not go unnoticed. A switch that is meant to be off is named too
 - `sweep` tries several part values and returns a table. Put the chosen value in `values` and call again to get the
   schematic with the value replaced
 - The `ngspice` installed on the machine does the work (tested with 44), or else the bundled WebAssembly build (45.2).

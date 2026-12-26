@@ -5,11 +5,13 @@ import type { CardTable } from 'fence-kit';
 import { CURRENT, linesFigure, responseFigure } from './core/figure/graph.ts';
 import type { Line } from './core/figure/graph.ts';
 import { tooHeavy } from './core/budget.ts';
-import { measured } from './core/format.ts';
+import { measured, unmeasured } from './core/format.ts';
 import { SIM_LIMITS } from './core/limits.ts';
 import type { SimLimits } from './core/limits.ts';
 import { measureAc, responseOf, summaryOf } from './core/measure/ac.ts';
 import { FINE_POINTS, coarseSpans, mergeVectors } from './core/measure/refine.ts';
+import { OFF_LABEL, cutOff, noteOf, watchesBias } from './core/measure/cutoff.ts';
+import type { CutOff } from './core/measure/cutoff.ts';
 import { measureRhythm, rhythmOf } from './core/measure/rhythm.ts';
 import { measureTran } from './core/measure/tran.ts';
 import { combosOf, countOf } from './core/sweep.ts';
@@ -79,7 +81,7 @@ const NOTHING: SimResult = {
 const SHOWN_PERIODS = 5;
 
 type Outcome =
-  | { readonly ok: true; readonly version: string; readonly operating: readonly Measured[]; readonly measured: readonly Measured[]; readonly figure: string | null; readonly notes: readonly string[] }
+  | { readonly ok: true; readonly version: string; readonly operating: readonly Measured[]; readonly measured: readonly Measured[]; readonly figure: string | null; readonly notes: readonly string[]; readonly off: readonly CutOff[] }
   | { readonly ok: false; readonly problem: string };
 
 /** 図に載せる分だけを切り出す。周期が多いと 1 つ 1 つの波が読めない。 */
@@ -240,7 +242,7 @@ async function runOnce({ main, rest }: Written, engine: Engine, deadline: number
   if (!seen.ok) return fail(seen.reason, seen.message);
   if ([...operating, ...seen.measured].some(({ value }) => value !== null && !Number.isFinite(value))) return { ok: false, problem: '計算の結果が数になりませんでした' };
   const heated = /^\.temp /m.test(main.deck) ? [HEAT] : [];
-  return { ok: true, version, operating, measured: seen.measured, figure: seen.figure, notes: [...seen.notes, ...fine.notes, ...heated] };
+  return { ok: true, version, operating, measured: seen.measured, figure: seen.figure, notes: [...seen.notes, ...fine.notes, ...heated], off: watchesBias(kind) ? cutOff(main, still.vectors) : [] };
 }
 
 const bestOf = (rows: readonly SimRow[]): number | null => {
@@ -284,11 +286,13 @@ export async function simulate(request: SimRequest, engine: Engine, limits: SimL
       const place = swept.length === 0 ? '' : ` (${rows.length + 1} 組め: ${Object.entries(combo).map(([id, value]) => `${id}=${value}`).join(' ')}。ここまでの ${rows.length} 組は表にあります)`;
       return { ...result, problems: [`${outcome.problem}${place}`], rows, best: bestOf(rows) };
     }
-    const { version, operating, measured: list, figure } = outcome;
+    const { version, operating, measured: list, figure, off } = outcome;
     result = { ...result, engine: { name: engine.name, version }, notes: [...read.notes, ...outcome.notes] };
-    if (swept.length === 0) return { ...result, ok: true, operating, measured: list, figure };
+    if (swept.length === 0) return { ...result, ok: true, notes: [...off.map(noteOf), ...result.notes], operating, measured: list, figure };
     const still = main.output === null ? [] : operating.filter(({ key }) => key === `v.${main.output?.net}`);
-    rows.push({ values: combo, measured: [...list, ...still.map((row) => ({ ...row, key: 'outDc', label: `${row.label} (直流)` }))] });
+    // お知らせは組ごとに分かれないので、切れた組はその行で言う。
+    const cut = off.length === 0 ? [] : [unmeasured('off', OFF_LABEL, '', off.map(({ part }) => part).join('・'))];
+    rows.push({ values: combo, measured: [...list, ...still.map((row) => ({ ...row, key: 'outDc', label: `${row.label} (直流)` })), ...cut] });
   }
   return { ...result, ok: true, rows, best: bestOf(rows) };
 }

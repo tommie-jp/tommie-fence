@@ -179,7 +179,7 @@ function compile(fence: string, options: CompileOptions): CompileResult {
   };
 }
 
-export { GIVEN_LIMITS } from './spice/givenModel.ts';
+export { GIVEN_LIMITS, readSpiceNumber } from './spice/givenModel.ts';
 export { replaceValues } from './spice/replaceValues.ts';
 export type { SpiceElement, SpiceNode, SpiceResult } from './spice/deck.ts';
 export { pointsOf } from './spice/spec.ts';
