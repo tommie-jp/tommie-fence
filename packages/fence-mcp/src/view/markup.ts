@@ -19,6 +19,10 @@ export type ViewState = {
   readonly unopened: string | null;
   /** 画像を取りに行っている。 */
   readonly fetching: boolean;
+  /** 宿主が全画面にできる。 */
+  readonly canFullscreen: boolean;
+  /** いま全画面で出ている。 */
+  readonly fullscreen: boolean;
 };
 
 type Wording = {
@@ -38,6 +42,8 @@ type Wording = {
   readonly zoomIn: string;
   readonly zoomOut: string;
   readonly fit: string;
+  readonly fullscreen: string;
+  readonly exitFullscreen: string;
   readonly open: string;
   readonly unopened: string;
   readonly more: (total: number, shown: number) => string;
@@ -62,6 +68,8 @@ const WORDING: Readonly<Record<ViewLang, Wording>> = {
     zoomIn: '拡大',
     zoomOut: '縮小',
     fit: '全体',
+    fullscreen: '全画面',
+    exitFullscreen: '元に戻す',
     open: 'プレイグラウンドで開く',
     unopened: 'リンクを開けませんでした。このアドレスを写して開いてください',
     more: (total, shown) => `この文書の図は ${total} 枚です (ここに出ているのは ${shown} 枚)`,
@@ -84,6 +92,8 @@ const WORDING: Readonly<Record<ViewLang, Wording>> = {
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
     fit: 'Fit',
+    fullscreen: 'Full screen',
+    exitFullscreen: 'Exit full screen',
     open: 'Open in the playground',
     unopened: 'The link could not be opened. Copy this address and open it yourself',
     more: (total, shown) => `This document has ${total} figures (${shown} shown here)`,
@@ -117,7 +127,7 @@ function stageOf(figure: FigureView, state: ViewState, words: Wording): string {
   return `<p class="quiet">${escapeHtml(state.fetching ? words.fetching : words.noImage)}</p>`;
 }
 
-function toolbarOf(figure: FigureView, words: Wording): string {
+function toolbarOf(figure: FigureView, state: ViewState, words: Wording): string {
   const zoom = figure.image === null
     ? ''
     : [
@@ -126,7 +136,11 @@ function toolbarOf(figure: FigureView, words: Wording): string {
       `<button type="button" data-act="zoom-in" aria-label="${escapeHtml(words.zoomIn)}" title="${escapeHtml(words.zoomIn)}">+</button>`,
     ].join('');
   const open = figure.link === null ? '' : `<button type="button" class="open" data-act="open">${escapeHtml(words.open)}</button>`;
-  return zoom === '' && open === '' ? '' : `<div class="toolbar">${zoom}<span class="gap"></span>${open}</div>`;
+  // 全画面の間は、画像の無い図に切り替えても戻れるように出し続ける。
+  const full = state.fullscreen || (state.canFullscreen && figure.image !== null)
+    ? `<button type="button" data-act="fullscreen" aria-pressed="${state.fullscreen ? 'true' : 'false'}">${escapeHtml(state.fullscreen ? words.exitFullscreen : words.fullscreen)}</button>`
+    : '';
+  return zoom === '' && open === '' && full === '' ? '' : `<div class="toolbar">${zoom}${full}<span class="gap"></span>${open}</div>`;
 }
 
 function figureOf(figure: FigureView, state: ViewState, words: Wording): string {
@@ -140,7 +154,7 @@ function figureOf(figure: FigureView, state: ViewState, words: Wording): string 
     `<span class="status ${tone}">${escapeHtml(said)}</span>`,
     '</header>',
     stageOf(figure, state, words),
-    toolbarOf(figure, words),
+    toolbarOf(figure, state, words),
     unopened,
     list(words.problems, figure.problems, 'bad'),
     list(words.errors, figure.errors, 'bad'),

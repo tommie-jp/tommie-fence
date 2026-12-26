@@ -259,7 +259,9 @@ A view that shows the figures `fence_render` drew right inside the conversation 
 HTML page, about 12 KB). A client that supports MCP Apps opens it together with the tool result.
 A client that does not ignores it and receives the PNG and the text as before.
 
-- **View only.** Zoom in, zoom out and fit (with the buttons, or by pinching on a phone); switch
+- **View only.** Zoom in, zoom out and fit (with the buttons, or by pinching on a phone); show it
+  full screen (press “Full screen”, then “Exit full screen” to return; only in clients that
+  support it); switch
   between figures when there are several. Lines that could not be read,
   inspection results (ERC) and notices are listed under the figure
 - With the phone held sideways, the figure frame fits the height of the screen. Turning the phone

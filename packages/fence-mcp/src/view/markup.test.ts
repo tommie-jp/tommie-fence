@@ -13,7 +13,7 @@ const model = (figures: readonly FigureView[], over: Partial<ViewModel> = {}): V
 });
 
 const state = (over: Partial<ViewState> = {}): ViewState => ({
-  lang: 'ja', phase: 'ready', model: model([figure()]), selected: 0, unopened: null, fetching: false, ...over,
+  lang: 'ja', phase: 'ready', model: model([figure()]), selected: 0, unopened: null, fetching: false, canFullscreen: false, fullscreen: false, ...over,
 });
 
 describe('画面の中身', () => {
@@ -32,6 +32,16 @@ describe('画面の中身', () => {
     expect(html).toContain('data-act="fit"');
     expect(html).not.toContain('role="tablist"');
     expect(html).not.toContain('data-act="open"');
+  });
+
+  it('全画面のボタンは、宿主ができるときに出し、全画面の間は戻るボタンになる', () => {
+    expect(markupOf(state())).not.toContain('data-act="fullscreen"');
+    expect(markupOf(state({ canFullscreen: true }))).toContain('data-act="fullscreen" aria-pressed="false">全画面</button>');
+    expect(markupOf(state({ canFullscreen: true, fullscreen: true }))).toContain('data-act="fullscreen" aria-pressed="true">元に戻す</button>');
+    // 画像の無い図に切り替えても、戻れる。
+    const noImage = model([figure({ rendered: false, ok: false, image: null })]);
+    expect(markupOf(state({ model: noImage, fullscreen: true }))).toContain('data-act="fullscreen"');
+    expect(markupOf(state({ model: noImage, canFullscreen: true }))).not.toContain('data-act="fullscreen"');
   });
 
   it('リンクがある図にだけ「プレイグラウンドで開く」を出す', () => {

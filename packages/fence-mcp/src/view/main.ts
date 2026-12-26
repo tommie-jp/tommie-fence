@@ -27,6 +27,8 @@ let state: ViewState = {
   selected: 0,
   unopened: null,
   fetching: false,
+  canFullscreen: false,
+  fullscreen: false,
 };
 /** 道具の引数 (画像が届かなかったときに、同じ引数で描き直してもらう)。 */
 let input: Bag | null = null;
@@ -73,7 +75,8 @@ const link = createLink((message) => {
 });
 
 function reportSize(): void {
-  if (!ready) return;
+  // 全画面の大きさは宿主が決める。
+  if (!ready || state.fullscreen) return;
   const { width, height } = html.getBoundingClientRect();
   link.sizeChanged(width, height);
 }
@@ -85,6 +88,19 @@ function markCentre(): void {
     u: (stage.scrollLeft + stage.clientWidth / 2) / (stage.scrollWidth || 1),
     v: (stage.scrollTop + stage.clientHeight / 2) / (stage.scrollHeight || 1),
   };
+}
+
+/** 全画面で枠いっぱいに出すために、図の縦横比を見た目の側へ渡す。 */
+function shapeImage(): void {
+  const image = document.getElementById('figure');
+  if (!(image instanceof HTMLImageElement)) return;
+  const set = (): void => {
+    if (image.naturalWidth > 0 && image.naturalHeight > 0) {
+      image.style.setProperty('--ratio', String(image.naturalWidth / image.naturalHeight));
+    }
+  };
+  image.addEventListener('load', set);
+  set();
 }
 
 function applyZoom(): void {
@@ -110,6 +126,7 @@ function paint(): void {
   const before = document.getElementById('stage');
   const [left, top] = before === null ? [0, 0] : [before.scrollLeft, before.scrollTop];
   root.innerHTML = markupOf(state);
+  shapeImage();
   applyZoom();
   const after = document.getElementById('stage');
   if (after !== null) {
@@ -178,8 +195,33 @@ async function refine(): Promise<void> {
   await sharpen();
 }
 
+/** 全画面と会話の中とで枠の大きさが変わるので、倍率は枠に収まる大きさへ戻す。 */
+function showMode(mode: unknown): void {
+  if (mode !== 'inline' && mode !== 'fullscreen') return;
+  const fullscreen = mode === 'fullscreen';
+  if (fullscreen === state.fullscreen) return;
+  zoom = 1;
+  frameHeight = null;
+  fitWidth = 0;
+  pinch = null;
+  html.dataset['display'] = mode;
+  update({ fullscreen });
+}
+
+async function toggleFullscreen(): Promise<void> {
+  try {
+    const answer = await link.requestDisplayMode(state.fullscreen ? 'inline' : 'fullscreen');
+    showMode(answer['mode']);
+  } catch {
+    // 宿主が替えられなければ、そのまま。
+  }
+}
+
 function applyContext(context: Bag): void {
-  const { theme, locale, styles, safeAreaInsets } = context;
+  const { theme, locale, styles, safeAreaInsets, availableDisplayModes, displayMode } = context;
+  // 変わった分だけ届くので、無い物は今のまま。宿主の側で全画面を閉じたときも、ここに届く。
+  if (Array.isArray(availableDisplayModes)) update({ canFullscreen: availableDisplayModes.includes('fullscreen') });
+  showMode(displayMode);
   if (isBag(safeAreaInsets)) {
     // 横にすると、カメラの切り欠きが左右に来る。
     for (const side of ['top', 'right', 'bottom', 'left']) {
@@ -327,6 +369,9 @@ root?.addEventListener('click', (event) => {
     case 'fit':
       zoom = 1;
       applyZoom();
+      break;
+    case 'fullscreen':
+      void toggleFullscreen();
       break;
     case 'open':
       if (figure?.link != null) void openLink(figure.link);
