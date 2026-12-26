@@ -232,6 +232,9 @@ Phase 3。部品は全 112 種類 (1 端子の記号 5 種・2 端子部品 48 �
 
 ![非反転アンプ](examples/out/04-non-inverting-amp.png)
 
+`kicad` の部品と `spice:` の欄、KiCad の回路図の読み書きは試験中で、1.0 の後も書き方が変わることがある
+([互換の約束](https://github.com/tommie-jp/tommie-fence/blob/main/docs/compatibility.ja.md))。
+
 ## 同梱している他者のデータ
 
 `kicad` の部品は、[KiCad の公式の記号ライブラリ](https://gitlab.com/kicad/libraries/kicad-symbols)の記号を描く。

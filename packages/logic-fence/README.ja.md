@@ -2,6 +2,8 @@
 
 [English](README.md) | [日本語](README.ja.md)
 
+> **試験中。** VS Code 拡張が 1.0 になった後も、書き方が変わることがある ([互換の約束](../../docs/compatibility.ja.md))。
+
 Markdown の ` ```logic ` フェンス (YAML) を **ロジックアナライザの画面** —
 レーン・値の見えるバス・時間軸・カーソル・トリガの印・プロトコルの読み下し — として描くライブラリと CLI。
 WaveForms (Analog Discovery 3) の Logic を写す。VS Code では拡張 `tommie-fence` の中で動く。

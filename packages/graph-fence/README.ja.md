@@ -2,6 +2,8 @@
 
 [English](README.md) | [日本語](README.ja.md)
 
+> **試験中。** VS Code 拡張が 1.0 になった後も、書き方が変わることがある ([互換の約束](../../docs/compatibility.ja.md))。
+
 Markdown の ` ```graph ` フェンス (YAML) を**教科書の x-y グラフ** — 周波数応答 (共振曲線・ボード線図) と
 特性曲線 (I-V・リアクタンス) — として描くライブラリ + CLI。VS Code では拡張 `tommie-fence` の中で動く。
 

@@ -2,6 +2,9 @@
 
 [English](README.md) | [日本語](README.ja.md)
 
+> **Experimental.** How you write this fence may change even after the VS Code extension reaches 1.0
+> ([compatibility](../../docs/compatibility.md)).
+
 A library and CLI that draw a Markdown ` ```spectrum ` fence (YAML) as the
 **screen of a spectrum analyser** — either an FFT instrument (Analog
 Discovery's Spectrum) or a swept one (tinySA). In VS Code it runs inside the

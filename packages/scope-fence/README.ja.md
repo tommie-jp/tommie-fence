@@ -2,6 +2,8 @@
 
 [English](README.md) | [日本語](README.ja.md)
 
+> **試験中。** VS Code 拡張が 1.0 になった後も、書き方が変わることがある ([互換の約束](../../docs/compatibility.ja.md))。
+
 Markdown の ` ```scope ` フェンス (YAML) を **オシロスコープの画面** — 時間波形・
 トリガ・カーソル・Measurements — として描くライブラリと CLI。VS Code では拡張
 `tommie-fence` の中で動く。

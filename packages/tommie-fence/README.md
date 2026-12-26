@@ -20,12 +20,15 @@ you drag the parts while the fence text stays the source of truth.
 | ` ```circuit ` | Schematics — parts placed by grid address, netlist derived |
 | ` ```bread ` | Breadboard wiring — the strips inside the board make the nets |
 | ` ```perf ` | Perfboard layouts — every hole independent, only wires connect |
-| ` ```copper ` | Copper-clad boards — dimensions in mm, with the line impedance Z0 |
-| ` ```vna ` | VNA (NanoVNA) screens — Log Mag, Smith chart, SWR, TDR |
-| ` ```scope ` | Oscilloscope screens — waveforms, trigger, cursors, measurements |
-| ` ```spectrum ` | Spectrum screens — FFT (Analog Discovery) and swept (tinySA) |
-| ` ```graph ` | Textbook x-y graphs — resonance curves, Bode plots, characteristic curves |
-| ` ```logic ` | Logic analyser screens — lanes, buses, cursors, trigger, UART decoding |
+| ` ```copper ` (experimental) | Copper-clad boards — dimensions in mm, with the line impedance Z0 |
+| ` ```vna ` (experimental) | VNA (NanoVNA) screens — Log Mag, Smith chart, SWR, TDR |
+| ` ```scope ` (experimental) | Oscilloscope screens — waveforms, trigger, cursors, measurements |
+| ` ```spectrum ` (experimental) | Spectrum screens — FFT (Analog Discovery) and swept (tinySA) |
+| ` ```graph ` (experimental) | Textbook x-y graphs — resonance curves, Bode plots, characteristic curves |
+| ` ```logic ` (experimental) | Logic analyser screens — lanes, buses, cursors, trigger, UART decoding |
+
+Fences marked "experimental" may change how they are written even after 1.0
+([compatibility](https://github.com/tommie-jp/tommie-fence/blob/main/docs/compatibility.md)). So may importing and exporting KiCad schematics.
 
 The long spellings ` ```breadboard ` and ` ```perfboard ` keep working as aliases.
 

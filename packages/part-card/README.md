@@ -2,6 +2,9 @@
 
 [English](README.md) | [日本語](README.ja.md)
 
+> **Experimental.** The card format may change even after the VS Code extension reaches 1.0
+> ([compatibility](../../docs/compatibility.md)).
+
 Write a model number in a fence (`U1: dip14 e5 74LS00`) and the pin names are looked up in the parts table and printed
 on the figure. A part that is not in the table can be added with one **part card** (`*.part.yaml`) — no code, no build.
 

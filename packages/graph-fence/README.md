@@ -2,6 +2,9 @@
 
 [English](README.md) | [日本語](README.ja.md)
 
+> **Experimental.** How you write this fence may change even after the VS Code extension reaches 1.0
+> ([compatibility](../../docs/compatibility.md)).
+
 A library and CLI that draw a Markdown ` ```graph ` fence (YAML) as a
 **textbook x-y graph** — frequency responses (resonance curves, Bode plots) and
 characteristic curves (I-V, reactance). In VS Code it runs inside the

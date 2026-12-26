@@ -2,6 +2,9 @@
 
 [English](README.md) | [日本語](README.ja.md)
 
+> **Experimental.** How you write this fence may change even after the VS Code extension reaches 1.0
+> ([compatibility](../../docs/compatibility.md)).
+
 A library and CLI that draw a Markdown ` ```logic ` fence (YAML) as the
 **screen of a logic analyser** — lanes, buses with their values, a time axis,
 cursors, a trigger mark and a protocol decode row. It follows WaveForms

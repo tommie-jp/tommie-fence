@@ -258,6 +258,9 @@ lines, text, and dumping the fence source), and `.svg` output.
 
 ![Non-inverting amplifier](examples/out/04-non-inverting-amp.png)
 
+The `kicad` part, the `spice:` key, and reading and writing KiCad schematics are experimental: they may change even
+after 1.0 ([compatibility](https://github.com/tommie-jp/tommie-fence/blob/main/docs/compatibility.md)).
+
 ## Third-party data
 
 The `kicad` part of the circuit fence draws symbols from the

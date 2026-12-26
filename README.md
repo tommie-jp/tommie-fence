@@ -84,12 +84,16 @@ fix the places where AIs stumble.
 | Schematic | ` ```circuit ` | Place parts by address; the netlist comes with the drawing | [examples](packages/circuit-fence/examples/README.md) · [cheat sheet](packages/circuit-fence/docs/02-cheatsheet.md) · [syntax](packages/circuit-fence/docs/01-syntax.md) |
 | Breadboard | ` ```bread ` | Wiring diagram that follows the strips inside the board | [examples](packages/breadboard-fence/examples/README.md) · [cheat sheet](packages/breadboard-fence/docs/02-cheatsheet.md) · [syntax](packages/breadboard-fence/docs/01-syntax.md) |
 | Perfboard | ` ```perf ` | Wiring diagram; every hole is separate, so only wires connect | [examples](packages/perfboard-fence/examples/README.md) · [cheat sheet](packages/perfboard-fence/docs/02-cheatsheet.md) · [syntax](packages/perfboard-fence/docs/01-syntax.md) |
-| Copper-clad board | ` ```copper ` | Dimension drawing in millimetres, with Z0 printed on the lines | [examples](packages/copper-fence/examples/README.md) · [cheat sheet](packages/copper-fence/docs/02-cheatsheet.md) · [syntax](packages/copper-fence/docs/01-syntax.md) |
-| VNA screen (NanoVNA) | ` ```vna ` | Log Mag, Smith chart, SWR, TDR | [examples](packages/vna-fence/examples/README.md) · [cheat sheet](packages/vna-fence/docs/02-cheatsheet.md) · [syntax](packages/vna-fence/docs/01-syntax.md) |
-| Oscilloscope screen | ` ```scope ` | Waveforms, trigger, cursors, Measurements | [examples](packages/scope-fence/examples/README.md) · [cheat sheet](packages/scope-fence/docs/02-cheatsheet.md) · [syntax](packages/scope-fence/docs/01-syntax.md) |
-| Spectrum screen | ` ```spectrum ` | FFT type (Analog Discovery) and swept type (tinySA) | [examples](packages/spectrum-fence/examples/README.md) · [cheat sheet](packages/spectrum-fence/docs/02-cheatsheet.md) · [syntax](packages/spectrum-fence/docs/01-syntax.md) |
-| x-y graph | ` ```graph ` | Textbook resonance curves, Bode plots and characteristic curves | [examples](packages/graph-fence/examples/README.md) · [cheat sheet](packages/graph-fence/docs/02-cheatsheet.md) · [syntax](packages/graph-fence/docs/01-syntax.md) |
-| Logic analyser screen | ` ```logic ` | Lanes, buses, cursors, trigger, decoded UART | [examples](packages/logic-fence/examples/README.md) · [cheat sheet](packages/logic-fence/docs/02-cheatsheet.md) · [syntax](packages/logic-fence/docs/01-syntax.md) |
+| Copper-clad board | ` ```copper ` (experimental) | Dimension drawing in millimetres, with Z0 printed on the lines | [examples](packages/copper-fence/examples/README.md) · [cheat sheet](packages/copper-fence/docs/02-cheatsheet.md) · [syntax](packages/copper-fence/docs/01-syntax.md) |
+| VNA screen (NanoVNA) | ` ```vna ` (experimental) | Log Mag, Smith chart, SWR, TDR | [examples](packages/vna-fence/examples/README.md) · [cheat sheet](packages/vna-fence/docs/02-cheatsheet.md) · [syntax](packages/vna-fence/docs/01-syntax.md) |
+| Oscilloscope screen | ` ```scope ` (experimental) | Waveforms, trigger, cursors, Measurements | [examples](packages/scope-fence/examples/README.md) · [cheat sheet](packages/scope-fence/docs/02-cheatsheet.md) · [syntax](packages/scope-fence/docs/01-syntax.md) |
+| Spectrum screen | ` ```spectrum ` (experimental) | FFT type (Analog Discovery) and swept type (tinySA) | [examples](packages/spectrum-fence/examples/README.md) · [cheat sheet](packages/spectrum-fence/docs/02-cheatsheet.md) · [syntax](packages/spectrum-fence/docs/01-syntax.md) |
+| x-y graph | ` ```graph ` (experimental) | Textbook resonance curves, Bode plots and characteristic curves | [examples](packages/graph-fence/examples/README.md) · [cheat sheet](packages/graph-fence/docs/02-cheatsheet.md) · [syntax](packages/graph-fence/docs/01-syntax.md) |
+| Logic analyser screen | ` ```logic ` (experimental) | Lanes, buses, cursors, trigger, decoded UART | [examples](packages/logic-fence/examples/README.md) · [cheat sheet](packages/logic-fence/docs/02-cheatsheet.md) · [syntax](packages/logic-fence/docs/01-syntax.md) |
+
+Fences marked "experimental" may change how they are written even after 1.0 ([compatibility](docs/compatibility.md)).
+So may the `kicad` part and the `spice:` key of the schematic fence, reading and writing KiCad schematics, part cards,
+and the MCP tool `fence_simulate`.
 
 The cheat sheets and syntax references are in Japanese; the fences themselves are not tied to a language.
 If you are new here, start with **[the examples](examples/README.md)**, where fences are shown next to the drawings they produce.
