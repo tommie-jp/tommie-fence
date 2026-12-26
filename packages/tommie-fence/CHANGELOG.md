@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.164.0] - 2026-12-27
+
 ### Changed
 
 - **束ねるフェンスを上げた。** Arduino Nano・ESP32-DevKitC・ESP32-S3-DevKitC-1 を回路図・ブレッドボード・ユニバーサル基板で描ける。

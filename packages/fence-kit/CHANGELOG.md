@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.74.0] - 2026-12-27
+
 ### Added
 
 - 同梱の部品カードを 9 枚足した: マイコンボードの `arduino-nano` `esp32-devkitc` `esp32-s3-devkitc-1`、IC の `74LS02` `74LS04` `74LS08`

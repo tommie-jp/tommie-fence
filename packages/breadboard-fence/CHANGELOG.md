@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.98.0] - 2026-12-27
+
 ### Added
 
 - **Arduino Nano (`arduino-nano`)・ESP32-DevKitC (`esp32-devkitc`)・ESP32-S3-DevKitC-1 (`esp32-s3-devkitc-1`)** が種類になった。3 つとも USB の口は 1 番ピンと反対の端
