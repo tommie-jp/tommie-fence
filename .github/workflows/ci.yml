@@ -57,6 +57,8 @@ jobs:
       - run: npm run lint
       # MCP の道具ごとの点が、90 点を割らないか (例と手引きと部品の表だけで測る。数秒)。サーバーの部品 (zod など) が要るので、npm ci のあるここで回す。
       - run: node --experimental-transform-types --disable-warning=ExperimentalWarning --test scripts/bench-tools/tools.test.mjs
+      # 書かれた文書を壊していないか (docs/compatibility.ja.md)。固定した控えと比べる。
+      - run: npm run compat:check
 
   check:
     runs-on: ubuntu-latest

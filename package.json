@@ -50,11 +50,13 @@
     "bench:erc": "node --experimental-transform-types --disable-warning=ExperimentalWarning scripts/bench-erc/main.mjs",
     "bench:tools": "node --experimental-transform-types --disable-warning=ExperimentalWarning scripts/bench-tools/main.mjs",
     "bench:cir": "node --experimental-transform-types --disable-warning=ExperimentalWarning scripts/bench-cir/main.mjs",
+    "compat": "node --experimental-transform-types --disable-warning=ExperimentalWarning scripts/compat/main.mjs",
+    "compat:check": "node --experimental-transform-types --disable-warning=ExperimentalWarning --test scripts/compat/compat.test.mjs",
     "inspector": "npm run inspector --silent --workspace=fence-mcp --",
     "cards": "node packages/part-card/scripts/bake.mjs",
     "rows": "node packages/part-card/scripts/rows.mjs",
     "cards:check": "node packages/part-card/scripts/bake.mjs --check && node packages/part-card/scripts/rows.mjs --check",
-    "check": "npm run labels:check && npm run gallery:check && npm run images:check && npm run size:check && npm run fonts:check && npm run cards:check && npm run kicad:check && npm run bench:check && npm run typecheck && npm run lint && npm run test"
+    "check": "npm run labels:check && npm run gallery:check && npm run images:check && npm run size:check && npm run fonts:check && npm run cards:check && npm run kicad:check && npm run bench:check && npm run compat:check && npm run typecheck && npm run lint && npm run test"
   },
   "devDependencies": {
     "eslint": "10.16.0",
