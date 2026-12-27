@@ -99,7 +99,7 @@ parts:
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
 device: h4
-sweep: 1M-300M 101
+sweep: 1M..300M 101
 title: 100 Ω を直列に
 dut: series R 100
 traces:
@@ -138,7 +138,7 @@ measure: [vpp, freq]
 # スペクトラムアナライザの画面 (tommie-fence の spectrum フェンス)
 title: 100 MHz の方形波の高調波
 device: tinysa-ultra
-sweep: 0-960M 450
+sweep: 0..960M 450
 rbw: 300kHz
 ref: 0dBm
 signal: square 100MHz -10dBm

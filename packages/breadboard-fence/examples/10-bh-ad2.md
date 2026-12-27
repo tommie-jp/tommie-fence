@@ -63,7 +63,7 @@ title: 図01 B-H カーブ測定回路
 # レール割当: 上+ = +5V / 下+ = -5V (各電源ピンに近い側)。青レールは両方 GND。
 board: half
 parts:
-  U1: dip8 @ f5 NJM4556A
+  U1: dip8 f5 NJM4556A
   R1: resistor h5 h12 1R
   R2: resistor c6 c12 1R
   Rs: resistor c16 c20 10R

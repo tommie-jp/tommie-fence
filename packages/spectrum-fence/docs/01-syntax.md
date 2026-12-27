@@ -61,7 +61,7 @@ MAX HOLD の画面は掃引を並べた `hold:` で描く。
 # スペクトラムアナライザの画面 (tommie-fence の spectrum フェンス)
 title: 図01 tinySA Ultra で 10 MHz の正弦を 0〜50 MHz
 device: tinysa-ultra
-sweep: 0-50M 450
+sweep: 0..50M 450
 rbw: 300kHz
 ref: 0dBm
 signal: sine 10MHz -20dBm
@@ -77,11 +77,12 @@ markers:
 
 ## 掃引 (`sweep:` `center:` `span:`)
 
-`sweep:` は**開始-終了**。掃引型は後ろに点数を書ける (`sweep: 0-960M 450`)。
+`sweep:` は**開始..終了**。掃引型は後ろに点数を書ける (`sweep: 0..960M 450`)。
 FFT 型は点数を書かない (bin の数は `samples:` と掃引の幅で決まる)。点は**実機と同じく線形**。
+区切りの `-` (`1M-300M`) は古い綴りで、同じに読む。
 
 `center:` と `span:` は**対で**書く (`sweep:` とどちらか片方)。**`span:` は常に幅** —
-開始-終了を書きたいときは `sweep:`。
+開始..終了を書きたいときは `sweep:`。
 
 ```spectrum
 # スペクトラムアナライザの画面 (tommie-fence の spectrum フェンス)
@@ -177,7 +178,7 @@ M1 −20.00 dBm、M2 −70.00 dBm。フロアは RBW 10 kHz の −106.8 dBm。R
 # スペクトラムアナライザの画面 (tommie-fence の spectrum フェンス)
 title: 図04 Analog Discovery 2 — 1 kHz の方形波 (FFT 型)
 device: ad2
-sweep: 0-10kHz
+sweep: 0..10kHz
 samples: 8192
 window: flattop
 ref: 25dBm
@@ -221,7 +222,7 @@ M1 は offset の 0.5 V (+6.99 dBm)、M2 は基本波 (4/π V peak = +12.10 dBm)
 # スペクトラムアナライザの画面 (tommie-fence の spectrum フェンス)
 title: 図05 generic — 他社のスペアナはフロアを書く
 device: generic
-sweep: 0-3G 401
+sweep: 0..3G 401
 rbw: 3MHz
 atten: 10dB
 ref: 0dBm
@@ -258,7 +259,7 @@ duty 25 % の方形波は 4 次ごとに線が消える (2 GHz)。フロアは `
 # スペクトラムアナライザの画面 (tommie-fence の spectrum フェンス)
 title: 図06 FFT 型を dBm で — 50 Ω に揃えて tinySA と比べる
 device: ad2
-sweep: 0-10kHz
+sweep: 0..10kHz
 samples: 8192
 window: hann
 unit: dBm
@@ -324,7 +325,7 @@ markers:
 # スペクトラムアナライザの画面 (tommie-fence の spectrum フェンス)
 title: 図07 マーカーの名札 — 7 MHz 帯の短波放送
 device: tinysa-ultra
-sweep: 7.0M-7.5M 450
+sweep: 7.0M..7.5M 450
 rbw: 3kHz
 lna: on
 ref: -60dBm
@@ -378,7 +379,7 @@ hold:
 # スペクトラムアナライザの画面 (tommie-fence の spectrum フェンス)
 title: 図08 VC1 を回したときの発振の範囲 (MAX HOLD)
 device: tinysa-ultra
-sweep: 70M-110M 450
+sweep: 70M..110M 450
 rbw: 100kHz
 ref: -40dBm
 signal: sine 88MHz -54.4dBm
@@ -397,7 +398,7 @@ M1〜M3 はどれも保持したトレースの値。
 # スペクトラムアナライザの画面 (tommie-fence の spectrum フェンス)
 title: 図09 nRF24 の 4 チャンネルのパケットを MAX HOLD で重ねる
 device: tinysa-ultra
-sweep: 2400M-2484M 450
+sweep: 2400M..2484M 450
 rbw: 300kHz
 ref: -30dBm
 hold:
@@ -430,7 +431,7 @@ M1 は一番高い ch 26 (2426 MHz、−48 dBm)。
 # スペクトラムアナライザの画面 (tommie-fence の spectrum フェンス)
 title: 図10 画面の外の字 — 方形波の高調波
 device: tinysa-ultra
-sweep: 0-960M 450
+sweep: 0..960M 450
 rbw: 300kHz
 ref: 0dBm
 signal: square 100MHz -10dBm

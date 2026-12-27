@@ -27,11 +27,11 @@ export function spellPart(part: PartSpec): string | null {
   // 機器もマップで書いた部品も、ブロックなので 1 行に落ちない。
   if (part.type === 'device' || part.block) return null;
 
-  // `@` で書いた形は、穴 (か top / bottom) を 1 つだけ添える。
+  // アンカー 1 つの形は、穴 (か top / bottom) を 1 つだけ添える。`@` は書かれていたときだけ。
   if (part.anchored) {
     const target = part.at ?? part.holes[0]?.written ?? '';
     return [
-      `${part.id}:`, part.written, '@', target,
+      `${part.id}:`, part.written, ...(part.bareAnchor === true ? [] : ['@']), target,
       ...(isTurned(part.turn) ? [turnWord(part.turn.rotate)] : []),
       ...(part.label === null ? [] : [part.labelTagged ? `l=${part.label}` : part.label]),
       ...(part.color == null ? [] : [part.color]),

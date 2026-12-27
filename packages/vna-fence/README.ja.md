@@ -18,7 +18,7 @@ NanoVNA で測る実験のノートには、**測る前に「こう見えるは�
 
 ```yaml
 device: litevna64
-sweep: 1M-300M 101
+sweep: 1M..300M 101
 dut: series R 100            # 理想の模型 → 破線
 data: 3-1-100ohm.s2p         # 測った値 (.md の隣) → 実線
 traces:

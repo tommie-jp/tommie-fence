@@ -27,7 +27,7 @@ notes:
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 1M-1G 401
+sweep: 1M..1G 401
 title: 図01 セラミックコンデンサ 1000 pF の SRF
 dut:
   - series C 1000p esr 0.1 esl 1.2n
@@ -78,7 +78,7 @@ notes:
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 129M-131M 301
+sweep: 129M..131M 301
 title: 図02 1 µH のコイルと巻線の容量 1.5 pF
 dut:
   - series L 1u esr 0.5 cp 1.5p
@@ -125,7 +125,7 @@ notes:
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 9.99M-10.03M 401
+sweep: 9.99M..10.03M 401
 title: 図03 10 MHz の水晶 — 直列共振と並列共振
 dut:
   - series C 20f esl 12.665m esr 20 cp 5p

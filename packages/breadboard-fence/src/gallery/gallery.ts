@@ -56,7 +56,7 @@ const leaded = (prefix: string, token: string, count: number, width: number, val
 const anchored = (prefix: string, token: string, width: number, model?: string): Item => ({
   prefix,
   width,
-  place: (id, col, row) => [`${id}: ${token} @ ${row}${col}${tail(model)}`],
+  place: (id, col, row) => [`${id}: ${token} ${row}${col}${tail(model)}`],
 });
 
 /** ボードの外の機器 (マップ形式)。段の行は使わない。 */
@@ -284,7 +284,7 @@ function discretesFile(): GalleryFile {
 const SEG7X4_OVERHANG = 6;
 const segmentItem = (type: string, look: string): Item =>
   type === 'seg7x4'
-    ? { prefix: 'DS', width: 24, place: (id, col, row) => [`${id}: ${type}/${look} @ ${row}${col + SEG7X4_OVERHANG}`] }
+    ? { prefix: 'DS', width: 24, place: (id, col, row) => [`${id}: ${type}/${look} ${row}${col + SEG7X4_OVERHANG}`] }
     : anchored('DS', `${type}/${look}`, 10);
 
 function boardsFile(): GalleryFile {

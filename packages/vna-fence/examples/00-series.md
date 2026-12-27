@@ -30,7 +30,7 @@ notes:
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
 device: litevna64
-sweep: 1M-300M 101
+sweep: 1M..300M 101
 title: 図01 100 Ω を直列に入れたときの画面
 dut: series R 100
 data: 00-series-100.s2p
@@ -60,7 +60,7 @@ markers:
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 1M-300M 101
+sweep: 1M..300M 101
 title: 図02 何も入れない治具の漏れ
 data: 00-series-open.s2p
 traces:

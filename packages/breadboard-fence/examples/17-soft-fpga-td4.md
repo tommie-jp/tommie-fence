@@ -16,7 +16,7 @@ TD4 を Pico 2 の中で動かす) のブレッドボードを、このフェン
 title: 図01 Soft-FPGA TD4 の配線
 board: full
 parts:
-  MCU: pico2 @ g15
+  MCU: pico2 g15
   # LED は左。抵抗は溝をまたいで縦に、LED は上の段。左端が最下位ビット
   R4: resistor g3 c3 330
   D4: led b3(A) b4(K) red
@@ -27,7 +27,7 @@ parts:
   R1: resistor g12 c12 330
   D1: led b12(A) b13(K) red
   # DIP スイッチは右。r180 で 1 番を右端に置き、使う 1〜4 番を Pico 2 の側に寄せる
-  SW1: dip-switch8 @ e37 r180
+  SW1: dip-switch8 e37 r180
 wires:
   # 電源は USB から。GND をレールへ (上下のレールは 1 列でつなぐ)
   - j22 -- -b22 black
@@ -54,7 +54,7 @@ wires:
 
 ![図01 Soft-FPGA TD4 の配線](out/17-soft-fpga-td4-1.svg)
 
-- `dip-switch8 @ e37 r180` は溝をまたぐ 16 ピンの DIP。`r180` で 1 番が右端 (列 44) に来るので、
+- `dip-switch8 e37 r180` は溝をまたぐ 16 ピンの DIP。`r180` で 1 番が右端 (列 44) に来るので、
   使う 1〜4 番が Pico 2 の側に寄る。**k 番のスイッチは同じ列の `e` と `f` の間の接点**
   (`A1`〜`A4` が `e44`〜`e41`、`B1`〜`B4` が `f44`〜`f41`)。使わない 5〜8 番 (列 40〜37) はそのまま空けておく
 - 4 本の線は `h` `i` `j` の行に分け、一番外の 1 本だけ迂回ヒント `[v15]` で深く通す。
@@ -74,7 +74,7 @@ board:
   size: full
   stack: 2
 parts:
-  MCU: pico2 @ g15
+  MCU: pico2 g15
   # 抵抗は継ぎ目をまたぐ (上の基板の j 行から下の基板の a 行へ)。名札は左右と上下に散らす
   R4: resistor j18 2:a18 330 cap=left
   R3: resistor j19 2:a19 330 cap=above
@@ -86,7 +86,7 @@ parts:
   D2: led 2:e20(A) 2:f20(K) green cap=below
   D1: led 2:e21(A) 2:f21(K) green cap=right
   # DIP スイッチは下の基板。1 番 (列 28) が GP10
-  SW1: dip-switch8 @ 2:e28
+  SW1: dip-switch8 2:e28
   BAT:
     type: device
     at: right

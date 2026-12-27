@@ -26,7 +26,7 @@ endmodule
 title: 図01 Tang Nano 20K の LED 0・2・3 を点ける
 board: half
 parts:
-  U1: tang-nano-20k @ b5 led=0,2,3
+  U1: tang-nano-20k b5 led=0,2,3
   W1:
     type: usb-cable
     from: U1.USB
@@ -58,7 +58,7 @@ IO_PORT "led[5]" IO_TYPE=LVCMOS33;
 title: 図02 Tang Nano 9K の LED 0・2・3 を点ける
 board: half
 parts:
-  U1: tang-nano-9k @ b2 led=0,2,3
+  U1: tang-nano-9k b2 led=0,2,3
   W1:
     type: usb-cable
     from: U1.USB
@@ -108,7 +108,7 @@ Sipeed の回路図の名前は LED1〜LED6 で、図の番号より 1 つ大き
 title: 図03 Tang Nano 20K の LED 0・4 を点灯、2・3 を 1 Hz で点滅させる
 board: half
 parts:
-  U1: tang-nano-20k @ b5 led=0,4 blink=2,3
+  U1: tang-nano-20k b5 led=0,4 blink=2,3
   W1:
     type: usb-cable
     from: U1.USB
@@ -123,7 +123,7 @@ parts:
 title: 図04 Tang Nano 9K の LED 0・4 を点灯、2・3 を 1 Hz で点滅させる
 board: half
 parts:
-  U1: tang-nano-9k @ b2 led=0,4 blink=2,3
+  U1: tang-nano-9k b2 led=0,4 blink=2,3
   W1:
     type: usb-cable
     from: U1.USB
@@ -146,7 +146,7 @@ Tang Nano 20K には、6 つの LED とは別に RGB LED (基板の印字は `WS
 title: 図05 Tang Nano 20K の RGB LED を緑で点ける
 board: half
 parts:
-  U1: tang-nano-20k @ b5 led=1,2,3 blink=0 rgb=green
+  U1: tang-nano-20k b5 led=1,2,3 blink=0 rgb=green
   W1:
     type: usb-cable
     from: U1.USB
@@ -169,7 +169,7 @@ title: 図06 LED の周りだけを描く (図05 と同じ配線)
 board: half
 view: U1.LED U1.WS2812
 parts:
-  U1: tang-nano-20k @ b5 led=1,2,3 blink=0 rgb=green
+  U1: tang-nano-20k b5 led=1,2,3 blink=0 rgb=green
   W1:
     type: usb-cable
     from: U1.USB

@@ -28,11 +28,12 @@ Markdown の ` ```vna ` フェンスに YAML を書くと、Markdown プレビ�
 
 ## 機種と掃引 (`device:` `sweep:`)
 
-`sweep:` は**開始-終了 点数**。点は**実機と同じく線形**に並ぶ。点数を省くと 101。
+`sweep:` は**開始..終了 点数**。点は**実機と同じく線形**に並ぶ。点数を省くと 101。
+区切りの `-` (`1M-300M`) は古い綴りで、同じに読む。
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 1M-300M 101
+sweep: 1M..300M 101
 title: 図01 1〜300 MHz を 101 点で (0 Ω のスルー)
 dut: series R 0
 traces:
@@ -94,7 +95,7 @@ LiteVNA64 は ミキサー 1 つと内蔵の RF スイッチで **S11 と S21 �
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 1M-200M 201
+sweep: 1M..200M 201
 title: 図02 π 型ローパス (47p / 235n / 47p)
 dut:
   - shunt C 47p
@@ -162,7 +163,7 @@ C1・L1・C2 は `dut:` に書いた順に、CH0 から CH1 へ並ぶ。
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 1M-1G 401
+sweep: 1M..1G 401
 title: 図03 1000 pF の SRF (1 端子にして |Z|)
 dut:
   - series C 1000p esr 0.1 esl 1.2n
@@ -206,7 +207,7 @@ notes:
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 1M-1G 401
+sweep: 1M..1G 401
 title: 図04 フェライトビーズ (L 100n ∥ 300 Ω ∥ 2 pF、Rdc 0.3 Ω)
 dut:
   - series L 100n rp 300 cp 2p esr 0.3
@@ -292,7 +293,7 @@ TDR は S11 に Kaiser 窓 (β = 6) を掛けて逆 FFT した**帯域通過の�
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 1M-900M 401
+sweep: 1M..900M 401
 title: 図05 先を開放した 2 m のケーブルの TDR
 dut:
   - line 50 2m vf 0.66
@@ -357,7 +358,7 @@ traces:
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 1M-80M 100
+sweep: 1M..80M 100
 title: 図06 通過域から遮断の手前までを 1 dB/目盛・1 ns/目盛で見る
 dut:
   - shunt C 47p
@@ -397,7 +398,7 @@ traces:
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 1M-300M 101
+sweep: 1M..300M 101
 title: 図07 直列 0.5 pF の位相を 2°/目盛・中心 90° で見る
 dut: series C 0.5p
 traces:
@@ -438,7 +439,7 @@ markers:
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 400M-470M 141
+sweep: 400M..470M 141
 title: 図08 帯と字と丸
 dut:
   - series R 38
@@ -537,7 +538,7 @@ npx --no-install vna-fence check examples
 | 尺度に単位がない・`/div` つき・形式と単位が合わない・同じ枠で尺度が食い違う | 読めない |
 
 後の 2 つは、たとえば直列 RLC (f0 ≈ 15.9 MHz) を 1〜300 MHz で描くと
-`S11 SWR の変化は掃引の 2 % の幅 (15.950 MHz〜18.940 MHz) に集まっています (sweep: 5M-30M 101 なら形が見えます)`、
+`S11 SWR の変化は掃引の 2 % の幅 (15.950 MHz〜18.940 MHz) に集まっています (sweep: 5M..30M 101 なら形が見えます)`、
 10〜22 MHz の LOGMAG なら
 `S11 LOGMAG は掃引の中で 2.8 dB しか動きません (10 dB/目盛)。反射の小さな変化は swr か r / x の枠で見えます`
 と出る。

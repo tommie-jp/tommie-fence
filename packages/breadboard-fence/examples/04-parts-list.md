@@ -73,7 +73,7 @@ parts:
   R1: resistor a5 a10 330
   C1: capacitor/ceramic a14 a17 0.1u
   D1: led b20(A) b21(K) red
-  U1: dip8 @ e25 NE555
+  U1: dip8 e25 NE555
 ```
 
 ![図03 前の形の部品リスト](out/04-parts-list-3.svg)

@@ -34,7 +34,7 @@ notes:
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 1M-200M 201
+sweep: 1M..200M 201
 title: 図01 π 型ローパス — 振幅・位相・群遅延
 dut:
   - shunt C 47p
@@ -83,7 +83,7 @@ notes:
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 100M-200M 201
+sweep: 100M..200M 201
 title: 図02 同調のずれたアンテナ (直列 RLC) の反射
 dut:
   - series R 40

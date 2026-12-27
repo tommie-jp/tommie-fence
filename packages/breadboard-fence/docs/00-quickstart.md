@@ -47,7 +47,7 @@ parts:
     at: top
     label: 電源 5V
     pins: ["+", "-"]
-  U1: dip8 @ e12 LM393
+  U1: dip8 e12 LM393
   R4: resistor i5 i10 300
   D1: led g10(A) g12(K) red
   R2: resistor h14 h18 10k
@@ -91,9 +91,9 @@ wires:
 - 2 ピン `ID: 種類 穴 穴 [値]` — `resistor` `capacitor` `capacitor/electrolytic` `led` `diode` `inductor` `photoresistor` `buzzer`。
   抵抗は 4〜5 列、LED とコンデンサーは 2 列あけて、**同じ行に寝かせる**
 - 向きのある部品は、先に書いた穴が + (アノード)。`D1: led d10(A) d12(K) red`、`C1: capacitor/electrolytic b18(+) b20(-) 10u`
-- 押しボタン `SW1: button @ e5` (溝をまたぐ 4 ピン。`e5` と `f5`、`e7` と `f7` の側が押すとつながる組は `fence_check` のネットリストで見る)
+- 押しボタン `SW1: button e5` (溝をまたぐ 4 ピン。`e5` と `f5`、`e7` と `f7` の側が押すとつながる組は `fence_check` のネットリストで見る)
 - トランジスタ `Q1: transistor f5 f6 f7 2SC1815` (穴の順のピンの名前は型番で決まり、ネットリストに出る)
-- **IC は溝をまたいで `U1: dip8 @ e12 LM393`。** 切り欠きが左で、下の f 行が左から 1・2・3・4 番 (12〜15 列)、上の e 行が左から 8・7・6・5 番。
+- **IC は溝をまたいで `U1: dip8 e12 LM393`。** 切り欠きが左で、下の f 行が左から 1・2・3・4 番 (12〜15 列)、上の e 行が左から 8・7・6・5 番。
   **VCC (8 番) と GND (1 番) は同じ 12 列でも溝の反対側**で、+ は `a12`、− は `j12` に入れる。ピンの穴は `fence_parts` と `fence_check` が言う。
   `dip14` `dip16` も同じ並び。線の端は `U1.VCC` のようにピンの名前でも書ける
 

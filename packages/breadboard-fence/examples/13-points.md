@@ -80,7 +80,7 @@ title: 図03 ラベルだけを差し替える
 board: half
 parts-list: none
 parts:
-  M1: sip4 @ a20 l=OLED
+  M1: sip4 a20 l=OLED
   R1: resistor a5 a10 l=分圧の上側
 notes:
   - source blue

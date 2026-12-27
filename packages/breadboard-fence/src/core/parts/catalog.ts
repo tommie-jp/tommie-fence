@@ -184,7 +184,7 @@ export function holesOf(type: string): number {
 /** 2 端子か (交点から交点へドラッグする。ほかは 1 回の押しで置く)。 */
 export const isTwoLead = (type: string): boolean => holesOf(type) === 2;
 
-/** アンカー 1 つで置く形か (`@ 穴` と書く)。 */
+/** アンカー 1 つで置く形か (`種類 穴` と書く)。 */
 export const isAnchored = (type: string): boolean => {
   const footprint = lookupFootprint(type);
   return footprint !== null

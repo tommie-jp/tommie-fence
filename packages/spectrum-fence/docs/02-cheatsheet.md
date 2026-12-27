@@ -9,7 +9,7 @@
 ```spectrum
 title: 図01 NanoVNA の出力の高調波   # 任意。図の左上に載る 1 行 (": " を含めない)
 device: tinysa-ultra                 # 必須。ad2 ad3 (FFT 型) / tinysa tinysa-ultra generic (掃引型)
-sweep: 0-960M 450                    # 開始-終了 [点数]。か center: + span: の対
+sweep: 0..960M 450                    # 開始..終了 [点数]。か center: + span: の対
 rbw: 300kHz                          # 掃引型だけ。メニューの値
 ref: 0dBm                            # 任意。格子の上端。山が 3 目盛以上下・上で切れると言われる
 signal: square 100MHz -10dBm         # 波 (scope と同じ綴り)。並べれば和
@@ -36,7 +36,7 @@ MAX HOLD は `data:` の代わりに `hold:` (下の「MAX HOLD」。`data:` と
 
 | キー | FFT 型 | 掃引型 | 書き方 |
 | --- | --- | --- | --- |
-| `sweep:` | ○ (点数は書かない) | ○ | `0-20kHz` / `0-960M 450` |
+| `sweep:` | ○ (点数は書かない) | ○ | `0..20kHz` / `0..960M 450` |
 | `center:` `span:` | ○ | ○ | `center: 30MHz` と `span: 2MHz` (**span は幅**) |
 | `samples:` | ○ | — | 1024〜65536 の 2 の冪 |
 | `window:` | ○ | — | `rect` / `hann` / `flattop` (既定) |
@@ -54,7 +54,7 @@ MAX HOLD は `data:` の代わりに `hold:` (下の「MAX HOLD」。`data:` と
 
 ```yaml
 device: tinysa-ultra
-sweep: 0-50M 450
+sweep: 0..50M 450
 rbw: 300kHz
 signal:                       # 並べれば和 (16 本まで)
   - sine 10MHz -20dBm         # -10dBm = 50 Ω の正弦の電力 (peak 0.1 V)
@@ -72,7 +72,7 @@ markers: [10M, 1M, 4M]
 
 ```yaml
 device: ad2
-sweep: 0-20kHz            # fs = 終わり × 2.56 = 51.2 kHz
+sweep: 0..20kHz            # fs = 終わり × 2.56 = 51.2 kHz
 samples: 8192             # 分解能 = fs ÷ samples = 6.25 Hz
 window: hann
 unit: dBm                 # 既定は dBm (どの型も)。dBV にするなら unit: dBV
@@ -102,7 +102,7 @@ markers:
 
 ```yaml
 device: tinysa-ultra
-sweep: 70M-110M 450
+sweep: 70M..110M 450
 rbw: 100kHz
 signal: sine 88MHz -54.4dBm             # 今の掃引 (任意。書けば 2 本目の色の線)
 hold:                                   # 掃引ごとの信号。点ごとの最大が保持したトレースになる
@@ -147,13 +147,13 @@ notes:
 | 書いた | どうなる | 正しくは |
 | --- | --- | --- |
 | `device:` を省く | 断る (既定が無い) | `device: tinysa-ultra` など |
-| `span: 90M-110M` | 断る (span は幅。`center:` と対) | `sweep: 90M-110M` か `center: 100MHz` と `span: 20MHz` |
+| `span: 90M-110M` | 断る (span は幅。`center:` と対) | `sweep: 90M..110M` か `center: 100MHz` と `span: 20MHz` |
 | `signal: sine 1000 1` | 断る (単位が無い) | `sine 1kHz 1V` |
 | `square 100MHz -10dBm` を「基本波 −10 dBm」のつもり | 基本波は **−7.90 dBm** (`-10dBm` は同じ peak の正弦の電力) | 基本波を −10 dBm にしたいなら `sine` で書く |
 | `signal: square 1MHz -10dBm \| rc 1us` | 断る (操作は scope) | scope で描く |
 | `device: ad2` に `rbw:` `points:` `atten:` | 断る (型に無い) | `samples:` `window:` |
 | `device: tinysa` に `samples:` `window:` `floor:` | 断る | `points:` `rbw:` |
-| `sweep: 0-20kHz 450` を ad2 で | 断る (FFT 型に点数は無い) | `sweep: 0-20kHz` + `samples: 8192` |
+| `sweep: 0..20kHz 450` を ad2 で | 断る (FFT 型に点数は無い) | `sweep: 0..20kHz` + `samples: 8192` |
 | `rbw: 250kHz` (メニューに無い) | 断る (選べる値を並べて言う) | `rbw: 300kHz` |
 | `ref: -10` / `atten: 10` | 断る | `ref: -10dBm` / `atten: 10dB` |
 | `samples: 8000` | 断る (2 の冪) | `samples: 8192` |
@@ -167,7 +167,7 @@ notes:
 
 | | spectrum | scope | vna |
 | --- | --- | --- | --- |
-| 横軸 | **周波数** (`sweep:` / `center:` + `span:`) | 時間 (`time: 1ms/div`) | 周波数 (`sweep: 1M-300M 101`) |
+| 横軸 | **周波数** (`sweep:` / `center:` + `span:`) | 時間 (`time: 1ms/div`) | 周波数 (`sweep: 1M..300M 101`) |
 | 書くもの | 信号 (`signal:`) と計器の設定 | 発生器の波 + 操作 (`ch1 \| rc 1ms`) | 被測定物の模型 (`dut:`) |
 | `device:` | **必須** | 無い | 任意 (既定 `litevna64`) |
 | 縦軸 | dBm / dBV (電力のスペクトル) | V (電圧の時間波形) | dB・Ω・SWR (S パラメータ) |

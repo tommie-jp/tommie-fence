@@ -64,3 +64,8 @@ describe('devices', () => {
     expect(rangeNotice('plus4', 1e6, 4.4e9)).toBeNull();
   });
 });
+
+test('範囲の区切りは .. で、- も同じに読む', () => {
+  expect(parseSweep('1M..300M 101')).toEqual(parseSweep('1M-300M 101'));
+  expect(parseSweep('1M..300M 101').ok).toBe(true);
+});

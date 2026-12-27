@@ -115,7 +115,7 @@ function crowdedNotices(input: AdviceInput): readonly FenceError[] {
   for (const one of found) {
     const { spread } = one;
     const suggested = niceSweep(spread.center, WIDEN * widthOf(spread, sweep), device);
-    const key = `${sweepHertz(suggested.start)}-${sweepHertz(suggested.stop)} ${sweep.points}`;
+    const key = `${sweepHertz(suggested.start)}..${sweepHertz(suggested.stop)} ${sweep.points}`;
     bySweep.set(key, [...(bySweep.get(key) ?? []), one]);
   }
   return [...bySweep].map(([key, group]) => {

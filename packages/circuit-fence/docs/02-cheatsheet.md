@@ -138,7 +138,7 @@ parts:
 - ピンに名前のある部品 (名前でも実物のピンの番号でも可。下の表)
   `relay` `photocoupler` `photocoupler6` `seg7` `seg7x4` `dip-switch4` `dip-switch8`
 
-略記: `r` `c` `l` `d` `i` `v` `dc` `ac` `gnd` `op` `ec` `pot` `ldr` `ntc`
+略記 (人が打つための短い綴り。AI に書かせるときは正式名): `r` `c` `l` `d` `i` `v` `dc` `ac` `gnd` `op` `ec` `pot` `ldr` `ntc`
 `ptc` `xtal` `cfilter` `scr` `bat` `sw` `btn`
 
 ### ピンの名前

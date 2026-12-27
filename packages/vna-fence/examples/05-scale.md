@@ -5,7 +5,7 @@
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 1M-80M 100
+sweep: 1M..80M 100
 title: 図01 通過域から遮断の手前までを 1 dB/目盛・1 ns/目盛で見る
 dut:
   - shunt C 47p
@@ -32,7 +32,7 @@ markers:
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 1M-300M 101
+sweep: 1M..300M 101
 title: 図02 直列 0.5 pF の位相を 2°/目盛・中心 90° で見る
 dut: series C 0.5p
 traces:

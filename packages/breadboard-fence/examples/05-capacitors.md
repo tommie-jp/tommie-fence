@@ -92,8 +92,8 @@ parts:
   Q1: transistor/sot23-dip f3(B) f4(E) f5(C) 2SC1815
   Q2: transistor/sot346-dip f9(B) f10(E) f11(C) 2SC2712
   Q3: transistor/sot89-dip f15(B) f16(C) f17(E) 2SD1664
-  U1: dip8/sop @ e20 NJM4580
-  U2: dip14/tssop @ e24 74HC00
+  U1: dip8/sop e20 NJM4580
+  U2: dip14/tssop e24 74HC00
 ```
 
 ![図04 面実装を載せた変換基板](out/05-capacitors-4.svg)

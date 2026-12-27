@@ -20,7 +20,7 @@ Touchstone file you saved and the measurement is drawn over them.
 
 ```yaml
 device: litevna64
-sweep: 1M-300M 101
+sweep: 1M..300M 101
 dut: series R 100            # ideal model → dashed
 data: 3-1-100ohm.s2p         # measured, next to the .md → solid
 traces:

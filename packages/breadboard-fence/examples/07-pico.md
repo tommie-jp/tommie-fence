@@ -45,7 +45,7 @@ wires:
 title: 図01 Pico に LED とボタンをつなぐ
 board: full
 parts:
-  MCU: pico2 @ h5
+  MCU: pico2 h5
   BT1:
     type: device
     at: top
@@ -54,7 +54,7 @@ parts:
   D2: diode a2(A) a6(K) 1N5817
   R1: resistor j28 j32 330
   D1: led j35(A) j37(K) red
-  SW1: button @ e42
+  SW1: button e42
 wires:
   # 電源: 電池 → ショットキーダイオード → VSYS、3V3(OUT) → 上の + レール
   - BT1.+ -- a2 orange
@@ -77,7 +77,7 @@ notes:
 
 ## 読み方
 
-- `pico2 @ h5` は基板の左端の列の穴 (ここではピン 1 の GP0) だけを書く。基板の幅は 0.7 インチ
+- `pico2 h5` は基板の左端の列の穴 (ここではピン 1 の GP0) だけを書く。基板の幅は 0.7 インチ
   (穴 7 つぶん) なので、**ピンの 2 列は `h` 行と `c` 行**にちょうど落ちる。
   20 列ぶん占めるので、5 列目に置くと 24 列目まで使う。
 - `h` 行に置くと **USB が左を向いた、実物のピンアウト図と同じ向き**になる
@@ -150,7 +150,7 @@ Probe は **`model: RPI-DEBUG-PROBE`** で置く。ピンの名前が表から�
 title: 図02 Debug Probe を UART につなぐ
 board: full
 parts:
-  MCU: pico2 @ h15 use=GP0:UART0_TX,GP1:UART0_RX
+  MCU: pico2 h15 use=GP0:UART0_TX,GP1:UART0_RX
   PROBE:
     type: device
     model: RPI-DEBUG-PROBE
@@ -182,7 +182,7 @@ notes:
 title: 図03 Debug Probe を SWD のパッドにつなぐ
 board: full
 parts:
-  MCU: pico2 @ h15
+  MCU: pico2 h15
   PROBE:
     type: device
     model: RPI-DEBUG-PROBE
@@ -223,7 +223,7 @@ micro-B)。向こうの端 (パソコンの側) は**書かなければ USB-C** 
 title: 図04 Pico 2 と Debug Probe に USB ケーブルを挿す
 board: full
 parts:
-  MCU: pico2 @ h15
+  MCU: pico2 h15
   PROBE:
     type: device
     model: RPI-DEBUG-PROBE
@@ -264,7 +264,7 @@ Debug Probe と USB ケーブルは、`size:` で大きさを選べる。**書�
 title: 図05 大きさ large
 board: half
 parts:
-  MCU: pico2 @ h8
+  MCU: pico2 h8
   PROBE:
     type: device
     model: RPI-DEBUG-PROBE
@@ -289,7 +289,7 @@ parts:
 title: 図06 大きさ medium
 board: half
 parts:
-  MCU: pico2 @ h8
+  MCU: pico2 h8
   PROBE:
     type: device
     model: RPI-DEBUG-PROBE
@@ -314,7 +314,7 @@ parts:
 title: 図07 大きさ small
 board: half
 parts:
-  MCU: pico2 @ h8
+  MCU: pico2 h8
   PROBE:
     type: device
     model: RPI-DEBUG-PROBE

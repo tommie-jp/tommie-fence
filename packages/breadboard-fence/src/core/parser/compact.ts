@@ -6,6 +6,7 @@ import { parseAddress } from '../model/address.ts';
 import { NO_TURN, TURN_WORD, isOrientationWord, isTurned, refusalFor } from '../parts/orient.ts';
 import type { Turn } from '../parts/orient.ts';
 import { splitPartType } from '../parts/variants.ts';
+import { lookupFootprint } from '../placement/footprints.ts';
 import type {
   BodyShift, CaptionSide, CaptionSpec, HoleRef, PartSpec, Result, WireHint, WireSpec,
 } from '../types.ts';
@@ -82,10 +83,28 @@ export function parseHoleToken(token: string, index: number): HoleRef {
 }
 
 /**
+ * アンカーの穴 1 つで置く部品を、`@` を書かずに置いた形か (`U1: dip8 e5 NE555`)。**これが正の書き方**で、
+ * `@` は古い綴りとして読む (回路図・ユニバーサル基板と同じ形にそろえた。52 の docs/223 の A6)。
+ *
+ * 穴を 2 つ以上並べたら当てない — 2 つめをラベルとして飲み込むと、書き間違いに気づけない。
+ */
+function isBareAnchor(type: string, rest: readonly string[], isPoint: (token: string) => boolean): boolean {
+  const [first, second] = rest;
+  if (first === undefined || !isHoleToken(first, isPoint)) return false;
+  if (second !== undefined && isHoleToken(second, isPoint)) return false;
+  const kind = lookupFootprint(type)?.kind;
+  return kind === 'dip' || kind === 'sip' || kind === 'switch' || kind === 'named' || kind === 'board';
+}
+
+/** 穴の後ろの向きの語を、穴のすぐ後ろへ寄せる (`dip8 e5 NE555 r180` も `dip8 e5 r180 NE555` も同じ)。 */
+const turnFirst = ([hole = '', ...rest]: readonly string[]): string[] =>
+  [hole, ...rest.filter(isOrientationWord), ...rest.filter((token) => !isOrientationWord(token))];
+
+/**
  * 1 行で書く部品の記法を読む。
  *   R1: resistor a5 a10 10k
  *   D1: led b12(A) b13(K) red
- *   U1: dip8 @ e5 NJM4556A
+ *   U1: dip8 e5 NJM4556A
  *
  * ボード外の機器 (device) はピン名を並べる必要があるので、1 行では書けない。
  * parseFence 側でマップ形式として読む。
@@ -98,12 +117,15 @@ export function parseCompactPart(
   isPoint: (token: string) => boolean = () => false,
 ): Result<PartSpec> {
   const tokens = spec.trim().split(/\s+/).filter(Boolean);
-  const [typeToken, ...rest] = tokens;
+  const [typeToken, ...words] = tokens;
   if (!typeToken) return fail(`部品 ${safeToken(id)} の内容が空です`, line);
 
   const { type, variant, problem } = splitPartType(typeToken);
   if (problem) return fail(`部品 ${safeToken(id)}: ${problem}`, line);
+  const bare = isBareAnchor(type, words, isPoint);
+  const rest = bare ? ['@', ...turnFirst(words)] : words;
   const base: PartSpec = {
+    ...(bare ? { bareAnchor: true } : {}),
     id, type, written: typeToken, variant, holes: [], turn: NO_TURN,
     value: null, label: null, at: null, pins: null, anchored: false, labelTagged: false, block: false, line,
   };
@@ -163,7 +185,7 @@ export function parseCompactPart(
     const takesCaption = SINGLE_ROW.test(type);
     const misplaced = turn.value.rest.find((token) => (!takesCaption && CAPTION_TAG.test(token)) || SHIFT_TAG.test(token));
     if (misplaced !== undefined) {
-      return fail(`部品 ${safeToken(id)}: ${safeToken(misplaced.split('=')[0] ?? '')}= は @ で置く部品には書けません`, line, misplaced);
+      return fail(`部品 ${safeToken(id)}: ${safeToken(misplaced.split('=')[0] ?? '')}= はアンカーの穴 1 つで置く部品には書けません`, line, misplaced);
     }
     const captionTags = turn.value.rest.filter((token) => CAPTION_TAG.test(token));
     if (captionTags.length > 1) return fail(`部品 ${safeToken(id)}: cap= が 2 回書かれています`, line, captionTags[1]);
@@ -193,7 +215,7 @@ export function parseCompactPart(
   }
 
   const holes: HoleRef[] = [];
-  const words: string[] = [];
+  const values: string[] = [];
   let label: string | null = null;
   let turn: Turn = NO_TURN;
   // 穴として読んだ語を、番地の形だったか点の名前だったかと一緒に覚えておく。
@@ -254,12 +276,12 @@ export function parseCompactPart(
       sources.push({ token, byName: parseAddress(addr) === null });
       holes.push(parseHoleToken(token, holes.length));
     } else {
-      words.push(token);
+      values.push(token);
     }
   }
 
   // **末尾の色は部品の基板の色** (`U1: usb-c a1 a2 a3 a4 red`)。
-  const plate = readPlateColor(safeToken(id), type, variant, words);
+  const plate = readPlateColor(safeToken(id), type, variant, values);
   if (plate.refusal !== null) return fail(`部品 ${safeToken(id)}: ${plate.refusal}`, line, plate.color ?? undefined);
   const value = plate.rest.join(' ');
   // **読めない値を既定で埋めない** (直下の CLAUDE.md の文法の方針 1)。

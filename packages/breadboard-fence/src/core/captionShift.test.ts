@@ -53,9 +53,9 @@ describe('cap= を読む', () => {
   });
 
   test('refuses it on parts whose words sit on the package', () => {
-    expect(errorsOf('parts:', '  U1: dip8 @ e10 NE555 cap=above')).toContain('@ で置く部品には書けません');
+    expect(errorsOf('parts:', '  U1: dip8 @ e10 NE555 cap=above')).toContain('アンカーの穴 1 つで置く部品には書けません');
     expect(errorsOf('parts:', '  J1: usb-c/female a10 a11 a12 a13 cap=above')).toContain('2 ピン・3 ピン・1 列 (sipN) の部品だけ');
-    expect(errorsOf('parts:', '  FL1: sip3 @ f15 SFU455B shift=up')).toContain('@ で置く部品には書けません');
+    expect(errorsOf('parts:', '  FL1: sip3 @ f15 SFU455B shift=up')).toContain('アンカーの穴 1 つで置く部品には書けません');
     // 変換基板に載せた部品は名札を基板のシルクに刷るので、書いても効かない。
     expect(errorsOf('parts:', '  Q1: sip4 @ b3 3SK291 cap=right')).toContain('変換基板');
   });

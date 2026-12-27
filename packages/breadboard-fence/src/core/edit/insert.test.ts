@@ -131,10 +131,10 @@ describe('insertPart', () => {
       .toContain('  R2: resistor c5 c10');
   });
 
-  test('writes a part the package anchors with @', () => {
+  test('writes a part the package anchors with one hole', () => {
     // タクトスイッチはピンの位置をパッケージが決めるので、書くのはアンカー 1 つ。
     expect(placed(WITH_WIRES, { id: 'SW1', type: 'button', at: [at('e5')] }))
-      .toContain('  SW1: button @ e5');
+      .toContain('  SW1: button e5');
   });
 
   test('adds the key too when there are no parts yet', () => {
@@ -188,7 +188,7 @@ describe('insertPart: 1 穴で置く (マップの 1 クリック)', () => {
   });
 
   test('keeps a one-hole part as it is', () => {
-    expect(placedAt('button', 'e5')).toContain('SW1: button @ e5');
+    expect(placedAt('button', 'e5')).toContain('SW1: button e5');
   });
 
   test('refuses a rail, where every lead would share one net', () => {

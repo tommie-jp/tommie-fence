@@ -1,4 +1,4 @@
-import { formatHertzShort, parseHertz } from 'fence-kit';
+import { formatHertzShort, parseHertz, splitRange } from 'fence-kit';
 import { LIMITS } from '../limits.ts';
 import type { Device } from './device.ts';
 
@@ -27,7 +27,7 @@ export function parseFrequency(text: string): number | null {
 }
 
 export const FREQUENCY_HINT = '周波数は 100MHz / 300kHz / 960M のように単位か接頭辞を付けます';
-export const SWEEP_HINT = 'sweep: は「開始-終了 点数」で書きます (例: sweep: 0-960M 450。FFT 型は点数を書かずに sweep: 0-20kHz)';
+export const SWEEP_HINT = 'sweep: は「開始..終了 点数」で書きます (例: sweep: 0..960M 450。FFT 型は点数を書かずに sweep: 0..20kHz)';
 
 export type SweepText = { readonly start: number; readonly stop: number; readonly points: number | null };
 
@@ -43,11 +43,11 @@ function checkRange(start: number, stop: number): string | null {
   return null;
 }
 
-/** `0-960M 450` / `0-20kHz`。 */
+/** `0..960M 450` / `0..20kHz`。`0-960M` は古い綴りとして読む。 */
 export function parseSweep(text: string): Read<SweepText> {
   const words = text.trim().split(/\s+/);
   if (words.length === 0 || words.length > 2) return fail(SWEEP_HINT);
-  const range = (words[0] ?? '').split('-');
+  const range = splitRange(words[0] ?? '');
   if (range.length !== 2) return fail(SWEEP_HINT, words[0]);
   const start = parseFrequency(range[0] ?? '');
   const stop = parseFrequency(range[1] ?? '');

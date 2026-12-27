@@ -91,7 +91,9 @@ export function parsePartLine(id: string, line: string, board: BoardExtent = ANY
   }
 
   const tokens = line.trim().split(/\s+/).filter((token) => token !== '');
-  const [written, ...rest] = tokens;
+  // `@` は、bread の古い置き方 (`dip8 @ e5`)。種類のすぐ後ろにあれば読み飛ばす。
+  const [written, ...words] = tokens;
+  const rest = words[0] === '@' ? words.slice(1) : words;
   if (written === undefined) return fail(`${safeToken(id)} に部品の種類が書かれていません`);
 
   const { type, variant, problem } = splitPartType(written);

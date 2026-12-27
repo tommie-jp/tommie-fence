@@ -3,7 +3,7 @@
 28 ピンの SRAM (AS6C62256-55PCN) や 40 ピンの CPU は、ピンの列の間が **0.6 インチ** の
 幅広 DIP で、普通のブレッドボードの溝をまたいで挿す。0.3 インチの DIP (e 行と f 行) と
 違って、ピンは **6 ピッチ離れた行の組** に入るので、種類に `/wide` を付けて置く
-(`U1: dip28/wide @ d10`)。書き方の決まりは
+(`U1: dip28/wide d10`)。書き方の決まりは
 [文法リファレンス](../docs/01-syntax.md) の「幅広 DIP」。
 
 ## SRAM を読み出し専用で使う
@@ -21,7 +21,7 @@ title: 図01 AS6C62256 (幅広 DIP) を読み出し専用で使う
 # 上のレール: 赤 = +5V、青 = GND。下のレールも同じ
 board: full
 parts:
-  U1: dip28/wide @ d10 AS6C62256-55PCN
+  U1: dip28/wide d10 AS6C62256-55PCN
   R1: resistor i20 i26 330
   L1: led j26(A) j28(K) red
 wires:

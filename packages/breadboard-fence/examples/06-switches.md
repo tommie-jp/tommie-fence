@@ -9,7 +9,7 @@
 title: 図01 タクトスイッチで LED を点ける
 board: half
 parts:
-  SW1: button @ e5
+  SW1: button e5
   R1: resistor j5 j10 330
   D1: led i12(A) i14(K) red
 wires:
@@ -22,7 +22,7 @@ notes:
 
 ![図01 タクトスイッチで LED を点ける](out/06-switches-1.svg)
 
-`button @ e5` は溝をまたいで 4 ピンを挿す。占める穴は `e5` `e7` `f5` `f7` で、
+`button e5` は溝をまたいで 4 ピンを挿す。占める穴は `e5` `e7` `f5` `f7` で、
 ピンの名前は溝の手前側が `1a` `1b`、向こう側が `2a` `2b`。
 
 **同じ側の 2 本は、押していなくても中でつながっている。** 図の中の細い線がそれで、

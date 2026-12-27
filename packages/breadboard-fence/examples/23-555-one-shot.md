@@ -56,8 +56,8 @@ parts:
     at: top
     label: 電源 5V
     pins: ["+", "-"]
-  U1: dip8 @ e12 NE555
-  SW1: button @ e4
+  U1: dip8 e12 NE555
+  SW1: button e4
   R1: resistor c8 c13 220k
   C1: capacitor/electrolytic b14(+) b17(-) 10u
   C2: capacitor/ceramic d15 d20 10n

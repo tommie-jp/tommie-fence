@@ -101,7 +101,7 @@ its width, **Z0** and electrical length; the chip placed on the line **cuts it**
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
 device: h4
-sweep: 1M-300M 101
+sweep: 1M..300M 101
 title: 100 ohms in series
 dut: series R 100
 traces:
@@ -141,7 +141,7 @@ to draw it solid. This fence has no map.
 # スペクトラムアナライザの画面 (tommie-fence の spectrum フェンス)
 title: Harmonics of a 100 MHz square wave
 device: tinysa-ultra
-sweep: 0-960M 450
+sweep: 0..960M 450
 rbw: 300kHz
 ref: 0dBm
 signal: square 100MHz -10dBm

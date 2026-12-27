@@ -1,7 +1,7 @@
 # ピンに名前のある DIP 型
 
 リレー・フォトカプラ・7 セグは、**DIP のピンの位置のうち、ピンのある所に名前が付いた物**
-として置く (`K1: relay @ f10`)。ピンの名前と並びは実物のデータシートどおりで、
+として置く (`K1: relay f10`)。ピンの名前と並びは実物のデータシートどおりで、
 配線やネットリストでは `K1.COM1` のように名前で呼ぶ。書き方の決まりは
 [文法リファレンス](../docs/01-syntax.md) の「ピンに名前のある DIP 型」。
 
@@ -17,7 +17,7 @@ title: 図01 トランジスタでリレーを動かす
 # 上下の赤いレール = +5V、青いレール = GND (右端で上下を渡している)
 board: half
 parts:
-  K1: relay @ f10
+  K1: relay f10
   Q1: transistor h6(E) h7(B) h8(C) 2SC1815
   R1: resistor g2 g7 1k
   D1: diode i10(A) i12(K) 1N4148
@@ -55,9 +55,9 @@ title: 図02 フォトカプラと 7 セグ
 # 下の赤いレール = +5V、青いレール = GND
 board: half
 parts:
-  U1: photocoupler @ f4
+  U1: photocoupler f4
   R1: resistor h1 h4 1k
-  DS1: seg7 @ i14
+  DS1: seg7 i14
 wires:
   - j1 -- +b1 red
   - j5 -- -b5 black

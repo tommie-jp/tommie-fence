@@ -20,7 +20,7 @@ VS Code では拡張 `tommie-fence` の中で動く。
 ```yaml
 title: 図1 NanoVNA の出力の高調波
 device: tinysa-ultra          # 必須。計器の型で計算の仕方が変わる
-sweep: 0-960M 450
+sweep: 0..960M 450
 rbw: 300kHz
 ref: 0dBm
 signal: square 100MHz -10dBm

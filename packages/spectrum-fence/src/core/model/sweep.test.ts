@@ -72,3 +72,8 @@ describe('the device and the sweep', () => {
     expect(frequenciesOf({ start: 0, stop: 1e6 }, 5)).toEqual([0, 250e3, 500e3, 750e3, 1e6]);
   });
 });
+
+test('範囲の区切りは .. で、- も同じに読む', () => {
+  expect(parseSweep('0..960M 450')).toEqual(parseSweep('0-960M 450'));
+  expect(parseSweep('0..960M 450').ok).toBe(true);
+});

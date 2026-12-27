@@ -213,7 +213,7 @@ function landed(source: string, lines: readonly LineEdit[], id: string): boolean
  * 部品を 1 つ置く。**行を 1 行足すだけ。**
  *
  * 書く形は種類が決める — 2 ピンと 3 ピンは穴を並べ、タクトスイッチのように
- * パッケージがピンの位置を決めるものは `@ 穴` の形になる。
+ * パッケージがピンの位置を決めるものは、穴を 1 つだけ書く形になる。
  */
 export function insertPart(source: string, part: NewPart): AdditionResult {
   const normalized = normalizeNewlines(source);
@@ -262,7 +262,7 @@ export function insertPart(source: string, part: NewPart): AdditionResult {
   const lines = normalized.split('\n');
   if (isFlowKey(lines, 'parts')) return fail(`部品: ${FLOW_ADD_REFUSAL}`, null);
 
-  const holes = isAnchored(type) ? `@ ${spelled[0] ?? ''}` : spelled.join(' ');
+  const holes = isAnchored(type) ? spelled[0] ?? '' : spelled.join(' ');
   const added = appendUnderKey(lines, 'parts', lastPartLine(doc.parts), `${part.id}: ${written} ${holes}`);
 
   // **アンカー 1 つで置く形は、ピンが書かれた穴より広がる。** 基板に載るかどうかは

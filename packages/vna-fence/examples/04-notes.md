@@ -27,7 +27,7 @@ notes:
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 400M-470M 141
+sweep: 400M..470M 141
 title: 図01 430 MHz のホイップの SWR
 dut:
   - series R 38
@@ -85,7 +85,7 @@ notes:
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 1M-300M
+sweep: 1M..300M
 title: 図02 白黒で刷る
 dut: series R 100
 traces:

@@ -11,7 +11,7 @@ tinySA Ultra にアンテナを繋ぎ、FM 放送帯 (76〜95 MHz) を掃引し�
 # スペクトラムアナライザの画面 (tommie-fence の spectrum フェンス)
 title: 図01 FM 放送帯 — アンテナで受けた実測
 device: tinysa-ultra
-sweep: 76M-95M 450
+sweep: 76M..95M 450
 rbw: 100kHz
 ref: -30dBm
 data: 05-antenna-fm.csv

@@ -183,16 +183,16 @@ npm pack   # builds, emits the type definitions, and makes breadboard-fence-<ver
 | Two-lead part | `ID: type hole hole value` | `R1: resistor a5 a10 10k` |
 | Polarity | Tag the hole with a pin name | `D1: led b12(A) b13(K) red` |
 | Three-lead part | One hole per leg | `Q1: transistor h9(B) h10(C) h11(E) 2SC1815` |
-| DIP | Write the hole of the body's leftmost column; the rest follows the real top view | `U1: dip8 @ e5 NJM4556A` |
-| Orientation | `r180` on a part placed by one anchor (pin 1 moves to the other end) | `U1: dip8 @ e5 r180` |
+| DIP | Write the hole of the body's leftmost column; the rest follows the real top view | `U1: dip8 e5 NJM4556A` |
+| Orientation | `r180` on a part placed by one anchor (pin 1 moves to the other end) | `U1: dip8 e5 r180` |
 | Off-board device | Map form with `type: device` | see the examples |
 | Wire | `- end -- end [-- end …] [colour]` | `- a10 -- b12 -- b20 red` |
 | Wire into a lead's hole | The part slides to a free row in the same columns (same nets) | `- j20 -- -b20 black` |
 | Routing hint | A detour in brackets (20 = one hole) | `- j20 -- -b20 black [v-20]` |
 | Parts list | Printed under the drawing by default; write this to drop it | `parts-list: none` |
 | Language of the figure's own text | `lang: en` prints the parts-list headings and other fixed text in English (your own text is untouched) | `lang: en` |
-| Pushbutton | Four legs across the ravine; write pin 1a's hole | `SW1: button @ e5` |
-| Microcontroller board | Write the hole of the board's leftmost column; pin names match the silkscreen | `MCU: pico2 @ h5` |
+| Pushbutton | Four legs across the ravine; write pin 1a's hole | `SW1: button e5` |
+| Microcontroller board | Write the hole of the board's leftmost column; pin names match the silkscreen | `MCU: pico2 h5` |
 | Shorthand | Common types have a short spelling | `R1: r a5 a10 10k` |
 | Title | One line at the top left of the drawing | `title: 図01 LED を点ける` |
 | Note | Marks and text laid over the drawing | `- circle R1` |

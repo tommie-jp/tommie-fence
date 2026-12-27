@@ -7,7 +7,7 @@ Wavegen の 1 kHz・1 V の方形波を Scope の CH1 に繋ぎ、Spectrum で 0
 # スペクトラムアナライザの画面 (tommie-fence の spectrum フェンス)
 title: 図01 1 kHz の方形波 — 奇数次の高調波
 device: ad2
-sweep: 0-20kHz
+sweep: 0..20kHz
 samples: 8192
 window: hann
 signal: square 1kHz 1V

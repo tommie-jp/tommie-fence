@@ -29,7 +29,7 @@ notes:
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 1M-300M 301
+sweep: 1M..300M 301
 title: 図01 144 MHz の λ/4 開放スタブ (ノッチ)
 dut:
   - shunt line 50 34.4cm vf 0.66 open
@@ -70,7 +70,7 @@ notes:
 
 ```vna
 # NanoVNA の画面 (tommie-fence の vna フェンス)
-sweep: 1M-900M 401
+sweep: 1M..900M 401
 title: 図02 先を開放した 2 m のケーブル
 dut:
   - line 50 2m vf 0.66

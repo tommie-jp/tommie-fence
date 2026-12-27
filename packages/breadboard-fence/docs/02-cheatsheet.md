@@ -42,11 +42,11 @@ notes:                 # 任意。図に重ねる印と字
 | --- | --- | --- |
 | 2 ピン | `ID: 種類 穴 穴 [値]` | `R1: resistor a5 a10 10k` |
 | 3 ピン | `ID: 種類 穴 穴 穴 [値]` | `Q1: transistor h9(B) h10(C) h11(E) 2SC1815` |
-| タクトスイッチ | `ID: button @ 穴` | `SW1: button @ e5` |
-| DIP / ヘッダ | `ID: dipN @ 穴 [r180] [型番]` | `U1: dip8 @ e5 NE555` |
-| 幅広 DIP (0.6 インチ) | `ID: dipN/wide @ 穴 [r180] [型番]` | `U1: dip28/wide @ d10 62256` |
-| マイコンボード | `ID: 種類 @ 穴 [r180] [use=…] [onboard=…] [led=…] [blink=…] [rgb=…]` | `MCU: pico2 @ h5`、`U1: tang-nano-9k @ b5 onboard=TF` (載った部品のどれを描くか。書かなければ表の物だけ)、`U1: tang-nano-20k @ b5 led=0,4 blink=2,3` (点灯・点滅する LED の番号。信号の 0 / 1 ではない。ほかは消灯、全部消灯は `led=none`)、`U1: tang-nano-20k @ b5 rgb=red` (20K の RGB LED の色。名前は `red` `green` `blue` `yellow` `cyan` `magenta` `white` `orange`、ほかは `rgb=#ff8000`、消灯は `rgb=off`。色あいだけを描き、色は凡例に字で出る) |
-| 名前つきの DIP 型 | `ID: 種類 @ 穴 [r180]` | `K1: relay @ f10` |
+| タクトスイッチ | `ID: button 穴` | `SW1: button e5` |
+| DIP / ヘッダ | `ID: dipN 穴 [r180] [型番]` | `U1: dip8 e5 NE555` |
+| 幅広 DIP (0.6 インチ) | `ID: dipN/wide 穴 [r180] [型番]` | `U1: dip28/wide d10 62256` |
+| マイコンボード | `ID: 種類 穴 [r180] [use=…] [onboard=…] [led=…] [blink=…] [rgb=…]` | `MCU: pico2 h5`、`U1: tang-nano-9k b5 onboard=TF` (載った部品のどれを描くか。書かなければ表の物だけ)、`U1: tang-nano-20k b5 led=0,4 blink=2,3` (点灯・点滅する LED の番号。信号の 0 / 1 ではない。ほかは消灯、全部消灯は `led=none`)、`U1: tang-nano-20k b5 rgb=red` (20K の RGB LED の色。名前は `red` `green` `blue` `yellow` `cyan` `magenta` `white` `orange`、ほかは `rgb=#ff8000`、消灯は `rgb=off`。色あいだけを描き、色は凡例に字で出る) |
+| 名前つきの DIP 型 | `ID: 種類 穴 [r180]` | `K1: relay f10` |
 | ボード外の機器 | マップ形式 (下記) | |
 
 穴にピン名を付けるときは `a5(A)`。付けなければ左から `1` `2` `3`。
@@ -55,8 +55,10 @@ notes:                 # 任意。図に重ねる印と字
 赤外 LED は `ir` (透明な胴)。下の「基板の色」とは別の物で、LED に書いても断られない。
 
 **基板のある部品 (キット・モジュール・変換基板・USB) は末尾に基板の色**を書ける
-(`J1: sip8 @ a10 105404 blue`)。語彙は `board: color:` と同じ (`green` `blue` `red` `black` `white` `yellow` `purple`、`#RRGGBB` は引用で)。
+(`J1: sip8 a10 105404 blue`)。語彙は `board: color:` と同じ (`green` `blue` `red` `black` `white` `yellow` `purple`、`#RRGGBB` は引用で)。
 基板の無い部品に書いたら断る (LED の値の色は別。上の段落)。詳しくは 01-syntax の「部品の基板の色」。
+
+**穴の前の `@` (`U1: dip8 @ e5 NE555`) は古い綴り。** 今も読むが、書かなくてよい (回路図・ユニバーサル基板と同じ形)。
 
 **向きの語 `r180` はアンカー 1 つで置く形だけ**に書ける (1 番ピンが反対の端へ移る)。
 ピンを並べて書く部品の向きは穴の順そのもの。`r90` / `r270` は溝をまたぐので書けず、
@@ -109,6 +111,8 @@ transformer/toroid  transformer-ct/toroid  transformer-ct2/toroid  (トロイダ
 
 ### 略記 (読んだ直後に正式名へ畳む)
 
+人が打つための短い綴り。AI に書かせるときは正式名で書く。
+
 ```text
 r=resistor  c=capacitor  l=inductor  d=diode  ec=ecap=capacitor/electrolytic
 pot=potentiometer  ldr=photoresistor  ntc=thermistor-ntc  ptc=thermistor-ptc
@@ -134,7 +138,7 @@ parts:
 
 ### DIP のピンの名前
 
-型番 (`U1: dip8 @ e5 NE555`) が下の表にあれば、胴に番号 (縁) と名前 (胴の外、ピンの向こう側) が出る。
+型番 (`U1: dip8 e5 NE555`) が下の表にあれば、胴に番号 (縁) と名前 (胴の外、ピンの向こう側) が出る。
 型番の綴りは完全一致 (大文字小文字は問わない)。配線は名前でも番号でも指せ (`U1.TRIG` = `U1.2`)、
 ネットリストは名前。2 本以上に刷られた名前 (`NC` `GROUND`) は番号で呼ぶ。表に無い型番は番号だけで、お知らせが出る。
 
@@ -395,7 +399,7 @@ style:
 - **値と `l=` の両方は書けない** (図に出るのは値)。
 - **名札は線を避けない。** 線が名札に掛かったら `cap=` で置き場所を書く
   (`cap=below:1,0` で 1 穴右へ、`cap=left` で左。縦に立てた部品の左右は縦書き)。
-  `@` で置く部品で書けるのは 1 列の部品 (`sipN`) だけ (`FL1: sip3 @ f35 SFU455B cap=right`)。
+  穴を 1 つだけ書く部品で書けるのは 1 列の部品 (`sipN`) だけ (`FL1: sip3 f35 SFU455B cap=right`)。
 - **ピンの間の穴に線を挿すなら `shift=` で胴を半穴ずらす** (`R1: resistor b3 b9 68k shift=down` で
   `b5` が空く)。寝かせた部品は `up` / `down`、立てた部品は `left` / `right`。
 - **値の数には単位を付ける。** 素の数でよいのは抵抗 (`330` = 330Ω) だけ。

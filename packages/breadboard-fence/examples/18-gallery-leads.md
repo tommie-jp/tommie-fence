@@ -115,8 +115,8 @@ parts:
 title: 図04 タクトスイッチ
 board: full
 parts:
-  SW1: button @ e2
-  SW2: button-nc @ e8
+  SW1: button e2
+  SW2: button-nc e8
 ```
 
 ![図04 タクトスイッチ](out/18-gallery-leads-4.svg)

@@ -8,7 +8,7 @@
 # スペクトラムアナライザの画面 (tommie-fence の spectrum フェンス)
 title: 図01 Analog Discovery 3 — FFT 型 (Hann)
 device: ad3
-sweep: 0-20MHz
+sweep: 0..20MHz
 samples: 8192
 window: hann
 unit: dBm
@@ -26,7 +26,7 @@ markers:
 # スペクトラムアナライザの画面 (tommie-fence の spectrum フェンス)
 title: 図02 tinySA — 掃引型 (RBW 300 kHz)
 device: tinysa
-sweep: 0-20M 290
+sweep: 0..20M 290
 rbw: 300kHz
 ref: 0dBm
 signal: square 1MHz -10dBm

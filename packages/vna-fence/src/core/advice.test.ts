@@ -18,7 +18,7 @@ describe('the change is crowded into a narrow part of the sweep', () => {
   test('a resonance swept 1 to 300 MHz says where to sweep instead, with the numbers', () => {
     const said = crowded(notices(rlc('1M-300M 101', ['S11 swr'])));
     expect(said).toHaveLength(1);
-    expect(said[0]).toMatch(/^S11 SWR の変化は掃引の \d+ % の幅 \(\d+\.\d{3} MHz〜\d+\.\d{3} MHz\) に集まっています \(sweep: \d+M-\d+M 101 なら形が見えます\)$/);
+    expect(said[0]).toMatch(/^S11 SWR の変化は掃引の \d+ % の幅 \(\d+\.\d{3} MHz〜\d+\.\d{3} MHz\) に集まっています \(sweep: \d+M\.\.\d+M 101 なら形が見えます\)$/);
   });
 
   test('the suggested sweep reads back as a sweep that shows the resonance', () => {
@@ -47,7 +47,7 @@ describe('the change is crowded into a narrow part of the sweep', () => {
       device: { min: 50e3, max: 1.5e9 },
     }).filter((one) => one.message.includes('に集まっています'));
     expect(said).toHaveLength(1);
-    expect(said[0]?.message).toBe('S11 LINEAR・S21 LINEAR の変化は掃引の 1 % の幅 (51.000 MHz のまわり) に集まっています (sweep: 48.5M-53.5M 101 なら形が見えます)');
+    expect(said[0]?.message).toBe('S11 LINEAR・S21 LINEAR の変化は掃引の 1 % の幅 (51.000 MHz のまわり) に集まっています (sweep: 48.5M..53.5M 101 なら形が見えます)');
     expect(said[0]?.line).toBe(1);
   });
 

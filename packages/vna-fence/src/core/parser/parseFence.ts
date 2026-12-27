@@ -280,7 +280,7 @@ function readFence(source: string): ParseResult {
         const read = text === null ? null : parseSweep(text);
         if (read === null || !read.ok) {
           const spelled = writtenText(pair.value, source) ?? text ?? '';
-          errors.push(fenceError(read === null ? 'sweep: は「1M-300M 101」のように 1 行で書きます' : read.reason, at, spelled || undefined));
+          errors.push(fenceError(read === null ? 'sweep: は「1M..300M 101」のように 1 行で書きます' : read.reason, at, spelled || undefined));
           break;
         }
         sweep = read.sweep;

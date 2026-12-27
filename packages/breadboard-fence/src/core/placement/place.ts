@@ -552,7 +552,7 @@ function wideError(part: PlacedPart, variant: string, allowed: readonly string[]
 
 function placeDip(spec: PartSpec, board: Board, base: PartBase, pinCount: number): Result<PlacedPart> {
   const wide = isWideDip(spec.variant);
-  const anchor = anchorHole(spec, board, wide ? `${spec.type}/wide @ d5` : 'dip8 @ e5');
+  const anchor = anchorHole(spec, board, wide ? `${spec.type}/wide d5` : 'dip8 e5');
   if (!anchor.ok) return anchor;
 
   // 幅広はピンの列が 6 ピッチ離れる (b↔f・c↔g・d↔h・e↔i)。並べ方は 7 セグと同じ勘定。
@@ -586,7 +586,7 @@ function placeDip(spec: PartSpec, board: Board, base: PartBase, pinCount: number
 }
 
 /**
- * DIP の型番。1 行の形では穴の後ろの字 (`U1: dip8 @ e5 NE555`) がラベルに入るので、
+ * DIP の型番。1 行の形では穴の後ろの字 (`U1: dip8 e5 NE555`) がラベルに入るので、
  * 値が無ければそちらを見る。`l=` で差し替えた字は図のラベルであって型番ではない。
  */
 const modelOf = (spec: PartSpec): string | null => spec.value ?? (spec.labelTagged ? null : spec.label);
@@ -637,7 +637,7 @@ export function acrossGap(row: HoleRow, span: number): HoleRow | null {
  * 溝の向こうの `rowSpan` ピッチ先 (G5V-2 は e↔f、7 セグは b↔f 〜 e↔i)。
  */
 function placeNamed(spec: PartSpec, board: Board, base: PartBase, chip: NamedChip): Result<PlacedPart> {
-  const anchor = anchorHole(spec, board, `${chip.type} @ e5`);
+  const anchor = anchorHole(spec, board, `${chip.type} e5`);
   if (!anchor.ok) return anchor;
 
   const oppositeRow = acrossGap(anchor.value.row, chip.rowSpan);
@@ -686,7 +686,7 @@ export function boardAnchorRow(rowSpan: number, row: HoleRow): HoleRow {
  * 3 組だけ (外側の 1 穴を残す b↔i がおすすめ)。
  */
 function placeBoard(spec: PartSpec, board: Board, base: PartBase, part: BoardPart): Result<PlacedPart> {
-  const anchor = anchorHole(spec, board, part.rowSpan === 7 ? 'pico @ h5' : `${spec.type} @ b5`);
+  const anchor = anchorHole(spec, board, part.rowSpan === 7 ? 'pico h5' : `${spec.type} b5`);
   if (!anchor.ok) return anchor;
 
   const overflow = rightEdge(spec, board, anchor.value.col + part.pins.length / 2 - 1);
@@ -717,7 +717,7 @@ function placeBoard(spec: PartSpec, board: Board, base: PartBase, part: BoardPar
 
 /** 1 列に並んだヘッダ。ピン名を書けるので、ヘッダ 1 列のモジュールをこれで賄う。 */
 function placeSip(spec: PartSpec, board: Board, base: PartBase, pinCount: number): Result<PlacedPart> {
-  const anchor = anchorHole(spec, board, 'sip4 @ a20');
+  const anchor = anchorHole(spec, board, 'sip4 a20');
   if (!anchor.ok) return anchor;
   // 変換基板に載せた部品 (`sip4` + `3SK291`) は名札を基板のシルクに刷るので、書いても効かない。
   if (base.caption && lookupPinout(modelOf(spec), pinCount)?.chip !== undefined) {
@@ -725,7 +725,7 @@ function placeSip(spec: PartSpec, board: Board, base: PartBase, pinCount: number
   }
 
   // `pins:` で書いた名前が先。無ければ**型番がピンの名前の表にあれば印字の名前**
-  // (`Q1: sip4 @ b3 3SK291` の `Q1.G1`)、それも無ければ番号。
+  // (`Q1: sip4 b3 3SK291` の `Q1.G1`)、それも無ければ番号。
   const printed = spec.pins === null ? lookupPinout(modelOf(spec), pinCount) : null;
   const names = spec.pins ?? printed?.names ?? Array.from({ length: pinCount }, (_, index) => String(index + 1));
   if (names.length !== pinCount) {
@@ -757,7 +757,7 @@ function placeSip(spec: PartSpec, board: Board, base: PartBase, pinCount: number
  * その組を bridges で申告する。ここを黙っていると、図から導いたネットリストが実物と食い違う。
  */
 function placeSwitch(spec: PartSpec, board: Board, base: PartBase): Result<PlacedPart> {
-  const anchor = anchorHole(spec, board, 'button @ e5');
+  const anchor = anchorHole(spec, board, 'button e5');
   if (!anchor.ok) return anchor;
   if (anchor.value.row !== 'e' && anchor.value.row !== 'f') {
     return fail(`部品 ${safeToken(spec.id)}: button は溝をまたぐので e 行か f 行に置きます`, spec.line);

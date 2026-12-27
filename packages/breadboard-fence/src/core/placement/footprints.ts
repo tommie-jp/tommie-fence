@@ -136,7 +136,7 @@ export function lookupFootprint(type: string): Footprint | null {
 const DIP_SIZES: readonly number[] = [4, 6, 8, 14, 16, 18, 20, 24, 28, 40];
 const SIP_SIZES: readonly number[] = [2, 3, 4, 5, 6, 8, 10, 20, 40];
 
-/** アンカー 1 つで置く形 (`@ 穴` と書く)。マップからは 1 クリックで置ける。 */
+/** アンカー 1 つで置く形 (`種類 穴` と書く)。マップからは 1 クリックで置ける。 */
 export const packageTypes = (): readonly string[] => [
   ...DIP_SIZES.map((pins) => `dip${pins}`),
   ...SIP_SIZES.map((pins) => `sip${pins}`),

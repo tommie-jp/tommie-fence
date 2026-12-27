@@ -16,8 +16,8 @@ import { lookupFootprint } from '../placement/footprints.ts';
  * - `r90` / `r270` — **溝をまたぐ物理そのもの。** 2 列のピンは e 行と f 行に
  *   固定されていて、90 度回すと 2 列が同じ列に重なる。1 列に並ぶ SIP でも、
  *   縦にするとピンが全部同じ列 (同じ 5 穴) に入って短絡する。
- * - `mirror` — **アンカーの行がもう言っている。** `dip8 @ e5` を裏返した形は
- *   `dip8 @ f5` そのもので、語を足すと同じ置き方を 2 通りで書けてしまう。
+ * - `mirror` — **アンカーの行がもう言っている。** `dip8 e5` を裏返した形は
+ *   `dip8 f5` そのもので、語を足すと同じ置き方を 2 通りで書けてしまう。
  */
 
 export type Turn = { readonly rotate: 0 | 180; readonly mirror: false };

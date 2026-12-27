@@ -14,8 +14,8 @@
 title: 図01 マイコンボード (1/5)
 board: full
 parts:
-  B1: pico @ e2
-  B2: pico-w @ e25
+  B1: pico e2
+  B2: pico-w e25
 ```
 
 ![図01 マイコンボード (1/5)](out/21-gallery-boards-1.svg)
@@ -25,8 +25,8 @@ parts:
 title: 図02 マイコンボード (2/5)
 board: full
 parts:
-  B1: pico2 @ e2
-  B2: pico2-w @ e25
+  B1: pico2 e2
+  B2: pico2-w e25
 ```
 
 ![図02 マイコンボード (2/5)](out/21-gallery-boards-2.svg)
@@ -36,8 +36,8 @@ parts:
 title: 図03 マイコンボード (3/5)
 board: full
 parts:
-  B1: arduino-nano @ b2
-  B2: esp32-devkitc @ b23
+  B1: arduino-nano b2
+  B2: esp32-devkitc b23
 ```
 
 ![図03 マイコンボード (3/5)](out/21-gallery-boards-3.svg)
@@ -47,8 +47,8 @@ parts:
 title: 図04 マイコンボード (4/5)
 board: full
 parts:
-  B1: esp32-s3-devkitc-1 @ b2
-  B2: tang-nano-20k @ b30
+  B1: esp32-s3-devkitc-1 b2
+  B2: tang-nano-20k b30
 ```
 
 ![図04 マイコンボード (4/5)](out/21-gallery-boards-4.svg)
@@ -58,7 +58,7 @@ parts:
 title: 図05 マイコンボード (5/5)
 board: full
 parts:
-  B1: tang-nano-9k @ b2
+  B1: tang-nano-9k b2
 ```
 
 ![図05 マイコンボード (5/5)](out/21-gallery-boards-5.svg)
@@ -72,11 +72,11 @@ parts:
 title: 図06 ピンに名前のある DIP 型
 board: full
 parts:
-  K1: relay/g5v-2 @ e2
-  U1: photocoupler/pc817 @ e13
-  U2: photocoupler6/4n35 @ e18
-  SW1: dip-switch4/slide @ e24
-  SW2: dip-switch8/slide @ e30
+  K1: relay/g5v-2 e2
+  U1: photocoupler/pc817 e13
+  U2: photocoupler6/4n35 e18
+  SW1: dip-switch4/slide e24
+  SW2: dip-switch8/slide e30
 ```
 
 ![図06 ピンに名前のある DIP 型](out/21-gallery-boards-6.svg)
@@ -90,8 +90,8 @@ parts:
 title: 図07 7 セグ
 board: full
 parts:
-  DS1: seg7/5161as @ i2
-  DS2: seg7x4/osl40562 @ i18
+  DS1: seg7/5161as i2
+  DS2: seg7x4/osl40562 i18
 ```
 
 ![図07 7 セグ](out/21-gallery-boards-7.svg)

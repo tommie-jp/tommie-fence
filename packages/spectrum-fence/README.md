@@ -24,7 +24,7 @@ measurement is drawn on top.
 ```yaml
 title: Fig. 1 Harmonics of the NanoVNA output
 device: tinysa-ultra          # required: the kind of instrument decides the maths
-sweep: 0-960M 450
+sweep: 0..960M 450
 rbw: 300kHz
 ref: 0dBm
 signal: square 100MHz -10dBm
