@@ -1,4 +1,4 @@
-import { invisibleNotes, applyExpectations, deviceWireColor, element, hasSheets, normalizeNewlines, num, renderSheets, resolveLang, splitSheets, withCards, swallowedNotes, withoutExpected } from 'fence-kit';
+import { invisibleNotes, netProblems, applyExpectations, deviceWireColor, element, hasSheets, normalizeNewlines, num, renderSheets, resolveLang, splitSheets, withCards, swallowedNotes, withoutExpected } from 'fence-kit';
 import { perfboardScene } from './render/scene.ts';
 import { attachSourceText } from './errors.ts';
 import { createLayout } from './model/layout.ts';
@@ -25,7 +25,7 @@ import { boardRow, partsIcons, partsListSize, partsListing, renderPartsList } fr
 import { renderSourceListing, sourceBandSize, sourceListing } from './render/sourceListing.ts';
 import { backSideLayout, renderBackSide } from './render/backSide.ts';
 import { deviceBandHeight, deviceOverhang, layoutDevices, renderDevices } from './render/devices.ts';
-import { membersOf, netlistOf, resolveWires } from './wiring/wiring.ts';
+import { membersOf, netlistOf, pinRef as refOfPin, resolveWires } from './wiring/wiring.ts';
 import { cableMargins, cableOverhang, cableRows, planCables, renderCables } from './render/usbCable.ts';
 import { unnamedDipNotices } from './parts/pinout.ts';
 import { onboardNotices } from './parts/onboardNotices.ts';
@@ -458,6 +458,22 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
   };
   const netlist = netlistOf(placement.parts, wiring.wires, named, devices, wiring.deviceLinks);
 
+  // 意図したつながり (`nets:`) との違い。ERC と同じく、読めなかった所があるうちは見ない。
+  const netErrors = [...parsed.errors, ...pointErrors, ...placement.errors, ...wiring.errors, ...cableErrors].some((error) => error.notice !== true)
+    ? []
+    : netProblems(source, netlist, [
+      ...placement.parts.map((part) => ({
+        id: part.id,
+        type: part.variant === null ? part.type : `${part.type}/${part.variant}`,
+        isMark: false,
+        pins: part.pins.map((_, index) => {
+          const ref = refOfPin(part, index);
+          return { ref, names: [ref.slice(part.id.length + 1), `${index + 1}`] };
+        }),
+      })),
+      ...devices.map((device) => ({ id: device.id, type: 'device', isMark: true, pins: device.pins.map((pin) => ({ ref: `${device.id}.${pin}`, names: [pin] })) })),
+    ]).map(({ message, line }) => fenceError(message, line));
+
   // **読めなかったところがあるうちは ERC を掛けない。** 落ちた配線を勘定に
   // 入れないまま「つながっていません」と言うと、**書いた配線について書き忘れを
   // 指摘する**ことになる。掛けなかったことは黙らずに言う。
@@ -694,7 +710,7 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
   const collected = [
     ...parsed.errors, ...pointErrors, ...placement.errors, ...unnamedDipNotices(placement.parts), ...toroidNotices(placement.parts),
     ...onboardNotices(placement.parts, [...wiring.wires.flatMap((wire) => [wire.from, wire.to]), ...wiring.deviceWires.map((wire) => wire.hole)]),
-    ...wiring.errors, ...cableErrors, ...noteErrors, ...viewErrors,
+    ...wiring.errors, ...netErrors, ...cableErrors, ...noteErrors, ...viewErrors,
     ...placedDevices.notices, ...fit, ...notChecked,
     ...(language.error === null ? [] : [fenceError(language.error, null)]),
   ];

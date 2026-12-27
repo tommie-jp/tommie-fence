@@ -1,10 +1,11 @@
-import { applyExpectations, swallowedNotes, withCards } from 'fence-kit';
+import { applyExpectations, netProblems, swallowedNotes, withCards } from 'fence-kit';
 import type { CardTable } from 'fence-kit';
 import { attachSourceText, fenceError } from './errors.ts';
 import { buildCircuit } from './model/circuit.ts';
 import { unjoinedPinTouches } from './model/pinTouch.ts';
 import { unjoinedWireTouches } from './model/wireTouch.ts';
 import { computeNets } from './model/nets.ts';
+import { netPartsOf } from './model/netParts.ts';
 import { checkErc } from './model/erc.ts';
 import { outputClashes } from './model/outputClash.ts';
 import { missingPowerUnits, openHiddenPower } from './model/powerUnits.ts';
@@ -134,6 +135,10 @@ function compile(fence: string, options: CompileOptions): CompileResult {
 
   const { circuit, errors: modelErrors, notices } = buildCircuit(doc);
   const netlist = computeNets(circuit);
+  // 読めなかった所があるうちは突き合わせない — 落ちた線のぶんまで「つながっていません」と言うことになる。
+  const netErrors = errors.length + modelErrors.length > 0
+    ? []
+    : netProblems(source, netlist, netPartsOf(circuit.parts)).map(({ message, line }) => fenceError(message, line));
   // **`check: off` は ERC にも効く。** 書いた人が検査を外したのだから、
   // 別の名前の検査だけ生き残るのは筋が通らない。
   const erc = options.erc === true && doc.style.check !== false && circuit.wires.length > 0
@@ -155,7 +160,7 @@ function compile(fence: string, options: CompileOptions): CompileResult {
   // `expect:` で承知したお知らせに理由を付ける (52 の docs/145)。ERC は check でしか走らないので、
   // 走らせていないときは当たらない承知を古びたと言わない。
   const said = applyExpectations(source, {
-    errors: withSource([...errors, ...modelErrors, ...themeErrors, ...drawErrors, ...spiceErrors, ...analysisErrors, ...givenErrors]),
+    errors: withSource([...errors, ...modelErrors, ...netErrors, ...themeErrors, ...drawErrors, ...spiceErrors, ...analysisErrors, ...givenErrors]),
     // 図は組めたが指定が効かなかったところ。行は style の項目に付けられない
     // ので (どの項目かは文面で分かる) 行なしで出す。
     notices: withSource([

@@ -3,6 +3,7 @@
     "circuit-fence": {
       "キー": [
         "expect",
+        "nets",
         "notes",
         "parts",
         "points",
@@ -391,6 +392,7 @@
         "board",
         "expect",
         "lang",
+        "nets",
         "notes",
         "parts",
         "parts-list",
@@ -784,6 +786,7 @@
         "board",
         "expect",
         "lang",
+        "nets",
         "notes",
         "parts",
         "points",

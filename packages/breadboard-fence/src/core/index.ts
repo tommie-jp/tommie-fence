@@ -11,7 +11,7 @@ import type { SheetListing, SheetPartsList } from './render/sheetPartsList.ts';
 import { createLayout } from './model/layout.ts';
 import type { Layout } from './model/layout.ts';
 import { computeNets } from './model/nets.ts';
-import { internalLinks, netMembers } from './model/partNets.ts';
+import { internalLinks, netErrorsOf, netMembers } from './model/partNets.ts';
 import { parseFence } from './parser/parseFence.ts';
 import { drawnOverHoles, placeParts } from './placement/place.ts';
 import { relocateParts } from './placement/relocate.ts';
@@ -373,6 +373,7 @@ function renderOneSheet(input: string, options: OneSheetOptions): RenderResult &
     names: pointStrips(parsed.doc.points, board),
   });
 
+  errors.push(...netErrorsOf(source, netlist, parts, errors));
   const cables = planCables(parsed.doc.cables, parts, layout, placements, errors);
   const listed = [...parts, ...cableListParts(parsed.doc.cables, cables)];
   // 図の一部だけを描く (`view:`)。切るのは絵だけで、ネットリストと検査は全体のまま。掴むための図は全体を描く。

@@ -1,6 +1,8 @@
+import { netProblems } from 'fence-kit';
+import { fenceError } from '../errors.ts';
 import { devicePinStrip, stripOf } from './board.ts';
 import type { NetMember } from './nets.ts';
-import type { PlacedPart, StripId } from '../types.ts';
+import type { FenceError, PlacedPart, StripId } from '../types.ts';
 
 /* 部品からネットリストの材料を作る (ピンの属する導通グループと、部品の中のつながり)。 */
 
@@ -33,4 +35,23 @@ export function internalLinks(parts: readonly PlacedPart[]): (readonly [StripId,
       return a && b ? [[a, b] as const] : [];
     });
   });
+}
+
+/**
+ * 意図したつながり (`nets:`) と、図のつながりの違い (比べ方は fence-kit の `netProblems`)。
+ * **読めなかった所があるうちは突き合わせない** — 落ちた線のぶんまで「つながっていません」と言うことになる。
+ */
+export function netErrorsOf(
+  source: string,
+  netlist: readonly { readonly refs: readonly string[] }[],
+  parts: readonly PlacedPart[],
+  errors: readonly FenceError[],
+): readonly FenceError[] {
+  if (errors.some((error) => error.notice !== true)) return [];
+  return netProblems(source, netlist, parts.map((part) => ({
+    id: part.id,
+    type: part.variant === null ? part.type : `${part.type}/${part.variant}`,
+    isMark: part.kind === 'device',
+    pins: [...part.pins, ...(part.pads ?? [])].map(({ name, number }) => ({ ref: `${part.id}.${name}`, names: number === undefined ? [name] : [name, number] })),
+  }))).map(({ message, line }) => fenceError(message, line));
 }

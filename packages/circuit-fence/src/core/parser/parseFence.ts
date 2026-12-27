@@ -42,7 +42,7 @@ const YAML_HINTS: Readonly<Record<string, string>> = {
 const YAML_POSITION = /\s+at line \d+, column \d+:?\s*$/;
 
 /** フェンスの一番外側に書けるキー。読めなかったときの案内はここから作る。 */
-export const TOP_LEVEL_KEYS = ['title', 'points', 'parts', 'wires', 'unused', 'notes', 'style', 'spice', 'expect'] as const;
+export const TOP_LEVEL_KEYS = ['title', 'points', 'parts', 'wires', 'unused', 'nets', 'notes', 'style', 'spice', 'expect'] as const;
 
 export type FenceDocument = {
   /**
@@ -223,6 +223,8 @@ function readFence(source: string): ParseResult {
     } else if (key === 'unused') {
       if (unused !== null) errors.push(fenceError('unused が 2 度書かれています (1 つにまとめます)', line, null, key));
       else unused = readUnused(pair.value, line, errors, lineOf);
+    } else if (key === 'nets') {
+      // 意図したつながり。突き合わせるのはネットリストを組んだ後 (fence-kit の netProblems。52 の docs/223)。
     } else if (key === 'expect') {
       // 想定どおりのお知らせ。読むのは描いた後 (fence-kit の applyExpectations。52 の docs/145)。
     } else {

@@ -58,8 +58,8 @@ describe('docs/02-cheatsheet.md', () => {
   test('names every key the fence can carry', () => {
     TOP_LEVEL_KEYS.forEach(keyListed('最上位のキー'));
     SHEET_TOP_KEYS.forEach(keyListed('sheets: の図の外側のキー'));
-    // 「かたち」は、承知 (`expect:`) を除く全部のキーを 1 度ずつ見せる。
-    expect(sorted([...Object.keys(parse(SHAPE[0] ?? '') as Sheet), 'expect'])).toEqual(sorted(TOP_LEVEL_KEYS));
+    // 「かたち」は、承知 (`expect:`) と意図したつながり (`nets:`) を除く全部のキーを 1 度ずつ見せる。
+    expect(sorted([...Object.keys(parse(SHAPE[0] ?? '') as Sheet), 'expect', 'nets'])).toEqual(sorted(TOP_LEVEL_KEYS));
   });
 
   test('shows every board item, ground and default', () => {

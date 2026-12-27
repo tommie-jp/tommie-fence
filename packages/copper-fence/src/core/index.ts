@@ -1,4 +1,4 @@
-import { invisibleNotes, applyExpectations, hasSheets, normalizeNewlines, renderSheets, textWidth, wireColor, swallowedNotes, withoutExpected } from 'fence-kit';
+import { invisibleNotes, netProblems, applyExpectations, hasSheets, normalizeNewlines, renderSheets, textWidth, wireColor, swallowedNotes, withoutExpected } from 'fence-kit';
 import { resolveLang } from 'fence-kit';
 import type { Lang, SheetExtras, SheetPoint } from 'fence-kit';
 import type { Net } from 'fence-kit';
@@ -312,7 +312,16 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
 
   const svg = renderDocument(layout, body, { theme, width: style.width, stamp: style.stamp && options.stamp !== false });
 
-  const collected = [...parsed.errors, ...made.errors, ...placeErrors, ...wiring.errors, ...noteErrors, ...langErrors, ...notChecked];
+  // 意図したつながり (`nets:`) との違い。ERC と同じく、読めなかった所があるうちは見ない。
+  const netErrors = hardErrors.length > 0 ? [] : netProblems(source, wiring.netlist, [
+    ...footprints.map(({ part, pins }) => ({
+      id: part.id, type: part.type, isMark: false,
+      pins: pins.map((pin, index) => ({ ref: `${part.id}.${pin.name}`, names: [pin.name, `${index + 1}`] })),
+    })),
+    ...devices.map(({ spec, pins }) => ({ id: spec.id, type: 'device', isMark: true, pins: pins.map((pin) => ({ ref: `${spec.id}.${pin.name}`, names: [pin.name] })) })),
+  ]).map(({ message, line }) => fenceError(message, line));
+
+  const collected = [...parsed.errors, ...made.errors, ...placeErrors, ...wiring.errors, ...netErrors, ...noteErrors, ...langErrors, ...notChecked];
   const reported = attachSourceText(byLine([...collected, ...[...invisibleNotes(source), ...swallowedNotes(source)].map((one) => notice(one.message, one.line))]), source);
   // `expect:` で承知したお知らせに理由を付ける。当たらない承知もお知らせで言う (52 の docs/145)。
   const { errors, notices, erc: ercAt } = applyExpectations(source, {

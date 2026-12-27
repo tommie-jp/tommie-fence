@@ -7,6 +7,7 @@
 
 ### Added
 
+- 意図したつながり (`nets:`) と図のネットリストを突き合わせる `netProblems`
 - 2 端子の部品の端を名前で引く `twoLeadEnd` `twoLeadEndNames` (`1` `2`、極性のある部品は `A` `K` `+` `-`)
 - 周波数の範囲を両端に割る `splitRange` (`1M..300M`。`-` も読む)
 - ほかのフェンスの書き方を書いたときの直し方を返す関数 (`boardSpellingFor` `schematicSpellingFor` `schematicAddressOnBoard` `bentWireOnBoard`)

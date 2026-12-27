@@ -25,7 +25,7 @@ export type FenceError = {
 };
 
 /** フェンスの一番外側に書けるキー。知らないキーを名指すのにも使う。 */
-export const TOP_LEVEL_KEYS = ['board', 'f', 'lang', 'title', 'copper', 'parts', 'wires', 'notes', 'style', 'expect'] as const;
+export const TOP_LEVEL_KEYS = ['board', 'f', 'lang', 'title', 'copper', 'parts', 'wires', 'nets', 'notes', 'style', 'expect'] as const;
 
 export type TopLevelKey = (typeof TOP_LEVEL_KEYS)[number];
 
