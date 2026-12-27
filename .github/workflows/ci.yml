@@ -233,7 +233,7 @@ jobs:
   # 線を引いたネットリスト (kicad:nets) を見る。資料で確かめた部品は、回路の中で使った結線と計算の数も見る (kicad:circuits)。書庫 2 つ (12 MB ずつ。版は固定で、読むときに SHA-256 を確かめる) は控えておく。
   kicad:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25   # 結線とパッドはふだん 7〜14 分。checkout が遅れた回に 15 分を超えた
     name: KiCad の記号の全数 (${{ matrix.name }})
     # 遅い 2 つ (sweep と nets) を並べて回す。
     strategy:
