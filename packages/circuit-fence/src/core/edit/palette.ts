@@ -95,7 +95,10 @@ export function renderPalette(): string {
     element('summary', {}, '部品を置く')
       + element('p', { class: 'cf-icons' }, featured)
       + element('input', { type: 'search', class: 'cf-search', placeholder: '種類・略記・名前で探す' })
-      + element('ul', { class: 'cf-types' }, rows),
+      + element('ul', { class: 'cf-types' }, rows)
+      // KiCad の記号の答えを出す所。**探せるホストでだけ**開く (fence-kit の `webview/symbolSearch.ts`)。
+      + element('p', { class: 'cf-symbols-said', hidden: 'hidden' }, '')
+      + element('ul', { class: 'cf-symbols', hidden: 'hidden' }, ''),
   );
 }
 

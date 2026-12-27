@@ -1,4 +1,7 @@
 import { DRAG, NOTHING, endSpotOf, fineOf, sameFine, sameSpot, spotOf, start, statusCellText, step, topOf } from './mapState.ts';
+import { askSymbols, readySymbols, showSymbols } from './symbolSearch.ts';
+import type { SymbolsFound } from './symbolSearch.ts';
+import { showNotice } from './notice.ts';
 import { createPreviewGate } from './previewGate.ts';
 import type { Event, Fine, Focus, Ghost, Picked, Spot, State, Under } from './mapState.ts';
 import type { PanelChrome } from '../panelHtml.ts';
@@ -1139,12 +1142,18 @@ function closeChooser(): void {
 
 /** 検索で残っている先頭の候補。`Enter` で置く。 */
 const firstPick = (): HTMLElement | null =>
-  query<HTMLElement>('.cf-types li:not(.cf-hidden) .cf-pick') ?? query<HTMLElement>('.cf-icons .cf-pick');
+  query<HTMLElement>('.cf-types li:not(.cf-hidden) .cf-pick') ?? query<HTMLElement>('.cf-symbols .cf-pick')
+  ?? query<HTMLElement>('.cf-icons .cf-pick');
 
 function pick(button: HTMLElement): void {
   const type = button.dataset.type;
   if (type === undefined) return;
   closeChooser();
+  // KiCad の記号は、ホストが形を取って来てから持つ (`symbolTaken`)。先に持つと影が出ない。
+  if (button.dataset.symbol !== undefined) {
+    gate.post({ kind: 'takeSymbol', text: button.dataset.symbol });
+    return;
+  }
   run({ kind: 'place', type, twoEnds: button.dataset.ends === '2' });
 }
 
@@ -1776,6 +1785,8 @@ type Incoming =
    * ようなことを言う先 (52 の docs/46)。帯は次に図を組み直すまで残る。
    */
   | { readonly kind: 'notice'; readonly text: string; readonly bad?: boolean }
+  | SymbolsFound
+  | { readonly kind: 'symbolTaken'; readonly ref: string }
   | { readonly kind: 'aim'; readonly what?: string; readonly id?: string; readonly also?: readonly string[] }
   | { readonly kind: 'history'; readonly canUndo: boolean; readonly canRedo: boolean }
   | { readonly kind: 'fields'; readonly part: Fields | null }
@@ -1794,24 +1805,7 @@ function openPaletteDetails(): void {
   for (const details of document.querySelectorAll<HTMLDetailsElement>('.cf-chrome-palette details')) {
     details.open = true;
   }
-}
-
-/**
- * 宿主のお知らせを帯へ足す。**読めなかった行と同じ見た目**にして、
- * 同じ所を見れば済むようにする (52 の docs/46)。
- *
- * **字は組まずに置く** (`textContent`) — 外から来た字なので、印を混ぜられても
- * 中身として出す。畳んであれば開く (出しても見えないと意味がない)。
- */
-function showNotice(text: string, bad: boolean): void {
-  const band = query('.cf-band');
-  if (!band) return;
-  const row = document.createElement('p');
-  row.className = bad ? 'cf-issue cf-error' : 'cf-issue cf-notice';
-  row.textContent = text;
-  band.prepend(row);
-  const box = band.closest('details');
-  if (box instanceof HTMLDetailsElement) box.open = true;
+  readySymbols();
 }
 
 const fill = (selector: string, html: string): void => {
@@ -1900,6 +1894,8 @@ window.addEventListener('message', (event: MessageEvent<Incoming>) => {
   if (message.kind === 'fields') showFields(message.part);
   if (message.kind === 'status') setText('.cf-status', message.text);
   if (message.kind === 'notice') showNotice(message.text, message.bad === true);
+  if (message.kind === 'symbols') showSymbols(message);
+  if (message.kind === 'symbolTaken') run({ kind: 'place', type: `kicad ${message.ref}`, twoEnds: false });
   if (message.kind === 'aim') {
     aim(message.what, message.id);
     // **カーソルが指した部品は選んだことにする。** 欄が出て、そのまま直せる。
@@ -1932,6 +1928,7 @@ document.addEventListener('input', (event) => {
     const find = row.querySelector<HTMLElement>('.cf-pick')?.dataset.find ?? '';
     row.classList.toggle('cf-hidden', wanted !== '' && !find.includes(wanted));
   }
+  askSymbols(box.value, gate.post);
 });
 
 // 欄で Enter を押したときに送り直さない (`change` が既に当てている)。

@@ -91,6 +91,15 @@ function choose(id: string, value: string | null): Chosen {
   return { symbol, unit, found };
 }
 
+/** 記号の ID の頭の字 (`U` `Q`。KiCad の Reference) と、ユニットの数。記号が無いか読めなければ null。 */
+export function kicadNaming(ref: string): { readonly prefix: string; readonly units: number } | null {
+  const result = find(ref)?.result;
+  if (result === undefined || !result.ok) return null;
+  const { properties, units: count } = result.value;
+  const prefix = properties['Reference'] ?? '';
+  return { prefix: /^[A-Z]{1,3}$/.test(prefix) ? prefix : 'U', units: count };
+}
+
 /** 1 行の読み手が断る理由。描けるなら null。 */
 export function kicadProblem(id: string, value: string | null): string | null {
   const chosen = choose(id, value);

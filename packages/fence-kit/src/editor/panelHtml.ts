@@ -1,3 +1,4 @@
+import { PALETTE_STYLE } from './paletteStyle.ts';
 import { wireColor } from '../colors.ts';
 import { partIcon } from '../parts/icon.ts';
 import { escapeMarkup } from '../markup.ts';
@@ -266,42 +267,7 @@ const STYLE = `
     content: "別の窓に出ています"; display: block; padding: 6px 2px;
     color: var(--vscode-descriptionForeground);
   }
-  .cf-chrome-palette .cf-palette { padding: 6px 0; overflow-y: auto; }
-  .kc-chooser .cf-chrome-palette .cf-palette { padding: 6px 8px; }
-  /* 見出しは箱の側 (据え置きなら h3、窓なら header) が出す。 */
-  .cf-chrome-palette summary { display: none; }
-  /* よく使うものの絵。**升目に並べる** — 幅で段の切れ目が変わると、どこに何が
-     あるか覚えられない (色見本と同じ理由)。 */
-  .cf-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; margin: 0 0 6px; }
-  /* パレットの絵。名前の前に置くので、行の高さに収まる大きさで。 */
-  .cf-icon { flex: none; vertical-align: middle; }
-
-  .cf-pick {
-    display: flex; align-items: center; gap: 6px; width: 100%;
-    padding: 2px 6px; border: 1px solid transparent; border-radius: 3px;
-    background: none; color: inherit; cursor: pointer; text-align: left;
-  }
-  /* 絵の幅を揃える。**揃えないと名前が段ごとにずれて**、一覧として読みにくい。 */
-  .cf-pick .cf-icon { flex: none; width: 46px; height: 20px; }
-  .cf-pick:hover { border-color: var(--vscode-focusBorder); }
-  /* いま置こうとしているもの。道具の帯と同じ「いまの状態」の印。 */
-  .cf-pick.cf-chosen {
-    border-color: var(--vscode-focusBorder);
-    background: var(--vscode-list-hoverBackground);
-  }
-  /* 絵だけの升。**cf-pick の 100% を外す** — 外さないと 1 段に 1 つしか並ばない。 */
-  .cf-icons .cf-pick { width: auto; padding: 2px; justify-content: center; }
-  .cf-icon { width: 34px; height: 24px; }
-  .cf-icon .cf-mark { font-size: 9px; }
-  .cf-search {
-    width: 100%; box-sizing: border-box; font: inherit; padding: 3px 6px; margin: 0 0 4px;
-    background: var(--vscode-input-background); color: var(--vscode-input-foreground);
-    border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
-  }
-  .cf-types { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; }
-  .cf-types li .cf-pick { width: 100%; }
-  .cf-types code { opacity: 0.7; font-size: 11px; }
-  .cf-types li.cf-hidden { display: none; }
+${PALETTE_STYLE}
 
   /* **狭いときは図を主にする** (52 の docs/32)。属性 260px と道具 64px を
      据えたままだと、390px の画面では図に残る幅が 0 になる。
@@ -778,6 +744,8 @@ export type PanelHtmlOptions = {
    * 自前の履歴)、`vscode` はカスタムエディタ (タブの文書へ undo が届く)。
    */
   readonly undo: 'own' | 'vscode';
+  /** ホストが KiCad の記号を探せるか。真なら、部品の検索欄から `findSymbols` `takeSymbol` を送る。 */
+  readonly findsSymbols?: boolean;
 };
 
 /**
@@ -895,7 +863,7 @@ const renderTools = (): string => TOOLS.filter((one) => one.menuOnly !== true).m
   + `<span class="kc-glyph">${one.glyph}</span><span>${one.name}</span><kbd>${one.kbd}</kbd></button>`
 )).join('');
 
-export const panelHtml = ({ cspSource, nonce, scriptUri, view, undo }: PanelHtmlOptions): string => {
+export const panelHtml = ({ cspSource, nonce, scriptUri, view, undo, findsSymbols }: PanelHtmlOptions): string => {
   const own = undo === 'own';
   const { chrome } = view;
   return `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">`
@@ -941,7 +909,7 @@ export const panelHtml = ({ cspSource, nonce, scriptUri, view, undo }: PanelHtml
     // いまのフェンスの語彙に差し替えられるよう箱で包む (52 の docs/19)。
     // **能力表も同じ箱に書く** (body に焼くと、言語をまたいだとき最初の言語のまま残る)。
     + `<div class="cf-chrome-palette" data-folds="${chrome.foldsWire ? '1' : '0'}"`
-    + ` data-fine="${chrome.fine ?? ''}" data-fine-for="${chrome.fineFor}">${chrome.palette}</div>`
+    + ` data-fine="${chrome.fine ?? ''}" data-fine-for="${chrome.fineFor}"${findsSymbols === true ? ' data-symbols="1"' : ''}>${chrome.palette}</div>`
     + `</div></section>`
     + `<p class="kc-props-hint">部品や配線をクリック (か <kbd>E</kbd>) すると欄が出ます。`
     + `<kbd>Enter</kbd> か欄を離れたときに行へ当たります。</p>`

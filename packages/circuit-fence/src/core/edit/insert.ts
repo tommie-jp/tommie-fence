@@ -7,7 +7,7 @@ import { icLayoutModels } from '../icLayouts.ts';
 import { KICAD } from '../kicadPart.ts';
 import type { PartTypeName } from '../parts.ts';
 import { parseFence } from '../parser/parseFence.ts';
-import { fieldProblem } from './field.ts';
+import { fieldProblem, valueLengthOf } from './field.ts';
 import { spellWord } from '../parser/words.ts';
 import type { Endpoint } from '../types.ts';
 import { diffOf, fail, isOnGrid, locatePart } from './shared.ts';
@@ -190,7 +190,7 @@ export function insertPart(source: string, spec: NewPart): RewriteResult {
   // **値は `setField` と同じ関所を通す。** ここだけ素通しにすると、
   // 空白で行が壊れ、`#` で値が黙って消え、`l=` が札になる。
   if (spec.value !== undefined) {
-    const problem = fieldProblem(spec.value);
+    const problem = fieldProblem(spec.value, valueLengthOf(spec.type));
     if (problem !== null) return fail(problem, null);
   }
 

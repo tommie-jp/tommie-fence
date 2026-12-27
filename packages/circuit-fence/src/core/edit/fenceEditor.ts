@@ -6,6 +6,8 @@ import { ercOf, issuesOf, problemsOf, renderIssues, shiftIssues } from './issues
 import { aimAt, fenceAt, gridMap, partCells } from './map.ts';
 import { renderMapHtml } from './mapSvg.ts';
 import { duplicatePart, insertPart, insertWire, nextPartId } from './insert.ts';
+import { KICAD } from '../kicadPart.ts';
+import { kicadRefOf, nextKicadId } from './kicadType.ts';
 import { movePart, partSpans, stepCell, stepsTo } from './move.ts';
 import { renderPalette, renderTypeOptions } from './palette.ts';
 import { movePoint, nodeSpans } from './point.ts';
@@ -143,7 +145,10 @@ function plainCircuitEditor(look: LookSource): FenceEditor {
     ),
     // 写せる字を持つのは `text` の注釈だけ (右クリックの「テキストコピー」)。
     textOf: (source, handle) => (isNoteHandle(handle) ? noteText(source, handle) : null),
-    nextId: nextPartId,
+    nextId: (source, type) => {
+      const ref = kicadRefOf(type);
+      return ref === null ? nextPartId(source, type) : nextKicadId(source, ref);
+    },
     cellsOf: (source, handle) => (isNoteHandle(handle) ? noteCells(source, handle) : partCells(source, handle)),
     // 配線は `-|` / `|-` で折れる (`Shift` を押しながら放す)。
     foldsWire: true,
@@ -174,11 +179,13 @@ function plainCircuitEditor(look: LookSource): FenceEditor {
 
     addPart: (source, part: NewPart) => {
       const at = addresses(part.at);
+      const ref = kicadRefOf(part.type);
       return typeof at === 'string'
         ? unreadable(at)
         : insertPart(source, {
           id: part.id,
-          type: part.type,
+          type: ref === null ? part.type : KICAD,
+          ...(ref === null ? {} : { value: ref }),
           at,
           turn: part.turn ?? 0,
           flip: part.flip ?? false,

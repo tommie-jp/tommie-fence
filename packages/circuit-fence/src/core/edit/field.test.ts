@@ -81,6 +81,15 @@ describe('setField', () => {
     expect(set(RC, 'U1', 'value', 'TL072').source).toContain('  U1: opamp 5,2 TL072');
   });
 
+  test('kicad の値 (記号の参照) は 24 文字を超えてもよい。ほかの部品の値は今までどおり断る', () => {
+    const source = 'parts:\n  U1: kicad 5,4 Timer/NE555P\n  R1: resistor 1,1 3,1 1k';
+    const long = 'Amplifier_Operational/LM741';
+    const result = setField(source, 'U1', 'value', long);
+    if (!result.ok) throw new Error(result.error.message);
+    expect(applyRewrite(source, result.value)).toContain(`U1: kicad 5,4 ${long}`);
+    expect(setField(source, 'R1', 'value', long).ok).toBe(false);
+  });
+
   test('refuses a label on a multi-terminal part, which the grammar has no room for', () => {
     expect(setField(RC, 'U1', 'label', 'x').ok).toBe(false);
   });

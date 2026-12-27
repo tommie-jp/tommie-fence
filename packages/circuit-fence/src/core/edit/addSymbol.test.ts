@@ -24,6 +24,11 @@ test('フェンスの中なら parts: の終わりに、空いた ID と番地�
   });
 });
 
+test('24 文字を超える名前の記号も、フェンスの中に足せる', () => {
+  expect(addSymbol(text('```circuit', 'parts:', '  R1: resistor 1,1 3,1 1k', '```'), 2, LM358, undefined))
+    .toMatchObject({ kind: 'body', id: 'U1A', body: ['parts:', '  R1: resistor 1,1 3,1 1k', '  U1A: kicad 5,4 Amplifier_Operational/LM358'] });
+});
+
 test('空のフェンスには parts: ごと足す', () => {
   expect(addSymbol(text('```circuit', '```'), 1, NE555, undefined)).toMatchObject({ kind: 'body', count: 0, body: ['parts:', '  U1: kicad 5,4 Timer/NE555P'] });
 });

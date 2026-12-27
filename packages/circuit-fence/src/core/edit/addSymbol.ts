@@ -1,4 +1,5 @@
 import { insertPart } from './insert.ts';
+import { kicadIdFor } from './kicadType.ts';
 import { fenceAt } from './map.ts';
 import { parseAddress } from '../model/address.ts';
 import { applyRewrite, withCards } from 'fence-kit';
@@ -27,14 +28,6 @@ function placeFor(source: string): string {
   return `${START_X + Math.floor(count / ROWS) * GAP},${START_Y + (count % ROWS) * GAP}`;
 }
 
-/** 空いている番号の ID。ユニットに分かれた記号は 1 つ目のユニット (`U1A`)。 */
-function idFor(source: string, { prefix, units }: SymbolToAdd): string {
-  const used = new Set([...source.matchAll(new RegExp(`(?:^|[\\s{,])${prefix}(\\d+)[A-Z]?:`, 'gm'))].map((found) => Number(found[1])));
-  let number = 1;
-  while (used.has(number)) number += 1;
-  return `${prefix}${number}${units > 1 ? 'A' : ''}`;
-}
-
 /** `addSymbol` の答えを全文に当てる (エディタを持たないホストのため)。 */
 export function applyAdded(markdown: string, line: number, added: Exclude<Added, { readonly kind: 'problem' }>): string {
   const lines = markdown.split('\n');
@@ -45,7 +38,7 @@ export function applyAdded(markdown: string, line: number, added: Exclude<Added,
 export function addSymbol(markdown: string, line: number, symbol: SymbolToAdd, cards: CardTable | undefined): Added {
   const fence = fenceAt(markdown, line);
   if (fence === null) {
-    const id = idFor('', symbol);
+    const id = kicadIdFor('', symbol);
     const isBlank = (text: string | undefined): boolean => text === undefined || text.trim() === '';
     const lines = markdown.split(/\r?\n/);
     return {
@@ -53,7 +46,7 @@ export function addSymbol(markdown: string, line: number, symbol: SymbolToAdd, c
       lines: [...(isBlank(lines[line - 1]) ? [] : ['']), '```circuit', 'parts:', `  ${id}: kicad ${placeFor('')} ${symbol.ref}`, '```', ...(isBlank(lines[line]) ? [] : [''])],
     };
   }
-  const id = idFor(fence.source, symbol);
+  const id = kicadIdFor(fence.source, symbol);
   const at = parseAddress(placeFor(fence.source));
   if (at === null) return { kind: 'problem', message: '置く番地を決められませんでした' };
   // 手元の写しを知らないと、足した行が「無い記号」と読まれる。

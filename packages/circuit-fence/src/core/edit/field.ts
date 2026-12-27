@@ -9,6 +9,7 @@ import { spellPart } from '../write/spellPart.ts';
 import { writeFence } from '../write/writeFence.ts';
 import { UNLANDED, applyRewrite, diffOf, entryOfPart, fail, landsAs } from './shared.ts';
 import type { RewriteResult } from './shared.ts';
+import { KICAD } from '../kicadPart.ts';
 import { FLOW_DEVICE, isDevicePart, setDeviceField } from './device.ts';
 import { yamlScalar } from '../write/yamlScalar.ts';
 
@@ -74,6 +75,9 @@ export function partFields(source: string, handle: string): PartFields | null {
   };
 }
 
+/** 値の字数の上限。`kicad` の値は記号の参照 (`Amplifier_Operational/LM358`) なので、読む側 (`compact.ts`) と同じ長い上限にする。 */
+export const valueLengthOf = (type: string): number => (type === KICAD ? LIMITS.kicadRefLength : LIMITS.valueLength);
+
 /** 引用符で囲んでも書けない空白 (改行・改行しない空白など)。半角と全角の空白は `spellPart` が囲む。 */
 const ODD_SPACE = /[^\S \u3000]/u;
 
@@ -85,16 +89,16 @@ const ODD_SPACE = /[^\S \u3000]/u;
  * ネットの差分も出ないので、書いた人は書けたつもりのまま終わる。
  *
  * 部品を足すとき (`insert.ts`) も同じ関所を通す。別々に持つと、片方だけが
- * 通してしまう。
+ * 通してしまう。`longest` は `valueLengthOf` で種類から決める。
  */
-export function fieldProblem(text: string): string | null {
+export function fieldProblem(text: string, longest: number = LIMITS.valueLength): string | null {
   if (text === '') return null;
   if (ODD_SPACE.test(text)) return '改行やタブなどの空白は書けません (半角の空白を使います)';
   if (text.trim() !== text) return '頭と終わりに空白は書けません';
   if (text.includes('"') && (text.startsWith('"') || /[ \u3000]/u.test(text))) return '空白のある字と、" で始まる字に、" は書けません (囲む引用符と紛れます)';
   if (text.includes('#')) return '# を含む字は書けません (そこから後ろがコメントとして消えます)';
   if (text.includes('=')) return '= を含む字は書けません (l= の札と紛れます)';
-  if ([...text].length > LIMITS.valueLength) return `長すぎます (${LIMITS.valueLength} 文字まで)`;
+  if ([...text].length > longest) return `長すぎます (${longest} 文字まで)`;
   return null;
 }
 
@@ -125,7 +129,8 @@ export function setField(source: string, handle: string, field: PartField, text:
   // 範囲が決まらない (鍵が見つからない・項目が次の行へ続く) ときは断る。
   const entry = entryOfPart(doc.parts, lines, part);
   if (entry === null) return fail(`${partId}: ${UNLANDED}`, part.line);
-  const problem = fieldProblem(text) ?? (entry.flow ? flowProblem(text) : null);
+  const longest = field === 'value' ? valueLengthOf(part.type) : LIMITS.valueLength;
+  const problem = fieldProblem(text, longest) ?? (entry.flow ? flowProblem(text) : null);
   if (problem !== null) return fail(problem, part.line);
 
   const changed = withField(part, field, text);
