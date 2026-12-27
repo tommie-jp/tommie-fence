@@ -3,7 +3,7 @@ import { wireStroke } from '../color.ts';
 import { wireOutline } from './finish.ts';
 import { hatchDash } from './hatch.ts';
 import type { Layout } from '../model/layout.ts';
-import type { Point, RoutedWire } from '../types.ts';
+import type { Point, RoutedWire, WireJoint } from '../types.ts';
 import type { DeviceWire } from '../wiring/wiring.ts';
 import type { PlacedDevice } from './devices.ts';
 import type { Theme } from './theme.ts';
@@ -97,7 +97,7 @@ export const renderWires = (
         'stroke-width': num(WIRE_WIDTH * 3),
         'stroke-linecap': 'round',
       });
-      const ends = wireEndHits(from, to, String(wire.line ?? 0));
+      const ends = wireEndHits(from, to, String(wire.line ?? 0), wire.joint);
       return {
         halo: paint.halo,
         line: element('g', { class: 'cf-wire', 'data-line': String(wire.line ?? 0) }, drawn + hit + ends),
@@ -122,8 +122,10 @@ const layered = (painted: readonly WirePaint[]): string =>
  * (実機で「配線の先端を選択して、その先端だけ移動できるようにする」)。
  * breadboard-fence と同じ約束 (`.cf-wire-end` に `data-line` と `data-end`)。
  */
-const wireEndHits = (from: Point, to: Point, line: string): string =>
-  [{ at: from, end: 'from' }, { at: to, end: 'to' }]
+const wireEndHits = (from: Point, to: Point, line: string, joint: WireJoint = { from: false, to: false }): string =>
+  [{ at: from, end: 'from' as const }, { at: to, end: 'to' as const }]
+    // つないで書いた行の継ぎ目には出さない — 掴んでも、付け替わるのは行の端の語になる。
+    .filter(({ end }) => !joint[end])
     .map(({ at, end }) => element('circle', {
       class: 'cf-wire-end',
       'data-line': line,

@@ -447,7 +447,7 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
     noteErrors.push(notice('部品表 (parts) は 1 つだけ描きます (後のものは描いていません)', extra.line));
   }
 
-  const resolvedWiring = resolveWires(parsed.doc.wires, points, board, devicePins);
+  const resolvedWiring = resolveWires(parsed.doc.wires, points, board, devicePins, placement.parts);
   // 色を書かない機器の線は、表の色 (Debug Probe の付属のケーブルの色。52 の docs/157)。
   const models = new Map(devices.map((device) => [device.id, device.model ?? null]));
   const wiring = {

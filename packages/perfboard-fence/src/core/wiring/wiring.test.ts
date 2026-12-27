@@ -123,7 +123,7 @@ describe('基板の外の機器', () => {
     // 点の前だけを返すと、`1.5` のような綴りで「書いていない語」を指してしまう。
     const { errors } = resolveWires([wire('b3', 'PSU.+')], new Map(), board, devices);
 
-    expect(errors[0]?.message).toContain('そんな機器はありません');
+    expect(errors[0]?.message).toContain('そんな部品も機器もありません');
     expect(errors[0]?.message).toContain('PSU.+');
   });
 

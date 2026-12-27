@@ -8,7 +8,7 @@ import { LIMITS, clampText } from '../limits.ts';
 import { parsePartLine } from './parts.ts';
 import { USB_CABLE_TYPE, readUsbCable, rememberRecentPerCards, resolveLang } from 'fence-kit';
 import type { Lang } from 'fence-kit';
-import { parseWireLine } from './wires.ts';
+import { parseWireChain } from './wires.ts';
 import { EMPTY_STYLE, parseStyle } from './style.ts';
 import { parseNoteLine } from './notes.ts';
 import { parseDevice } from './devices.ts';
@@ -158,7 +158,7 @@ function readFence(source: string): ParseResult {
   let unusedWritten = false;
   let shortedWritten = false;
 
-  /** `wires:` は 1 行 1 本の並び。読めた配線は捨てない。 */
+  /** `wires:` は 1 行に 1 続きの並び。読めた配線は捨てない。 */
   const readWires = (node: unknown, keyLine: number | null): void => {
     if (!isSeq(node)) {
       errors.push(fenceError('wires: は `- 穴 -- 穴` の並びにします', keyLine));
@@ -171,12 +171,12 @@ function readFence(source: string): ParseResult {
         errors.push(fenceError('配線は 1 行に 1 本書きます (例: - b7 -- c5)', line));
         continue;
       }
-      const result = parseWireLine(written);
+      const result = parseWireChain(written);
       if (!result.ok) {
         errors.push({ ...result.error, line });
         continue;
       }
-      wires.push({ ...result.value, line });
+      wires.push(...result.value.map((wire) => ({ ...wire, line })));
     }
   };
 

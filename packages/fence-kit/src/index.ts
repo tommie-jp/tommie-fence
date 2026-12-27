@@ -18,6 +18,7 @@ export type { InvisibleNote } from './invisible.ts';
 export { swallowedNotes } from './swallowed.ts';
 export type { SwallowedNote } from './swallowed.ts';
 export { bentWireOnBoard, boardSpellingFor, schematicAddressOnBoard, schematicSpellingFor } from './otherFence.ts';
+export { twoLeadEnd, twoLeadEndNames } from './polarEnds.ts';
 export { splitRange } from './range.ts';
 export { sceneRectOf, sceneWireNames, shrinkRect } from './scene.ts';
 export type { Scene, SceneBody, SceneCaption, SceneEndKind, SceneFence, ScenePoint, SceneRect, SceneTerminal, SceneWire } from './scene.ts';

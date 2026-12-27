@@ -4,13 +4,13 @@ import { fenceError, safeToken } from '../errors.ts';
 import { isReferenceable } from '../limits.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import type { FieldResult } from './field.ts';
+import { pinRefSpans } from './pinRefs.ts';
 
 /**
- * 部品の名前を変える。**鍵と、その部品を指す注釈の両方**を書き換える。
+ * 部品の名前を変える。**鍵と、その部品を指す注釈・配線の端**を書き換える。
  *
- * 配線は書き換えない — こちらの配線は**穴を指す**ので、名前が変わっても
- * 行はそのまま正しい (機器のピンだけは `BAT.+` の形だが、それは機器の名前で
- * 部品の名前ではない)。
+ * 配線は、**ピンで書いた端 (`U1.3`) だけ**を書き換える。穴を指す端は、名前が変わっても
+ * そのまま正しい。
  */
 
 const fail = (message: string, line: number | null): FieldResult =>
@@ -69,6 +69,8 @@ export function renamePart(source: string, from: string, to: string): FieldResul
     cursors.set(note.line, cursor);
   }
 
+  for (const span of pinRefSpans(lines, doc, from)) edits.push({ ...span, text: to });
+
   if (!renamedAll(normalized, edits, from)) return fail(`${safeToken(from)}: ${RENAME_REFUSAL}`, part.line);
   // **接続は変わらない** (名前が変わるだけで、どの穴に何が挿さるかは同じ)。
   return { ok: true, value: { edits, diff: { lost: [], gained: [] } } };
@@ -86,5 +88,6 @@ function renamedAll(source: string, edits: readonly Edit[], from: string): boole
   return yamlErrors(after.errors) <= yamlErrors(before.errors)
     && after.doc.parts.length === before.doc.parts.length
     && !after.doc.parts.some((one) => one.id === from)
+    && !after.doc.wires.some((wire) => wire.from.startsWith(`${from}.`) || wire.to.startsWith(`${from}.`))
     && !after.doc.notes.some((note) => note.from === from || note.to === from);
 }

@@ -1,4 +1,4 @@
-import { computeNets, lookupBoardPart, lookupConnector, lookupNamedChip, tappedTransformerPins } from 'fence-kit';
+import { computeNets, lookupBoardPart, lookupConnector, lookupNamedChip, tappedTransformerPins, twoLeadEnd } from 'fence-kit';
 import { footprintOf } from '../parts/footprint.ts';
 import type { Net, NetMember } from 'fence-kit';
 import { fenceError, notice, safeToken } from '../errors.ts';
@@ -50,6 +50,7 @@ export function resolveWires(
   points: ReadonlyMap<string, Address>,
   board: Board,
   devices: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+  parts: readonly PlacedPart[] = [],
 ): Wiring {
   const wires: RoutedWire[] = [];
   const deviceLinks: (readonly [StripId, StripId])[] = [];
@@ -72,16 +73,23 @@ export function resolveWires(
     return { id, pin };
   };
 
+  const byId = new Map(parts.map((part) => [part.id, part]));
+
+  /**
+   * 端 1 つを機器のピンとして読む。**部品のピン (`U1.3`) は基板の上の穴**なので undefined を返し、
+   * 穴と同じ道 (`resolve`) に任せる。
+   */
   const devicePin = (written: string, line: number | null): StripId | null | undefined => {
     const found = PIN_REF.exec(written);
     if (!found) return undefined;
     const [, id = '', pin = ''] = found;
+    if (byId.has(id)) return undefined;
     const pins = devices.get(id);
     if (!pins) {
       // **書かれた綴りごと名指す。** 点の前だけを返すと、`1.5` のような
       // 書き間違いに対して「そんな機器はありません: 1」と、書いていない語を指す。
       errors.push(fenceError(
-        `${safeToken(written)} を機器のピンとして読みました。そんな機器はありません: ${safeToken(id)}`,
+        `${safeToken(written)} を部品か機器のピンとして読みました。そんな部品も機器もありません: ${safeToken(id)}`,
         line,
         written,
       ));
@@ -101,6 +109,15 @@ export function resolveWires(
   const resolve = (written: string, line: number | null): Address | null => {
     const named = points.get(written);
     if (named !== undefined) return named;
+
+    const ref = pinParts(written);
+    const part = ref === null ? undefined : byId.get(ref.id);
+    if (ref !== null && part !== undefined) {
+      const hole = pinHole(part, ref.pin);
+      if (hole.ok) return hole.address;
+      errors.push(fenceError(hole.message, line, written));
+      return null;
+    }
 
     const address = parseAddress(written, board);
     if (address === null) {
@@ -191,7 +208,7 @@ export function resolveWires(
       errors.push(fenceError(`配線の両端が同じ穴です (${formatAddress(from, board)})`, spec.line));
       continue;
     }
-    wires.push({ from, to, color: spec.color, line: spec.line });
+    wires.push({ from, to, color: spec.color, line: spec.line, ...(spec.joint === undefined ? {} : { joint: spec.joint }) });
   }
 
   return { wires, deviceLinks, deviceWires, errors };
@@ -218,6 +235,26 @@ export function pinRef(part: PlacedPart, index: number): string {
     // 型番がディスクリートの表にあれば、穴の順 (左から) に印字の名前 (52 の docs/119)。
     ?? discretePins(part)?.[index];
   return `${part.id}.${named ?? index + 1}`;
+}
+
+/**
+ * ピンの名前か番号 (`U1.TRIG` `U1.2` `R1.1`) → 挿した穴。**`pinRef` の逆**なので、ネットリストに出る名前がそのまま書ける。
+ * 番号は書いた穴の順 (DIP は 1 番から)。
+ */
+export function pinHole(
+  part: PlacedPart,
+  pin: string,
+): { readonly ok: true; readonly address: Address } | { readonly ok: false; readonly message: string } {
+  const names = part.pins.map((_, index) => pinRef(part, index).slice(part.id.length + 1));
+  const named = names.indexOf(pin);
+  const polar = part.pins.length === 2 ? twoLeadEnd(part.variant === null ? part.type : `${part.type}/${part.variant}`, pin) : null;
+  const at = part.pins[named >= 0 ? named : polar ?? (/^[1-9]\d*$/.test(pin) ? Number(pin) - 1 : -1)];
+  if (at !== undefined) return { ok: true, address: at.address };
+
+  // 同じ印字が何本もあるピンは、番号を付けた名前になる (Pico の `GND3` `GND8`)。
+  const near = names.filter((name) => name.toUpperCase().startsWith(pin.toUpperCase()));
+  const hint = near.length > 0 ? `${near.map(safeToken).join(' / ')} のことですか?` : names.map(safeToken).join(' / ');
+  return { ok: false, message: `${safeToken(part.id)} に ${safeToken(pin)} というピンはありません (${hint})` };
 }
 
 export const membersOf = (parts: readonly PlacedPart[]): NetMember[] =>

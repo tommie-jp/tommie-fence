@@ -325,7 +325,12 @@ export type WireSpec = {
   readonly to: string;
   readonly color: string | null;
   readonly line: number | null;
+  /** つないで書いた行の、途中の継ぎ目の側。端だけを掴む的を、行の両端にだけ出すために持つ。 */
+  readonly joint?: WireJoint;
 };
+
+/** 行の途中の継ぎ目になっている側 (`a -- b -- c` の 1 本めは `to`、2 本めは `from`)。 */
+export type WireJoint = { readonly from: boolean; readonly to: boolean };
 
 /** 端を番地に直した配線。**行番号を運ぶ** (理由は PlacedPart と同じ)。 */
 export type RoutedWire = {
@@ -333,6 +338,7 @@ export type RoutedWire = {
   readonly to: Address;
   readonly color: string | null;
   readonly line: number | null;
+  readonly joint?: WireJoint;
 };
 
 /**

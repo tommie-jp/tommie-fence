@@ -2,7 +2,7 @@ import { dressLine } from 'fence-kit';
 import type { FenceDocument } from '../types.ts';
 import { spellNote } from './spellNote.ts';
 import { spellPart } from './spellPart.ts';
-import { spellWire } from './spellWire.ts';
+import { spellWires } from './spellWire.ts';
 
 /**
  * 中身からフェンスの**本文を組み立てる** (52 の docs/54 の段 1)。
@@ -30,7 +30,9 @@ export function writeFence(
   // 行の分からない部品 (機器は別の並び) は置き場が無いので触らない。
   for (const part of doc.parts) if (part.line !== null) made.set(part.line, spellPart(part));
   for (const note of doc.notes) if (note.line !== null) made.set(note.line, `- ${spellNote(note)}`);
-  for (const wire of doc.wires) if (wire.line !== null) made.set(wire.line, `- ${spellWire(wire)}`);
+  for (const { line } of doc.wires) {
+    if (line !== null && !made.has(line)) made.set(line, `- ${spellWires(doc.wires.filter((wire) => wire.line === line))}`);
+  }
 
   return lines.map((written, index) => {
     const line = index + 1;
