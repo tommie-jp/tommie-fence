@@ -121,6 +121,8 @@ function applyZoom(): void {
     stage.classList.remove('zoomed');
     stage.style.height = '';
     image.style.width = '';
+    // 枠の大きさは変わりうる (窓の高さだけのときは知らせが来ない) ので、次に拡大するときに測り直す。
+    fitWidth = 0;
     return;
   }
   if (fitWidth === 0) fitWidth = image.clientWidth;

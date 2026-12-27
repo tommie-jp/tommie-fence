@@ -10,6 +10,11 @@
 - マップの部品の検索欄から、KiCad の記号も探せる口。`panelHtml` の `findsSymbols` を真にしたホストへ `findSymbols` `takeSymbol` を送り、
   `symbols` `symbolTaken` の答えを一覧の下に出す。渡さないホスト (VS Code の拡張) の動きは変わらない
 
+### Fixed
+
+- `renderSheets` が、枚に渡らない行 (外の `title:` `links:` `expect:`、枚の `title:` `name:`) で YAML のコメントになった字を言う
+- `swallowedNotes` が、行をまたぐフロー形式の中の値も見る。開いたばかりの括弧の後ろのコメント (`[ #5`) には言わない
+
 ## [0.75.0] - 2026-12-27
 
 ### Added

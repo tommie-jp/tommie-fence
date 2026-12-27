@@ -273,6 +273,16 @@ describe('renderSheets', () => {
     expect(result.notices[0]?.line).toBe(7);
   });
 
+  test('says once, in fence lines, what YAML took as a comment in the lines the sheets never see', () => {
+    const source = [
+      'title: 全体 #0 題', 'sheets:', '  - title: 一枚 #1 目', '    parts: R1', '    wires: a #red',
+      '  - name: b #2', '    parts: R2  # 説明', 'links:', '  - 1枚め.GND b.GND #3',
+    ].join('\n');
+    const result = renderSheets(source, { offset: 10 }, fake, kit);
+    // 5 行目 (枚の中の行) は、枚を描く側が言う。
+    expect(result.notices.map((one) => [one.line, one.message.split(' ')[0]])).toEqual([[11, '#0'], [13, '#1'], [16, '#2'], [19, '#3']]);
+  });
+
   test('reports link mistakes as errors with the link line', () => {
     const source = 'sheets:\n  - name: a\n    parts: R1\nlinks:\n  - a.GND z.GND';
     const result = renderSheets(source, { offset: 3 }, fake, kit);
