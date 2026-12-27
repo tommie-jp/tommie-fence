@@ -66,7 +66,7 @@ const svg = ({ x, y }: Vec): string => `${num(x)} ${num(-y)}`;
 const pair = ({ x, y }: Vec): readonly [number, number] => [x, y];
 
 /** 3 点を通る円弧を SVG のパスに (座標は SVG の向き)。一直線なら線。 */
-function arcPath(start: Vec, mid: Vec, end: Vec): string {
+export function arcPath(start: Vec, mid: Vec, end: Vec): string {
   const [ax, ay, bx, by, cx, cy] = [start.x, -start.y, mid.x, -mid.y, end.x, -end.y];
   const d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
   if (Math.abs(d) < 1e-9) return `M${svg(start)}L${svg(end)}`;

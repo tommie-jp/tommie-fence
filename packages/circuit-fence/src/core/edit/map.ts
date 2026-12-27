@@ -50,6 +50,8 @@ export type Chip = {
   /** 掴んだものを 1 つに指す名札。名前が重なっていなければ名前そのもの。 */
   readonly handle: string;
   readonly type: string;
+  /** 書かれた値。KiCad の記号の形を引くのに要る (`mapKicad.ts`)。 */
+  readonly value: string | null;
   readonly row: number;
   readonly col: number;
   /** 2 端子部品のもう一方の端。1 端子・多端子は null。 */
@@ -285,6 +287,7 @@ export function gridMap(source: string): GridMap {
       id: part.id,
       handle: handleAt(doc.parts, index),
       type: part.type,
+      value: 'value' in part ? part.value : null,
       row: (anchor as Address).row,
       col: (anchor as Address).col,
       to: far ? { row: far.row, col: far.col } : null,

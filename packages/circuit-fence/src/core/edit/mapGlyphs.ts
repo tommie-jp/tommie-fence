@@ -1,5 +1,5 @@
 import { element, num } from 'fence-kit';
-import type { PinSide } from '../parts.ts';
+import type { PinSide, Turn } from '../parts.ts';
 
 /**
  * マップに描く部品の形。**回路図の記号になるべく寄せた似顔絵**で、
@@ -620,3 +620,15 @@ export const leadsFromCentre = (name: GlyphName, pin: string): boolean =>
  */
 export const drawBox = (halfWidth: number, halfHeight: number): string =>
   box(halfWidth * 2, halfHeight * 2);
+
+/**
+ * 記号を回す変換。**反転してから回す** (フェンスの意味と同じ順で、SVG は
+ * 右に書いたものから効くので `rotate` を先に書く)。
+ */
+export function turnOf(turn: Turn): string {
+  const steps = [
+    ...(turn.rotate === 0 ? [] : [`rotate(${num(turn.rotate)})`]),
+    ...(turn.mirror ? ['scale(-1,1)'] : []),
+  ];
+  return steps.length === 0 ? '' : ` ${steps.join(' ')}`;
+}

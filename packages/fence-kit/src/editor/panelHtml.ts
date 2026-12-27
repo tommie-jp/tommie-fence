@@ -494,6 +494,7 @@ ${PALETTE_STYLE}
   .cf-name { fill: var(--cf-ink); font-size: 10px; }
   .cf-pin { stroke: var(--cf-ink); stroke-width: 1.5; }
   .cf-pin-name { fill: var(--vscode-descriptionForeground); font-size: 8px; }
+  .cf-pin-small { font-size: 5.5px; }
   .cf-mark { fill: var(--cf-ink); font-size: 9px; }
   .cf-dot-mark { fill: var(--cf-node); }
   .cf-dot-name { fill: var(--cf-node); font-size: 9px; }

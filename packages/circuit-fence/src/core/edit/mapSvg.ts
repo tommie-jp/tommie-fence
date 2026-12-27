@@ -3,10 +3,10 @@ import { LIMITS } from '../limits.ts';
 import { formatAddress } from '../model/address.ts';
 import {
   drawBox, drawGlyph, glyphOf, glyphSpan, glyphSpanBack, glyphTall, leadsFromCentre, legGap,
-  namePlace,
-  showsPinName,
+  namePlace, showsPinName, turnOf,
 } from './mapGlyphs.ts';
 import type { GlyphName, NamePlace } from './mapGlyphs.ts';
+import { drawMapKicad, kicadMapPins, kicadMapRoom, mapKicadOf } from './mapKicad.ts';
 import type { Chip, ChipPin, Cell, Dot, GridMap, MapNote, WireLine } from './map.ts';
 import { turnSide } from '../parts.ts';
 import type { PinSide, Turn } from '../parts.ts';
@@ -196,6 +196,12 @@ function roomFor(map: GridMap, nudges: ReadonlyMap<Chip, number>): Room {
 
   for (const chip of map.chips) {
     if (chip.to !== null) continue;
+    const kicad = mapKicadOf(chip, PITCH);
+    if (kicad !== null) {
+      const [box, cx, cy] = [kicadMapRoom(kicad, chip.id), x(chip.col), y(chip.row) + (nudges.get(chip) ?? 0)];
+      hold(cx + box.left - EDGE, cy + box.top - EDGE, cx + box.right + EDGE, cy + box.bottom + EDGE);
+      continue;
+    }
     const glyph = glyphOf(chip.type).name;
     const rows = rowsOf(chip.pins, chip.turn);
     const { halfW, halfH } = reachOf(rows, glyph, chip.type);
@@ -274,10 +280,15 @@ function pinPointsOf(chips: readonly Chip[], nudges: ReadonlyMap<Chip, number>):
   const dots = new Map<string, { x: number; y: number }>();
   for (const chip of chips) {
     if (chip.to !== null || chip.pins.length === 0) continue;
+    const nudge = nudges.get(chip) ?? 0;
+    const kicad = mapKicadOf(chip, PITCH);
+    if (kicad !== null) {
+      for (const pin of kicadMapPins(kicad)) dots.set(pinKey(chip.id, pin.name), { x: x(chip.col) + pin.x, y: y(chip.row) + nudge + pin.y });
+      continue;
+    }
     const rows = rowsOf(chip.pins, chip.turn);
     const glyph = glyphOf(chip.type).name;
     const { halfW, halfH } = reachOf(rows, glyph, chip.type);
-    const nudge = nudges.get(chip) ?? 0;
     for (const [side, row] of rows) {
       row.forEach((pin, at) => {
         const spot = pinAt(side, at, row.length, halfW, halfH, legGap(glyph));
@@ -481,18 +492,6 @@ function drawLead(
     x1: num(x2 - ux * stubs[1]!), y1: num(y2 - uy * stubs[1]!), x2: num(x2), y2: num(y2),
   });
   return near + far;
-}
-
-/**
- * 記号を回す変換。**反転してから回す** (フェンスの意味と同じ順で、SVG は
- * 右に書いたものから効くので `rotate` を先に書く)。
- */
-function turnOf(turn: Turn): string {
-  const steps = [
-    ...(turn.rotate === 0 ? [] : [`rotate(${num(turn.rotate)})`]),
-    ...(turn.mirror ? ['scale(-1,1)'] : []),
-  ];
-  return steps.length === 0 ? '' : ` ${steps.join(' ')}`;
 }
 
 /**
@@ -868,6 +867,8 @@ function notchOf(chip: Chip, rows: PinRows, halfW: number, halfH: number, gap: n
 
 /** 1 端子と多端子は空いている辺に名前を置く。箱に落ちた種類は名前を中に入れる。 */
 function drawStanding(chip: Chip, nudge: number): string {
+  const kicad = mapKicadOf(chip, PITCH);
+  if (kicad !== null) return drawMapKicad(kicad, chip.id, nudge);
   const glyph = glyphOf(chip.type);
   const inside = glyph.name === 'box';
   // **名前は箱の中に入れない。** 図は箱の外 (ピンの無い辺) に出すので、
