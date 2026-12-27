@@ -57,7 +57,8 @@ def draw(stats, before, after):
     """版ごとの平均を大きい点、1 回ごと (題の平均) を小さい点で描く。"""
     use_font()
     figure, axes = pyplot.subplots(figsize=(9, 4.6), dpi=130)
-    for row, stat in enumerate(reversed(stats)):
+    ordered = sorted(stats, key=lambda stat: stat["after"]["score"])  # 点の高いほうを上に
+    for row, stat in enumerate(ordered):
         for key, height, color in (("before", row + 0.16, BEFORE_COLOR), ("after", row - 0.16, COLORS["有料"])):
             one = stat[key]
             axes.scatter(one["each"], [height] * one["times"], s=34, color=color, alpha=0.45, linewidth=0, zorder=2)
@@ -66,7 +67,7 @@ def draw(stats, before, after):
             axes.text(max(one["each"]) + 0.5, height, f"{one['score']:.1f}{change}", va="center", fontsize=12, color=INK)
     for color, version, word in ((BEFORE_COLOR, before, "前"), (COLORS["有料"], after, "後")):
         axes.scatter([], [], s=110, color=color, label=f"{word} ({version})")
-    names = [f"{NAMES[s['ai']]}\n{PLANS[s['ai']]}・{tries_text(s)}" for s in reversed(stats)]
+    names = [f"{NAMES[s['ai']]}\n{PLANS[s['ai']]}・{tries_text(s)}" for s in ordered]
     axes.set_yticks(range(len(stats)), names)
     axes.set_ylim(-0.6, len(stats) - 0.4)
     axes.set_xlim(floor_of([stat[key] for stat in stats for key in ("before", "after")], "score", 60), 84)

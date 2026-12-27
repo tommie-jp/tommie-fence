@@ -1,6 +1,6 @@
 import unittest
 
-from compare import compare, table
+from compare import compare, table, draw
 
 
 def row(ai, number, total, version):
@@ -30,6 +30,15 @@ class CompareTest(unittest.TestCase):
     def test_skips_ai_tested_on_one_version_only(self):
         self.assertEqual(compare(full("codex", 80, "1"), "1", "2"), [])
 
+
+
+class OrderTest(unittest.TestCase):
+    def test_puts_the_higher_score_above(self):
+        def side(score):
+            return {"times": 1, "each": [score], "score": score, "numbers": [score]}
+        stats = [{"ai": "codex", "before": side(50), "after": side(70)}, {"ai": "claude", "before": side(78), "after": side(80)}]
+        labels = [label.get_text().split()[0] for label in draw(stats, "1", "2").axes[0].get_yticklabels()]
+        self.assertEqual(labels, ["Codex", "Claude"])  # 後ろほど上
 
 if __name__ == "__main__":
     unittest.main()
