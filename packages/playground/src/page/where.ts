@@ -1,4 +1,5 @@
 import { linkTo } from '../files.ts';
+import { withLang } from '../lang.ts';
 import { ws } from './workspace.ts';
 
 /**
@@ -31,7 +32,8 @@ function devSuffix(link: string): string {
 }
 
 export function showWhere(): void {
-  const link = linkTo(pageUrl(), ws.doc.url);
+  // `?lang=` も残す。落とすと、読み込み直したときに言語が戻る。
+  const link = withLang(linkTo(pageUrl(), ws.doc.url), location.search);
   const hash = ws.doc.fromLink ? location.hash : '';
   history.replaceState(null, '', `${link}${devSuffix(link)}${hash}`);
 }

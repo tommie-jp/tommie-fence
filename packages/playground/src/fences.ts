@@ -137,7 +137,7 @@ function renderLogicOutput(source: string): Output {
   };
 }
 
-/** `cards` は、頁が取って来た KiCad の記号の表 (`page/kicad.ts`)。 */
+/** `cards` は、頁が取って来た KiCad の記号の表 (`page/kicadSymbols.ts`)。 */
 export function render(kind: Kind, source: string, data?: DataSource, cards?: CardTable): Output {
   if (kind === 'circuit') return renderCircuit(source, cards);
   if (kind === 'vna') return renderVnaOutput(source, data);

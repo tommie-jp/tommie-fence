@@ -33,12 +33,6 @@ export const els = {
   qrKind: need('qr-kind'),
   qrCode: need('qr-code'),
   kicadOut: need<HTMLButtonElement>('kicad-out'),
-  // KiCad の記号を探す窓
-  kicad: need<HTMLButtonElement>('kicad'),
-  kicadBox: need<HTMLDialogElement>('kicad-box'),
-  kicadQuery: need<HTMLInputElement>('kicad-query'),
-  kicadSaid: need('kicad-said'),
-  kicadHits: need('kicad-hits'),
   // Markdown の窓
   mdBox: need<HTMLDialogElement>('md-box'),
   fence: need<HTMLSelectElement>('fence'),
@@ -52,6 +46,11 @@ export const els = {
   netlist: need('netlist'),
   messages: need('messages'),
   // 見出しと脚註
+  signBox: need<HTMLDialogElement>('sign-box'),
+  toJa: need('to-ja'),
+  toEn: need('to-en'),
+  devJa: need('dev-ja'),
+  devEn: need('dev-en'),
   leadJa: need('lead-ja'),
   leadEn: need('lead-en'),
   leadLink: need('lead-link'),

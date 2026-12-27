@@ -186,6 +186,45 @@ describe('labels', () => {
     expect(document.getElementById('from')?.textContent).toBe('');
   });
 
+  test('言語の釦で、読み直さずに見出しと URL が替わる', async () => {
+    vi.resetModules();
+    const { applyLanguage, listenLanguage } = await import('./labels.ts');
+    applyLanguage();
+    listenLanguage(() => doc);
+
+    for (const [id, other, lang] of [['to-en', 'to-ja', 'en'], ['to-ja', 'to-en', 'ja']] as const) {
+      document.getElementById(id)?.click();
+      expect(document.documentElement.lang).toBe(lang);
+      expect(location.search).toBe(`?lang=${lang}`);
+      expect(document.getElementById(`lead-${lang}`)?.hidden).toBe(false);
+      expect(document.getElementById(id)?.getAttribute('aria-pressed')).toBe('true');
+      expect(document.getElementById(other)?.getAttribute('aria-pressed')).toBe('false');
+    }
+    history.replaceState(null, '', location.pathname);
+    vi.resetModules();
+  });
+
+  test('版を出す所は、見出しの中にある', () => {
+    expect(document.querySelector('.head #ver')).not.toBeNull();
+  });
+
+  test.each([
+    ['ja', '開発中'],
+    ['en-US', 'In development'],
+  ])('開発中の札は、%s の人には 1 つの言語だけで出す', async (language, text) => {
+    vi.resetModules();
+    const spy = vi.spyOn(navigator, 'language', 'get').mockReturnValue(language);
+    const { applyLanguage } = await import('./labels.ts');
+
+    applyLanguage();
+
+    const shown = [...document.querySelectorAll<HTMLElement>('.head .dev')].filter((el) => !el.hidden);
+    expect(shown).toHaveLength(1);
+    expect(shown[0]?.textContent).toContain(text);
+    spy.mockRestore();
+    vi.resetModules();
+  });
+
   /** リンクで来た人には題を出し、案内の一文は畳む。 */
   test('リンクの図なら、一文の代わりに題を出す', async () => {
     const { syncLead } = await import('./labels.ts');
@@ -201,6 +240,25 @@ describe('labels', () => {
     // 2 つの言語のうち片方だけが出る。
     const shown = ['lead-ja', 'lead-en'].filter((id) => document.getElementById(id)?.hidden === false);
     expect(shown).toHaveLength(1);
+  });
+});
+
+describe('sign', () => {
+  test('開発中の札を押すと看板が開き、閉じると aria-expanded が下りる', async () => {
+    const { listenSign } = await import('./sign.ts');
+    const box = document.getElementById('sign-box') as HTMLDialogElement;
+    box.showModal = () => { box.setAttribute('open', ''); };
+    listenSign();
+
+    for (const id of ['dev-ja', 'dev-en']) {
+      const badge = document.getElementById(id);
+      badge?.click();
+      expect(box.hasAttribute('open')).toBe(true);
+      expect(badge?.getAttribute('aria-expanded')).toBe('true');
+      box.removeAttribute('open');
+      box.dispatchEvent(new Event('close'));
+      expect(badge?.getAttribute('aria-expanded')).toBe('false');
+    }
   });
 });
 

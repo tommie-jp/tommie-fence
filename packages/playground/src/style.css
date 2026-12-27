@@ -38,42 +38,30 @@ body {
 }
 
 h1 { font-size: 1.5rem; margin: 0 0 4px; }
-/* 版は下の署名の中。**見出しには出さない** — 初めて来た人には要らない字で、
-   その分を一文と図に渡す (52 の docs/41)。 */
-.foot .ver { font-family: var(--mono); }
-
-/* KiCad の記号を探す窓 (52 の docs/197 の段 C5)。 */
-.kicad-box {
-  width: min(640px, calc(100vw - 24px));
-  max-height: min(80vh, 720px);
-  box-sizing: border-box;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--ink);
-  background: var(--paper);
+/* 開発中の札。見出しの隣に置き、入らない幅では次の行へ回る。
+   **赤は明暗どちらでも同じ** — 塗りの上の白い字が読める濃さを保つ (`--bad` は暗い画面で薄くなる)。 */
+.head h1 { display: inline-block; margin-right: 10px; }
+.dev {
+  display: inline-block; padding: 2px 10px; border: 0; border-radius: 6px; cursor: pointer;
+  background: #b3261e; color: #fff; font: inherit; font-weight: 700; font-size: 0.9rem; text-align: left; vertical-align: 0.2em;
 }
-.kicad-box[open] { display: flex; flex-direction: column; gap: 8px; }
-.kicad-box::backdrop { background: rgb(0 0 0 / 40%); }
-.kicad-box input { width: 100%; box-sizing: border-box; padding: 8px; font-size: 16px; }
-.kicad-said, .kicad-from { margin: 0; font-size: 0.8rem; color: var(--dim); }
-.kicad-hits { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-.kicad-hits button {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  padding: 8px;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  background: none;
-  cursor: pointer;
+.dev:hover { background: #8f1d17; }
+/* 押すと出るお詫びの看板。**絵は画面の高さに収める** (閉じる釦が下へ逃げない)。 */
+.sign-box {
+  padding: 12px; border: 1px solid var(--line); border-radius: 10px; text-align: center;
+  color: var(--ink); background: var(--paper); max-width: min(94vw, 560px);
 }
-.kicad-hits button:hover, .kicad-hits button:focus-visible { background: var(--ground); }
-.kicad-hits span { font-size: 0.8rem; color: var(--dim); }
+.sign-box::backdrop { background: rgb(0 0 0 / 55%); }
+.sign-box img { display: block; margin: 0 auto; width: auto; height: auto; max-width: 100%; max-height: calc(92svh - 120px); }
+.sign-box p { margin: 8px 0; font-size: 0.75rem; color: var(--dim); }
+.sign-box a { color: inherit; }
+/* 言語の切り替えは右上。いま出しているほうを塗る。 */
+.langs { float: right; display: flex; margin-left: 10px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.langs button { padding: 5px 12px; border: 0; background: var(--paper); color: var(--dim); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.langs button[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 600; }
+.langs button:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
+/* 版は見出しの隣。下の署名に置いていたが、畳んだ姿では署名ごと隠れて読めなかった。 */
+.ver { margin-right: 10px; font-family: var(--mono); font-size: 0.95rem; color: var(--dim); }
 
 /* いま開いている文書を指すリンクの QR (52 の docs/44)。 */
 .qr-box {
@@ -94,7 +82,7 @@ h1 { font-size: 1.5rem; margin: 0 0 4px; }
 
 /* 窓と「試す」の釦。帯の釦 (`select, .bar button`) と同じ見た目で、
    余白だけ広い (押す面が字に近いので)。 */
-.qr-box button, .md-head button, .try button {
+.qr-box button, .sign-box button, .md-head button, .try button {
   font: inherit; font-size: 0.9rem; padding: 4px 12px; cursor: pointer;
   color: var(--ink); background: var(--paper);
   border: 1px solid var(--line); border-radius: 6px;
@@ -116,6 +104,8 @@ h2 { font-size: 0.8rem; margin: 0 0 6px; color: var(--dim); font-weight: 600; }
 .next a { color: var(--ink); }
 /* 狭い画面で 1 行に詰めるときの短い名前。広い画面では長いほうを出す。 */
 .next .short { display: none; }
+/* 行き先に添える「開発中」。見出しの札と同じ赤で、こちらは押せない。 */
+.dev-tag { padding: 0 6px; border-radius: 4px; background: #b3261e; color: #fff; font-size: 0.8em; }
 
 /* 頁の骨。**帯 → マップ → 気に入ったら** を縦に積む (52 の docs/48)。
    字と図は Markdown の窓の中なので、並べ替えるものはもう無い。 */
@@ -426,6 +416,9 @@ body.full .map {
    アプリ (`body.app`) には出さない — あちらに来た人の用は直すこと (docs/35)。 */
 body.full:not(.app) .head { display: block; padding: 6px clamp(8px, 3vw, 16px) 4px; line-height: 1.4; }
 body.full:not(.app) .head h1 { display: inline; margin: 0 6px 0 0; font-size: 0.95rem; }
+body.full:not(.app) .langs button { padding: 4px 10px; font-size: 0.8rem; }
+body.full:not(.app) .head .ver { margin-right: 6px; font-size: 0.8rem; }
+body.full:not(.app) .head .dev { margin-right: 6px; padding: 0 6px; font-size: 0.8rem; vertical-align: baseline; }
 body.full:not(.app) .head .lead { display: inline; font-size: 0.8rem; }
 body.full:not(.app) .lead-link span { display: inline; margin-left: 4px; }
 body.full:not(.app) .next {

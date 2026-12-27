@@ -34,10 +34,20 @@ export type MapHandle = {
   readonly close: () => void;
 };
 
+export type SymbolSource = {
+  /** 索引がもう開いているか (まだなら、取っていることを先に言う)。 */
+  readonly isReady: () => boolean;
+  readonly find: (query: string) => Promise<{ readonly said: string; readonly hits: readonly { readonly ref: string; readonly about: string }[] }>;
+  /** 記号の形を手元へ持って来る。だめなら false。 */
+  readonly take: (ref: string) => Promise<boolean>;
+};
+
 export type MapOptions = {
   readonly frame: HTMLIFrameElement;
   /** 頁が取って来た KiCad の記号の表 (描くたびに訊く)。 */
   readonly cards?: CardSource;
+  /** 部品の検索欄から KiCad の記号を探す口。無ければ、欄は今までどおり種類だけを探す。 */
+  readonly symbols?: SymbolSource;
   /** いまの文書の全文 (Markdown)。 */
   readonly text: () => string;
   /** 書き換わった全文を頁へ返す。 */
@@ -67,7 +77,7 @@ export type MapOptions = {
  */
 const HERE = window.location.origin === 'null' ? null : window.location.origin;
 
-export function openMap({ frame, cards, text, setText, fenceLine, onBind, onStatus, holdBind }: MapOptions): MapHandle {
+export function openMap({ frame, cards, symbols, text, setText, fenceLine, onBind, onStatus, holdBind }: MapOptions): MapHandle {
   // **3 つの言語ぜんぶを渡す。** 文書に何が書いてあるかは開くまで分からず、
   // 1 つの `.md` に 2 つの言語が混ざっていることもある (52 の docs/43)。
   const editors = KINDS.flatMap((kind) => EDITORS[kind]?.(cards) ?? []);
@@ -102,10 +112,23 @@ export function openMap({ frame, cards, text, setText, fenceLine, onBind, onStat
     for (const message of waiting.splice(0)) frame.contentWindow?.postMessage(message, HERE ?? '*');
   };
 
+  /** 記号を探す頼みなら、殻に渡さずここで答える。答えたら true。 */
+  const answerSymbols = ({ kind, text: asked }: Incoming): boolean => {
+    if (symbols === undefined || typeof asked !== 'string' || (kind !== 'findSymbols' && kind !== 'takeSymbol')) return false;
+    if (kind === 'takeSymbol') {
+      void symbols.take(asked).then((took) => { if (took) post({ kind: 'symbolTaken', ref: asked }); });
+      return true;
+    }
+    if (!symbols.isReady()) post({ kind: 'symbols', query: asked, said: 'KiCad の記号の索引を取っています (約 6 MB)…', hits: [] });
+    void symbols.find(asked).then((found) => post({ kind: 'symbols', query: asked, ...found }));
+    return true;
+  };
+
   // **中から来たものだけ聞く。** 頁には他にも postMessage の相手が居うる。
   // 窓が同じでも、出所が違えば聞かない — 枠の中をよその頁へ移されても、その頁の言うことで文書を書き換えない。
   const onMessage = (event: MessageEvent<Incoming>): void => {
     if (event.source !== frame.contentWindow || (HERE !== null && event.origin !== HERE)) return;
+    if (event.data !== null && typeof event.data === 'object' && answerSymbols(event.data)) return;
     // 選び直しは handle の同期の部分で起きる (掴み直して onBind を呼ぶ)。
     const picked = event.data?.kind === 'fence' && typeof event.data.line === 'number' ? event.data.line : null;
     picking = picked !== null;
@@ -131,6 +154,7 @@ export function openMap({ frame, cards, text, setText, fenceLine, onBind, onStat
     view: session.view(),
     // VS Code の undo は届かないので、殻に自前の履歴を持たせる (パネルと同じ)。
     undo: 'own',
+    findsSymbols: symbols !== undefined,
   });
 
   return {

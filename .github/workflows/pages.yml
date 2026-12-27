@@ -47,8 +47,8 @@ jobs:
           path: .kicad-cache
           key: kicad-${{ hashFiles('packages/part-index/src/**') }}
 
-      # --production: minify する・.map を出さない。--kicad: 記号の索引とライブラリも置く (約 18 MB)。
-      - run: npm run build --workspace=playground -- --production --kicad
+      # --production: minify する・.map を出さない。KiCad の記号の索引とライブラリも置く (約 18 MB)。
+      - run: npm run build --workspace=playground -- --production
         env:
           TOMMIE_FENCE_CACHE: ${{ github.workspace }}/.kicad-cache
 

@@ -44,10 +44,10 @@
    **文書の変化は `page/workspace.ts` の `changed(kind)` を通す** — 各所が
    図・一覧・マップを個別に組み直すと呼び漏らしが出るので、映す側が 1 か所で
    受けて 1 通りに揃える。
-   KiCad の記号 (52 の docs/197) も同じで、探す窓は `page/kicad.ts`、図が使う記号を取って来るのは `page/kicadSymbols.ts`。
+   KiCad の記号 (52 の docs/197) も同じで、マップの部品の検索欄に答えるのは `page/kicadIndex.ts`、図が使う記号を取って来るのは `page/kicadSymbols.ts`。
    `.kicad_sch` を開くのは `page/files.ts` (フェンスに直した新しい文書になり、元のファイルへは書き戻さない)、落とすのは `page/kicadOut.ts`。
-   索引 (約 6 MB) とライブラリごとの束は**頁と同じ場所の `kicad/`** に置き、使うときだけ取る。`dist/kicad/` を作るのは
-   `npm run build -w playground -- --kicad` だけ (公式ライブラリを取るので、ふだんのビルドと試験では作らない)。
+   索引 (約 6 MB) とライブラリごとの束は**頁と同じ場所の `kicad/`** に置き、使うときだけ取る。`dist/kicad/` は
+   ふだんのビルドで作る (公式ライブラリを取るのは初回だけ)。`npm run build -w playground -- --no-kicad` なら省く (CI の試験はこれ)。
 6. **外から来た字は境界で確かめる。** URL のハッシュ (`share.ts`) と
    `examples.json` (`examples.ts`) は、読めなければ null か空で返し、
    落とした数を画面に出す。黙って捨てない。

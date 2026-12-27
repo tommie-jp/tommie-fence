@@ -90,6 +90,8 @@ jobs:
             pack: false
             packed: ""
             build: true
+            # KiCad の記号 (12 MB) を取らずに組む。相手のサーバの都合で試験を落とさない。
+            buildArgs: "-- --no-kicad"
             docs: false
             generated: ""
           # MCP のサーバー。9 つのコアを全部呼ぶ。試験は束ねたサーバーを起こして話し、
@@ -190,7 +192,7 @@ jobs:
       # **束ねられることも見る。** 型チェックもテストも `esbuild.mjs` を通らない
       # ので、ここが無いと壊れたビルドが素通りする (実際に踏んだ)。
       - if: matrix.build
-        run: npm run build --workspace=${{ matrix.pkg }}
+        run: npm run build --workspace=${{ matrix.pkg }} ${{ matrix.buildArgs }}
       - if: matrix.generated != ''
         run: npm run examples --workspace=${{ matrix.pkg }}
       - if: matrix.docs
@@ -313,7 +315,10 @@ jobs:
             ok=1
             npm test --workspace="$dir" || ok=0
             if node -e "process.exit(require('./$dir/package.json').scripts?.build ? 0 : 1)"; then
-              npm run build --workspace="$dir" || ok=0
+              # playground は KiCad の記号 (12 MB) を取らずに組む。相手のサーバの都合で試験を落とさない。
+              args=()
+              [ "$pkg" = playground ] && args=(-- --no-kicad)
+              npm run build --workspace="$dir" "${args[@]}" || ok=0
             fi
             echo "::endgroup::"
             [ "$ok" = 1 ] || { echo "::error::$pkg が落ちた"; failed+=("$pkg"); }

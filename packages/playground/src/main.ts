@@ -4,10 +4,10 @@ import { renderTry } from './page/demo.ts';
 import { els } from './page/els.ts';
 import { listenExamples, loadExamples, openFirstExample, unpickExample } from './page/examples.ts';
 import { listenFiles, openShared, openUrl } from './page/files.ts';
-import { listenKicad } from './page/kicad.ts';
 import { listenKicadOut, syncKicadOut } from './page/kicadOut.ts';
 import { bringSymbols } from './page/kicadSymbols.ts';
-import { applyLanguage, showDocName, showFrom, syncLead } from './page/labels.ts';
+import { listenSign } from './page/sign.ts';
+import { applyLanguage, listenLanguage, showDocName, showFrom, syncLead } from './page/labels.ts';
 import { keepOffline, listenGestures, listenSheet, startLayout } from './page/layout.ts';
 import { note, renderLog, say, warn } from './page/log.ts';
 import { migrateOffer } from './migrate.ts';
@@ -142,7 +142,7 @@ async function openFirst(): Promise<void> {
 }
 
 async function start(): Promise<void> {
-  els.ver.textContent = __VERSION__;
+  els.ver.textContent = `v${__VERSION__}`;
   applyLanguage();
   // **どの版を見ているかをログの頭に置く。** 配りかたが終わる前に見て
   // 「直っていない」と読む取り違えを 3 度踏んだ (52 の docs/46)。
@@ -155,11 +155,12 @@ async function start(): Promise<void> {
   // 出ないように (姿は画面の大きさだけで決まり、中身を待つ理由が無い)。
   startLayout();
 
+  listenLanguage(() => ws.doc);
+  listenSign();
   listenMarkdown();
   listenExamples();
   listenFiles();
   listenQr();
-  listenKicad();
   listenKicadOut();
   buildSilk();
   listenSilk();

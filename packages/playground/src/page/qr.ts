@@ -1,4 +1,5 @@
 import { linkTo } from '../files.ts';
+import { withLang } from '../lang.ts';
 import { qrSvg } from '../qr.ts';
 import { listenDialog, openDialog } from './dialog.ts';
 import { els } from './els.ts';
@@ -19,7 +20,7 @@ import { ws } from './workspace.ts';
  */
 function showQr(): void {
   const { name, url } = ws.doc;
-  const link = linkTo(pageUrl(), url);
+  const link = withLang(linkTo(pageUrl(), url), location.search);
   els.qrUrl.textContent = link;
   const shown = name === '' ? 'いまの文書' : name;
   els.qrKind.textContent = url === null

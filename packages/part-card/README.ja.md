@@ -134,7 +134,7 @@ part-card search SDA SCL --pins 8     # ピンの名前と本数で
 - 索引とライブラリは OS のふつうの控えの場所 (Linux なら `~/.cache/tommie-fence`) に置きます。`TOMMIE_FENCE_CACHE` で変えられ、
   消しても作り直せます
 - VS Code (デスクトップ版) はコマンド「KiCad の記号を探して挿入」で、[playground](https://tommie-jp.github.io/tommie-fence/) は
-  「記号を探す」で、探してそのまま図に足せます
+  回路図のマップの部品の検索欄で、探してそのまま図に足せます
 
 ## KiCad の記号を手元へ写す
 

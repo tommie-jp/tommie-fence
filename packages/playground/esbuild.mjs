@@ -7,7 +7,7 @@ import { iconPng } from './scripts/icon.mjs';
 import { writeKicad } from './scripts/kicad.mjs';
 
 /**
- * ページ 1 枚ぶんの組み立て。**外部から取ってくるものは無い** —
+ * ページ 1 枚ぶんの組み立て。**外部から取ってくるのは KiCad の記号だけ** (下) —
  * 3 つの描画コアも例も、ここで 1 つのディレクトリに収める
  * (GitHub Pages に置くだけで動く形にするため)。
  *
@@ -30,13 +30,20 @@ const examples = await writeExamples();
 console.log(`examples: ${examples.length} 本の .md`);
 
 /**
- * KiCad の公式の記号 (52 の docs/197 の段 C5)。**`--kicad` を付けたときだけ**入れる (12 MB を取りに行くので、
- * 手元の組み立てと試験では省く。省いた頁は、探す窓で「入っていません」と言う)。
+ * KiCad の公式の記号 (52 の docs/197 の段 C5)。**既定で入れる** — 手元で組んだ頁でも探せるように。
+ * 公式ライブラリ (12 MB) は初回だけ取り、次からは控え (`~/.cache/tommie-fence`) を使う。
+ * 網に頼りたくない所 (CI の試験) は `--no-kicad` で省く。省いた頁は、探す窓で「探せません」と言う。
  */
-if (process.argv.includes('--kicad')) console.log(`kicad: 記号 ${await writeKicad('dist/kicad')} 個`);
+if (!process.argv.includes('--no-kicad')) {
+  try {
+    console.log(`kicad: 記号 ${await writeKicad('dist/kicad')} 個`);
+  } catch (error) {
+    throw new Error('KiCad の記号を用意できませんでした。無しで組むなら `npm run build -w playground -- --no-kicad`', { cause: error });
+  }
+}
 await cp(fileURLToPath(new URL('sqlite3.wasm', import.meta.resolve('@sqlite.org/sqlite-wasm'))), 'dist/sqlite3.wasm');
 
-for (const name of ['index.html', 'style.css']) {
+for (const name of ['index.html', 'style.css', 'sign.webp']) {
   await cp(`src/${name}`, `dist/${name}`);
 }
 

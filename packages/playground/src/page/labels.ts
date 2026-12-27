@@ -1,3 +1,4 @@
+import { langOf, searchWithLang, type Lang } from '../lang.ts';
 import type { Doc } from '../workspace.ts';
 import { els } from './els.ts';
 
@@ -11,14 +12,32 @@ const REPO = 'https://github.com/tommie-jp/tommie-fence/blob/main';
 /**
  * 一文をどちらの言語で出すか。**片方だけ出す** — 2 つ並べると、読めない
  * ほうの行が図を 1 行ぶん押し下げる (52 の docs/41)。
+ * `?lang=` があればそれに従う (`lang.ts`)。
  * 字は両方 HTML にあるので、するのは hidden の切り替えだけ。
  */
-const JA = navigator.language.startsWith('ja');
+const isJa = (): boolean => langOf(location.search, navigator.language) === 'ja';
 
 export function applyLanguage(): void {
-  document.documentElement.lang = JA ? 'ja' : 'en';
-  els.leadNoteJa.hidden = !JA;
-  els.leadNoteEn.hidden = JA;
+  const ja = isJa();
+  document.documentElement.lang = ja ? 'ja' : 'en';
+  els.devJa.hidden = !ja;
+  els.devEn.hidden = ja;
+  els.leadNoteJa.hidden = !ja;
+  els.leadNoteEn.hidden = ja;
+  els.toJa.setAttribute('aria-pressed', String(ja));
+  els.toEn.setAttribute('aria-pressed', String(!ja));
+}
+
+/** 言語を替える。**URL に書いてから映す** — 読み直しても、リンクを渡しても、選んだ言語のまま。 */
+function switchTo(lang: Lang, doc: Doc): void {
+  history.replaceState(null, '', `${location.pathname}${searchWithLang(location.search, lang)}${location.hash}`);
+  applyLanguage();
+  syncLead(doc);
+}
+
+export function listenLanguage(doc: () => Doc): void {
+  els.toJa.addEventListener('click', () => { switchTo('ja', doc()); });
+  els.toEn.addEventListener('click', () => { switchTo('en', doc()); });
 }
 
 /**
@@ -30,8 +49,8 @@ export function applyLanguage(): void {
  */
 export function syncLead({ fromLink, title }: Doc): void {
   els.leadLink.hidden = !fromLink;
-  els.leadJa.hidden = fromLink || !JA;
-  els.leadEn.hidden = fromLink || JA;
+  els.leadJa.hidden = fromLink || !isJa();
+  els.leadEn.hidden = fromLink || isJa();
   if (fromLink) els.leadTitle.textContent = title;
 }
 

@@ -1,5 +1,6 @@
 import type { MapHandle } from '../map/index.ts';
 import { els } from './els.ts';
+import { mapSymbols } from './kicadIndex.ts';
 import { kicadCards } from './kicadSymbols.ts';
 import { note, reason, warn, warnTo } from './log.ts';
 import { showMarkdown } from './markdown.ts';
@@ -36,6 +37,7 @@ export async function showMap(): Promise<void> {
   map = openMap({
     frame: els.map,
     cards: kicadCards,
+    symbols: mapSymbols,
     text: ws.text,
     // **殻が書き換えたのは文書の全文。** 数え直して、いまのフェンスを描く。
     // どこが変わったかは、窓を開いたときのために控えておく。

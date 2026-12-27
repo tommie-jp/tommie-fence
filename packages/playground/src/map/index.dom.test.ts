@@ -113,6 +113,35 @@ describe('マップを頁に開く', () => {
     });
   });
 
+  test('KiCad の記号を探す頼みに、殻の手前で答える', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const taken: string[] = [];
+    const handle = openMap({
+      frame, text: () => DOC, setText: () => {}, fenceLine: () => FENCE_LINE, onBind: () => {}, onStatus: () => {},
+      symbols: {
+        isReady: () => false,
+        find: (query) => Promise.resolve({ said: '1 個', hits: [{ ref: `A/${query}`, about: '' }] }),
+        take: (ref) => { taken.push(ref); return Promise.resolve(ref !== 'A/bad'); },
+      },
+    });
+    const sent: { readonly kind: string }[] = [];
+    Object.defineProperty(frame, 'contentWindow', { configurable: true, value: { postMessage: (message: { readonly kind: string }) => sent.push(message), close: () => {} } });
+    loaded(frame);
+    sent.length = 0;
+
+    fromFrame(frame, { kind: 'findSymbols', text: '358' });
+    fromFrame(frame, { kind: 'takeSymbol', text: 'A/358' });
+    fromFrame(frame, { kind: 'takeSymbol', text: 'A/bad' });
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+
+    expect(frame.srcdoc).toContain('data-symbols="1"');
+    expect(sent.filter((one) => one.kind === 'symbols')).toMatchObject([{ query: '358', hits: [] }, { query: '358', hits: [{ ref: 'A/358' }] }]);
+    expect(taken).toEqual(['A/358', 'A/bad']);
+    expect(sent.filter((one) => one.kind === 'symbolTaken')).toEqual([{ kind: 'symbolTaken', ref: 'A/358' }]);
+    handle.close();
+  });
+
   test('hands the figure only to a page of its own origin', () => {
     const { frame, handle } = openOne();
     const targets: unknown[] = [];
