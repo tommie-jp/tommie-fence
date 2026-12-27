@@ -5,7 +5,7 @@ import type { Address } from '../model/address.ts';
 import { normalizeNewlines } from '../newlines.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import {
-  FLOW_ADDRESS_REFUSAL, addressTokensOn, addressesOf, applyEdits, diffOf, fail, isOnGrid, locateTokens,
+  FLOW_ADDRESS_REFUSAL, addressTokensOn, addressesOf, applyEdits, diffOf, fail, isOnGrid, locateTokens, spellingsOf,
   writesAddressIntoFlow,
 } from './shared.ts';
 import type { Edit, MoveResult, Span } from './shared.ts';
@@ -137,7 +137,7 @@ function bareTokens(doc: Circuit, source: string, wanted: Address): readonly Tok
     }
     const text = lines[part.line - 1];
     if (text === undefined) continue;
-    const located = locateTokens(text, addressesOf(part), doc.points, cursors.get(part.line) ?? 0);
+    const located = locateTokens(text, addressesOf(part), spellingsOf(doc.points, part), cursors.get(part.line) ?? 0);
     if (located === null) continue;
     cursors.set(part.line, located.end);
 

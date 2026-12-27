@@ -13,7 +13,7 @@ import type { Circuit } from '../model/circuit.ts';
 import type { Endpoint } from '../types.ts';
 import { handleAt, handleOf, partOfHandle } from './handles.ts';
 import { nodesOf, pointEntries } from './point.ts';
-import { addressTokensOn, addressesOf, locateTokens } from './shared.ts';
+import { addressTokensOn, addressesOf, locateTokens, spellingsOf } from './shared.ts';
 
 /**
  * 部品を掴むための**グリッドマップ**。パース済みモデルから即時に描ける
@@ -387,7 +387,7 @@ export function aimAt(source: string, line: number, column: number): Aim | null 
     let cursor = 0;
     let last = here[0] as (typeof here)[number];
     for (const part of here) {
-      const located = locateTokens(text, addressesOf(part), doc.points, cursor);
+      const located = locateTokens(text, addressesOf(part), spellingsOf(doc.points, part), cursor);
       if (located === null) break;
       last = part;
       if (column <= located.end) return { kind: 'part', id: handleOf(doc.parts, part) };

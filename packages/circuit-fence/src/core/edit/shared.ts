@@ -126,6 +126,13 @@ export function addressesOf(part: PartSpec): readonly Address[] {
   return [part.at];
 }
 
+/**
+ * その部品の行を読むときの「綴り → 番地」の表。`points:` の名前に、**この部品が番地に書いた綴り**を足す —
+ * ピン (`Q1.C`) と `down2` は、どの部品の行かが決まらないと番地にならない。
+ */
+export const spellingsOf = (points: ReadonlyMap<string, Address>, part: PartSpec): ReadonlyMap<string, Address> =>
+  new Map([...points, ...addressesOf(part).map((address, index) => [part.spelling[index] ?? '', address] as const)]);
+
 /** 行末コメントの始まり。`#` は行頭か空白の直後だけコメント (YAML の規則)。 */
 const COMMENT = /(^|\s)#/;
 
@@ -337,7 +344,7 @@ export function locatePart(
     const text = lines[part.line - 1];
     if (text === undefined) continue;
     const from = cursors.get(part.line) ?? 0;
-    const located = locateTokens(text, addressesOf(part), doc.points, from);
+    const located = locateTokens(text, addressesOf(part), spellingsOf(doc.points, part), from);
     if (located === null) continue;
     cursors.set(part.line, located.end);
     if (part === target) return { part, text, from, tokens: located.tokens };

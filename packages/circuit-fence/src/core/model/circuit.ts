@@ -2,6 +2,8 @@ import { fenceError, safeToken } from '../errors.ts';
 import { LIMITS } from '../limits.ts';
 import { gateNumbersOf } from '../gateNumbers.ts';
 import { KICAD, kicadNotices } from '../kicadPart.ts';
+import { twoLeadEnd, twoLeadEndNames } from 'fence-kit';
+import { readPinReference } from '../parser/pinReference.ts';
 import { endsHint } from './partEnds.ts';
 import { DEFAULT_PITCH, cornerOf, formatAddress, isNearlyZero, isSameAddress, oldSpellingHint, parseAddress } from './address.ts';
 import type { UnusedPin } from './unused.ts';
@@ -119,7 +121,7 @@ export function buildCircuit(doc: FenceDocument): BuildResult {
   const byId = new Map(parts.map((part) => [part.id, part]));
   // 指す先が無い配線は描けない。1 本落としても残りは描く。
   // ピンの名前は書き方が何通りかあるので、ここで 1 つに揃えてから先へ渡す。
-  const wires = doc.wires
+  const wires = [...doc.wires, ...parts.flatMap((part) => joinsOf(part, byId, doc.points))]
     .map((wire) => resolvePins(wire, byId, errors))
     .filter((wire): wire is WireSpec => wire !== null);
   // 指し先の無い注釈と、書き出せないフェンスを指した注釈は描けない。
@@ -144,6 +146,24 @@ export function buildCircuit(doc: FenceDocument): BuildResult {
     // 何で描いたか (番号) の知らせ (文法の方針 2)。
     notices: [...parts.flatMap(unnamedDipNotice), ...parts.flatMap(mismatchedDiscreteNotice), ...parts.flatMap(gateNumberNotice), ...kicadSymbolNotices(parts), ...(checking ? [...touchesOnBodies(circuit, endpointsOf(circuit)), ...slantedIntoPins(circuit, byId, doc.style.pitch ?? DEFAULT_PITCH)] : [])],
   };
+}
+
+/**
+ * 番地にピンを書いた端 (`resistor Q1.C 5,1`) と、そのピンをつなぐ線。長さは 0 で、図には何も足さない。
+ * **ピンは番地の節点ではない** ので、同じ場所に置いただけではネットリストでつながらない。
+ * 2 端子の端 (`R1.2`) は番地そのものなので、線は要らない。
+ */
+function joinsOf(part: PartSpec, byId: ReadonlyMap<string, PartSpec>, points: Points): WireSpec[] {
+  if (part.kind === 'multi-terminal') return [];
+  const ends = part.kind === 'two-terminal' ? [part.from, part.to] : [part.at];
+  return ends.flatMap((address, index): WireSpec[] => {
+    const written = part.spelling[index] ?? '';
+    const ref = points.has(written) || written.includes(',') ? null : readPinReference(written);
+    const target = ref === null ? undefined : byId.get(ref.part);
+    if (ref === null || target === undefined) return [];
+    if (target.kind === 'two-terminal' && twoLeadEnd(target.type, ref.pin) !== null) return [];
+    return [{ from: { kind: 'cell', address }, to: { kind: 'pin', ...ref }, operator: '--', line: part.line, spelling: [written, written], join: true }];
+  });
 }
 
 /** 記号と型番の極性が食い違うときのお知らせ (52 の docs/119)。図は書かれた記号のまま描く。 */
@@ -443,7 +463,9 @@ function resolvePins(
 
 /** `unused:` のピンを解決する。2 端子の端は、ネットリストと同じ `1` `2` で指す。 */
 function resolveUnused({ part, pin, line }: UnusedPin, byId: ReadonlyMap<string, PartSpec>, errors: FenceError[]): UnusedPin[] {
-  if (byId.get(part)?.kind === 'two-terminal' && (pin === '1' || pin === '2')) return [{ part, pin, line }];
+  const lead = byId.get(part);
+  const index = lead?.kind === 'two-terminal' ? twoLeadEnd(lead.type, pin) : null;
+  if (index !== null) return [{ part, pin: `${index + 1}`, line }];
   const end = resolveEndpoint({ kind: 'pin', part, pin }, line, byId, errors);
   return end?.kind === 'pin' ? [{ part, pin: end.pin, line }] : [];
 }
@@ -467,11 +489,18 @@ function resolveEndpoint(
     return null;
   }
 
+  // 2 端子の部品の端 (`R1.2` `D1.K`) は、置いた番地そのもの。
+  const lead = part.kind === 'two-terminal' ? twoLeadEnd(part.type, endpoint.pin) : null;
+  if (part.kind === 'two-terminal' && lead !== null) return { kind: 'cell', address: lead === 0 ? part.from : part.to };
+
   // ピンを指せるかは種類が多端子かどうかではなく、ピンの表を持っているかで決まる
   // (ポテンショメータのように 2 端子でもピンを 1 本持つ種類がある)。
   const type = partTypeOf(part);
   if (type === null || type.pins === undefined) {
-    errors.push(fenceError(`部品 ${safeToken(part.id)} (${safeToken(part.type)}) にピンの名前はありません。${endsHint(part)}`, line));
+    const problem = part.kind === 'two-terminal'
+      ? `${safeToken(part.id)} (${safeToken(part.type)}) にピン ${safeToken(endpoint.pin)} はありません (${twoLeadEndNames(part.type)})`
+      : `部品 ${safeToken(part.id)} (${safeToken(part.type)}) にピンの名前はありません。${endsHint(part)}`;
+    errors.push(fenceError(problem, line));
     return null;
   }
 

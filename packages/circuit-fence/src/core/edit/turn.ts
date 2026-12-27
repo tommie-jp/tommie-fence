@@ -4,6 +4,7 @@ import { normalizeNewlines } from '../newlines.ts';
 import { nameOfHandle, partOfHandle } from './handles.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import { MIRROR_WORD, isRotationWord, rotationWord } from '../parser/compact.ts';
+import { isStep } from '../parser/partLine.ts';
 import { LIMITS } from '../limits.ts';
 import { partTypeOf, orientOf } from '../parts.ts';
 import type { Turn } from '../parts.ts';
@@ -271,5 +272,7 @@ export function flipPart(source: string, handle: string): RewriteResult {
     return token === undefined ? '' : line.slice(token.column, token.column + token.length);
   };
 
-  return rewriteOf(normalized, editsFor(part.line, tokens, [spelling(1), spelling(0)]));
+  // `down2` は 1 つめの番地から数える綴りなので、入れ替えたら番地で書く。
+  const second = isStep(spelling(1)) ? formatAddress(part.to) : spelling(1);
+  return rewriteOf(normalized, editsFor(part.line, tokens, [second, spelling(0)]));
 }

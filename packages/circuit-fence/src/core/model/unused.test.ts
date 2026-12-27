@@ -40,7 +40,7 @@ describe('使わないピン (unused:)', () => {
     ['unused: [Q1]', 'unused は「部品 ID.ピンの名前」で書きます (例: U1.5)'],
     ['unused: Q1.E', 'unused は `[U1.5, U1.7]` か「- U1.5」を並べたリストで書きます'],
     ['unused: [Q1.E]\nunused: [Q1.E]', 'unused が 2 度書かれています'],
-    ['unused: [R1.3]', '部品 R1 (resistor) にピンの名前はありません'],
+    ['unused: [R1.3]', 'R1 (resistor) にピン 3 はありません (1 / 2)'],
   ])('%s は断る', (written, message) => {
     expect(said(fence(written)).errors.some((one) => one.startsWith(message))).toBe(true);
   });

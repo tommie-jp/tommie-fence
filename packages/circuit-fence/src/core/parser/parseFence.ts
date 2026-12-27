@@ -8,6 +8,8 @@ import type { FenceError, NoteSpec, PartSpec, Result, StyleSpec, WireSpec } from
 import { NOTE_CHARSET, describeChars, isNoteDrawable, unusableChars } from '../tex/escape.ts';
 import { rememberRecentPerCards } from 'fence-kit';
 import { explainPartNames } from './partNames.ts';
+import { explainPinPlaces, readPinPlaces } from './pinPlaces.ts';
+import type { RawParts } from './pinPlaces.ts';
 import { NO_POINTS, parseCompactPart, parseNoteLine, parseNoteText, parseWireLine } from './compact.ts';
 import type { Points } from './compact.ts';
 import { parseDevicePart } from './device.ts';
@@ -171,6 +173,9 @@ function readFence(source: string): ParseResult {
   // 名前は**先に全部集める**。YAML のマップに順は無いので、`points:` を
   // parts: より下に書いても同じように引けないと、書く順を覚えることになる。
   const points = collectPoints(contents, { errors, lineOf });
+  // 部品の番地に書いたピン (`resistor Q1.C 5,1`) は、部品を読む前に場所を決めておく。
+  const pinPlaces = readPinPlaces(rawPartsOf(contents), points, writtenStyle(contents, parsed as Document, points), (id, known) =>
+    parsePartNamed(contents, id, lineOf, known));
 
   for (const pair of contents.items) {
     const key = scalarText(pair.key) ?? '';
@@ -183,7 +188,7 @@ function readFence(source: string): ParseResult {
       // 番地の `,` で割れたフロー形式。かけらを 1 つずつ断らず、囲み方だけを返した。
       continue;
     } else if (key === 'parts') {
-      collectParts(pair.value as ParsedNode | null, { parts, errors, lineOf, points });
+      collectParts(pair.value as ParsedNode | null, { parts, errors, lineOf, points: pinPlaces.points });
     } else if (key === 'wires') {
       collectWires(pair.value as ParsedNode | null, { wires, errors, lineOf, points });
     } else if (key === 'notes') {
@@ -230,7 +235,7 @@ function readFence(source: string): ParseResult {
   // 名前と部品 ID が同じだと、注釈の指し先がどちらを指すのか決められない。
   errors.push(...collidingPoints(contents, parts, lineOf));
 
-  return { doc: { source, title, points, parts, wires, unused: unused ?? [], notes, style, spice }, errors: explainPartNames(errors, parts) };
+  return { doc: { source, title, points, parts, wires, unused: unused ?? [], notes, style, spice }, errors: explainPartNames(explainPinPlaces(errors, pinPlaces.problems), parts) };
 }
 
 /**
@@ -410,6 +415,42 @@ function styleKeyLines(node: ParsedNode | null, lineOf: LineOf): Map<string, num
     if (key !== null && line !== null) lines.set(key, line);
   }
   return lines;
+}
+
+/** `parts:` の中の、名前と値の組。`parts:` が 2 度書かれていれば続けて並べる。 */
+const partPairs = (contents: ParsedNode): readonly Pair[] =>
+  (isMap(contents) ? contents.items : [])
+    .filter((pair) => scalarText(pair.key) === 'parts')
+    .flatMap((pair) => (isMap(pair.value) ? (pair.value.items as Pair[]) : []));
+
+/** 名前 → 1 行の字。同じ名前が 2 度あれば先に書いたほう (`collectParts` も先を採る)。 */
+function rawPartsOf(contents: ParsedNode): RawParts {
+  const raw = new Map<string, string | null>();
+  for (const pair of partPairs(contents)) {
+    const id = scalarText(pair.key);
+    if (id !== null && !raw.has(id)) raw.set(id, scalarText(pair.value));
+  }
+  return raw;
+}
+
+/** その名前の部品だけを読む。理由は `collectParts` が言うので、ここでは捨てる。 */
+function parsePartNamed(contents: ParsedNode, id: string, lineOf: LineOf, points: Points): PartSpec | null {
+  const pair = partPairs(contents).find((one) => scalarText(one.key) === id);
+  const line = lineOf(pair?.key as Node) ?? 1;
+  const text = scalarText(pair?.value);
+  const node = pair?.value as ParsedNode | null | undefined;
+  const part = text !== null ? parseCompactPart(id, text, line, points) : isMap(node) ? parseDevicePart(id, node, line, lineOf, points) : null;
+  return part?.ok === true ? part.value : null;
+}
+
+/** ピンの位置を決める見た目 (`pitch` `standard` `wire-width`)。`style:` は `parts:` より下にも書けるので先に読む。 */
+function writtenStyle(contents: ParsedNode, document: Document, points: Points): StyleSpec {
+  return (isMap(contents) ? contents.items : []).reduce<StyleSpec>((style, pair) => {
+    if (scalarText(pair.key) !== 'style') return style;
+    const written = pair.value as ParsedNode | null;
+    const node = isAlias(written) ? written.resolve(document) : written;
+    return validateStyle(node?.toJSON() as unknown, style, points).value;
+  }, EMPTY_STYLE);
 }
 
 function collectParts(

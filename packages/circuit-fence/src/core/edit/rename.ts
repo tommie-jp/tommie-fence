@@ -5,7 +5,7 @@ import { parseFence } from '../parser/parseFence.ts';
 import type { NoteSpec, WireSpec } from '../types.ts';
 import { isRepeatedName, nameOfHandle, partOfHandle } from './handles.ts';
 import { namesNet } from '../parts.ts';
-import { applyEdits, fail, keySpanOf, locatePart } from './shared.ts';
+import { applyEdits, entryOfPart, fail, keySpanOf, locatePart } from './shared.ts';
 import type { Edit, RewriteResult } from './shared.ts';
 
 /**
@@ -100,6 +100,17 @@ export function renamePart(source: string, handle: string, to: string): RewriteR
     }
   }
 
+  // 部品の番地に書いたピン (`resistor Q1.C 5,1`) も同じ。
+  for (const other of doc.parts) {
+    if (!other.spelling.some((written) => written.startsWith(`${from}.`))) continue;
+    const entry = entryOfPart(doc.parts, lines, other);
+    for (const hit of tokensOf(lines[other.line - 1] ?? '')) {
+      if (!other.spelling.includes(hit.text) || !hit.text.startsWith(`${from}.`)) continue;
+      if (entry !== null && (hit.column < entry.start || hit.column >= entry.end)) continue;
+      edits.push({ line: other.line, column: hit.column, length: from.length, text: to });
+    }
+  }
+
   // 3. 注釈の指し先 (`circle R1`)。**色や種類の綴りは触らない**ので、
   //    その注釈が名前を書ける場所だけを数えて見る (部品を `red` と名付けられる)。
   // **同じ行に先に書いた注釈の続きから探す** (`notes: [circle R1, circle R1 red]`)。
@@ -144,6 +155,7 @@ function renamedAll(source: string, edits: readonly Edit[], from: string): boole
   return yamlErrors(after.errors) <= yamlErrors(before.errors)
     && after.doc.parts.length === before.doc.parts.length
     && !after.doc.wires.some((wire) => pinOf(wire.from) || pinOf(wire.to))
+    && !after.doc.parts.some((part) => part.spelling.some((written) => written.startsWith(`${from}.`)))
     && !after.doc.unused.some(({ part }) => part === from)
     && !after.doc.notes.some((note) => referencesOf(note).includes(from));
 }

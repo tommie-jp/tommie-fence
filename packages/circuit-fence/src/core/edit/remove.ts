@@ -1,9 +1,10 @@
 import { emptiedUnder } from 'fence-kit';
 import { normalizeNewlines } from '../newlines.ts';
 import { isRepeatedName, nameOfHandle, partOfHandle } from './handles.ts';
+import { formatAddress } from '../model/address.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import type { FenceError, NoteSpec, WireSpec } from '../types.ts';
-import { applyRewrite, diffOf, fail } from './shared.ts';
+import { addressesOf, applyRewrite, diffOf, fail, locatePart } from './shared.ts';
 import type { Edit, LineEdit, Rewrite } from './shared.ts';
 import type { UnusedSpec } from '../parser/unused.ts';
 import { deviceBodyLines, isDevicePart } from './device.ts';
@@ -133,7 +134,20 @@ export function deletePart(source: string, handle: string): RemovalResult {
   for (const line of unused.drop) drop.add(line);
   drop.delete(0);
 
-  return removal(normalized, drop, wireLines.size, unused.edits);
+  // **ほかの部品が番地に書いていたピン (`resistor Q1.C 5,1`) は、今の番地に直して残す。** 部品ごと消すと、
+  // 消すつもりの無い部品まで無くなる。続けて `down2` と書いた端は、そのままで同じ場所になる。
+  const repinned = lastOfName ? doc.parts.flatMap((other): Edit[] => {
+    if (other === part || drop.has(other.line)) return [];
+    const located = locatePart(doc, lines, other.id);
+    return (located?.tokens ?? []).flatMap((token, index) => {
+      const address = addressesOf(other)[index];
+      return address === undefined || !(other.spelling[index] ?? '').startsWith(`${part.id}.`)
+        ? []
+        : [{ line: other.line, column: token.column, length: token.length, text: formatAddress(address) }];
+    });
+  }) : [];
+
+  return removal(normalized, drop, wireLines.size, [...unused.edits, ...repinned]);
 }
 
 export function deleteWire(source: string, line: number): RemovalResult {

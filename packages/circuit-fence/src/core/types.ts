@@ -219,6 +219,8 @@ export type WireSpec = {
    * (部品の `spelling` と同じ理由。52 の docs/54 の段 1)。
    */
   readonly spelling: readonly [string, string];
+  /** 部品の番地に書いたピンと、その端をつなぐ長さ 0 の線 (`model/circuit.ts` が足す)。書かれた配線ではない。 */
+  readonly join?: true;
 };
 
 /** 番地の端。図の幾何を見るところ (曲がり角・T 字) は番地しか扱えない。 */

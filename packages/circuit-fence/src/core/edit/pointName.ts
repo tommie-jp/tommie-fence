@@ -4,7 +4,7 @@ import { isReferenceable, LIMITS } from '../limits.ts';
 import { normalizeNewlines } from '../newlines.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import { safeToken } from '../errors.ts';
-import { addressTokensOn, addressesOf, fail, locateTokens } from './shared.ts';
+import { addressTokensOn, addressesOf, fail, locateTokens, spellingsOf } from './shared.ts';
 import type { Edit, RewriteResult, Span } from './shared.ts';
 import { nodesOf } from './point.ts';
 import type { PartFields } from 'fence-kit';
@@ -79,7 +79,7 @@ function tokensSpelling(doc: Circuit, source: string, wanted: string): readonly 
   for (const part of doc.parts) {
     const text = lines[part.line - 1];
     if (text === undefined) continue;
-    const located = locateTokens(text, addressesOf(part), doc.points, cursors.get(part.line) ?? 0);
+    const located = locateTokens(text, addressesOf(part), spellingsOf(doc.points, part), cursors.get(part.line) ?? 0);
     if (located === null) continue;
     cursors.set(part.line, located.end);
 

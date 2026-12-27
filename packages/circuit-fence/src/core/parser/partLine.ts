@@ -1,7 +1,8 @@
 import { schematicSpellingFor } from 'fence-kit';
 import { fail, ok, safeToken } from '../errors.ts';
 import { LIMITS } from '../limits.ts';
-import { formatAddress, isSameAddress } from '../model/address.ts';
+import { ADDRESS_RANGE, formatAddress, isSameAddress } from '../model/address.ts';
+import type { Address } from '../model/address.ts';
 import { DEVICE, closestPartType, lookupPartType, partTypeNames, resolvePartTypeName, type PartTypeName } from '../parts.ts';
 import type { PartSpec, PortDirection, Result } from '../types.ts';
 import { modelProblem } from './models.ts';
@@ -142,6 +143,31 @@ const tagList = (): string =>
 
 const isPartTag = (key: string): key is PartTag => Object.hasOwn(PART_TAGS, key);
 
+/** 2 つめの番地を、1 つめからの向きとマスの数で書いた形 (`down2` `right1.5`)。 */
+const STEP = /^(up|down|left|right)(\d+(?:\.\d+)?)$/;
+
+/** その綴りが `down2` の形か。書き戻しと、端の入れ替え (`edit/turn.ts`) が見分けに使う。 */
+export const isStep = (token: string): boolean => STEP.test(token);
+
+/**
+ * 2 つめの番地。番地・名前・ピンのほかに `down2` も読む — 1 つめをピンで書いた部品は、相手の番地に端数が付くので、
+ * 数えさせずに「そこから下へ 2 マス」と書けるようにする。**向きと長さは 1 語** (離すと、長さを忘れたとき値と取り違える)。
+ */
+function readSecondEnd(token: string, from: Address, line: number, points: Points): Result<Address> {
+  const step = points.has(token) ? null : STEP.exec(token);
+  if (step === null) return readAddress(token, line, points);
+
+  const length = Number(step[2]);
+  if (length === 0) return fail(`${safeToken(token)} は長さが 0 です (down2 のように書きます)`, line, token);
+  const [row, col] = { up: [-length, 0], down: [length, 0], left: [0, -length], right: [0, length] }[step[1] as 'up'] as [number, number];
+  const trim = (value: number): number => Number(value.toFixed(LIMITS.addressDecimals));
+  const to = { row: trim(from.row + row), col: trim(from.col + col) };
+  if (to.row < 0 || to.col < 0 || to.row > LIMITS.rows - 1 || to.col > LIMITS.columns - 1) {
+    return fail(`${safeToken(token)} の先は番地の外です (${ADDRESS_RANGE})`, line, token);
+  }
+  return ok(to);
+}
+
 function readTwoTerminal(head: PartHead, rest: string[]): Result<PartSpec> {
   const { id, type, written, line, points } = head;
   const [fromToken, toToken, ...extra] = rest;
@@ -152,7 +178,7 @@ function readTwoTerminal(head: PartHead, rest: string[]): Result<PartSpec> {
 
   const from = readAddress(fromToken, line, points);
   if (!from.ok) return from;
-  const to = readAddress(toToken, line, points);
+  const to = readSecondEnd(toToken, from.value, line, points);
   if (!to.ok) return to;
 
   if (isSameAddress(from.value, to.value)) {
