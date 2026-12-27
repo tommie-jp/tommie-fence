@@ -47,9 +47,11 @@ export function swallowedNotes(source: string): SwallowedNote[] {
 
     if (!/^#[\p{L}\p{N}]/u.test(line.slice(read.comment, read.comment + 3))) return;
     const last = value.length - 1;
-    // 値がまだ無い (行ごとのコメント・`parts: #…`) か、値が閉じている (引用符・フロー形式) なら、切れた字は無い。
-    if (value === '' || value.endsWith(':') || value.trim() === '-') return;
-    if (read.quoted[last] === true || (read.depths[last] ?? 0) > 0) return;
+    // 値がまだ無い (行ごとのコメント・`parts: #…`) か、値が閉じている (引用符) なら、切れた字は無い。
+    if (value === '' || value.endsWith(':') || value.trim() === '-' || read.quoted[last] === true) return;
+    // フロー形式の括弧と `,` の後ろも、値は切れていない。括弧の外なら、同じ字でも値の一部。
+    if (/[,[{]$/.test(value) && read.after.depth > 0) return;
+    if (/[\]}]$/.test(value) && (read.depths[last] ?? 0) > 0) return;
 
     const word = shorten(line.slice(read.comment).split(/\s/, 1)[0] ?? '');
     notes.push({

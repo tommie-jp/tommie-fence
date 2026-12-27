@@ -128,6 +128,25 @@ describe('束ねた画面を、公式の宿主側の実装と本物のサーバ�
     expect($('#stage')?.classList.contains('zoomed')).toBe(false);
   });
 
+  it('枠に収めた幅が変わったあとの拡大は、今の幅から数える (窓の高さだけを変えると、幅の知らせは来ない)', () => {
+    let fitted = 900;
+    const { prototype } = dom.window.HTMLImageElement;
+    Object.defineProperty(prototype, 'clientWidth', { configurable: true, get: () => fitted });
+    const width = (): string => ($('#figure') as HTMLElement | null)?.style.width ?? '';
+    try {
+      press('[data-act="fit"]');
+      press('[data-act="zoom-in"]');
+      expect(width()).toBe('1350px');
+      press('[data-act="fit"]');
+      fitted = 600;
+      press('[data-act="zoom-in"]');
+      expect(width()).toBe('900px');
+    } finally {
+      Reflect.deleteProperty(prototype, 'clientWidth');
+      press('[data-act="fit"]');
+    }
+  });
+
   it('「全画面」を押すと宿主に全画面を頼み、もう 1 度押すと会話の中へ戻る。宿主が閉じたときも追う', async () => {
     const asked: string[] = [];
     bridge.onrequestdisplaymode = ({ mode }) => {

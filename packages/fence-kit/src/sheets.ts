@@ -16,10 +16,13 @@ import { isLang, type Lang } from './lang.ts';
 import { applyExpectations } from './expect.ts';
 import { linkColorOf, planLinks } from './sheetLinks.ts';
 import type { LinkLook, SheetPoint, StackLink } from './sheetLinks.ts';
+import { swallowedNotes } from './swallowed.ts';
 
 /** 枚の外 (一番外側) に書けるキー。`board` と `style` は枚が書かなかったときの既定になる。 */
 export const SHEET_TOP_KEYS = ['title', 'sheets', 'links', 'board', 'style', 'expect'] as const;
 const SHARED_KEYS = ['board', 'style'] as const;
+/** 枚には渡さないキー。 */
+const UNSEEN_KEYS: readonly string[] = ['title', 'links', 'expect'];
 
 /** フェンスごとに足せる、枚が書かなかったときの既定になるキー (copper の `f:` など)。 */
 export type SheetOptions = {
@@ -90,6 +93,8 @@ export type SheetSplit = {
   readonly problems: readonly SheetProblem[];
   /** `sheets:` の行 (1 始まり)。 */
   readonly sheetsLine: number | null;
+  /** 枚には渡らない行 (1 始まり)。外の `title:` `links:` `expect:` と、組み直す枚の `title:` `name:`。 */
+  readonly unseenLines: ReadonlySet<number>;
 };
 
 const KEY_LINE = /^([A-Za-z_][\w-]*):(.*)$/;
@@ -164,10 +169,14 @@ export function splitSheets(source: string, extra: SheetOptions = {}): SheetSpli
   const links: SheetLink[] = [];
   let figureTitle: string | null = null;
   let sheetsLine: number | null = null;
+  const unseenLines = new Set<number>();
   const raw: { readonly name: string | null; readonly lines: string[]; readonly firstLine: number }[] = [];
 
   for (const block of blocks) {
     const line = block.start + 1;
+    if (UNSEEN_KEYS.includes(block.key)) {
+      for (let at = block.start; at < block.end; at += 1) unseenLines.add(at + 1);
+    }
     if (block.key === 'sheets') {
       sheetsLine ??= line;
       if (block.rest !== '') {
@@ -241,6 +250,7 @@ export function splitSheets(source: string, extra: SheetOptions = {}): SheetSpli
     for (let at = 0; at < body.length; at += 1) {
       const match = /^name:(.*)$/.exec(body[at] ?? '');
       if (match === null) continue;
+      unseenLines.add(one.firstLine + at);
       name = unquote(dropComment(match[1] ?? ''));
       // 枚が `title:` を持つならそちらを使う。
       body[at] = titled || name === '' ? '' : titleLine(figureTitle === null ? name : `${figureTitle}${nameJoinOf(lang)}${name}`, index, lang);
@@ -249,6 +259,7 @@ export function splitSheets(source: string, extra: SheetOptions = {}): SheetSpli
     if (titled) {
       // 枚が書いた題にも `(N枚め)` を付ける。行の数は変えない (行番号を元のフェンスへ戻すため)。
       const at = body.findIndex((text) => /^title:/.test(text));
+      unseenLines.add(one.firstLine + at);
       body[at] = titleLine(unquote(dropComment((body[at] ?? '').slice('title:'.length))), index, lang);
     }
     // **名前を書かなかった枚は `1枚め` `2枚め`。** links でもこの名前で指す。
@@ -281,7 +292,7 @@ export function splitSheets(source: string, extra: SheetOptions = {}): SheetSpli
       lang,
     };
   });
-  return { sheets, links, problems, sheetsLine };
+  return { sheets, links, problems, sheetsLine, unseenLines };
 }
 
 /** 枚の中の行 (1 始まり) を元のフェンスの行へ戻す。 */
@@ -502,6 +513,11 @@ export function renderSheets<E extends SheetError, R extends SheetResult<E>>(
   const offset = options.offset ?? 0;
   const split = splitSheets(source, options.lang === undefined ? sheetOptions : { ...sheetOptions, lang: options.lang });
   const own: E[] = split.problems.map((problem) => kit.makeError(problem.message, problem.line, false));
+
+  // 枚の中の行は枚を描く側が見る。枚に渡らない行で YAML のコメントになった字は、ここで言う。
+  own.push(...swallowedNotes(source)
+    .filter(({ line }) => split.unseenLines.has(line))
+    .map(({ message, line }) => kit.makeError(message, line, true)));
 
   // 描くのは上限まで。越えた分は、描かずに誤りとして言う (図は出るが、全部は描けていない)。
   const sheets = split.sheets.slice(0, SHEETS_MAX);
