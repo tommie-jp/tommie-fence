@@ -1,5 +1,5 @@
 import type { PartRatings } from 'fence-kit';
-import { partValueProblem, readLedStates, readOnboardChoice, readPlateColor, readRating, readPinUses } from 'fence-kit';
+import { bentWireOnBoard, partValueProblem, schematicAddressOnBoard, readLedStates, readOnboardChoice, readPlateColor, readRating, readPinUses } from 'fence-kit';
 import { fail, ok, safeToken } from '../errors.ts';
 import { LIMITS, clampText } from '../limits.ts';
 import { parseAddress } from '../model/address.ts';
@@ -107,6 +107,11 @@ export function parseCompactPart(
     id, type, written: typeToken, variant, holes: [], turn: NO_TURN,
     value: null, label: null, at: null, pins: null, anchored: false, labelTagged: false, block: false, line,
   };
+
+  // **最初の穴の所に回路図の番地 (`5,1`)。** 値として集めると「抵抗値として読めません」になり、直す所が伝わらない。
+  const first = rest[0] === '@' ? rest[1] : rest[0];
+  const misread = first === undefined ? null : schematicAddressOnBoard(first, 'a5');
+  if (misread !== null) return fail(`部品 ${safeToken(id)}: ${misread}`, line, first);
 
   if (rest[0] === '@') {
     const target = rest[1];
@@ -375,6 +380,8 @@ export function parseWireSpec(text: string, line: number): Result<readonly WireS
   const rest = tokens.slice(index);
 
   if (chain.length < 2 || index % 2 === 0) {
+    const bent = bentWireOnBoard(head);
+    if (bent !== null) return fail(bent, line);
     return fail('配線は「端点 -- 端点 [-- 端点 …] [色]」の形で書きます', line);
   }
   if (rest.length > 1) return fail('配線の行に余分な語があります (色は 1 語だけ書けます)', line);

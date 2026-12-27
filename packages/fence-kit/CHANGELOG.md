@@ -7,6 +7,7 @@
 
 ### Added
 
+- ほかのフェンスの書き方を書いたときの直し方を返す関数 (`boardSpellingFor` `schematicSpellingFor` `schematicAddressOnBoard` `bentWireOnBoard`)
 - マップの部品の検索欄から、KiCad の記号も探せる口。`panelHtml` の `findsSymbols` を真にしたホストへ `findSymbols` `takeSymbol` を送り、
   `symbols` `symbolTaken` の答えを一覧の下に出す。渡さないホスト (VS Code の拡張) の動きは変わらない
 

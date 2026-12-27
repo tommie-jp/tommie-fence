@@ -5,7 +5,8 @@ import { LIMITS } from '../limits.ts';
 import { parseAddress } from '../model/address.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import { footprintOf } from '../parts/footprint.ts';
-import { isKnownType, placeableNames, splitPartType } from '../parts/types.ts';
+import { unknownTypeHint } from '../parser/parts.ts';
+import { isKnownType, splitPartType } from '../parts/types.ts';
 import type { FenceError, PartSpec } from '../types.ts';
 import { diffAfter } from './diff.ts';
 import { locateTokens } from './shared.ts';
@@ -169,7 +170,7 @@ export function setField(source: string, id: string, field: PartField, text: str
       return fail(
         isKnownType(type)
           ? `${safeToken(written)} はまだ置けません`
-          : `知らない部品の種類です: ${safeToken(written)} (${placeableNames().slice(0, 6).join(' / ')} など)`,
+          : `知らない部品の種類です: ${safeToken(written)} (${unknownTypeHint(written)})`,
         layout.line,
       );
     }

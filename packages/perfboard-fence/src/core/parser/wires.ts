@@ -1,3 +1,4 @@
+import { bentWireOnBoard } from 'fence-kit';
 import { colorHint, isColor } from '../color.ts';
 import { fenceError, safeToken } from '../errors.ts';
 import type { Parsed } from './parts.ts';
@@ -20,6 +21,8 @@ export function parseWireLine(line: string): Parsed<WrittenWire> {
   const trimmed = line.trim();
   const found = WIRE.exec(trimmed);
   if (!found) {
+    const bent = bentWireOnBoard(trimmed);
+    if (bent !== null) return fail(bent);
     return fail(`配線は \`穴 -- 穴\` の形で書きます (例: b7 -- c5): ${safeToken(trimmed)}`);
   }
 

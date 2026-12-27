@@ -1,5 +1,5 @@
 import type { BoardPart, Connector, NamedChip } from 'fence-kit';
-import { boardPartNames, connectorNames, lookupBoardPart, lookupConnector, lookupNamedChip, namedChipTypes } from 'fence-kit';
+import { boardPartNames, boardSpellingFor, connectorNames, lookupBoardPart, lookupConnector, lookupNamedChip, namedChipTypes } from 'fence-kit';
 import { aliasNames } from '../parts/aliases.ts';
 import { safeToken } from '../errors.ts';
 
@@ -169,6 +169,10 @@ export const knownPartTypes = (): readonly string[] => [
  * ならないので、そこは範囲そのものを言う。
  */
 export function describeUnknownType(type: string): string {
+  // 回路図の種類なら、一覧より先に基板の図での書き方を言う。
+  const other = boardSpellingFor(type);
+  if (other !== null) return other;
+
   // `capacitor/` や `/ceramic` は書きかけ。パーサは姿に割らずに丸ごと渡してくるので、
   // 全部の種類を並べるより、書き方そのものを見せたほうが直る。
   if (type.includes('/')) return '姿は「種類/姿」の形で書きます (例: capacitor/ceramic)';

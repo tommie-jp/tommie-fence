@@ -30,7 +30,6 @@ export const OVERSIZED = {
   'packages/breadboard-fence/src/core/index.ts': 930,
   'packages/fence-kit/src/editor/panelHtml.ts': 974,
   'packages/breadboard-fence/src/core/router/route.ts': 911,
-  'packages/circuit-fence/src/core/parser/compact.ts': 835,
 };
 
 /** 数えるファイル: パッケージのソースと、リポジトリの道具。試験と生成物 (`*.gen.ts`) は外す。 */

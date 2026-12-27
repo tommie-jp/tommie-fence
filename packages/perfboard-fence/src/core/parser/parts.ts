@@ -9,7 +9,7 @@ import { footprintOf } from '../parts/footprint.ts';
 import { MIRROR_REFUSAL, MIRROR_WORD, NO_TURN, isTurned, orientOf, refusesMirror, rotationOf } from '../parts/orient.ts';
 import type { Turn } from '../parts/orient.ts';
 import { SOCKET_LOOK, isNestedType, placeableNames, splitPartType } from '../parts/types.ts';
-import { lookupConnector, partValueProblem, readPlateColor } from 'fence-kit';
+import { boardSpellingFor, lookupConnector, partValueProblem, schematicAddressOnBoard, readPlateColor } from 'fence-kit';
 import type { FenceError, PartSpec, Spelling } from '../types.ts';
 
 export type Parsed<T> =
@@ -66,6 +66,14 @@ function leadingHoles(tokens: readonly string[], wanted: number, most: number, b
   return holes;
 }
 
+/** 知らない種類に添える案内。回路図の種類なら基板の図での書き方、そうでなければ書ける種類の全部。 */
+export const unknownTypeHint = (written: string): string =>
+  boardSpellingFor(written) ?? `使えるのは ${unknownList()}`;
+
+/** 大きさ違いの `dip8` `sip3` は並べず、`dipN` `sipN` にまとめる。 */
+const unknownList = (): string =>
+  [...placeableNames().filter((name) => !/^(?:dip|sip)\d+$/.test(name)), 'dipN', 'sipN'].join(' / ');
+
 /** 数を選べる形の穴の数 (`2〜6`)。決まった数なら 1 つ。 */
 const holeCount = (footprint: { readonly holes: number; readonly minHoles?: number }): string =>
   (footprint.minHoles === undefined ? `${footprint.holes}` : `${footprint.minHoles}〜${footprint.holes}`);
@@ -99,8 +107,7 @@ export function parsePartLine(id: string, line: string, board: BoardExtent = ANY
       return fail(`${safeToken(written)} は入れ子で書きます (type: device / at: top / pins: + -)`, written);
     }
     return fail(
-      `知らない部品の種類です: ${safeToken(written)}`
-      + ` (${placeableNames().slice(0, 6).join(' / ')} / dipN / sipN など)`,
+      `知らない部品の種類です: ${safeToken(written)} (${unknownTypeHint(written)})`,
       written,
     );
   }
@@ -136,6 +143,8 @@ export function parsePartLine(id: string, line: string, board: BoardExtent = ANY
   }
   for (const hole of holes) {
     if (!isAddressSpelling(hole)) {
+      const other = schematicAddressOnBoard(hole, 'b3');
+      if (other !== null) return fail(other, hole);
       return fail(`穴の番地として読めません: ${safeToken(hole)} (行の名前 + 列の番号、例: b3)`, hole);
     }
   }
