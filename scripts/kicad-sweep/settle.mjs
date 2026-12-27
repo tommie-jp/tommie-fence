@@ -19,8 +19,8 @@ function writeList(path, results) {
   console.log(`\n見つけた物の一覧: ${path}`);
 }
 
-/** `known` は表の URL、`command` は書き直すときに打つ物 (`npm run kicad:pads`)。違いがあれば終了コードを 1 にする。 */
-export function settle({ results, checks, known: url, command, isPartial, update = false, list = null }) {
+/** `known` は表の URL、`command` は書き直すときに打つ物 (`npm run kicad:pads`)、`elsewhere` は組に分けたときにほかの組が回す記号。違いがあれば終了コードを 1 にする。 */
+export function settle({ results, checks, known: url, command, isPartial, update = false, list = null, elsewhere }) {
   for (const { check, symbols, count, example } of totals(results, checks)) {
     console.log(`${String(symbols).padStart(6)} 個 ${String(count).padStart(7)} 件  ${check.padEnd(10)}${checks[check]}${example === '' ? '' : `\n${' '.repeat(21)}例: ${JSON.stringify(example)}`}`);
   }
@@ -31,7 +31,7 @@ export function settle({ results, checks, known: url, command, isPartial, update
     console.log(`\n${file} を書き直しました`);
   }
   const known = JSON.parse(readFileSync(url, 'utf8'));
-  const { worse, stale } = compare(results, known, { isPartial, checks });
+  const { worse, stale } = compare(results, known, { isPartial, checks, elsewhere });
   said(worse, ({ ref, check, was, count, detail, at }) => `  増えた: ${check} ${ref}${at ? ` (${[at.id, at.words].filter(Boolean).join(' ')})` : ''} ${was} → ${count} 件。${detail}`, '増えました');
   said(stale, ({ ref, check, was, count }) => `  減った: ${check} ${ref} ${was} → ${count} 件`, '減りました');
   if (worse.length + stale.length === 0) {

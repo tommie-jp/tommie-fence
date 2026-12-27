@@ -1,7 +1,7 @@
 // 結線の試験 (kicad:nets) とフットプリントの突き合わせ (kicad:pads) の、比べ方そのものの試験。書庫は読まない (記号は手で書いた物)。
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { batchesOf } from './batches.mjs';
+import { batchesOf, shardOf } from './batches.mjs';
 import { filesOf, padsOf } from './footprints.mjs';
 import { isMatch, matchPads } from './padding.mjs';
 import { parseArgs } from './report.mjs';
@@ -111,5 +111,23 @@ describe('引数と束', () => {
 
   test('書庫に無い名前は断る', () => {
     assert.throws(() => batchesOf([{ library: 'My', symbols: symbol() }], ['Mine']), /Mine/);
+  });
+
+  const batches = Array.from({ length: 11 }, (_, at) => ({ library: `L${at}`, names: ['a', 'b'] }));
+  const refsOf = (some) => some.flatMap(({ library, names }) => names.map((name) => `${library}/${name}`)).sort();
+
+  for (const count of [1, 2, 3, 4, 5]) {
+    test(`${count} 組に分けて合わせると、抜けも重なりも無く全数になる`, () => {
+      const shards = Array.from({ length: count }, (_, at) => shardOf(batches, { index: at + 1, count }));
+      const sizes = shards.map(({ mine }) => mine.length);
+
+      assert.deepEqual(refsOf(shards.flatMap(({ mine }) => mine)), refsOf(batches));
+      assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1, `束の数の差は 1 まで: ${sizes}`);
+      for (const { mine, elsewhere } of shards) assert.deepEqual([...refsOf(mine), ...elsewhere].sort(), refsOf(batches));
+    });
+  }
+
+  test('分けなければ全部が自分の分', () => {
+    assert.deepEqual(shardOf(batches, null), { mine: batches, elsewhere: new Set() });
   });
 });

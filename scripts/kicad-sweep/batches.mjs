@@ -4,6 +4,9 @@ import { kicadParentOf } from '../../packages/fence-kit/src/index.ts';
 /** 働き手に 1 度に渡す記号の数。大きいと、終わりぎわに 1 人だけが働く。 */
 const BATCH = 60;
 
+/** 働き手に 1 度に渡す記号の字の長さの目安。大きい FPGA ばかりの束を 1 人に持たせない (kicad:nets・kicad:every が使う)。 */
+export const HEAVY = 1_000_000;
+
 /** 名前と、その `extends` の親だけの字 (ライブラリ全部を働き手へ写さない)。 */
 function textsFor(names, symbols) {
   const texts = new Map();
@@ -39,4 +42,15 @@ export function batchesOf(libraries, only, heavy = Infinity) {
   const unknown = only.filter((ref) => !known.has(ref));
   if (unknown.length > 0) throw new Error(`公式ライブラリに無い名前です: ${unknown.join(', ')}`);
   return batches;
+}
+
+/** 束を順に組へ配り、`shard.index` 組め (1 から) の束と、ほかの組が回す記号の参照を返す。`shard` が null なら全部が自分の分。 */
+export function shardOf(batches, shard) {
+  if (shard === null) return { mine: batches, elsewhere: new Set() };
+  const isMine = (at) => at % shard.count === shard.index - 1;
+  const others = batches.filter((_, at) => !isMine(at));
+  return {
+    mine: batches.filter((_, at) => isMine(at)),
+    elsewhere: new Set(others.flatMap(({ library, names }) => names.map((name) => `${library}/${name}`))),
+  };
 }

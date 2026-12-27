@@ -16,8 +16,15 @@ function whole(name, text, least) {
   return value;
 }
 
+/** `2/3` (3 組のうちの 2 組め) を読む。 */
+function shardFrom(text) {
+  const [, index, count] = (/^(\d+)\/(\d+)$/.exec(text) ?? []).map(Number);
+  if (index === undefined || index < 1 || index > count) throw new Error(`--shard は 2/3 (3 組のうちの 2 組め) の形で書きます (${JSON.stringify(text)})`);
+  return { index, count };
+}
+
 /** 値の付く指定。残りは付かない。 */
-const WITH_VALUE = ['html', 'list', 'sample', 'seed', 'jobs'];
+const WITH_VALUE = ['html', 'list', 'sample', 'seed', 'jobs', 'shard'];
 const SWEEP_TAKES = ['no-turns', 'update', 'html', 'sample', 'seed', 'jobs'];
 
 /** `takes` はその命令が受ける指定。 */
@@ -40,8 +47,10 @@ export function parseArgs(args, cpus = 8, takes = SWEEP_TAKES) {
     sample: whole('sample', flags.get('sample') ?? '0', 0),
     seed: whole('seed', flags.get('seed') ?? '1', 0),
     jobs: whole('jobs', flags.get('jobs') ?? String(Math.min(8, Math.max(1, cpus - 1))), 1),
+    shard: flags.has('shard') ? shardFrom(flags.get('shard')) : null,
   };
   if (options.update && (options.only.length > 0 || !options.turns || !options.kicad)) throw new Error('--update は全数・全部の向き (と KiCad) で回すときだけ使えます (一部の結果で表を消さないため)');
+  if (options.shard !== null && (options.update || options.only.length > 0)) throw new Error('--shard は全数を分けて回すときだけ使えます (--update や名指しとは一緒に使えません)');
   if (options.sample > 0 && options.html === null) throw new Error('--sample は --html と一緒に使います');
   return options;
 }
@@ -52,8 +61,9 @@ export function parseArgs(args, cpus = 8, takes = SWEEP_TAKES) {
  * - `worse`: 表に無いか、表より増えた物。**これがあれば落とす**
  * - `stale`: 表より減った物。直ったので、表を書き直させる (残すと、次に壊れても気付かない)
  * - `isPartial`: 一部の記号だけを回した。回していない記号のことは言わない
+ * - `elsewhere`: 組に分けたときに、ほかの組が回す記号。表にあって**どの組にも無い**記号 (書庫から消えた物) は `stale` に入れる
  */
-export function compare(results, known, { isPartial = false, turns = true, checks = CHECKS } = {}) {
+export function compare(results, known, { isPartial = false, turns = true, checks = CHECKS, elsewhere = new Set() } = {}) {
   const [worse, stale] = [[], []];
   const seen = new Set();
   for (const { ref, findings } of results) {
@@ -69,7 +79,7 @@ export function compare(results, known, { isPartial = false, turns = true, check
   }
   if (!isPartial) {
     for (const [check, refs] of Object.entries(known)) {
-      for (const [ref, was] of Object.entries(refs)) if (!seen.has(ref)) stale.push({ ref, check, was, count: 0 });
+      for (const [ref, was] of Object.entries(refs)) if (!seen.has(ref) && !elsewhere.has(ref)) stale.push({ ref, check, was, count: 0 });
     }
   }
   // 向きを回さないと数が減るだけなので、向きに依る検査は「直った」と言わない。

@@ -25,12 +25,13 @@ npm run kicad:all -- --no-compare    # Docker の要る突き合わせ (KiCad �
 | `npm run kicad:compare` | 図の線と字が KiCad の図と同じか | KiCad 自身が描いた図 | 4 分 | Docker と、初回に約 800 MB |
 | `npm run kicad:roundtrip` | フェンスを `to-kicad` で書いた回路図の、つながり・名前と値・使った記号 (100 点満点。黙って違う図が 1 枚でもあれば不合格) | KiCad 自身が書いたネットリスト | 例の図で 20 秒 | Docker |
 
-`kicad:compare`・`kicad:every`・`kicad:roundtrip` のほかは CI でも毎回回る (`kicad:circuits` は `--no-kicad` で)。取った物は `~/.cache/tommie-fence/kicad/` に置き、次からは取り直さない。
+`kicad:compare`・`kicad:every`・`kicad:roundtrip` のほかは CI でも毎回回る (`kicad:circuits` は `--no-kicad` で、`kicad:nets` は 3 組に分けて別々のジョブで)。取った物は `~/.cache/tommie-fence/kicad/` に置き、次からは取り直さない。
 
 ## 名指しと一覧
 
 ```bash
 npm run kicad:nets -- Timer Device/R          # 冊か 冊/記号 だけ (kicad:compare は冊だけ)
+npm run kicad:nets -- --shard=2/3             # 全数を 3 組に分けたうちの 2 組め
 npm run kicad:pads -- --list=pads.tsv         # 見つけた物を全部、表計算で開ける形で書き出す (nets・compare も)
 npm run kicad:sweep -- Timer --html=out.html  # 落ちた図を並べた頁 (compare も。KiCad の図と並ぶ)
 ```

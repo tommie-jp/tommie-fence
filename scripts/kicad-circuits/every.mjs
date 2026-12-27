@@ -10,7 +10,7 @@
 // ピンの役割は記号から取る (autoPart.mjs)。**資料との突き合わせと計算は、しない** — それは kicad:circuits の仕事。
 import { availableParallelism } from 'node:os';
 import { loadArchive } from '../../packages/part-index/src/node.ts';
-import { batchesOf } from '../kicad-sweep/batches.mjs';
+import { HEAVY, batchesOf } from '../kicad-sweep/batches.mjs';
 import { hasDocker, pullKicad } from '../kicad-sweep/container.mjs';
 import { runPool } from '../kicad-sweep/pool.mjs';
 import { parseArgs } from '../kicad-sweep/report.mjs';
@@ -18,8 +18,6 @@ import { runMain, settle } from '../kicad-sweep/settle.mjs';
 import { CIRCUIT_CHECKS } from './judge.mjs';
 import { AROUND, withKicad } from './kicad.mjs';
 
-/** 働き手に 1 度に渡す記号の字の長さの目安。大きい FPGA ばかりの束を 1 人に持たせない。 */
-const HEAVY = 1_000_000;
 /** KiCad を同時に動かす数の上限 (1 つで数百 MB 使う)。 */
 const KICAD_JOBS = 16;
 

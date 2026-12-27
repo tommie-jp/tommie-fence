@@ -117,6 +117,13 @@ describe('既知の不合格との突き合わせ', () => {
     assert.deepEqual(compare(results, known, { isPartial: true }).stale.map(({ ref }) => ref), ['A/better', 'A/fixed']);
   });
 
+  test('組に分けたときは、ほかの組が回す記号だけを除き、書庫から消えた記号は言う', () => {
+    const elsewhere = new Set(['A/other']);
+    const wider = { overlap: { ...known.overlap, 'A/other': 1 } };
+
+    assert.deepEqual(compare(results, wider, { elsewhere }).stale.map(({ ref }) => ref), ['A/better', 'A/fixed', 'A/gone']);
+  });
+
   test('向きを回さないときは、向きに依る検査だけ「直った」と言わない', () => {
     const none = [{ ref: 'A/x', findings: [] }];
 
@@ -144,9 +151,24 @@ describe('引数', () => {
     assert.throws(() => parseArgs(['--update', '--no-kicad'], 8, ['update', 'no-kicad']), /--update/);
   });
 
+  test('組の指定は 2/3 の形だけを読む', () => {
+    const shardFrom = (...args) => parseArgs(args, 4, ['update', 'shard']).shard;
+
+    assert.deepEqual(shardFrom('--shard=2/3'), { index: 2, count: 3 });
+    assert.equal(shardFrom(), null);
+    for (const wrong of ['0/3', '4/3', '2/0', '2', 'a/b', '2/3/4']) assert.throws(() => shardFrom(`--shard=${wrong}`), /--shard は 2\/3/, wrong);
+    assert.throws(() => shardFrom('--shard'), /値が要ります/);
+  });
+
+  test('組の指定は、表の書き直しや名指しと一緒に使えず、受けない命令では断る', () => {
+    assert.throws(() => parseArgs(['--shard=1/3', '--update'], 4, ['update', 'shard']), /--shard は全数/);
+    assert.throws(() => parseArgs(['--shard=1/3', 'Timer'], 4, ['update', 'shard']), /--shard は全数/);
+    assert.throws(() => parseArgs(['--shard=1/3']), /知らない引数/);
+  });
+
   test('名指しと指定を読む', () => {
     const options = parseArgs(['Timer', 'Device/R', '--no-turns', '--html=out.html', '--sample=300', '--jobs=4']);
 
-    assert.deepEqual(options, { only: ['Timer', 'Device/R'], turns: false, kicad: true, update: false, html: 'out.html', list: null, sample: 300, seed: 1, jobs: 4 });
+    assert.deepEqual(options, { only: ['Timer', 'Device/R'], turns: false, kicad: true, update: false, html: 'out.html', list: null, sample: 300, seed: 1, jobs: 4, shard: null });
   });
 });
