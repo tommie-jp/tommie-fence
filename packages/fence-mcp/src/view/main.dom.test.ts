@@ -214,6 +214,41 @@ describe('束ねた画面を、公式の宿主側の実装と本物のサーバ�
     press('[data-act="fit"]');
   });
 
+  it('ホイールで拡大・縮小し、マウスで引くと図が動く。等倍で下へ回したら会話のスクロールに任せる', () => {
+    const { window } = dom;
+    const image = $('#figure');
+    const stage = $('#stage');
+    if (image === null || stage === null) throw new Error('図がありません');
+    const zoomed = (): boolean => stage.classList.contains('zoomed');
+    const wheel = (deltaY: number): boolean => {
+      const event = new window.WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true });
+      image.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const mouse = (type: string, x: number, y: number, buttons: number): void => {
+      image.dispatchEvent(new window.MouseEvent(type, { clientX: x, clientY: y, button: 0, buttons, bubbles: true, cancelable: true }));
+    };
+    Object.defineProperty(stage, 'clientWidth', { value: 300, configurable: true });
+    Object.defineProperty(stage, 'clientHeight', { value: 200, configurable: true });
+
+    expect(wheel(100)).toBe(false);
+    expect(zoomed()).toBe(false);
+    expect(wheel(-100)).toBe(true);
+    expect(zoomed()).toBe(true);
+
+    stage.scrollLeft = 80;
+    stage.scrollTop = 60;
+    mouse('pointerdown', 100, 100, 1);
+    mouse('pointermove', 70, 90, 1);
+    expect([stage.scrollLeft, stage.scrollTop]).toEqual([110, 70]);
+    mouse('pointerup', 70, 90, 0);
+    mouse('pointermove', 0, 0, 0);
+    expect([stage.scrollLeft, stage.scrollTop]).toEqual([110, 70]);
+
+    expect(wheel(100)).toBe(true);
+    expect(zoomed()).toBe(false);
+  });
+
   it('図は PNG で出たあと、画面が SVG を取りに行って差し替える (PNG と同じ幅のまま)', async () => {
     const asked: Record<string, unknown>[] = [];
     bridge.oncalltool = async (params) => {

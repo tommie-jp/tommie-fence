@@ -266,6 +266,7 @@ A client that does not ignores it and receives the PNG and the text as before.
   inspection results (ERC) and notices are listed under the figure
 - With the phone held sideways, the figure frame fits the height of the screen. Turning the phone
   keeps the zoom and the place you were looking at
+- On a computer, turn the mouse wheel over the figure to zoom, and drag a zoomed figure to move it
 - "Open in the playground" opens the same figure in the
   [playground](https://tommie-jp.github.io/tommie-fence/) (if the client refuses to open it, the
   address is shown as text). **Edit the figure there.** It cannot be edited inside the view

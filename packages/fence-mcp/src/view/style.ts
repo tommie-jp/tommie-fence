@@ -19,6 +19,8 @@ h3{font-size:13px;font-weight:600;margin:0 0 2px}
 .stage{background:#ffffff;border:1px solid var(--line);border-radius:6px;overflow:auto;max-height:var(--cap,560px);text-align:center;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
 .stage img{display:inline-block;vertical-align:top;max-width:100%;max-height:calc(var(--cap,560px) - 4px);height:auto}
 .stage.zoomed img{max-width:none;max-height:none}
+.stage.zoomed{cursor:grab;user-select:none;-webkit-user-select:none}
+.stage.dragging{cursor:grabbing}
 :root[data-display="fullscreen"] main{height:100vh;display:flex;flex-direction:column;overflow:auto}
 :root[data-display="fullscreen"] main>*{flex-shrink:0}
 :root[data-display="fullscreen"] .stage{flex:1 1 0;min-height:60vh;max-height:none;container-type:size}

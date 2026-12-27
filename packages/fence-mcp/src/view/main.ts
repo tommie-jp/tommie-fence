@@ -17,6 +17,9 @@ const ZOOM = { min: 1, max: 6, step: 1.5 } as const;
 /** 横にしたスマホで、図の枠に使う高さ (画面の高さに対する割合)。残りは題とボタンとアプリの帯。 */
 const LANDSCAPE_SHARE = 0.65;
 
+/** ホイール 1 px あたりの拡大の強さ (指数)。`ctrl` 付きはトラックパッドのピンチで、届く値が小さい。1 回分は `limit` まで。 */
+const WHEEL = { rate: 0.0016, pinchRate: 0.01, limit: 0.25, line: 16, page: 400 } as const;
+
 const root = document.getElementById('app');
 const html = document.documentElement;
 
@@ -34,6 +37,13 @@ let state: ViewState = {
 let input: Bag | null = null;
 let capabilities: Bag = {};
 let ready = false;
+/**
+ * ホイールを回し始めたときに、カーソルの下にあった図の上の点。図が枠より狭い間は中央に寄って動くので、
+ * 1 回ごとに測り直すと、点がカーソルから離れていく。カーソルを動かすか、ほかの操作で倍率・場所が変わったら測り直す。
+ */
+let wheelAt: { readonly x: number; readonly y: number; readonly u: number; readonly v: number } | null = null;
+/** マウスで図を引いている間の、始めの場所。 */
+let drag: { readonly x: number; readonly y: number; readonly left: number; readonly top: number } | null = null;
 /** 1 = 枠に収まる大きさ。 */
 let zoom = 1;
 /** 枠に収めたときの図の幅 (px)。拡大はこの幅から数える。 */
@@ -126,6 +136,7 @@ function paint(): void {
   const before = document.getElementById('stage');
   const [left, top] = before === null ? [0, 0] : [before.scrollLeft, before.scrollTop];
   root.innerHTML = markupOf(state);
+  wheelAt = null;
   shapeImage();
   applyZoom();
   const after = document.getElementById('stage');
@@ -271,6 +282,7 @@ function refit(): void {
     return;
   }
   const { u, v } = centre;
+  wheelAt = null;
   const kept = zoom;
   pinch = null;
   fitScreen();
@@ -313,20 +325,25 @@ function startPinch(event: TouchEvent): void {
   };
 }
 
-/** 間合いの比で拡大し、始めにつまんだ点が指の真ん中に来るようにスクロールする (2 本指で動かすのも兼ねる)。 */
-function movePinch(event: TouchEvent): void {
-  const span = spanOf(event);
-  if (pinch === null || span === null) return;
-  event.preventDefault();
-  zoom = Math.min(ZOOM.max, Math.max(ZOOM.min, pinch.zoom * (span.gap / pinch.gap)));
+/** 倍率を変え、図の上の点 `at` (割合) が、画面の `to` の所に来るようにスクロールする。 */
+function zoomTo(wanted: number, at: { readonly u: number; readonly v: number }, to: { readonly x: number; readonly y: number }): void {
+  zoom = Math.min(ZOOM.max, Math.max(ZOOM.min, wanted));
   if (zoom < 1.01) zoom = 1;
   applyZoom();
   const stage = document.getElementById('stage');
   const image = document.getElementById('figure');
   if (stage === null || image === null) return;
   const box = image.getBoundingClientRect();
-  stage.scrollLeft += box.left + pinch.u * box.width - span.x;
-  stage.scrollTop += box.top + pinch.v * box.height - span.y;
+  stage.scrollLeft += box.left + at.u * box.width - to.x;
+  stage.scrollTop += box.top + at.v * box.height - to.y;
+}
+
+/** 間合いの比で拡大し、始めにつまんだ点が指の真ん中に来るようにスクロールする (2 本指で動かすのも兼ねる)。 */
+function movePinch(event: TouchEvent): void {
+  const span = spanOf(event);
+  if (pinch === null || span === null) return;
+  event.preventDefault();
+  zoomTo(pinch.zoom * (span.gap / pinch.gap), pinch, span);
 }
 
 // 1 本指はブラウザーのスクロールに任せ、2 本指だけを受け取る。既定の動き (頁ごとの拡大) を止めるので passive にしない。
@@ -341,6 +358,71 @@ root?.addEventListener('touchcancel', () => {
 root?.addEventListener('gesturestart', (event) => {
   if (event.target instanceof Element && event.target.closest('#stage') !== null) event.preventDefault();
 }, { passive: false });
+
+/** 出来事が図の枠の上で起きたなら、その枠。 */
+const stageUnder = (event: Event): HTMLElement | null => {
+  const stage = event.target instanceof Element ? event.target.closest('#stage') : null;
+  return stage instanceof HTMLElement ? stage : null;
+};
+
+root?.addEventListener('wheel', (event) => {
+  const stage = stageUnder(event);
+  const image = document.getElementById('figure');
+  if (stage === null || image === null || event.deltaY === 0) return;
+  // 等倍からさらに縮める向きは、会話のスクロールに任せる (`ctrl` 付きは頁ごと縮むので止める)。
+  if (zoom === 1 && event.deltaY > 0 && !event.ctrlKey) return;
+  event.preventDefault();
+  const unit = event.deltaMode === 1 ? WHEEL.line : event.deltaMode === 2 ? WHEEL.page : 1;
+  const power = -event.deltaY * unit * (event.ctrlKey ? WHEEL.pinchRate : WHEEL.rate);
+  const { clientX: x, clientY: y } = event;
+  if (wheelAt === null || wheelAt.x !== x || wheelAt.y !== y) {
+    const box = image.getBoundingClientRect();
+    wheelAt = {
+      x,
+      y,
+      u: box.width === 0 ? 0 : (x - box.left) / box.width,
+      v: box.height === 0 ? 0 : (y - box.top) / box.height,
+    };
+  }
+  frameHeight = stage.offsetHeight;
+  zoomTo(zoom * Math.exp(Math.max(-WHEEL.limit, Math.min(WHEEL.limit, power))), wheelAt, { x, y });
+}, { passive: false });
+
+function endDrag(): void {
+  drag = null;
+  document.getElementById('stage')?.classList.remove('dragging');
+}
+
+// マウスで引いて図を動かす。指は、ブラウザーのスクロールに任せる。
+root?.addEventListener('pointerdown', (event) => {
+  const stage = stageUnder(event);
+  if (stage === null || zoom === 1 || event.button !== 0 || event.pointerType === 'touch') return;
+  const box = stage.getBoundingClientRect();
+  // スクロールバーの上なら、バーを動かしている。
+  if (event.clientX - box.left > stage.clientLeft + stage.clientWidth || event.clientY - box.top > stage.clientTop + stage.clientHeight) return;
+  drag = { x: event.clientX, y: event.clientY, left: stage.scrollLeft, top: stage.scrollTop };
+  stage.classList.add('dragging');
+  // 枠の外へ出ても引き続ける。
+  if (event.pointerId !== undefined) stage.setPointerCapture(event.pointerId);
+});
+root?.addEventListener('pointermove', (event) => {
+  if (wheelAt !== null && (wheelAt.x !== event.clientX || wheelAt.y !== event.clientY)) wheelAt = null;
+  const stage = document.getElementById('stage');
+  if (drag === null || stage === null) return;
+  // 枠の外で放した知らせが来なかったとき。
+  if ((event.buttons & 1) === 0) {
+    endDrag();
+    return;
+  }
+  stage.scrollLeft = drag.left - (event.clientX - drag.x);
+  stage.scrollTop = drag.top - (event.clientY - drag.y);
+});
+// 画像そのものを持ち出す動き (ブラウザーの既定) が始まると、引けなくなる。
+root?.addEventListener('dragstart', (event) => {
+  if (stageUnder(event) !== null) event.preventDefault();
+});
+root?.addEventListener('pointerup', endDrag);
+root?.addEventListener('pointercancel', endDrag);
 
 root?.addEventListener('click', (event) => {
   const button = event.target instanceof Element ? event.target.closest('button[data-act]') : null;
