@@ -20,6 +20,9 @@ import type { Ends, SourceContext } from './sources.ts';
 import { CONTROLLED, addControlled } from './controlled.ts';
 import { GBW_PROBLEM, icKeys, isComparatorName, placeIc, placeOpampSymbol, stateProblem, supplyProblem } from './placeIc.ts';
 import type { PinNode, SettingOf } from './placeIc.ts';
+import { SUBCKT_LIMITS } from './givenSubckt.ts';
+import type { GivenSubckt } from './givenSubckt.ts';
+import { partNumberOf, placeSubckt } from './placeSubckt.ts';
 import { ON_OHMS, placeThrowSwitch, throwProblem, throwSwitchOf } from './throwSwitch.ts';
 
 /**
@@ -63,7 +66,10 @@ const NO_SETTING: SpiceSetting = { line: null, numbers: {} };
 
 /** 種類ごとに書ける鍵。ここに無い鍵は断る (効かない鍵を黙って読み飛ばさない)。 */
 function allowedKeys(part: PartSpec, parts: readonly PartSpec[], setting: SpiceSetting): readonly string[] {
-  const keys = partKeys(part, parts);
+  // 渡された `.subckt` を当てられるのは、足が 3 本以上の部品。
+  const device = kicadDeviceOf(part);
+  const takesSubckt = part.kind === 'multi-terminal' && throwSwitchOf(part) === null && (device === null || !isTwoEnded(device));
+  const keys = [...partKeys(part, parts), ...(takesSubckt ? ['nodes'] : [])];
   // 折れ線は点が高さを決めるので、図の値の代わりの鍵とは一緒に書けない。
   return setting.pwl === undefined || !keys.includes('pwl') ? keys : keys.filter((key) => key !== 'v' && key !== 'i');
 }
@@ -108,7 +114,7 @@ const typeOf = (part: PartSpec): string => kicadDeviceOf(part)?.type ?? part.typ
 const isWave = (part: PartSpec): boolean => AC_SOURCES.includes(typeOf(part)) || ['sine', 'square'].includes(kicadDeviceOf(part)?.wave ?? '');
 
 const usedKeys = (setting: SpiceSetting): readonly string[] =>
-  [...Object.keys(setting.numbers), ...(setting.ic === undefined ? [] : ['ic']), ...(setting.model === undefined ? [] : ['model']), ...(setting.state === undefined ? [] : ['state']), ...(setting.pwl === undefined ? [] : ['pwl'])];
+  [...Object.keys(setting.numbers), ...(setting.ic === undefined ? [] : ['ic']), ...(setting.model === undefined ? [] : ['model']), ...(setting.state === undefined ? [] : ['state']), ...(setting.pwl === undefined ? [] : ['pwl']), ...(setting.nodes === undefined ? [] : ['nodes'])];
 
 /** `spice:` の指し先と鍵の誤り。**書き出しを頼まれなくても**言う (図を直したのに欄が古いまま、に気づける)。 */
 export function checkSpice(circuit: Circuit, spec: SpiceSpec): readonly FenceError[] {
@@ -500,9 +506,9 @@ const nodesOf = (line: string): readonly string[] => line.split(' ').slice(1, li
 
 const EMPTY_SPEC: SpiceSpec = { line: null, analysis: null, input: null, output: null, temp: null, parts: new Map() };
 
-export function toSpice(circuit: Circuit, written: SpiceSpec | null, given: readonly GivenModel[] = []): SpiceResult {
+export function toSpice(circuit: Circuit, written: SpiceSpec | null, given: readonly GivenModel[] = [], subckts: readonly GivenSubckt[] = []): SpiceResult {
   const spec = written ?? EMPTY_SPEC;
-  const deck = new Deck(given);
+  const deck = new Deck(given, subckts);
   const lookup = netLookupOf(circuit);
   const netNames = lookup.nets.map((net) => net.name);
   const cell = (address: Address): string => lookup.ofCell(address) ?? '';
@@ -544,7 +550,9 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null, given: read
   }
 
   for (const part of circuit.parts) {
+    const subckt = settingOf(part).state === 'off' ? null : deck.subckt(partNumberOf(part, settingOf(part)));
     if (part.kind === 'two-terminal') {
+      if (subckt !== null) deck.refuse(part, `渡された ${safeToken(subckt.name)} は .subckt なので、2 本足の部品には当てられません (.model なら当てられます)`);
       const wiper = lookup.ofPin(part.id, 'wiper');
       addTwoTerminal(deck, part, { from: node(cell(part.from)), to: node(cell(part.to)) }, wiper === null ? null : node(wiper), settingOf(part), { analysis, input: inputId });
     } else if (part.kind === 'multi-terminal' && !isTestPoint(part)) {
@@ -552,12 +560,25 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null, given: read
         const net = lookup.ofPin(id, anchor);
         return net === null ? null : node(net);
       };
+      if (subckt !== null) {
+        deck.usedSubckts.set(part.id, subckt);
+        placeSubckt(deck, part, subckt, settingOf(part), pinNode);
+        continue;
+      }
+      if (settingOf(part).nodes !== undefined) deck.assume(`${part.id} の nodes= は、渡された .subckt で回すときだけ使います`, settingOf(part).line);
       const device = kicadDeviceOf(part);
       const thrown = throwSwitchOf(part);
       if (thrown !== null) placeThrowSwitch(deck, part, thrown, pinNode, settingOf(part).state);
       else if (device === null) addMultiTerminal(deck, part, circuit.parts, pinNode, settingOf);
       else addKicadDevice(deck, part, device, circuit.parts, pinNode, settingOf, { analysis, input: inputId });
     }
+  }
+  if (deck.usedSubckts.size > 0) {
+    const ids = [...deck.usedSubckts.keys()].join('・');
+    const total = [...deck.usedSubckts.values()].reduce((sum, { elements }) => sum + elements, 0);
+    if (total > SUBCKT_LIMITS.elements) deck.refused.push(fenceError(`渡された .subckt の素子が、全部で多すぎます (${total} 個。${SUBCKT_LIMITS.elements} 個まで。${ids})`, null));
+    // 小さい振幅の式では、中のスイッチと多項式のひずみが 0 と出る。
+    if (analysis?.kind === 'disto') deck.refused.push(fenceError(`disto は、渡された .subckt の ${ids} のひずみを数えられません (tran か fft で見ます)`, spec.line));
   }
   if (deck.ics.size > 0) {
     const ids = [...deck.ics].join('・');
@@ -566,6 +587,7 @@ export function toSpice(circuit: Circuit, written: SpiceSpec | null, given: read
     if (analysis?.kind === 'noise') deck.assume(`${ids} の中の雑音は数えていません (モデルに入っていません)`);
   }
   for (const { name } of given.filter((one) => !deck.usedGiven.has(one))) deck.assume(`models の ${safeToken(name)} は、どの部品も使っていません (部品の値か model= に、同じ名前を書きます)`);
+  for (const { name } of subckts.filter((one) => ![...deck.usedSubckts.values()].includes(one))) deck.assume(`models の ${safeToken(name)} は、どの部品も使っていません (部品の値か model= に、同じ名前を書きます)`);
   addRails(deck, circuit, (part) => node(cell(part.at)));
   if (analysis?.kind === 'sp' && outNet !== null && node(outNet) !== '0') addSecondPort(deck, node(outNet));
   breakCoilLoops(deck);

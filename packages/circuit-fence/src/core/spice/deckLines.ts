@@ -2,6 +2,7 @@ import { fenceError, safeToken } from '../errors.ts';
 import type { FenceError, PartSpec } from '../types.ts';
 import type { SpiceElement } from './deck.ts';
 import type { GivenModel } from './givenModel.ts';
+import type { GivenSubckt } from './givenSubckt.ts';
 import type { Subcircuit } from './ics.ts';
 import type { SpiceModel } from './models.ts';
 
@@ -40,8 +41,13 @@ export class Deck {
   readonly usedGiven = new Set<GivenModel>();
   readonly power = new Set<string>();
 
-  constructor(given: readonly GivenModel[] = []) {
+  /** 渡された `.subckt` (`givenSubckt.ts`)。使った物と、当てた部品。 */
+  readonly #subckts: readonly GivenSubckt[];
+  readonly usedSubckts = new Map<string, GivenSubckt>();
+
+  constructor(given: readonly GivenModel[] = [], subckts: readonly GivenSubckt[] = []) {
     this.#given = given;
+    this.#subckts = subckts;
   }
 
   refuse(part: PartSpec, message: string): void {
@@ -101,6 +107,22 @@ export class Deck {
     if (!this.usedGiven.has(model)) this.tail.push(`.model ${spelled} ${model.kind} (${model.params})`);
     this.usedGiven.add(model);
     if (model.kind === 'VDMOS') this.power.add(spelled);
+    return spelled;
+  }
+
+  subckt(name: string | null): GivenSubckt | null {
+    return name === null ? null : this.#subckts.find((one) => one.name.toUpperCase() === name.toUpperCase()) ?? null;
+  }
+
+  /** 渡された `.subckt` の行。名前の頭の `G_` と `GX_` は、返すネットリストで中身を伏せる目印。 */
+  subcktName(subckt: GivenSubckt): string {
+    const at = this.#subckts.indexOf(subckt) + 1;
+    const spelled = `G_S${at}_${subckt.name.replace(/[^A-Za-z0-9]/g, '_').slice(0, 40)}`;
+    if (!this.#models.has(spelled)) {
+      this.#models.set(spelled, spelled);
+      const lines = [`.subckt ${spelled} ${subckt.pins.map((_, index) => `p${index + 1}`).join(' ')}`, ...subckt.body, '.ends', ...subckt.extra];
+      this.tail.push(...lines.map((line) => line.replaceAll('%', String(at))));
+    }
     return spelled;
   }
 

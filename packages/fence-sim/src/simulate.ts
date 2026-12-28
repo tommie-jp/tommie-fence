@@ -40,8 +40,10 @@ export type SimRequest = {
   readonly values?: Readonly<Record<string, string>>;
   /** 値を振る (`{ R3: ['1k', '2.2k'] }`)。 */
   readonly sweep?: Sweep;
-  /** 部品のモデル。型番 → `.model` の 1 文。 */
+  /** 部品のモデル。型番 → `.model` の 1 文 (`subcircuits` なら `.subckt` も)。 */
   readonly models?: Readonly<Record<string, string>>;
+  /** `.subckt` も受けるか。手元で動く宿主だけが頼む。 */
+  readonly subcircuits?: boolean;
   /** 手元の部品カードと KiCad の記号の表。図を描くときと同じ物を渡す。 */
   readonly cards?: CardTable | undefined;
 };
@@ -167,9 +169,9 @@ function tranOutcome(vectors: readonly Vector[], spice: SpiceResult & { readonly
 }
 
 /** フェンスをネットリストにする。回せなければ理由を返す。 */
-function write(source: string, { analysis, models, cards }: Pick<SimRequest, 'analysis' | 'models' | 'cards'>, say: (errors: readonly FenceError[]) => readonly string[], limits: SimLimits):
+function write(source: string, { analysis, models, subcircuits, cards }: Pick<SimRequest, 'analysis' | 'models' | 'subcircuits' | 'cards'>, say: (errors: readonly FenceError[]) => readonly string[], limits: SimLimits):
 { readonly ok: true; readonly written: Written; readonly notes: readonly string[] } | { readonly ok: false; readonly problems: readonly string[]; readonly notes: readonly string[] } {
-  const options = { spice: true, ...(cards === undefined ? {} : { cards }), ...(models === undefined ? {} : { models }) };
+  const options = { spice: true, ...(cards === undefined ? {} : { cards }), ...(models === undefined ? {} : { models }), ...(subcircuits === undefined ? {} : { subcircuits }) };
   const compiled = compileCircuit(source, { ...options, ...(analysis === undefined ? {} : { analysis }) });
   const { spice } = compiled;
   // 読めなかった行がある図は回さない (欠けた回路の数を答えにしない)。

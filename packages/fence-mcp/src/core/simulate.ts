@@ -1,4 +1,4 @@
-import { GIVEN_LIMITS, SIM_LIMITS, reportOf } from 'fence-sim';
+import { GIVEN_LIMITS, SIM_LIMITS, SUBCKT_LIMITS, reportOf } from 'fence-sim';
 import type { EngineId, Measured, SimRequest, SimResult } from 'fence-sim';
 import { jobsOf } from './document.ts';
 import type { Doc, Job } from './document.ts';
@@ -24,7 +24,7 @@ export type SimulateArgs = {
   readonly models?: Readonly<Record<string, string>> | undefined;
 };
 
-export { GIVEN_LIMITS, SIM_LIMITS };
+export { GIVEN_LIMITS, SIM_LIMITS, SUBCKT_LIMITS };
 
 /** 文面を落として、構造化した結果だけを AI に見せる相手がある。印が消えないように、頼みは `notes` に載せる。 */
 const KEEP_MARK = (version: string): string =>
@@ -87,9 +87,9 @@ function checkIds(name: 'values' | 'sweep' | 'models', record: Readonly<Record<s
 }
 
 /** 図を読む側で分かったことのうち、計算に渡す分 (手元の記号の表) と、返事に添える分。 */
-export type SimulateContext = Pick<Context, 'cards' | 'notes'>;
+export type SimulateContext = Pick<Context, 'cards' | 'notes'> & { /** `models` に `.subckt` も受けるか。 */ readonly subcircuits?: boolean };
 
-export async function simulateDocument(doc: Doc, args: SimulateArgs, run: Simulator, { cards, notes = [] }: SimulateContext = {}): Promise<{ readonly text: string; readonly report: Record<string, unknown> }> {
+export async function simulateDocument(doc: Doc, args: SimulateArgs, run: Simulator, { cards, notes = [], subcircuits }: SimulateContext = {}): Promise<{ readonly text: string; readonly report: Record<string, unknown> }> {
   checkIds('values', args.values);
   checkIds('sweep', args.sweep);
   checkIds('models', args.models, GIVEN_LIMITS.models);
@@ -101,6 +101,7 @@ export async function simulateDocument(doc: Doc, args: SimulateArgs, run: Simula
     ...(args.values === undefined ? {} : { values: args.values }),
     ...(args.sweep === undefined ? {} : { sweep: args.sweep }),
     ...(args.models === undefined ? {} : { models: args.models }),
+    ...(subcircuits === true ? { subcircuits } : {}),
     ...(cards === undefined ? {} : { cards }),
   });
   if (answer === 'busy') throw new InputError(BUSY_MESSAGE);

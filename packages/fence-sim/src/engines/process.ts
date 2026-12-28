@@ -25,15 +25,17 @@ const GRACE_MS = 200;
 /** この利用者の番号 (Windows には無い)。 */
 const OWN_UID = typeof process.getuid === 'function' ? process.getuid() : null;
 
-/** `sh` (dash) の `ulimit` は 1 度に 1 つしか受けない。 */
-const LIMITED = 'ulimit -t "$1" && ulimit -f "$2" && shift 2 && exec "$@"';
+/** 使えるメモリ (KB)。渡された `.subckt` を広げた回路が、機械のメモリを使い切らないように。 */
+const MAX_MEMORY_KB = 1_500_000;
+/** `sh` (dash) の `ulimit` は 1 度に 1 つしか受けない。メモリの上限は、掛けられない機械 (macOS) では掛けずに回す。 */
+const LIMITED = 'ulimit -t "$1" && ulimit -f "$2" && { ulimit -v "$3" 2>/dev/null || true; } && shift 3 && exec "$@"';
 
 type Ended = { readonly code: number | null; readonly output: string; readonly timedOut: boolean; readonly error: string | null };
 
 function execute(command: string, args: readonly string[], cwd: string, timeoutMs: number, maxBytes = FILE_SLACK): Promise<Ended> {
   return new Promise((resolve) => {
     const seconds = String(Math.ceil(timeoutMs / 1000) + 1);
-    const child = spawn('/bin/sh', ['-c', LIMITED, 'sh', seconds, String(Math.ceil(maxBytes / BLOCK)), command, ...args], {
+    const child = spawn('/bin/sh', ['-c', LIMITED, 'sh', seconds, String(Math.ceil(maxBytes / BLOCK)), String(MAX_MEMORY_KB), command, ...args], {
       cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
       // 親の環境 (鍵など) は渡さない。

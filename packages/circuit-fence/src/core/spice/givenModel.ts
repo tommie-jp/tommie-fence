@@ -162,14 +162,3 @@ export function readGivenModel(name: string, text: string): GivenRead {
     },
   };
 }
-
-/** 渡されたモデルを全部読む。1 つでも読めなければ、その名前と理由を言う。 */
-export function readGivenModels(given: Readonly<Record<string, string>>): { readonly models: readonly GivenModel[]; readonly problems: readonly string[] } {
-  const entries = Object.entries(given);
-  if (entries.length > GIVEN_LIMITS.models) return { models: [], problems: [`models: モデルが多すぎます (${GIVEN_LIMITS.models} 個まで)`] };
-  const read = entries.map(([name, text]) => ({ name, result: readGivenModel(name, text) }));
-  return {
-    models: read.flatMap(({ result }) => (result.ok ? [result.model] : [])),
-    problems: read.flatMap(({ name, result }) => (result.ok ? [] : [`models の ${safeToken(name)}: ${result.message}`])),
-  };
-}

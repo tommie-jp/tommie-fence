@@ -18,6 +18,7 @@ function readPart(text: string, line: number | null, say: Say): SpiceSetting {
   const numbers: Partial<Record<NumberKey, number>> = {};
   let model: string | undefined;
   let state: string | undefined;
+  let nodes: readonly string[] | undefined;
   let ic: InitialValue | undefined;
   let pwl: readonly PwlPoint[] | undefined;
   const units: Partial<Record<LevelKey, LevelUnit>> = {};
@@ -50,12 +51,15 @@ function readPart(text: string, line: number | null, say: Say): SpiceSetting {
       // 部品に合うか (on・off か、切り替えスイッチのピン) は、図と突き合わせるときに見る。
       if (/^[\w.+-]{1,16}$/.test(value)) state = value;
       else say(`state= は on か off (切り替えスイッチはピンの名前) です (${safeToken(value)})`, word);
+    } else if (key === 'nodes') {
+      if (/^[^\s,=]{1,32}(,[^\s,=]{1,32}){0,63}$/.test(value)) nodes = value.split(',');
+      else say('nodes= は、図のピンの名前をコンマで並べます (nodes=E,B1,B2 のように。空白を入れません)', word);
     } else {
       say(`知らない鍵です: ${safeToken(key)} (${SETTING_KEYS.join(' / ')} が使えます)`, word);
     }
     seen.add(key);
   }
-  return { line, numbers, ...(model === undefined ? {} : { model }), ...(state === undefined ? {} : { state }), ...(ic === undefined ? {} : { ic }), ...(pwl === undefined ? {} : { pwl }),
+  return { line, numbers, ...(model === undefined ? {} : { model }), ...(state === undefined ? {} : { state }), ...(nodes === undefined ? {} : { nodes }), ...(ic === undefined ? {} : { ic }), ...(pwl === undefined ? {} : { pwl }),
     ...(Object.keys(units).length === 0 ? {} : { units }) };
 }
 

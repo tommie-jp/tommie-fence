@@ -17,7 +17,7 @@ import type { Theme } from './render/theme.ts';
 import { drawCircuit } from './draw/drawCircuit.ts';
 import { gridNotices } from './draw/layout.ts';
 import { checkSpice, toSpice } from './spice/deck.ts';
-import { readGivenModels } from './spice/givenModel.ts';
+import { readGivenModels } from './spice/givenModels.ts';
 import type { SpiceResult } from './spice/deck.ts';
 import { readAnalysis } from './spice/spec.ts';
 import type { FenceError } from './types.ts';
@@ -85,6 +85,8 @@ export type CompileOptions = {
   readonly analysis?: string;
   /** 部品のモデル。型番 → 数だけの `.model` の 1 文 (`spice: true` のときだけ使う)。 */
   readonly models?: Readonly<Record<string, string>>;
+  /** `models` に `.subckt` も受けるか。**手元で動く宿主だけが頼む** (広げた後の量が大きく、利用条件で外へ送れない物もある)。 */
+  readonly subcircuits?: boolean;
   /**
    * 手元の部品カードの表 (52 の docs/158)。**組んでいる間だけ**型番の表の次に引く。
    */
@@ -150,9 +152,9 @@ function compile(fence: string, options: CompileOptions): CompileResult {
     ? doc.spice
     : { line: null, input: null, output: null, temp: null, parts: new Map(), ...doc.spice, analysis: wanted.value };
   const spiceErrors = spec === null ? [] : checkSpice(circuit, spec);
-  const given = readGivenModels(options.spice === true ? options.models ?? {} : {});
+  const given = readGivenModels(options.spice === true ? options.models ?? {} : {}, options.subcircuits === true);
   const givenErrors = given.problems.map((problem) => fenceError(problem, null));
-  const spice = options.spice === true ? toSpice(circuit, spec, given.models) : null;
+  const spice = options.spice === true ? toSpice(circuit, spec, given.models, given.subckts) : null;
   const svg = drawCircuit(circuit, { style: doc.style, source: doc.source });
   // 描けない物が 1 つでもある図は描かない (一部だけ描くと記号の形が混ざる)。どの呼ぶ側でも同じ文で言う。
   const drawErrors = svg === null ? [fenceError(UNDRAWABLE, null)] : [];
@@ -186,6 +188,7 @@ function compile(fence: string, options: CompileOptions): CompileResult {
 }
 
 export { GIVEN_LIMITS, readSpiceNumber } from './spice/givenModel.ts';
+export { SUBCKT_LIMITS } from './spice/givenSubckt.ts';
 export { replaceValues } from './spice/replaceValues.ts';
 export type { SpiceElement, SpiceNode, SpiceResult } from './spice/deck.ts';
 export { pointsOf } from './spice/spec.ts';

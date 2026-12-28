@@ -491,7 +491,8 @@ spice:
   `potentiometer` `pos=50%`、半導体 `model=2SC1815`、`opamp` `gbw=3M` `vp=5 vn=0` (電源の電圧。書くと出力が振り切れる)、`transformer` `lp=2u ls=8u k=0.99` (必須)、`speaker` など `r=8`、
   容量 `ic=5V`・コイル `ic=10mA` (時間波形の始めの値。書くと動作点を求めずに始める)
 - `out:` に電流計の ID を書くと、`dc` でその電流を見る (特性曲線)。`tran` では、置いた電流計の電流も波形になる
-- メーカーなどの `.model` は、`fence_simulate` の `models` で渡す (`BAS16` → `.model BAS16 D(IS=2.52n …)`。数は SPICE の読み方)
+- メーカーなどの `.model` は、`fence_simulate` の `models` で渡す (`BAS16` → `.model BAS16 D(IS=2.52n …)`。数は SPICE の読み方)。手元版の fence-mcp なら `.subckt` 〜 `.ends` も渡せる (UJT など)。
+  足の名前が図と違えば、`.subckt` の足の順に `Q1: nodes=E,B1,B2` と図のピンの名前を書く (推測しない)
 - 波の電源の図の値は振幅 (0-p)。`tran` と `fft` では `freq=` が必須
 - `ground` が要る
 - **計算できる IC** (代表値の簡単なモデル): `LM358` `LM324` `TL071` `TL072` `TL082` `LM741` `NE5532` `NJM4556A` `MCP6002`、比較器の `LM393` (出力はオープンコレクタなので、引き上げの抵抗が要る)、`NE555` `TLC555` (`dip8` `dip14` `ic` `kicad` で描く。電源の足もつなぐ)。

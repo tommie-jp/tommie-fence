@@ -51,4 +51,9 @@ export function deckToRun(spice: SpiceResult & { readonly deck: string }): strin
 }
 
 /** 渡されたモデルの行 (`G_…`) から中身を消す。配り直しを断るメーカーがあり、返したネットリストは記事に貼られうる。 */
-export const deckToShow = (deck: string): string => deck.replace(/^\.model (G_\d+_\S* [A-Z]+) .*$/gm, '* .model $1 (渡されたモデル。中身は載せない)');
+export const deckToShow = (deck: string): string => deck
+  // `GX_` は、渡された `.subckt` の中のモデルと下請け。名前ごと出さない。
+  .replace(/^\.model GX_.*\n/gm, '')
+  .replace(/^\.subckt GX_(?:(?!^\.ends$)[^])*^\.ends\n/gm, '')
+  .replace(/^\.subckt (G_S\d+_\S*) (?:(?!^\.ends$)[^])*^\.ends$/gm, '* .subckt $1 (渡されたモデル。中身は載せない)')
+  .replace(/^\.model (G_\d+_\S* [A-Z]+) .*$/gm, '* .model $1 (渡されたモデル。中身は載せない)');

@@ -75,6 +75,27 @@ describe('fence_simulate', () => {
     expect(asked).toHaveLength(1);
   });
 
+  it('.subckt を受けるのは、頼んだホスト (手元版) だけ。長さの上限と説明文も変わる', async () => {
+    const asked: SimRequest[] = [];
+    const simulator: Simulator = (request) => { asked.push(request); return Promise.resolve(RESULT); };
+    const toolOf = (subcircuits: boolean, lang: 'ja' | 'en' = 'ja') => {
+      const tool = toolsOf({ library: {}, drawers: {}, simulator, ...(subcircuits ? { subcircuits } : {}) } as unknown as Host, lang).find(({ name }) => name === 'fence_simulate');
+      if (tool === undefined) throw new Error('fence_simulate が並んでいない');
+      return tool;
+    };
+    const about = (tool: ReturnType<typeof toolOf>): string => (tool.inputSchema['models'] as { description?: string }).description ?? '';
+    const models = { X: `.subckt X a b c\nR1 a b 1\n.ends${' '.repeat(5000)}` };
+    await toolOf(true).run({ source: RC, models });
+    expect(asked[0]).toMatchObject({ models, subcircuits: true });
+    expect((await toolOf(false).run({ source: RC, models })).isError).toBe(true);
+    await toolOf(false).run({ source: RC, models: { X: '.subckt X a b c\nR1 a b 1\n.ends' } });
+    expect(asked[1]).not.toHaveProperty('subcircuits');
+    for (const lang of ['ja', 'en'] as const) {
+      expect(about(toolOf(true, lang))).toContain('nodes=E,B1,B2');
+      expect(about(toolOf(false, lang))).not.toContain('nodes=');
+    }
+  });
+
   it('回路図が何枚もあれば、番号を並べて選ばせる。番号は fence_check と同じ', async () => {
     const { asked, run } = recording();
     const markdown = [fenced('circuit', RC), fenced('perf', 'board:\n  size: 12x6'), fenced('circuit', RC.replace('1k', '3.3k'))].join('\n\n');

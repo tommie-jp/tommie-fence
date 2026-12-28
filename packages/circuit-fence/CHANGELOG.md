@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- **渡された `.subckt` で計算できる** (`compileCircuit` の `models` と `subcircuits: true`。手元版の fence-mcp が使う)。UJT のように、
+  SPICE の素子に無い部品も回せる。字はそのまま渡さず、知っている素子だけを数に読み直して組み直す
+- `spice:` に `nodes=E,B1,B2` と書ける。渡された `.subckt` の足の順に、図のピンの名前を並べる
+
 ## [0.95.0] - 2026-12-28
 
 ### Added

@@ -24,6 +24,8 @@ export type SpiceSetting = {
   readonly model?: string;
   /** `on` `off` か、切り替えスイッチの共通の端がつながるピン (`throwSwitch.ts`)。 */
   readonly state?: string;
+  /** 渡された `.subckt` の足の順に並べた、図のピンの名前 (`placeSubckt.ts`)。 */
+  readonly nodes?: readonly string[];
   /** 時間波形を始めるときの、容量の電圧かコイルの電流。 */
   readonly ic?: InitialValue;
   /** 折れ線の電源の点 (`[時刻, 高さ]`。時刻は小さい順)。 */
@@ -91,7 +93,7 @@ export const NUMBER_KEYS = {
   gain: GAIN, thr: VOLT, hys: VOLT, ron: OHM, roff: OPEN_OHM, td: SECOND,
 } as const satisfies Record<string, Unit>;
 export type NumberKey = keyof typeof NUMBER_KEYS;
-export const SETTING_KEYS: readonly string[] = [...Object.keys(NUMBER_KEYS), 'ic', 'model', 'state', 'pwl'];
+export const SETTING_KEYS: readonly string[] = [...Object.keys(NUMBER_KEYS), 'ic', 'model', 'state', 'pwl', 'nodes'];
 
 function readNumber(text: string, unit: Unit): Read<number> {
   const symbol = unit.symbol === '' ? '' : `(${unit.symbol})?`;
