@@ -380,6 +380,60 @@ jobs:
             exit 1
           fi
 
+  # **配る形の `.vsix` を、Windows の VS Code に画面から入れて図が出るまでを試す** (packages/tommie-fence/scripts/ui/)。
+  # 下の e2e は拡張を開発用に読み込ませて API で見る。こちらはキーとマウスで操作するので、題のボタンのように、
+  # 画面から押したときだけ壊れる物が見える。束ねるのは Release と同じ Linux と Node 24 で、入れるのが Windows。
+  vsix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      # 型と単体試験は、ほかのジョブが見る。
+      - run: ./doBuild.sh tommie-fence --fast --no-install
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tommie-fence-vsix
+          path: packages/tommie-fence/tommie-fence-*.vsix
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+
+  vsix-windows:
+    needs: vsix
+    name: vsix (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --workspace=tommie-fence --ignore-scripts
+      - uses: actions/download-artifact@v8
+        with:
+          name: tommie-fence-vsix
+          path: vsix
+      # 機械に VS Code は入っていないので、スクリプトが stable を落とす。
+      - run: node packages/tommie-fence/scripts/ui/main.mjs --vsix "$(ls vsix/*.vsix)" --out ui-shots
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: ui-shots
+          path: ui-shots
+          if-no-files-found: ignore
+          retention-days: 14
+
   # **拡張を本物の VS Code の中で試す** (52 の docs/57)。単体試験は vscode を
   # スタブにしているので、有効化・manifest の綴り・webview が立つか・Problems に
   # 載るかは、ここでしか見えない。デスクトップ (Electron) と web (Chromium) の両方。

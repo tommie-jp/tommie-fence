@@ -148,7 +148,8 @@ export const dragsPart = async (window) => {
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 8 });
   await page.mouse.up();
-  await until(async () => (await window.text.innerText()).replace(/\u00a0/g, ' ').includes('R1: resistor 1,2 3,2 330'), '番地が 1,2 3,2 に変わる');
+  // 画面の字は、窓が狭いと折り返して途切れる。書き換わったことだけを画面で待ち、番地は保存したファイルで見る。
+  await page.locator('.tab.dirty', { hasText: 'test.md' }).first().waitFor();
   await window.text.click();
-  await saved(window, (now) => now.includes('R1: resistor 1,2 3,2 330'), '書き換えが保存される');
+  await saved(window, (now) => now.includes('R1: resistor 1,2 3,2 330'), '番地が 1,2 3,2 に変わって保存される');
 };
