@@ -99,7 +99,12 @@ export function cardBoard(type: string): BoardPart | undefined {
 }
 
 /** 手元の KiCad の記号を読んだ結果と、確かめてあるピンの名前。 */
-export type CardKicad = { readonly result: KicadResult; readonly pins: Readonly<Record<string, string>> | null };
+export type CardKicad = {
+  readonly result: KicadResult;
+  readonly pins: Readonly<Record<string, string>> | null;
+  /** 手元の写しでなく、宿主がライブラリから読んだ物か。 */
+  readonly isFromLibrary: boolean;
+};
 
 /** 表ごとの、読んだ記号の控え。表はファイルが変わると作り直されるので、古い記号は残らない。 */
 const kicadReads = new WeakMap<CardTable, Map<string, CardKicad>>();
@@ -117,6 +122,7 @@ export function cardKicad(ref: string): CardKicad | undefined {
   const read: CardKicad = {
     result: readKicadSymbol(name, (wanted) => (Object.hasOwn(files, `${library}/${wanted}`) ? files[`${library}/${wanted}`]?.text ?? null : null)),
     pins: files[ref]?.pins ?? null,
+    isFromLibrary: files[ref]?.from === 'library',
   };
   reads.set(ref, read);
   return read;
@@ -130,6 +136,9 @@ export const cardKicadText = (ref: string): string | null => {
 
 /** 手元へ写してある KiCad の記号の参照 (近い名前を言うのに使う)。 */
 export const cardKicadRefs = (): readonly string[] => Object.keys(active?.table.kicad ?? {});
+
+/** 宿主が KiCad のライブラリを引いて、無かった参照か。引いていなければ false。 */
+export const isKicadAbsent = (ref: string): boolean => active?.table.kicadAbsent?.includes(ref) ?? false;
 
 /** 今有効なカードの表 (無ければ null)。読み取りの控えを表ごとに分けるのに使う。 */
 export const activeCardTable = (): CardTable | null => active?.table ?? null;

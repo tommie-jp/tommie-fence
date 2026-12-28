@@ -16,7 +16,7 @@ import { kicadRefsIn } from './refs.ts';
 export const MAX_FILLED = 40;
 
 export type KicadFilled = {
-  /** 記号を足した表。足す物が無ければ、渡された表そのまま。 */
+  /** 記号 (と、無かった参照) を足した表。足す物が無ければ、渡された表そのまま。 */
   readonly cards: CardTable | undefined;
   /** ライブラリから読んだ記号の参照 (`ライブラリ/記号`)。 */
   readonly drawn: readonly string[];
@@ -36,6 +36,12 @@ export const kicadRefsMissing = (text: string, cards: CardTable | undefined): re
 function withSymbols(cards: CardTable | undefined, symbols: Readonly<Record<string, KicadSymbolText>>): CardTable {
   const base = cards ?? EMPTY_CARD_TABLE;
   return { ...base, kicad: { ...symbols, ...base.kicad } };
+}
+
+/** 取り出した記号と、ライブラリにも無かった参照を表に足す。足す物が無ければ、渡された表そのまま。 */
+function filledTable(cards: CardTable | undefined, symbols: Taken, absent: readonly Untaken[]): CardTable | undefined {
+  const some = Object.keys(symbols).length === 0 ? cards : withSymbols(cards, symbols);
+  return absent.length === 0 ? some : { ...(some ?? EMPTY_CARD_TABLE), kicadAbsent: absent.map(({ ref }) => ref) };
 }
 
 /** 記号 1 つぶんの字 (`extends` の親も一緒)。 */
@@ -64,7 +70,7 @@ function takeEach(index: KicadIndex, refs: readonly string[]): Each {
       (indexed.has(ref) ? failed : absent).push({ ref, error: one.error });
       return;
     }
-    taken.set(ref, Object.fromEntries(one.files.map((file) => [`${one.library}/${file.name}`, { text: file.text }])));
+    taken.set(ref, Object.fromEntries(one.files.map((file) => [`${one.library}/${file.name}`, { text: file.text, from: 'library' as const }])));
   });
   return { taken, indexed, failed, absent };
 }
@@ -72,8 +78,7 @@ function takeEach(index: KicadIndex, refs: readonly string[]): Each {
 /** 開いた索引から、`refs` (多くて `most` 個) を取り出して表に足す。 */
 export function fillFromIndex(index: KicadIndex, refs: readonly string[], cards: CardTable | undefined, most = MAX_FILLED): KicadFilled {
   const { taken, indexed, failed, absent } = takeEach(index, refs.slice(0, most));
-  if (taken.size === 0) return { cards, drawn: [], failed, absent };
-  return { cards: withSymbols(cards, Object.assign({}, ...taken.values()) as Taken), drawn: [...taken.keys()].filter((ref) => indexed.has(ref)), failed, absent };
+  return { cards: filledTable(cards, Object.assign({}, ...taken.values()) as Taken, absent), drawn: [...taken.keys()].filter((ref) => indexed.has(ref)), failed, absent };
 }
 
 /** ライブラリから読んで描いた、という知らせ。`where` は読んだ所 (「この機械の KiCad のライブラリ」など)。 */
@@ -152,8 +157,7 @@ export function createKicadFiller(options: { readonly cache?: string; readonly m
       if (one.isDrawn) drawn.push(ref);
       symbols = { ...symbols, ...one.symbols };
     }
-    const filled = Object.keys(symbols).length === 0 ? cards : withSymbols(cards, symbols);
-    return { cards: filled, drawn, failed, absent, problem: null };
+    return { cards: filledTable(cards, symbols, absent), drawn, failed, absent, problem: null };
   };
 }
 

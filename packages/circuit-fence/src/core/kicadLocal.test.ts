@@ -37,6 +37,25 @@ describe('同じ場所に重なったピン', () => {
   });
 });
 
+describe('写していない記号 (ライブラリから読んだ物)', () => {
+  test('手元の写しとは言わず、ライブラリからと言う。写した記号とは別のお知らせになる', () => {
+    const notices = compile({ 'My/X1': { text: TEXT, from: 'library' }, 'My/X2': { text: TEXT.replaceAll('X1', 'X2') } },
+      'parts:', '  U1: kicad 5,4 My/X1', '  U2: kicad 12,4 My/X2').notices.map((one) => one.message);
+    expect(notices.find((one) => one.startsWith('U1 '))).toContain('My/X1 (KiCad のライブラリから) で描きました');
+    expect(notices.find((one) => one.startsWith('U2 '))).toContain('My/X2 (手元の写し) で描きました');
+  });
+
+  test('ライブラリからも引けない名前には、写すと描けるとは言わず、探し直すように言う', () => {
+    const rows = 'parts:\n  C1: kicad 5,4 Device/CP\n';
+    const absent = said(compileCircuit(rows, { cards: { ...EMPTY_CARD_TABLE, kicadAbsent: ['Device/CP'] } }));
+    expect(absent).toContain('Device/CP は内蔵にも手元の写しにもありません');
+    expect(absent).toContain('探し直します');
+    expect(absent).not.toContain('写すと描けます');
+    // 引いてみていない (索引が無い) ときは、今までどおり写し方を言う。
+    expect(said(compileCircuit(rows))).toContain('写すと描けます');
+  });
+});
+
 describe('ユニットの多い記号', () => {
   const units = Array.from({ length: 28 }, (_, index) => `(symbol "X1_${index + 1}_1" (rectangle (start -5.08 5.08) (end 5.08 -5.08)) ${pin(String(index + 1), `IO${index + 1}`, 0)})`);
   const many = { 'My/X1': { text: `(kicad_symbol_lib (symbol "X1" ${units.join(' ')}))` } };

@@ -42,7 +42,10 @@ test('開いた索引から、記号と親を足す。手元の写しが先', ()
     expect(Object.keys(cards?.kicad ?? {}).sort()).toEqual(['My/TMP1', 'My/TMP2']);
     const own = { ...EMPTY_CARD_TABLE, kicad: { 'My/TMP1': { text: '手元の写し' } } };
     expect(fillFromIndex(index, ['My/TMP2'], own).cards?.kicad?.['My/TMP1']?.text).toBe('手元の写し');
-    expect(fillFromIndex(index, ['My/NONE'], own).cards).toBe(own);
+    expect(fillFromIndex(index, ['My/NONE'], own).cards).toEqual({ ...own, kicadAbsent: ['My/NONE'] });
+    expect(cards?.kicadAbsent).toEqual(['My/NONE']);
+    // 写しと見分ける印。親 (`extends`) にも付く。
+    expect(Object.values(cards?.kicad ?? {}).map(({ from }) => from)).toEqual(['library', 'library']);
     expect(fillFromIndex(index, ['My/TMP1', 'My/TMP2'], undefined, 1).drawn).toEqual(['My/TMP1']);
   } finally {
     index.close();
@@ -69,6 +72,8 @@ test('取り出した記号を覚える。索引を作り直したら、覚え�
   const again = fill(FENCE, undefined);
   expect(again.drawn).toEqual(['My/TMP2']);
   expect(again.cards?.kicad?.['My/TMP1']?.text).toContain('TMP1');
+  expect(again.cards?.kicad?.['My/TMP1']?.from).toBe('library');
+  expect(again.cards?.kicadAbsent).toEqual(['My/NONE']);
 
   // 記号を足して索引を作り直すと、無かった参照も引ける。
   mkdirSync(join(root, 'symbols'));

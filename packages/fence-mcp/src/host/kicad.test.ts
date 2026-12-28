@@ -92,6 +92,7 @@ describe('索引があるとき', () => {
   test('ライブラリにも無い記号は断り、探し直すように言う', async () => {
     const { said } = await call('fence_check', { markdown: FENCE.replace('TMP2', 'TMP9') });
     expect(said).toContain('My/TMP9 は内蔵にも手元の写しにもありません');
+    expect(said).not.toContain('写すと描けます');
     expect(said).toContain('My/TMP9 は、この機械の KiCad のライブラリから引けません');
     expect(said).toContain('fence_parts で探し直します');
   });

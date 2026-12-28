@@ -59,7 +59,7 @@ function withParents(library: string, name: string, pack: Pack): Symbols {
   for (let wanted: string | undefined = name; wanted !== undefined && found[`${library}/${wanted}`] === undefined;) {
     const text: string | undefined = Object.hasOwn(pack, wanted) ? pack[wanted] : undefined;
     if (text === undefined) break;
-    found[`${library}/${wanted}`] = { text };
+    found[`${library}/${wanted}`] = { text, from: 'library' };
     wanted = kicadParentOf(text);
   }
   return found;

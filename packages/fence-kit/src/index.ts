@@ -83,7 +83,7 @@ export { checkPinNames } from './parts/cards/pinNames.ts';
 export { buildCardTable } from './parts/cards/table.ts';
 export type { CardTableNotice, PlacedCard } from './parts/cards/table.ts';
 export { cardTableOf, chipRows, discreteRows, moduleRows, boardRows } from './parts/cards/convert.ts';
-export { cardKicad, cardKicadRefs, cardKicadText, withCards, withCardsUsed } from './parts/cards/scope.ts';
+export { cardKicad, cardKicadRefs, cardKicadText, isKicadAbsent, withCards, withCardsUsed } from './parts/cards/scope.ts';
 export type { CardKicad } from './parts/cards/scope.ts';
 export { editorWithCards } from './parts/cards/editor.ts';
 export type { CardSource } from './parts/cards/editor.ts';
