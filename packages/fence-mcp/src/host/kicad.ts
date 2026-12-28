@@ -28,17 +28,22 @@ type Words = {
   readonly failed: (why: string) => string;
   /** 記号を 1 つ取り出せない。 */
   readonly untaken: (ref: string, why: string) => string;
+  /** 索引に無く、元のライブラリからも取り出せない名前 (書き間違いか、今の版に無い名前)。 */
+  readonly absent: (ref: string, why: string) => string;
   /** ライブラリから読んで描いた、という知らせ。 */
   readonly drawn: (refs: string) => string;
 };
 
 const KEEP = '文書に残すなら .tommie-fence/kicad/ に写します';
 const HOW = 'VS Code の命令「KiCad の記号を探して挿入」か、part-card vendor-kicad';
+/** 名前が無いときの次の手。古い名前 (`Device/CP`) で書かれた回路図は多い。 */
+const LOOK_AGAIN = 'fence_parts で探し直します (KiCad の版が上がって、名前が変わった記号かもしれません)';
 
 const LOCAL: Words = {
   none: WITHOUT_INDEX,
   failed: (why) => why,
   untaken: (ref, why) => `${ref}: ${why}`,
+  absent: (ref, why) => `お知らせ: ${ref} は、この機械の KiCad のライブラリから引けません (${why})。${LOOK_AGAIN}`,
   drawn: (refs) => `お知らせ: ${refs} は、この機械の KiCad のライブラリから読みました。${KEEP} (写さないと、VS Code のプレビューやほかの機械では描けません): ${HOW}`,
 };
 
@@ -46,6 +51,7 @@ const SERVER: Words = {
   none: KICAD_UNSEARCHED.broken,
   failed: () => KICAD_UNSEARCHED.broken,
   untaken: (ref) => `${ref}: このサーバーのライブラリから読めませんでした`,
+  absent: (ref) => `お知らせ: ${ref} は、このサーバーに置いた KiCad の公式ライブラリに無い名前です (手元に写しても描けません)。${LOOK_AGAIN}`,
   drawn: (refs) => `お知らせ: ${refs} は、このサーバーに置いた KiCad の公式ライブラリから読みました。${KEEP} (写さないと、VS Code のプレビューや CLI では描けません): ${HOW}`,
 };
 
@@ -70,17 +76,20 @@ function kicadOf(open: () => KicadIndex | null, words: Words): KicadLibrary {
       const same = { cards, notes: [] };
       if (wanted.length === 0) return same;
       return withIndex<ReturnType<KicadLibrary['fill']>>({ cards, notes: [undrawnNote(wanted, words.none)] }, (why) => ({ cards, notes: [words.failed(why)] }), (index) => {
-        const refs = wanted.filter((ref) => index.has(ref)).slice(0, LIMITS.kicadSymbols);
-        if (refs.length === 0) return same;
+        // 索引に無い名前も取り出してみる。索引に載らないのは、描けない記号 (ピンの無い物など) と、ライブラリに無い名前の 2 通りで、
+        // 前の物は字を渡せばコアが「読めません」とわけを言う (渡さないと「手元に写すと描けます」と、できない事を勧める)。
+        const refs = wanted.slice(0, LIMITS.kicadSymbols);
         const symbols: Record<string, KicadSymbolText> = {};
         const notes: string[] = [];
         const drawn: string[] = [];
         takeFromIndex(index, refs).forEach((taken, at) => {
+          const ref = refs[at] ?? '';
+          const isIndexed = index.has(ref);
           if (!taken.ok) {
-            notes.push(words.untaken(refs[at] ?? '', taken.error));
+            notes.push((isIndexed ? words.untaken : words.absent)(ref, taken.error));
             return;
           }
-          drawn.push(`${taken.library}/${taken.name}`);
+          if (isIndexed) drawn.push(`${taken.library}/${taken.name}`);
           for (const file of taken.files) symbols[`${taken.library}/${file.name}`] = { text: file.text };
         });
         if (drawn.length > 0) notes.push(words.drawn(drawn.join('・')));

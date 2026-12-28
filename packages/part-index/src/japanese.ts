@@ -21,10 +21,12 @@ const TERMS: Readonly<Record<string, readonly string[]>> = {
   // 半導体
   トランジスタ: ['transistor'], ダイオード: ['diode'], ツェナー: ['zener'], ショットキー: ['schottky'], フォトカプラ: ['optocoupler', 'photocoupler', 'opto-coupler'], フォトトランジスタ: ['phototransistor'],
   フォトダイオード: ['photodiode'], サイリスタ: ['thyristor', 'SCR'], トライアック: ['triac'], ブリッジ: ['bridge'], 整流: ['rectifier'], 発光ダイオード: ['LED', 'light emitting diode'], ダーリントン: ['darlington'],
+  ユニジャンクション: ['unijunction', 'UJT'], 単接合: ['unijunction', 'UJT'], ダイアック: ['diac'], トンネル: ['tunnel'], エサキ: ['esaki'], バリキャップ: ['varicap', 'varactor'], 可変容量: ['varicap', 'varactor'],
+  フォトレジスタ: ['photoresistor'], 太陽電池: ['solar cell'], 真空管: ['valve'], 三極管: ['triode'], 五極管: ['pentode'],
   // 受動・機構
   抵抗: ['resistor'], 可変抵抗: ['potentiometer'], 半固定抵抗: ['trim', 'potentiometer'], コンデンサ: ['capacitor'], 電解コンデンサ: ['polarized capacitor', 'electrolytic'], コイル: ['inductor', 'coil'], インダクタ: ['inductor'],
   トランス: ['transformer'], 水晶: ['crystal'], 発振器: ['oscillator'], 発振: ['oscillator'], セラミック発振子: ['resonator'], ヒューズ: ['fuse'], サーミスタ: ['thermistor'], バリスタ: ['varistor'],
-  コネクタ: ['connector'], ジャック: ['jack'], スイッチ: ['switch'], 押しボタン: ['push button'], リレー: ['relay'], ブザー: ['buzzer'], スピーカ: ['speaker'], マイク: ['microphone'], アンテナ: ['antenna'], ランプ: ['lamp'], 電球: ['lamp'], ネオン: ['neon'], ネオン管: ['neon'], モータ: ['motor'], ステッピングモータ: ['stepper', 'stepping'],
+  コネクタ: ['connector'], ジャック: ['jack'], スイッチ: ['switch'], 押しボタン: ['push button'], リレー: ['relay'], ブザー: ['buzzer'], スピーカ: ['speaker'], マイク: ['microphone'], アンテナ: ['antenna'], ランプ: ['lamp'], 電球: ['lamp'], ネオン: ['neon'], ネオン管: ['neon'], イヤホン: ['earphone'], クリスタルイヤホン: ['earphone'], モータ: ['motor'], ステッピングモータ: ['stepper', 'stepping'],
   // デジタル
   マイコン: ['microcontroller', 'MCU'], マイクロコントローラ: ['microcontroller', 'MCU'], メモリ: ['memory', 'EEPROM', 'SRAM', 'flash'], フラッシュ: ['flash'], 時計: ['real-time clock', 'real time clock', 'RTC'], リアルタイムクロック: ['real-time clock', 'real time clock', 'RTC'],
   表示器: ['display'], ディスプレイ: ['display'], 液晶: ['LCD'], セグメント: ['segment'], シリアル: ['serial'], 無線: ['wireless', 'RF', 'transceiver'], 送受信: ['transceiver'], 送信: ['transmitter'], 受信: ['receiver'],

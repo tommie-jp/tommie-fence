@@ -8,6 +8,14 @@ describe('termsOf', () => {
     expect(termsOf('ｵﾍﾟｱﾝﾌﾟ').groups[0]).toContain('operational amplifier');
   });
 
+  test('入門書の定番 (UJT・ダイアック・真空管など) も、日本語で探せる', () => {
+    expect(termsOf('ユニジャンクショントランジスタ')).toEqual({ named: null, groups: [['unijunction', 'UJT'], ['transistor']], unknown: [] });
+    expect(termsOf('トンネルダイオード').groups).toEqual([['tunnel'], ['diode']]);
+    // KiCad の記号に「クリスタル」の付くイヤホンは無いので、1 語としてイヤホンを探す。
+    expect(termsOf('クリスタルイヤホン').groups).toEqual([['earphone']]);
+    for (const word of ['ダイアック', '真空管', '太陽電池', 'フォトレジスタ']) expect(termsOf(word).unknown).toEqual([]);
+  });
+
   test('ネオン管とランプは、それぞれの英語で探す', () => {
     expect(termsOf('ネオン管')).toEqual({ named: null, groups: [['neon']], unknown: [] });
     expect(termsOf('ネオンランプ').groups).toEqual([['neon'], ['lamp']]);

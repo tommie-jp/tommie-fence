@@ -89,8 +89,11 @@ describe('索引があるとき', () => {
     expect(said).toContain('part-card vendor-kicad');
   });
 
-  test('ライブラリにも無い記号は、今までどおり断る', async () => {
-    expect((await call('fence_check', { markdown: FENCE.replace('TMP2', 'TMP9') })).said).toContain('My/TMP9 は内蔵にも手元の写しにもありません');
+  test('ライブラリにも無い記号は断り、探し直すように言う', async () => {
+    const { said } = await call('fence_check', { markdown: FENCE.replace('TMP2', 'TMP9') });
+    expect(said).toContain('My/TMP9 は内蔵にも手元の写しにもありません');
+    expect(said).toContain('My/TMP9 は、この機械の KiCad のライブラリから引けません');
+    expect(said).toContain('fence_parts で探し直します');
   });
 
   test('訳語の無い日本語は、部品の表にも無いときだけ理由を言う', async () => {
@@ -113,6 +116,27 @@ describe('公開版 (置き場を名指しする)', () => {
     expect(said).toContain('My/TMP2 は、このサーバーに置いた KiCad の公式ライブラリから読みました');
     expect(said).toContain('part-card vendor-kicad');
     expect(said).not.toContain('この機械');
+  });
+
+  test('ライブラリにあっても描けない記号 (ピンが無い) は、わけを言う (写せば描けるとは言わない)', async () => {
+    writeFileSync(join(root, 'symbols', 'Art.kicad_sym'), `(kicad_symbol_lib ${symbol('LOGO', 'Logo', '(symbol "LOGO_1_1" (circle (center 0 0) (radius 1)))')})`);
+    indexDirectory(join(root, 'symbols'), placed());
+    const { said, out } = await call('fence_check', { markdown: FENCE.replace('My/TMP2', 'Art/LOGO') }, serverKicad(placed()));
+    expect(out['ok']).toBe(false);
+    expect(said).toContain('Art/LOGO を読めません');
+    expect(said).toContain('ピンがありません');
+    expect(said).not.toContain('写すと描けます');
+    expect(said).not.toContain('読みました');
+  });
+
+  test('ライブラリに無い名前は、そう言って探し直すように言う (サーバーの中の道は言わない)', async () => {
+    for (const name of ['My/TMP9', 'No/SUCH']) {
+      const { said, out } = await call('fence_check', { markdown: FENCE.replace('My/TMP2', name) }, serverKicad(placed()));
+      expect(out['ok']).toBe(false);
+      expect(said).toContain(`${name} は、このサーバーに置いた KiCad の公式ライブラリに無い名前です`);
+      expect(said).toContain('fence_parts で探し直します');
+      expect(`${said}\n${JSON.stringify(out)}`).not.toContain(root);
+    }
   });
 
   test('機械の控えの索引は引かない (名指ししたフォルダだけ)', async () => {
