@@ -131,6 +131,8 @@ part-card search SDA SCL --pins 8     # ピンの名前と本数で
   (レギュレータ・オペアンプ・温度センサなど) で探せます。表に無い日本語は、そう言って断ります
 - `--library <ライブラリ>` `--pins <本数>` で絞り、`--limit <個数>` で出す数を変えます
 - 見つけた記号は、次の `vendor-kicad` で手元へ写すと描けます (内蔵の記号は写さずに描けます)
+- **索引を作った機械では、写していない記号もそのまま描けます** (VS Code のデスクトップ版・`circuit-fence` と `fence-check` の CLI・MCP サーバー)。
+  読んだ記号は「この機械の KiCad のライブラリから読みました」と言います。ほかの機械や GitHub では描けないので、文書に残すなら写します
 - 索引とライブラリは OS のふつうの控えの場所 (Linux なら `~/.cache/tommie-fence`) に置きます。`TOMMIE_FENCE_CACHE` で変えられ、
   消しても作り直せます
 - VS Code (デスクトップ版) はコマンド「KiCad の記号を探して挿入」で、[playground](https://tommie-jp.github.io/tommie-fence/) は
@@ -169,7 +171,7 @@ KiCad の公式ライブラリの記号は CC-BY-SA 4.0 (例外つき) です。
 | 出ること | 直し方 |
 | --- | --- |
 | 「型番 … は表にありません」 | 置き場 (`.tommie-fence/parts/`) と拡張子 (`.part.yaml`) を見る。Problems にカードの誤りが出ていないか見る |
-| 「内蔵にも手元の写しにもありません」 | KiCad の記号を `part-card search` で探し、`part-card vendor-kicad` で写す (上) |
+| 「内蔵にも手元の写しにもありません」 | KiCad の記号を `part-card search` で探し、`part-card vendor-kicad` で写す (上)。索引 (`part-card kicad-fetch`) を作れば、写さなくてもその機械では描ける |
 | 「ピンの数が合いません」 | `pins:` の本数と `package:` の数を合わせる |
 | 「同梱の表にあります」 | その型番は既に表にある。カードは要らない。並びが違うと思うなら、公開側の表を直す |
 | ほかの人の環境・web 版で図が誤りになる | 手元のカードはその場所に無い。下の「公開側へ足す」 |

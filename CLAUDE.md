@@ -65,7 +65,9 @@
   SQLite の索引を控えの場所に作る。使うのは `part-card search`・拡張のコマンド・MCP (手元版と公開版)・playground (WASM)。
   **コアの図を描く経路には入れない** — コアが描くのは渡された `.kicad_sym` だけ。索引から記号を取り出して渡すのは宿主の仕事で、
   手元版の MCP は利用者の索引を、公開版の MCP は置き場を名指ししたライブラリ (`FENCE_MCP_KICAD`。イメージを作るときに
-  `dist/kicad-library.cjs` が 1 記号 1 ファイルに開く) を引く。CLI と VS Code のプレビューは引かない (写した物だけ)。Release の対象ではない
+  `dist/kicad-library.cjs` が 1 記号 1 ファイルに開く) を引く。CLI (`circuit-fence`・`fence-check`) と VS Code のデスクトップ版も、
+  利用者の索引があれば引く (`createKicadFiller`。取り出した記号は覚えておく。`--no-cards` `--strict-cards` のときは引かない)。
+  **引いて描いたら、必ずそう言う** (その機械でだけ描ける図になるので、残すなら写すように言う)。web 版の拡張は引かない。Release の対象ではない
 - `packages/fence-check` — circuit / breadboard / perfboard の図の崩れ (胴の重なり・線が胴を
   通る・線の十字と 4 方向の交点・名札の衝突) を数える CLI (52 の docs/148)。**自分では描かない** —
   各コアの `scenesOf*` が返す幾何 (fence-kit の `Scene`) を見るだけ。`compare` は、同じ回路を描いた図の

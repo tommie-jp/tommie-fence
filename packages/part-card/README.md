@@ -26,7 +26,9 @@ source: TI SN74LS00 (SDLS025), pin diagram (N)   # required: where the order was
   `part-card preview <card>` writes the SVGs. **Compare them with the data sheet's pin diagram** — no tool can tell
   whether the order is right.
 - `part-card vendor-kicad <library/symbol>` copies a KiCad symbol (and its parent) into `.tommie-fence/kicad/`, so a circuit
-  figure can draw it with `U1: kicad 5,4 Sensor_Temperature/LM75B`.
+  figure can draw it with `U1: kicad 5,4 Sensor_Temperature/LM75B`. On a machine that has the index (`part-card kicad-fetch`),
+  the VS Code desktop extension, the `circuit-fence` and `fence-check` CLIs and the MCP server draw symbols that are not copied too,
+  and say which ones they read; copy them to keep the document drawable elsewhere.
 - `part-card search <words>` finds symbols in the official KiCad libraries (about 23,000) by model number, English
   description, pin name or common Japanese terms. Build the index once with `part-card kicad-fetch` (downloads about 12 MB
   from gitlab.com) or `part-card kicad-index` (uses an installed KiCad). Needs Node.js 22.13 or later.

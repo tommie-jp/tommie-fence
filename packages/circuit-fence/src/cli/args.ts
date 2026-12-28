@@ -59,7 +59,10 @@ export const USAGE = `使い方:
 
   --embed-fonts と --cache は受けますが、何もしません (TeX を外す前の旗)。
 
-${CARD_USAGE}`;
+${CARD_USAGE}
+  KiCad の記号: 内蔵にも手元の写し (.tommie-fence/kicad/) にも無い記号は、索引 (part-card kicad-fetch) があれば、
+  その元のライブラリから読んで描き、読んだ記号を言います (その機械でだけ描けます。残すなら part-card vendor-kicad で写します)。
+  --no-cards と --strict-cards のときは読みません。`;
 
 const invalid = (message: string): ArgsResult => ({ ok: false, message });
 

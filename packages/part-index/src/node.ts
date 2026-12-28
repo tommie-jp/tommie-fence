@@ -239,3 +239,5 @@ export { digestOf, readArchive } from './archive.ts';
 export type { Library } from './archive.ts';
 export { buildIndex, readDirectory } from './build.ts';
 export type { Built, Origin } from './build.ts';
+export { MAX_FILLED, createKicadFiller, createReportingFiller, fillFromIndex, kicadAbsentNote, kicadDrawnNote, kicadRefsMissing } from './fill.ts';
+export type { KicadFilled, KicadFiller } from './fill.ts';

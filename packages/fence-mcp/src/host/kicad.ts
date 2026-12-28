@@ -1,8 +1,5 @@
 import { existsSync } from 'node:fs';
-import { EMPTY_CARD_TABLE } from 'fence-kit';
-import type { KicadSymbolText } from 'fence-kit';
-import { kicadRefsIn } from 'part-index';
-import { NO_INDEX, openIndex, takeFromIndex } from 'part-index/node';
+import { NO_INDEX, fillFromIndex, kicadDrawnNote, kicadRefsMissing, openIndex } from 'part-index/node';
 import type { KicadIndex } from 'part-index/node';
 import { KICAD_UNSEARCHED, undrawnNote } from '../core/kicad.ts';
 import type { KicadLibrary } from '../core/kicad.ts';
@@ -31,11 +28,9 @@ type Words = {
   /** 索引に無く、元のライブラリからも取り出せない名前 (書き間違いか、今の版に無い名前)。 */
   readonly absent: (ref: string, why: string) => string;
   /** ライブラリから読んで描いた、という知らせ。 */
-  readonly drawn: (refs: string) => string;
+  readonly drawn: (refs: readonly string[]) => string;
 };
 
-const KEEP = '文書に残すなら .tommie-fence/kicad/ に写します';
-const HOW = 'VS Code の命令「KiCad の記号を探して挿入」か、part-card vendor-kicad';
 /** 名前が無いときの次の手。古い名前 (`Device/CP`) で書かれた回路図は多い。 */
 const LOOK_AGAIN = 'fence_parts で探し直します (KiCad の版が上がって、名前が変わった記号かもしれません)';
 
@@ -44,7 +39,7 @@ const LOCAL: Words = {
   failed: (why) => why,
   untaken: (ref, why) => `${ref}: ${why}`,
   absent: (ref, why) => `お知らせ: ${ref} は、この機械の KiCad のライブラリから引けません (${why})。${LOOK_AGAIN}`,
-  drawn: (refs) => `お知らせ: ${refs} は、この機械の KiCad のライブラリから読みました。${KEEP} (写さないと、VS Code のプレビューやほかの機械では描けません): ${HOW}`,
+  drawn: (refs) => kicadDrawnNote(refs),
 };
 
 const SERVER: Words = {
@@ -52,7 +47,7 @@ const SERVER: Words = {
   failed: () => KICAD_UNSEARCHED.broken,
   untaken: (ref) => `${ref}: このサーバーのライブラリから読めませんでした`,
   absent: (ref) => `お知らせ: ${ref} は、このサーバーに置いた KiCad の公式ライブラリに無い名前です (手元に写しても描けません)。${LOOK_AGAIN}`,
-  drawn: (refs) => `お知らせ: ${refs} は、このサーバーに置いた KiCad の公式ライブラリから読みました。${KEEP} (写さないと、VS Code のプレビューや CLI では描けません): ${HOW}`,
+  drawn: (refs) => kicadDrawnNote(refs, 'このサーバーに置いた KiCad の公式ライブラリ'),
 };
 
 function kicadOf(open: () => KicadIndex | null, words: Words): KicadLibrary {
@@ -72,29 +67,13 @@ function kicadOf(open: () => KicadIndex | null, words: Words): KicadLibrary {
     search: (query) => withIndex<ReturnType<KicadLibrary['search']>>(words.none, words.failed, (index) => index.search(query, { limit: LIMITS.kicadHits })),
 
     fill: (text, cards) => {
-      const wanted = kicadRefsIn(text).filter((ref) => !Object.hasOwn(cards?.kicad ?? {}, ref));
+      const wanted = kicadRefsMissing(text, cards);
       const same = { cards, notes: [] };
       if (wanted.length === 0) return same;
       return withIndex<ReturnType<KicadLibrary['fill']>>({ cards, notes: [undrawnNote(wanted, words.none)] }, (why) => ({ cards, notes: [words.failed(why)] }), (index) => {
-        // 索引に無い名前も取り出してみる。索引に載らないのは、描けない記号 (ピンの無い物など) と、ライブラリに無い名前の 2 通りで、
-        // 前の物は字を渡せばコアが「読めません」とわけを言う (渡さないと「手元に写すと描けます」と、できない事を勧める)。
-        const refs = wanted.slice(0, LIMITS.kicadSymbols);
-        const symbols: Record<string, KicadSymbolText> = {};
-        const notes: string[] = [];
-        const drawn: string[] = [];
-        takeFromIndex(index, refs).forEach((taken, at) => {
-          const ref = refs[at] ?? '';
-          const isIndexed = index.has(ref);
-          if (!taken.ok) {
-            notes.push((isIndexed ? words.untaken : words.absent)(ref, taken.error));
-            return;
-          }
-          if (isIndexed) drawn.push(`${taken.library}/${taken.name}`);
-          for (const file of taken.files) symbols[`${taken.library}/${file.name}`] = { text: file.text };
-        });
-        if (drawn.length > 0) notes.push(words.drawn(drawn.join('・')));
-        const base = cards ?? EMPTY_CARD_TABLE;
-        return { cards: { ...base, kicad: { ...symbols, ...base.kicad } }, notes };
+        const { cards: filled, drawn, failed, absent } = fillFromIndex(index, wanted, cards, LIMITS.kicadSymbols);
+        const notes = [...failed.map(({ ref, error }) => words.untaken(ref, error)), ...absent.map(({ ref, error }) => words.absent(ref, error))];
+        return { cards: filled, notes: drawn.length === 0 ? notes : [...notes, words.drawn(drawn)] };
       });
     },
   };
