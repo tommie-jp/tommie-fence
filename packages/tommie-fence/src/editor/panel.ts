@@ -41,11 +41,30 @@ function aimAtFence(editor: vscode.TextEditor, fences: readonly FenceEditor[]): 
   return true;
 }
 
-export function openMapPanel(context: vscode.ExtensionContext): void {
+/**
+ * どの文書のマップを開くか。`resource` は**題の釦が渡す、そのタブの文書の番地**
+ * (命令の一覧とキーからは来ない)。
+ *
+ * プレビューのタブが前にあると `activeTextEditor` は空なので、番地の文書をテキストで前に出す。
+ * パネルはテキストのカーソルを追うため、字の側が要る。もう見えていれば、その組のものを使う。
+ */
+async function editorToMap(resource: unknown): Promise<vscode.TextEditor | null> {
+  const active = markdownEditor();
+  if (!(resource instanceof vscode.Uri)) return active;
+  const uri = resource.toString();
+  if (active?.document.uri.toString() === uri) return active;
+
+  const document = await vscode.workspace.openTextDocument(resource);
+  if (document.languageId !== 'markdown') return active;
+  const visible = vscode.window.visibleTextEditors.find((one) => one.document.uri.toString() === uri);
+  return vscode.window.showTextDocument(document, { viewColumn: visible?.viewColumn ?? vscode.ViewColumn.Active });
+}
+
+export async function openMapPanel(context: vscode.ExtensionContext, resource?: unknown): Promise<void> {
   // **どのフェンスでもよい。** 3 つとも扱えるので、カーソルの下にあるものを
   // そのまま開く (52 の docs/19 の決め 6 — 開いたときの選び方)。外なら最初のもの。
   const fences = fenceEditors(activeCardSource);
-  const editor = markdownEditor();
+  const editor = await editorToMap(resource);
   const names = fences.map((one) => one.language).join(' / ');
   if (editor === null) {
     void vscode.window.showWarningMessage(vscode.l10n.t('Open a Markdown file with a {0} fence first', names));

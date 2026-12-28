@@ -109,6 +109,26 @@ const opensPanelFromOutside: Case = {
 };
 
 /**
+ * プレビューのタブ (`Ctrl+Shift+V` は同じタブをプレビューに替える) の題の釦。**テキストエディタが
+ * 1 つも無い**ので、釦が渡す文書の番地から開く。元の文書もテキストで前に出る (カーソルを追う相手)。
+ */
+const opensPanelFromPreview: Case = {
+  name: 'opens the map from the markdown preview tab, where no text editor is open',
+  run: async () => {
+    await closeAll();
+    await vscode.commands.executeCommand('vscode.openWith', tryMe(), 'vscode.markdown.preview.editor');
+    await until(() => allTabs().some((tab) => tab.input instanceof vscode.TabInputCustom), 'プレビューのタブが立つ');
+    await until(() => vscode.window.activeTextEditor === undefined, 'テキストエディタが前に無い');
+    await vscode.commands.executeCommand('tommie-fence.openMap', tryMe());
+    await until(() => allTabs().some((tab) => tab.input instanceof vscode.TabInputWebview
+      && tab.input.viewType.includes('tommieFenceMap')), 'マップのパネルが立つ');
+    expectThat(vscode.window.visibleTextEditors.some((one) => one.document.uri.toString() === tryMe().toString()),
+      '元の文書がテキストで見えていません');
+    await closeAll();
+  },
+};
+
+/**
  * プレビューの markdown-it に載っている (基板と画面は SVG を自分で組むので待たずに出る)。
  * circuit は TeX を回すので待たない。計器の画面は vna・scope・spectrum の 3 つとも見る。グラフ (graph) とロジックアナライザの画面 (logic) も見る。
  */
@@ -177,7 +197,7 @@ const readsLocalCards: Case = {
 
 /** デスクトップで回すもの。 */
 export const DESKTOP_CASES: readonly Case[] = [
-  wakesOnMarkdown, listsProblems, opensCustomEditor, opensPanelFromOutside, rendersPreview, readsLocalCards,
+  wakesOnMarkdown, listsProblems, opensCustomEditor, opensPanelFromOutside, opensPanelFromPreview, rendersPreview, readsLocalCards,
 ];
 
 /**
@@ -185,4 +205,4 @@ export const DESKTOP_CASES: readonly Case[] = [
  * `markdown.api.render` を持たない版がある。図は TeX が要らないブレッドボードとユニバーサル基板なら
  * 出るが、確かめ方が無い)。
  */
-export const WEB_CASES: readonly Case[] = [wakesOnMarkdown, listsProblems, opensCustomEditor, opensPanelFromOutside];
+export const WEB_CASES: readonly Case[] = [wakesOnMarkdown, listsProblems, opensCustomEditor, opensPanelFromOutside, opensPanelFromPreview];

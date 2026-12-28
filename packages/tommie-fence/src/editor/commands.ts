@@ -18,12 +18,12 @@ export function registerEditorCommands(context: vscode.ExtensionContext): void {
   // 題の右の釦 (`tommie-fence.openMap`) を、フェンスのある `.md` にだけ出す。
   watchFenceContext(context, fenceEditors().map((one) => one.language));
   context.subscriptions.push(
-    vscode.commands.registerCommand('tommie-fence.openMap', () => openMapPanel(context)),
+    vscode.commands.registerCommand('tommie-fence.openMap', (resource?: unknown) => openMapPanel(context, resource)),
     vscode.commands.registerCommand('circuit-fence.movePart', () => runMovePart(createEditorPort())),
     vscode.commands.registerCommand('circuit-fence.movePoint', () => runMovePoint(createEditorPort())),
     // 旧 id。**古い設定から流す** (畳む前のキー割り当てをそのまま生かす)。
-    vscode.commands.registerCommand('circuit-fence.openMap', () => openMapPanel(context)),
-    vscode.commands.registerCommand('breadboard-fence.openMap', () => openMapPanel(context)),
-    vscode.commands.registerCommand('perfboard-fence.openMap', () => openMapPanel(context)),
+    vscode.commands.registerCommand('circuit-fence.openMap', (resource?: unknown) => openMapPanel(context, resource)),
+    vscode.commands.registerCommand('breadboard-fence.openMap', (resource?: unknown) => openMapPanel(context, resource)),
+    vscode.commands.registerCommand('perfboard-fence.openMap', (resource?: unknown) => openMapPanel(context, resource)),
   );
 }
