@@ -88,11 +88,11 @@ export function renamePart(source: string, handle: string, to: string): RewriteR
 
   // 2. 配線のピン (`R1.b`)。綴りの頭だけを差し替える (ピンの名前は触らない)。
   for (const wire of doc.wires) {
-    const ends = [wire.from, wire.to].filter((end) => end.kind === 'pin' && end.part === from);
+    const ends = [wire.from, wire.to].filter((end, index) => (end.kind === 'pin' && end.part === from) || wire.spelling[index] === from);
     if (ends.length === 0) continue;
 
     const line = lines[wire.line - 1] ?? '';
-    const hits = tokensOf(line).filter((token) => token.text.startsWith(`${from}.`));
+    const hits = tokensOf(line).filter((token) => token.text === from || token.text.startsWith(`${from}.`));
     if (hits.length < ends.length) return fail(`${wire.line} 行目の ${from} を綴りとして取り出せませんでした`, wire.line);
     for (const hit of hits) {
       if (edits.some((edit) => edit.line === wire.line && edit.column === hit.column)) continue;
@@ -154,7 +154,7 @@ function renamedAll(source: string, edits: readonly Edit[], from: string): boole
   const pinOf = (end: WireSpec['from']): boolean => end.kind === 'pin' && end.part === from;
   return yamlErrors(after.errors) <= yamlErrors(before.errors)
     && after.doc.parts.length === before.doc.parts.length
-    && !after.doc.wires.some((wire) => pinOf(wire.from) || pinOf(wire.to))
+    && !after.doc.wires.some((wire) => pinOf(wire.from) || pinOf(wire.to) || wire.spelling.includes(from))
     && !after.doc.parts.some((part) => part.spelling.some((written) => written.startsWith(`${from}.`)))
     && !after.doc.unused.some(({ part }) => part === from)
     && !after.doc.notes.some((note) => referencesOf(note).includes(from));

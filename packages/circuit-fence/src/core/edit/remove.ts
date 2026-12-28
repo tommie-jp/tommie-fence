@@ -39,9 +39,9 @@ const isKeyLine = (lineText: string | undefined, key: string): boolean =>
 
 const FLOW = 'フロー形式 (1 行に書いた形) は行ごと消せません。手で消します';
 
-/** その配線が部品のピンを指しているか。番地の端は部品と関わりが無い。 */
+/** その配線が部品を名前で指しているか (`Q1.C` `G1`)。番地の端は部品と関わりが無い。 */
 const touches = (wire: WireSpec, partId: string): boolean =>
-  [wire.from, wire.to].some((end) => end.kind === 'pin' && end.part === partId);
+  wire.spelling.includes(partId) || [wire.from, wire.to].some((end) => end.kind === 'pin' && end.part === partId);
 
 /** 消す行から書き換えを組み立て、前後のネットリストを比べる。 */
 function removal(source: string, drop: ReadonlySet<number>, wires: number, edits: readonly Edit[] = []): RemovalResult {

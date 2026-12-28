@@ -6,9 +6,18 @@ const messages = (wire: string): string[] =>
 
 describe('番地を書く所に部品の名前を書いたとき', () => {
   test('置いた番地を答える (旧い綴りの番地と見て、関係の無い番地へ直させない)', () => {
-    expect(messages('1,3 -- G1')).toEqual(['G1 は部品の名前です。置いた番地で指します: 3,5']);
     expect(messages('R1 -- 3,3')).toEqual(['R1 は部品の名前です。端は R1.1 か R1.2 で指します (番地なら 1,1 か 1,3)']);
     expect(messages('1,3 -- Q1')[0]).toContain('Q1.ピンの名前');
+  });
+
+  test('1 端子の記号は、名前だけで指せる', () => {
+    expect(messages('1,3 -- G1')).toEqual([]);
+    expect(messages('Q1.E |- G1')).toEqual([]);
+  });
+
+  test('同じ名前の記号が 2 つあれば、番地で指すことを言う', () => {
+    const { errors } = compileCircuit('parts:\n  VCC: vcc 1,1 5V\n  VCC: vcc 5,1 5V\n  R1: resistor 3,1 3,3 1k\nwires:\n  - VCC -- R1.1\n');
+    expect(errors.map(({ message }) => message)).toEqual(['VCC は部品の名前です。置いた番地で指します: 1,1']);
   });
 
   test('2 端子の部品の端は、1 と 2 で指せる', () => {

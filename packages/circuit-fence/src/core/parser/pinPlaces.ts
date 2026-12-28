@@ -106,6 +106,15 @@ export function readPinPlaces(
   return { points: known, problems };
 }
 
+/**
+ * 配線の端で、1 端子の記号 (`port` `ground` `vcc` …) を名前だけで指せるようにした表 (`- R1.2 -- G1`)。
+ * **同じ名前の記号が 2 つ以上あれば足さない** — つながりは同じでも、どちらへ線を引くかが決まらない。
+ */
+export function withSymbolNames(points: Points, parts: readonly PartSpec[]): Points {
+  const named = parts.filter((part) => parts.filter((other) => other.id === part.id).length === 1);
+  return new Map([...named.flatMap((part) => (part.kind === 'one-terminal' ? [[part.id, part.at] as const] : [])), ...points]);
+}
+
 /** 番地として読めなかった、という返事を、ピンの場所が決まらなかった理由に言い直す。 */
 export const explainPinPlaces = (errors: readonly FenceError[], problems: PinPlaces['problems']): FenceError[] =>
   errors.map((error) => {

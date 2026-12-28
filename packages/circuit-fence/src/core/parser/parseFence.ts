@@ -8,7 +8,7 @@ import type { FenceError, NoteSpec, PartSpec, Result, StyleSpec, WireSpec } from
 import { NOTE_CHARSET, describeChars, isNoteDrawable, unusableChars } from '../tex/escape.ts';
 import { rememberRecentPerCards } from 'fence-kit';
 import { explainPartNames } from './partNames.ts';
-import { explainPinPlaces, readPinPlaces } from './pinPlaces.ts';
+import { explainPinPlaces, readPinPlaces, withSymbolNames } from './pinPlaces.ts';
 import type { RawParts } from './pinPlaces.ts';
 import { NO_POINTS, parseCompactPart, parseNoteLine, parseNoteText, parseWireLine } from './compact.ts';
 import type { Points } from './compact.ts';
@@ -177,7 +177,9 @@ function readFence(source: string): ParseResult {
   const pinPlaces = readPinPlaces(rawPartsOf(contents), points, writtenStyle(contents, parsed as Document, points), (id, known) =>
     parsePartNamed(contents, id, lineOf, known));
 
-  for (const pair of contents.items) {
+  // `wires:` は `parts:` より上にも書けるので、部品を先に読む (記号を名前で指した端を、番地に直すため)。
+  const ordered = [...contents.items].sort((a, b) => Number(scalarText(a.key) === 'wires') - Number(scalarText(b.key) === 'wires'));
+  for (const pair of ordered) {
     const key = scalarText(pair.key) ?? '';
     const line = lineOf(pair.key);
 
@@ -190,7 +192,7 @@ function readFence(source: string): ParseResult {
     } else if (key === 'parts') {
       collectParts(pair.value as ParsedNode | null, { parts, errors, lineOf, points: pinPlaces.points });
     } else if (key === 'wires') {
-      collectWires(pair.value as ParsedNode | null, { wires, errors, lineOf, points });
+      collectWires(pair.value as ParsedNode | null, { wires, errors, lineOf, points: withSymbolNames(points, parts) });
     } else if (key === 'notes') {
       collectNotes(pair.value as ParsedNode | null, { notes, errors, lineOf, points, source });
     } else if (key === 'title') {

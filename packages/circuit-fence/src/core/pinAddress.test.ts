@@ -147,3 +147,22 @@ describe('マップで書き換える', () => {
     expect(applyRewrite(source, turned.value)).toContain('R1: resistor Q1.C ');
   });
 });
+
+describe('1 端子の記号を名前で指した線', () => {
+  const source = fence(['IN: port 1,1', 'R1: resistor 3,1 5,1 1k', 'G1: ground 7,3'], ['IN -- R1.1', 'R1.2 -| G1']);
+
+  test('番地で書いたときと、同じネットリストになる', () => {
+    expect(netsOf(source)).toEqual(netsOf(fence(['IN: port 1,1', 'R1: resistor 3,1 5,1 1k', 'G1: ground 7,3'], ['1,1 -- 3,1', '5,1 -| 7,3'])));
+  });
+
+  test('名前を変えると線の端も変わり、消すとその線も消える', () => {
+    const renamed = renamePart(source, 'G1', 'G9');
+    if (!renamed.ok) throw new Error(renamed.error.message);
+    expect(applyEdits(source, renamed.value.edits)).toContain('- R1.2 -| G9');
+    const removed = deletePart(source, 'G1');
+    if (!removed.ok) throw new Error(removed.error.message);
+    const after = applyRewrite(source, removed.value);
+    expect(after).not.toContain('G1');
+    expect(after).toContain('- IN -- R1.1');
+  });
+});
