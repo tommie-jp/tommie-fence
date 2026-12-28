@@ -45,8 +45,9 @@ playground は iPhone (Safari・Chrome、ホーム画面に置いた形も) で�
 | Linux (ubuntu-latest) | 本物の VS Code (stable と下限の 1.90) の中で、有効化・プレビューが立つか・Problems に載るか | CI | 画面の無い機械なので `xvfb-run` の中で |
 | web 版 (Chromium) | `@vscode/test-web` で、同じ試験を web の拡張として | CI | `.md` の隣の CSV を読む `data:` はデスクトップだけ |
 | Windows 11 + WSL2 (Remote - WSL) | プレビュー・マップの編集を普段使っている | 手 | 拡張は WSL の側で動き、画面は Windows の VS Code |
-| Windows (windows-latest) | 拡張の単体試験とビルド (`vscode` はスタブ) | CI | 本物の VS Code の中では動かしていない |
-| Windows 11 (WSL を使わない) | 本物の VS Code の中 | 未 | |
+| Windows (windows-latest) | 拡張の単体試験とビルド (`vscode` はスタブ) | CI | |
+| Windows (windows-latest) | 本物の VS Code (stable) に `.vsix` を画面から入れ、プレビュー・ひな形・Problems・図のエディタをキーとマウスで操作する | CI | [ci.yml](../.github/workflows/ci.yml) の `vsix (windows-latest)`。CI の機械は Windows Server |
+| Windows 11 (WSL を使わない) | 同じ試験 (`npm run test:ui:windows`) を、公開した `.vsix` で | 手 (2026-12-29) | 拡張 0.167.0、VS Code 1.151.1。空の設定・英語表示で。日本語表示と、ほかの拡張が入った状態は未確認 |
 
 ## playground
 
