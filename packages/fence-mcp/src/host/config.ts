@@ -50,6 +50,11 @@ export const HTTP_LIMITS = {
   receivingPerClient: 16,
   /** 道具のスレッドで待てる呼び出しの数 (まとめて送る要求は、中の 1 つずつを数える)。 */
   toolWaiting: 32,
+  /**
+   * ngspice が使えるメモリ (KB)。コンテナの上限 (768 MB) より先に、ngspice だけが落ちる大きさ。
+   * 上限いっぱいの重い `.subckt` でも、測ると 30 MB ほど。
+   */
+  simulateMemoryKb: 400_000,
   /** 相手 1 人が同時に頼める計算 (`fence_simulate`) の数。計算の順番待ちは全員で 4 つなので、1 人で埋めさせない。 */
   simulatePerClient: 2,
   /** 相手 1 人が同時に頼める道具の数 (計算も数える)。道具は 1 本のスレッドで順に動くので、1 人で列を埋めさせない。 */

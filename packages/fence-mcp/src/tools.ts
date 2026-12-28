@@ -18,7 +18,7 @@ import { LIMITS, TOO_LARGE_RESULT } from './core/limits.ts';
 import { parts } from './core/parts.ts';
 import { renderDocument } from './core/render.ts';
 import type { Content, Drawers } from './core/render.ts';
-import { GIVEN_LIMITS, SIM_LIMITS, SUBCKT_LIMITS, simulateDocument } from './core/simulate.ts';
+import { SIM_LIMITS, SUBCKT_LIMITS, simulateDocument } from './core/simulate.ts';
 import type { Simulator } from './core/simulate.ts';
 import { wordsOf } from './words/index.ts';
 import type { ServerLang, Words } from './words/index.ts';
@@ -41,8 +41,6 @@ export type Host = {
   readonly local?: (path: string, kind: Kind | null) => { readonly doc: Doc; readonly context: Context };
   /** 回路図を ngspice で回す口。渡さなければ `fence_simulate` は並ばない。 */
   readonly simulator?: Simulator;
-  /** `fence_simulate` の `models` に `.subckt` も受けるか。**手元版 (stdio) だけが頼む** (計算の量と、モデルの利用条件のため)。 */
-  readonly subcircuits?: boolean;
   /** KiCad の公式ライブラリを引く口。手元版は利用者の索引を、公開版は置き場を名指ししたライブラリ (`FENCE_MCP_KICAD`) を渡す。 */
   readonly kicad?: KicadLibrary;
   /**
@@ -360,12 +358,12 @@ const simulateOutput = {
 const VALUE_CHARS = 40;
 const ANALYSIS_CHARS = 120;
 
-const simulateShapeOf = (words: Words, subcircuits: boolean) => ({
+const simulateShapeOf = (words: Words) => ({
   figure: z.number().int().min(1).optional().describe(words.simulate.figure),
   analysis: z.string().max(ANALYSIS_CHARS).optional().describe(words.simulate.analysis),
   values: z.record(z.string(), z.string().max(VALUE_CHARS)).optional().describe(words.simulate.values),
   sweep: z.record(z.string(), z.array(z.string().max(VALUE_CHARS)).max(SIM_LIMITS.combos)).optional().describe(words.simulate.sweep),
-  models: z.record(z.string(), z.string().max(subcircuits ? SUBCKT_LIMITS.chars : GIVEN_LIMITS.chars)).optional().describe(words.simulate.models(subcircuits)),
+  models: z.record(z.string(), z.string().max(SUBCKT_LIMITS.chars)).optional().describe(words.simulate.models),
 });
 
 export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
@@ -400,8 +398,8 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
   // 回せるのは回路図だけなので、種類は聞かない。引数の部品カードはピンの名前だけで SPICE のモデルを持たないので、受けても使い道が無い
   // (KiCad の記号は、図を描くときと同じくホストが探して渡す)。
   const { kind: _simKind, files: _simFiles, cards: _simCards, lang: _simLang, ...simulateDoc } = shape;
-  const simulateShape = { ...simulateDoc, ...simulateShapeOf(words, host.subcircuits === true) };
-  const { simulator, subcircuits = false } = host;
+  const simulateShape = { ...simulateDoc, ...simulateShapeOf(words) };
+  const { simulator } = host;
 
   return [
     {
@@ -489,7 +487,7 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
       outputSchema: simulateOutput,
       run: guard(simulateShape, async (args) => {
         const { doc, context } = documentOf(args.source === undefined ? args : { ...args, kind: 'circuit' }, host, lang);
-        const { text: said, report } = await simulateDocument(doc, args, simulator, { ...context, subcircuits });
+        const { text: said, report } = await simulateDocument(doc, args, simulator, context);
         return { content: [{ type: 'text', text: said }], structuredContent: report };
       }),
     }]),

@@ -35,7 +35,7 @@ const JUNCTION = words('level vto vt0 beta lambda rd rs cgs cgd pb is b fc af kf
 
 /** 種類ごとに通す鍵。 */
 const KEYS: Readonly<Record<Exclude<GivenKind, 'NMOS' | 'PMOS'>, readonly string[]>> = {
-  D: words('level is n rs trs trs1 trs2 tt ttt1 ttt2 cjo cj0 vj m tm1 tm2 cta ctp eg xti kf af fc bv ibv nbv nr isr ikf ik ikr jsw ns tcv tlev tlevc tnom tref cjsw cjp php mjsw fcs'),
+  D: words('level is n rs trs trs1 trs2 tt ttt1 ttt2 cjo cj0 cj vj m mj tm1 tm2 cta ctp eg xti kf af fc bv ibv nbv nr isr ikf ik ikr jsw ns tcv tlev tlevc tnom tref cjsw cjp php mjsw fcs'),
   NPN: BIPOLAR,
   PNP: BIPOLAR,
   NJF: JUNCTION,
@@ -50,6 +50,9 @@ const MOS_KEYS: Readonly<Record<number, readonly string[]>> = {
   2: words(`${MOS} lambda ucrit uexp vmax neff delta xj nfs`),
   3: words(`${MOS} vmax delta xj nfs theta eta kappa`),
 };
+
+/** LEVEL 1〜3 のどれかにだけある鍵と、LEVEL 2 の表にあって SPICE が使わない鍵。 */
+const UNUSED_MOS = [...new Set([...Object.values(MOS_KEYS).flat(), 'utra'])];
 
 /** 種類と `LEVEL` で決まる、通す鍵。その `LEVEL` を受けなければ undefined。 */
 export function givenKeys(kind: GivenKind, level: number): readonly string[] | undefined {
@@ -148,6 +151,18 @@ export function readGivenModel(name: string, text: string): GivenRead {
   if (known === undefined) {
     const levels = kind === 'NMOS' || kind === 'PMOS' ? [1, 2, 3] : LEVELS[kind];
     return refuse(`LEVEL=${level} の ${kind} は受け取れません (受けるのは LEVEL=${levels.join(' / ')})`);
+  }
+  if (kind === 'NMOS' || kind === 'PMOS') {
+    // ほかの LEVEL の鍵は、その LEVEL の式に出てこない (PSpice も使わない)。
+    for (const key of [...numbers.keys()].filter((one) => !known.includes(one) && UNUSED_MOS.includes(one))) {
+      numbers.delete(key);
+      dropped.push(key.toUpperCase());
+    }
+    // 基板の接合の放出係数。飽和電流がごく小さければ接合は導通せず、効かない。
+    if (numbers.has('n') && (numbers.get('is') ?? 1) <= 1e-20) {
+      numbers.delete('n');
+      dropped.push('N');
+    }
   }
   const strange = [...numbers.keys()].filter((key) => !known.includes(key));
   if (strange.length > 0) return refuse(`${strange.slice(0, SHOWN_KEYS).map((key) => safeToken(key.toUpperCase())).join(' / ')}${strange.length > SHOWN_KEYS ? ' など' : ''} は ngspice の ${kind} に無い鍵です (落とすと答えが変わるので、そのままでは回しません)`);

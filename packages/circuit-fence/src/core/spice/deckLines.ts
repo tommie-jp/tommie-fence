@@ -41,9 +41,9 @@ export class Deck {
   readonly usedGiven = new Set<GivenModel>();
   readonly power = new Set<string>();
 
-  /** 渡された `.subckt` (`givenSubckt.ts`)。使った物と、当てた部品。 */
+  /** 渡された `.subckt` (`givenSubckt.ts`) と、当てた部品 (1 つの部品に何度も当てることがある)。 */
   readonly #subckts: readonly GivenSubckt[];
-  readonly usedSubckts = new Map<string, GivenSubckt>();
+  readonly placed: { readonly part: string; readonly subckt: GivenSubckt }[] = [];
 
   constructor(given: readonly GivenModel[] = [], subckts: readonly GivenSubckt[] = []) {
     this.#given = given;

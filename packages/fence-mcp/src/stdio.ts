@@ -54,7 +54,6 @@ serveStdio(() => createServer({
   drawers: { png: bakePng },
   local: localReader(root),
   kicad: localKicad,
-  subcircuits: true,
   ...simulating,
   ...(view === undefined ? {} : { view }),
 }, lang), { onerror: (error) => console.error(error) });

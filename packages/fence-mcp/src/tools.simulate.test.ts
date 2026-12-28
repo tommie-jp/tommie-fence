@@ -71,28 +71,19 @@ describe('fence_simulate', () => {
     await run({ source: RC, models });
     expect(asked[0]?.models).toEqual(models);
     expect(said(await run({ source: RC, models: Object.fromEntries(Array.from({ length: 17 }, (_, index) => [`D${index}`, 'x'])) }))).toContain('16 個まで');
-    expect((await run({ source: RC, models: { A: 'x'.repeat(4001) } })).isError).toBe(true);
+    expect((await run({ source: RC, models: { A: 'x'.repeat(64_001) } })).isError).toBe(true);
     expect(asked).toHaveLength(1);
   });
 
-  it('.subckt を受けるのは、頼んだホスト (手元版) だけ。長さの上限と説明文も変わる', async () => {
-    const asked: SimRequest[] = [];
-    const simulator: Simulator = (request) => { asked.push(request); return Promise.resolve(RESULT); };
-    const toolOf = (subcircuits: boolean, lang: 'ja' | 'en' = 'ja') => {
-      const tool = toolsOf({ library: {}, drawers: {}, simulator, ...(subcircuits ? { subcircuits } : {}) } as unknown as Host, lang).find(({ name }) => name === 'fence_simulate');
-      if (tool === undefined) throw new Error('fence_simulate が並んでいない');
-      return tool;
-    };
-    const about = (tool: ReturnType<typeof toolOf>): string => (tool.inputSchema['models'] as { description?: string }).description ?? '';
+  it('.subckt は、.model より長い字でも計算の側へ渡し、足の対応の書き方を説明に書く', async () => {
+    const { asked, run } = recording();
     const models = { X: `.subckt X a b c\nR1 a b 1\n.ends${' '.repeat(5000)}` };
-    await toolOf(true).run({ source: RC, models });
-    expect(asked[0]).toMatchObject({ models, subcircuits: true });
-    expect((await toolOf(false).run({ source: RC, models })).isError).toBe(true);
-    await toolOf(false).run({ source: RC, models: { X: '.subckt X a b c\nR1 a b 1\n.ends' } });
-    expect(asked[1]).not.toHaveProperty('subcircuits');
+    await run({ source: RC, models });
+    expect(asked[0]?.models).toEqual(models);
+    expect((await run({ source: RC, models: { X: 'x'.repeat(64_001) } })).isError).toBe(true);
     for (const lang of ['ja', 'en'] as const) {
-      expect(about(toolOf(true, lang))).toContain('nodes=E,B1,B2');
-      expect(about(toolOf(false, lang))).not.toContain('nodes=');
+      const tool = toolsOf({ library: {}, drawers: {}, simulator: () => Promise.resolve(RESULT) } as unknown as Host, lang).find(({ name }) => name === 'fence_simulate');
+      expect((tool?.inputSchema['models'] as { description?: string }).description).toContain('nodes=E,B1,B2');
     }
   });
 

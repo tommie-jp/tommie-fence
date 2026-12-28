@@ -111,9 +111,7 @@ export const JA: Words = {
     analysis: '何を回すか。「op」(動作点)、「ac dec 50 10 1M」(1 桁 50 点で 10 Hz〜1 MHz)、「tran 1u 5m」(刻み 1 µs で 5 ms。電源に周波数が要る)、「dc V1 0 5 0.1」(V1 を 0〜5 V。続けて 2 つめの電源も書ける。temp と書けば温度)、「fft 1u 20m」(スペクトル)、「noise dec 10 10 100k」(雑音)、「disto dec 5 100 100k」(ひずみ)、「sp dec 20 1M 1G」(S パラメータ)、「pz」(極と零点)、「tf」(直流の利得と入出力抵抗)、「sens」(部品の感度)。1M は 1 メガ。省くと spice: の analysis:',
     values: '部品の値の差し替え。ID → 値 (R3 → "2.2k"、C1 → "10u")。差し替えた回路図も返す',
     sweep: `値を振る。ID → 値の並び (R3 → ["1k","2.2k","4.7k"])。部品は ${SIM_LIMITS.sweepParts} つ、組は ${SIM_LIMITS.combos} 組まで。店で買える値 (E24・E12) で並べる`,
-    models: (subcircuits) => `部品のモデル。型番 → .model の 1 文 (BAS16 → ".model BAS16 D(IS=2.52n N=1.752 RS=0.568)")。図の値か spice: の model= と同じ名前にする。受けるのは数だけの D・NPN・PNP・NMOS・PMOS・NJF・PJF・VDMOS${subcircuits
-      ? '。.subckt 〜 .ends も受ける (中に要る .model と下請けの .subckt も同じ字に書く。式の B・VALUE=・TABLE とコードモデルの A は断る)。.subckt の足が図のピンの名前と違えば (1 2 3 など)、spice: に「Q1: nodes=E,B1,B2」と、.subckt の足の順に図のピンの名前を並べる。足の並びはモデルの注釈か配っている所の資料で確かめ、推測しない'
-      : ' (.subckt は手元版の fence-mcp だけが受け、ここでは受けない)'}。ここだけ数は SPICE の読み方 (1M は 1 ミリ、1MEG が 1 メガ)。${GIVEN_LIMITS.models} 個まで。モデルの数を作らない。使ってよいかは、配っている所の条件で確かめる`,
+    models: `部品のモデル。型番 → .model の 1 文 (BAS16 → ".model BAS16 D(IS=2.52n N=1.752 RS=0.568)") か、.subckt 〜 .ends (中で使う .model・.param・.func・下請けの .subckt も同じ字に入れる)。図の値か spice: の model= と同じ名前にする。.subckt の足が図のピンの名前と違えば (1 2 3 など)、spice: に「Q1: nodes=E,B1,B2」と、.subckt の足の順に図のピンの名前を並べる。足の並びはモデルの注釈か配っている所の資料で確かめ、推測しない。1 回路ぶんのモデルを何回路もある IC に当てるなら、組を ; で並べる (nodes=1IN+,1IN-,VCC,GND,1OUT;2IN+,2IN-,VCC,GND,2OUT)。式も読む。.model の種類は D・NPN・PNP・NMOS・PMOS・NJF・PJF・VDMOS。ここだけ数は SPICE の読み方 (1M は 1 ミリ、1MEG が 1 メガ)。${GIVEN_LIMITS.models} 個まで。モデルの数を作らない。使ってよいかと、このサーバーへ送ってよいかは、配っている所の条件で確かめる`,
   },
   guideResource: (reading, kind) => `${reading} (${kind}) の手引き`,
   view: {

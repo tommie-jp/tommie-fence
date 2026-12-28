@@ -7,9 +7,10 @@
 
 ### Added
 
-- **渡された `.subckt` で計算できる** (`compileCircuit` の `models` と `subcircuits: true`。手元版の fence-mcp が使う)。UJT のように、
-  SPICE の素子に無い部品も回せる。字はそのまま渡さず、知っている素子だけを数に読み直して組み直す
-- `spice:` に `nodes=E,B1,B2` と書ける。渡された `.subckt` の足の順に、図のピンの名前を並べる
+- **渡された `.subckt` で計算できる** (`compileCircuit` の `models`)。メーカーが `.subckt` で配る部品や、UJT のように SPICE の素子に無い部品も回せる。
+  式・`PARAMS:`・`.func`・下請け・PSpice と LTspice の書き方も読む。字はそのまま渡さず、知っている素子と関数だけを読み直して組み直す
+- `spice:` に `nodes=E,B1,B2` と書ける。渡された `.subckt` の足の順に、図のピンの名前を並べる。何回路も入っている IC は組を `;` で並べる
+- 渡された `.model` で、MOSFET のほかの `LEVEL` の鍵 (計算に使われない) は、落としたと言って続ける。ダイオードの `CJ` `MJ` も受ける
 
 ## [0.95.0] - 2026-12-28
 

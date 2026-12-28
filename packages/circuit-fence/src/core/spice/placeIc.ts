@@ -265,7 +265,7 @@ export function placeIc(deck: IcDeck, part: MultiTerminalPart, parts: readonly P
     const more = part.type === KICAD && units.length > 1 ? ` (${units.map(({ id }) => letterOf(id)).join('・')} の全部に)` : '';
     // 番地と値だけでは、どの記号の話か分からない (自作ライブラリの `R` など)。
     const value = part.type !== KICAD ? '' : `記号 ${safeToken(part.value ?? '')}${part.kicadValue === undefined ? '' : `、値 ${safeToken(part.kicadValue)}`} の `;
-    deck.refuse(part, `この種類は書き出せません (${value}SPICE のモデルがありません${canLeaveOut(part.type) ? `。${leaveOutHint(part.id)}${more}。モデルの .subckt があれば、手元版の fence_simulate の models で渡せます` : ''})`);
+    deck.refuse(part, `この種類は書き出せません (${value}SPICE のモデルがありません${canLeaveOut(part.type) ? `。${leaveOutHint(part.id)}${more}。モデルの .subckt があれば、fence_simulate の models で渡せます` : ''})`);
     return;
   }
   if (amps === null) {

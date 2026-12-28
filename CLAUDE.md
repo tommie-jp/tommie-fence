@@ -73,7 +73,7 @@
 - `packages/fence-sim` — circuit フェンスの回路図を ngspice で回し、数の表と graph フェンスにする (52 の docs/202・203)。
   ネットリストを組むのは circuit-fence (`src/core/spice/`。同期の純関数で、計算はしない)、回すのはここのエンジン 2 つ
   (機械の `ngspice` と、束に入れた WebAssembly 版)。**エンジンは字を回すだけ**で、フェンスも上限も知らない。
-  **SPICE の字を外から受け取らない** (語と数だけ。`spice:` の欄も同じ)。値を替えるときは本文を書き替えて読み直す (`replaceValues`) ので、
+  **外から来た SPICE の字を、そのままは渡さない** (`models` の `.model` と `.subckt` は、circuit-fence が読み直して、こちらの名前と数と式で組み直す。`spice:` の欄は語と数だけ)。値を替えるときは本文を書き替えて読み直す (`replaceValues`) ので、
   返す図と計算した回路が食い違わない。Release の対象ではない (fence-mcp の束に入って配られる)
 - `packages/fence-mcp` — 9 つのフェンスを MCP のサーバーとして AI に渡す。道具は 7 つ
   (`fence_guide`・`fence_examples`・`fence_check`・`fence_compare`・`fence_parts`・`fence_render`・`fence_simulate`) で、**どれも読むだけ**。

@@ -1,6 +1,7 @@
 import { parentPort } from 'node:worker_threads';
 import type { Png } from './core/render.ts';
 import { libraryNear } from './host/library.ts';
+import { HTTP_LIMITS } from './host/config.ts';
 import { kicadDirOf, simOf } from './host/env.ts';
 import { serverKicad } from './host/kicad.ts';
 import { simulatorNear } from './host/simulator.ts';
@@ -33,7 +34,7 @@ function ask<T>(message: (id: number) => FromThread): Promise<T> {
 
 const library = libraryNear(__dirname);
 // 日本語と英語の表で、同じ 1 つの順番待ちを使う。
-const simulating = simulatorNear(__dirname, simOf(process.env));
+const simulating = simulatorNear(__dirname, simOf(process.env), HTTP_LIMITS.simulateMemoryKb);
 // 引けるかは、受け口が始まる前に確かめてある (http.ts)。
 const kicadDir = kicadDirOf(process.env);
 const tools = (lang: ServerLang): ReadonlyMap<string, Tool> => new Map(toolsOf({

@@ -83,10 +83,8 @@ export type CompileOptions = {
   readonly spice?: boolean;
   /** 解析の語 (`ac dec 50 10 1M`)。`spice:` の `analysis:` の代わりに使う。 */
   readonly analysis?: string;
-  /** 部品のモデル。型番 → 数だけの `.model` の 1 文 (`spice: true` のときだけ使う)。 */
+  /** 部品のモデル。型番 → `.model` の 1 文か、`.subckt` 〜 `.ends` (`spice: true` のときだけ使う)。 */
   readonly models?: Readonly<Record<string, string>>;
-  /** `models` に `.subckt` も受けるか。**手元で動く宿主だけが頼む** (広げた後の量が大きく、利用条件で外へ送れない物もある)。 */
-  readonly subcircuits?: boolean;
   /**
    * 手元の部品カードの表 (52 の docs/158)。**組んでいる間だけ**型番の表の次に引く。
    */
@@ -152,7 +150,7 @@ function compile(fence: string, options: CompileOptions): CompileResult {
     ? doc.spice
     : { line: null, input: null, output: null, temp: null, parts: new Map(), ...doc.spice, analysis: wanted.value };
   const spiceErrors = spec === null ? [] : checkSpice(circuit, spec);
-  const given = readGivenModels(options.spice === true ? options.models ?? {} : {}, options.subcircuits === true);
+  const given = readGivenModels(options.spice === true ? options.models ?? {} : {}, spec?.temp ?? undefined);
   const givenErrors = given.problems.map((problem) => fenceError(problem, null));
   const spice = options.spice === true ? toSpice(circuit, spec, given.models, given.subckts) : null;
   const svg = drawCircuit(circuit, { style: doc.style, source: doc.source });

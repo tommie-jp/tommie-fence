@@ -12,7 +12,11 @@ import { readRaw } from './raw.ts';
  * 渡す字は circuit-fence が数と識別子から組んだ物だけ。それでも、起こす側で量を切る —
  * `ulimit` で CPU の時間とファイルの大きさを決めておくので、見張りのスレッドごと止められても回り続けない。
  */
-export type ProcessOptions = { readonly command?: string };
+export type ProcessOptions = {
+  readonly command?: string;
+  /** 使えるメモリ (KB)。掛けられない機械 (macOS) では掛けずに回す。 */
+  readonly memoryKb?: number;
+};
 
 const MAX_LOG = 4000;
 /** `.raw` の見出しと、素子の中の節点の分の余裕。 */
@@ -26,16 +30,16 @@ const GRACE_MS = 200;
 const OWN_UID = typeof process.getuid === 'function' ? process.getuid() : null;
 
 /** 使えるメモリ (KB)。渡された `.subckt` を広げた回路が、機械のメモリを使い切らないように。 */
-const MAX_MEMORY_KB = 1_500_000;
+const MEMORY_KB = 1_500_000;
 /** `sh` (dash) の `ulimit` は 1 度に 1 つしか受けない。メモリの上限は、掛けられない機械 (macOS) では掛けずに回す。 */
 const LIMITED = 'ulimit -t "$1" && ulimit -f "$2" && { ulimit -v "$3" 2>/dev/null || true; } && shift 3 && exec "$@"';
 
 type Ended = { readonly code: number | null; readonly output: string; readonly timedOut: boolean; readonly error: string | null };
 
-function execute(command: string, args: readonly string[], cwd: string, timeoutMs: number, maxBytes = FILE_SLACK): Promise<Ended> {
+function execute(command: string, args: readonly string[], cwd: string, timeoutMs: number, maxBytes = FILE_SLACK, memoryKb = MEMORY_KB): Promise<Ended> {
   return new Promise((resolve) => {
     const seconds = String(Math.ceil(timeoutMs / 1000) + 1);
-    const child = spawn('/bin/sh', ['-c', LIMITED, 'sh', seconds, String(Math.ceil(maxBytes / BLOCK)), String(MAX_MEMORY_KB), command, ...args], {
+    const child = spawn('/bin/sh', ['-c', LIMITED, 'sh', seconds, String(Math.ceil(maxBytes / BLOCK)), String(memoryKb), command, ...args], {
       cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
       // 親の環境 (鍵など) は渡さない。
@@ -86,7 +90,7 @@ export async function sweepStale(root = tmpdir(), now = Date.now()): Promise<voi
   }));
 }
 
-export function processEngine({ command = 'ngspice' }: ProcessOptions = {}): Engine {
+export function processEngine({ command = 'ngspice', memoryKb = MEMORY_KB }: ProcessOptions = {}): Engine {
   let found: Promise<string | null> | null = null;
   /** 見つかった版は覚えておく。見つからなければ、次にまた探す。 */
   const version = async (): Promise<string | null> => {
@@ -107,7 +111,7 @@ export function processEngine({ command = 'ngspice' }: ProcessOptions = {}): Eng
       const folder = await mkdtemp(join(tmpdir(), PREFIX));
       try {
         await writeFile(join(folder, 'deck.cir'), deck);
-        const { output, timedOut } = await execute(command, ['-b', '-n', '-r', 'out.raw', 'deck.cir'], folder, timeoutMs + GRACE_MS, maxBytes);
+        const { output, timedOut } = await execute(command, ['-b', '-n', '-r', 'out.raw', 'deck.cir'], folder, timeoutMs + GRACE_MS, maxBytes, memoryKb);
         if (timedOut) return { ok: false, reason: 'timeout', message: '時間切れ' };
         const path = join(folder, 'out.raw');
         const size = await stat(path).then((found) => found.size, () => 0);

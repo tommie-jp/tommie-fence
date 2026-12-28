@@ -88,7 +88,7 @@ const server = createHttpServer(createListener({
     library: libraryNear(here),
     drawers,
     // 回すのは道具のスレッドの側 (同じ設定を読む)。こちらは、道具を並べるのと、スレッドが無いときのため。
-    ...simulatorNear(here, settings.sim),
+    ...simulatorNear(here, settings.sim, HTTP_LIMITS.simulateMemoryKb),
     // 引くのも道具のスレッドの側 (同じ環境変数を読む)。こちらは、スレッドが無いときのため。
     ...kicadHost,
     onFailure: (error) => console.error(`fence-mcp: 道具の中で失敗しました: ${whereOf(error)}`),

@@ -9,9 +9,10 @@
 
 ### Added
 
-- **手元版の `fence_simulate` が、`models` で `.subckt` 〜 `.ends` を受ける。** UJT (`Device/Q_NUJT_BEB` など) や、メーカーが `.subckt` で配る部品を回せる。
-  足の名前が図と違うときは、`spice:` に `Q1: nodes=E,B1,B2` と書く。式・コードモデル・ファイルの読み込みは、行番号を言って断る。公開版は今までどおり受けない
-- 機械の `ngspice` を起こすとき、使えるメモリにも上限 (約 1.5 GB) を掛ける。掛けられない機械 (macOS) では今までどおり
+- **`fence_simulate` が、`models` で `.subckt` 〜 `.ends` を受ける (手元版も公開版も)。** メーカーが `.subckt` で配る部品や UJT を回せる。
+  式・`PARAMS:`・`.func` と、PSpice・LTspice の書き方も読む。足の名前が図と違うときは、`spice:` に `Q1: nodes=E,B1,B2` と書く。
+  コードモデル・デジタル・`LAPLACE`・ファイルの読み込みは、行番号を言って断る
+- 機械の `ngspice` を起こすとき、使えるメモリにも上限 (約 1.5 GB。公開版は 400 MB) を掛ける。掛けられない機械 (macOS) では今までどおり
 - **公開版が、KiCad の公式の記号 (約 23,000 個) を探して描ける。** 置き場のフォルダを `FENCE_MCP_KICAD` に書くと、`fence_parts` が言葉から探し、
   `fence_check`・`fence_render`・`fence_simulate` が内蔵に無い記号 (UJT の `Device/Q_NUJT_BEB` など) も描く。今までは内蔵の記号だけだった。
   書かなければ今までどおり。書いたのに引けなければ、起きずに止まる。機械の控えの索引は引かない (名指ししたフォルダだけ)

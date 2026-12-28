@@ -12,6 +12,8 @@ export type SimulatorOptions = {
   readonly choice: EngineChoice;
   /** WebAssembly 版を回すスレッドの入口 (束の隣の `sim-worker.mjs`)。 */
   readonly worker: string;
+  /** 機械の ngspice が使えるメモリ (KB)。省けばエンジンの既定。 */
+  readonly memoryKb?: number | undefined;
   /** 受ける数の上限 (計算中の 1 本を含む)。 */
   readonly maxPending?: number;
 };
@@ -21,15 +23,16 @@ const MAX_PENDING = 4;
 /** `close` は、回している分が終わるのを待ってから、抱えているスレッドを放す。 */
 export type ClosableSimulator = Simulator & { readonly close: () => Promise<void> };
 
-export function createSimulator({ choice, worker, maxPending = MAX_PENDING }: SimulatorOptions): ClosableSimulator {
+export function createSimulator({ choice, worker, memoryKb, maxPending = MAX_PENDING }: SimulatorOptions): ClosableSimulator {
   // ngspice を探すのは、初めて頼まれたとき (道具を並べるだけの相手のために、外のプログラムを起こさない)。
   let engine: Promise<Engine> | null = null;
+  const wanted = { worker, ...(memoryKb === undefined ? {} : { memoryKb }) };
   let last: Promise<unknown> = Promise.resolve();
   let pending = 0;
   const run: Simulator = async (request) => {
     if (pending >= maxPending) return 'busy';
     pending += 1;
-    engine ??= engineOf(choice, { worker });
+    engine ??= engineOf(choice, wanted);
     const chosen = engine;
     const turn = last.then(async () => simulate(request, await chosen));
     last = turn.catch(() => undefined);
@@ -40,7 +43,7 @@ export function createSimulator({ choice, worker, maxPending = MAX_PENDING }: Si
     }
   };
   const id = async (): Promise<EngineId | null> => {
-    engine ??= engineOf(choice, { worker });
+    engine ??= engineOf(choice, wanted);
     const { name, version } = await engine;
     const known = await version();
     return known === null ? null : { name, version: known };
@@ -53,5 +56,5 @@ export function createSimulator({ choice, worker, maxPending = MAX_PENDING }: Si
 }
 
 /** 入口の隣に置いた束で回す口。`off` (null) なら渡さない。 */
-export const simulatorNear = (here: string, choice: EngineChoice | null): { readonly simulator?: ClosableSimulator } =>
-  (choice === null ? {} : { simulator: createSimulator({ choice, worker: join(here, 'sim-worker.mjs') }) });
+export const simulatorNear = (here: string, choice: EngineChoice | null, memoryKb?: number): { readonly simulator?: ClosableSimulator } =>
+  (choice === null ? {} : { simulator: createSimulator({ choice, worker: join(here, 'sim-worker.mjs'), memoryKb }) });

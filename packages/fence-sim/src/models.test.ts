@@ -66,6 +66,7 @@ describe('通す鍵は、どれも ngspice が受ける', () => {
   const CASES: readonly (readonly [string, string, string])[] = [
     ['D', diode('PART'), `.model a D(${D})`], ['D LEVEL=3', diode('PART'), `.model a D(LEVEL=3 ${D})`],
     ['D の別の綴り', diode('PART'), '.model a D(CJ0=1p TRS=1u IK=1 CJSW=1p TREF=27)'],
+    ['D の別の綴り 2', diode('PART'), '.model a D(CJ=1p MJ=0.4)'], ['D LEVEL=3 の別の綴り 2', diode('PART'), '.model a D(LEVEL=3 CJ=1p MJ=0.4)'],
     ['NPN', stage('npn', 5), `.model a NPN(LEVEL=1 ${Q})`], ['PNP', stage('pnp', -5), `.model a PNP(${Q})`],
     ['NPN の別の綴り', stage('npn', 5), '.model a NPN(IK=0.2 C2=1 VA=100 VB=20 C4=1 PE=0.75 ME=0.33 PC=0.75 MC=0.33 CCS=1p PS=0.75 MS=0.3 NK=0.5)'],
     ['NMOS 1', stage('nmos', 5), `.model a NMOS(LEVEL=1 LAMBDA=1m ${MOS})`], ['PMOS 1', stage('pmos', -5), `.model a PMOS(LAMBDA=1m ${MOS.replace('VTO=1.5', 'VTO=-1.5')})`],

@@ -13,12 +13,16 @@ const textOf = (node: unknown): string | null => (isScalar(node) && typeof node.
 
 const isNumberKey = (key: string): key is NumberKey => Object.hasOwn(NUMBER_KEYS, key);
 
+/** `nodes=` の組の数と、1 組の足の数。 */
+const MAX_GROUPS = 16;
+const MAX_NODES = 64;
+
 /** 部品 1 つの `鍵=値` の並び。 */
 function readPart(text: string, line: number | null, say: Say): SpiceSetting {
   const numbers: Partial<Record<NumberKey, number>> = {};
   let model: string | undefined;
   let state: string | undefined;
-  let nodes: readonly string[] | undefined;
+  let nodes: readonly (readonly string[])[] | undefined;
   let ic: InitialValue | undefined;
   let pwl: readonly PwlPoint[] | undefined;
   const units: Partial<Record<LevelKey, LevelUnit>> = {};
@@ -52,8 +56,9 @@ function readPart(text: string, line: number | null, say: Say): SpiceSetting {
       if (/^[\w.+-]{1,16}$/.test(value)) state = value;
       else say(`state= は on か off (切り替えスイッチはピンの名前) です (${safeToken(value)})`, word);
     } else if (key === 'nodes') {
-      if (/^[^\s,=]{1,32}(,[^\s,=]{1,32}){0,63}$/.test(value)) nodes = value.split(',');
-      else say('nodes= は、図のピンの名前をコンマで並べます (nodes=E,B1,B2 のように。空白を入れません)', word);
+      const groups = value.split(';').map((group) => group.split(','));
+      if (groups.length <= MAX_GROUPS && groups.every((group) => group.length <= MAX_NODES && group.every((name) => /^[^\s,;]{1,32}$/.test(name)))) nodes = groups;
+      else say('nodes= は、図のピンの名前をコンマで並べます (nodes=E,B1,B2 のように。空白を入れません。何回路もある IC は、組を ; で並べます)', word);
     } else {
       say(`知らない鍵です: ${safeToken(key)} (${SETTING_KEYS.join(' / ')} が使えます)`, word);
     }

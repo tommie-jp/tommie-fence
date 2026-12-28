@@ -143,7 +143,7 @@ named `out`. The syntax is in [circuit-fence](../circuit-fence/docs/01-syntax.md
   not measured**
 - Waveforms include the current through every ammeter in the figure (up to 4), in a frame of its own
 - **Part models can be passed in `models`** (`{ "BAS16": ".model BAS16 D(IS=2.52n N=1.752 RS=0.568)" }`), under the same name as the value in the
-  figure or `model=`. Only plain numeric `.model` statements are accepted (`D` `NPN` `PNP` `NMOS` `PMOS` `NJF` `PJF` `VDMOS`, up to 16). **The version that runs on your computer takes `.subckt` ... `.ends` as well** (a UJT, for example; expressions and code models are refused). The public server does not.
+  figure or `model=`. Only plain numeric `.model` statements are accepted (`D` `NPN` `PNP` `NMOS` `PMOS` `NJF` `PJF` `VDMOS`, up to 16). **A `.subckt` ... `.ends` is accepted as well** (expressions are read; code models, digital parts and `LAPLACE` are refused).
   Here, and only here, numbers are read the SPICE way (`1M` is one milli). **Check that the publisher's terms allow the use**
   (passing a model to the public server sends it to the author's machine)
 - **No SPICE text reaches ngspice as written.** The fence, the analysis words, part values and the `.model` and `.subckt` text above are all that is accepted.
