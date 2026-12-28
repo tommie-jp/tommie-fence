@@ -10,6 +10,8 @@ import { kicadAmpKind, kicadAmpOf, kicadTimerOf, letterOf, sharedSetting, unitsO
 import type { KicadAmp } from './kicadIc.ts';
 import { KIND_OF } from './models.ts';
 import type { SpiceSetting } from './spec.ts';
+import { UJT_PINS, kicadUjtOf, ujt } from './ujt.ts';
+import type { KicadUjt } from './ujt.ts';
 
 /**
  * 回路図の IC を、内蔵のモデル (`ics.ts`) につなぐ。
@@ -235,6 +237,23 @@ function placeRegulator(deck: IcDeck, part: MultiTerminalPart, model: string, pi
   return true;
 }
 
+/** KiCad の記号の UJT。3 本ともつながっていなければ断る。 */
+function placeUjt(deck: IcDeck, part: MultiTerminalPart, { written, model, numbers, isPlain, isP, anchors }: KicadUjt, pinNode: PinNode): void {
+  const nodes = anchors.map((anchor) => pinNode(part.id, anchor));
+  const loose = UJT_PINS.filter((_, index) => nodes[index] === null);
+  const [e, b1, b2] = nodes;
+  if (typeof e !== 'string' || typeof b1 !== 'string' || typeof b2 !== 'string') return deck.refuse(part, `つながっていない足があります: ${loose.join(' / ')}`);
+  deck.add('X', part.id, `${e} ${b1} ${b2} ${deck.icModel(part.id, ujt(`UJT_${model}${isP ? '_P' : ''}`, numbers, isP, deck.quiet))}`);
+  deck.conducts.push([e, b1], [b2, b1]);
+  // オンに変わる所は速い。既定の解き方 (台形則・trtol=7) だと、電圧が行き過ぎて負に振れ、周波数もずれる。
+  deck.option('trtol=1');
+  deck.option('method=gear');
+  const label = written === null ? '' : ` (${isPlain ? safeToken(written) : spelled(part, model)})`;
+  const how = isPlain ? `は、型番のモデルが無いので標準の UJT (${model} の数) で回します (自分で書いた簡単なモデル。` : OWN;
+  deck.assume(`${part.id}${label} ${how}スタンドオフ比 ${numbers.standoff}・ベース間 ${numbers.interbase / 1e3} kΩ。`
+    + `${isP ? 'P 型は、同じ数の向きを逆にした物。' : ''}実物のスタンドオフ比は 1 本ずつ違い、周波数も変わります)`, part.line);
+}
+
 /**
  * IC 1 つを書き出す。内蔵のモデルが無ければ、理由と外し方を言って断る。
  * KiCad のユニットに分かれた IC は、先頭のユニットのときに箱ごと書き出し、残りのユニットでは何もしない。
@@ -245,6 +264,8 @@ export function placeIc(deck: IcDeck, part: MultiTerminalPart, parts: readonly P
   if (part.type === 'regulator' && part.value === null) return deck.refuse(part, `型番が要ります (7805 や LM317)。${leaveOutHint(part.id)}`);
   const linear = part.type === 'regulator' ? { model: part.value ?? '', anchors: REGULATOR_ANCHORS } : kicadRegulatorOf(part);
   if (linear !== null && placeRegulator(deck, part, linear.model, linear.anchors.map((anchor) => pinNode(part.id, anchor)))) return;
+  const single = kicadUjtOf(part);
+  if (single !== null) return placeUjt(deck, part, single, pinNode);
   const setting = sharedSetting(units, settingOf);
   if (typeof setting === 'string') return deck.refuse(part, setting);
   const strayed = (names: readonly string[]): boolean => {
