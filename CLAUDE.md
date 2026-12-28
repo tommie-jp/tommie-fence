@@ -180,6 +180,7 @@ npm run kicad:nets                           # 同じ記号の全部のピンに
 npm run kicad:pads                           # ピンの番号を、KiCad のフットプリントのパッドと突き合わせる
 npm run kicad:circuits                       # 資料で確かめた部品 (約 1,900 個) を回路の中で使い、つながり・計算した数・KiCad のネットリストを確かめる
 npm run kicad:every                          # 全部の記号を回路に入れて、全部のピンがつながるかを確かめる (約 6 分。`-- --no-kicad` なら 2 分半)
+npm run kicad:reach                          # 全部の記号を名前だけで道具に頼み、公開版の置き場から引いて描けるかを確かめる (`-- --host=local` `--host=bare` で手元版の口)
 npm run kicad:find                           # 部品を言葉で探して、回路図と実体図に描けるかを採点する (100 点満点。`-- --public` で公開版の置き場と口で)
 npm run kicad:compare                        # 同じ記号を KiCad 自身に描かせて、線と字の置き場を比べる (Docker が要る)
 npm run kicad:all                            # 上の KiCad の試験を全部、順に (使い方は scripts/kicad-sweep/README.md)
@@ -226,6 +227,9 @@ make help             # 目標の一覧
 - 計算 (`circuit-fence/src/core/spice/`・`fence-sim`) か結線を直したら `npm run kicad:circuits` (`scripts/kicad-circuits/`。40 秒ほど。
   Docker が動いていれば KiCad にも渡して比べる。CI では `--no-kicad`)。
   KiCad の記号の読み方・ピンの呼び方・ユニットを直したら `npm run kicad:every` も回す (CI には入れていない)
+- 宿主が記号を引く所 (fence-mcp の `host/kicad.ts` `host/kicadLibrary.ts`・part-index の索引) を直したら `npm run kicad:reach` を回す
+  (2 並列で 1 分半ほど。CI でも回る)。**上の試験はどれも記号の字を渡して描くので、引けない宿主を見つけられない** — ここだけが名前だけで頼む。
+  断ってよいのは `known.json` の `refused` だけ
 - **記号のデータは KiCad のまま使い、直さない。** 元から字が重なる記号は `noted.mjs` に、わけと字の組を控える (数えない)
 - 分かっている不合格は `known.json` に数で載せてある。**増えたら落ち、減っても落ちる** — 直したら `-- --update` で書き直す
 - `-- --html=<ファイル> --sample=300` で、落ちた図と無作為の図を 1 頁に並べる。頁には KiCad の図が入るのでコミットしない

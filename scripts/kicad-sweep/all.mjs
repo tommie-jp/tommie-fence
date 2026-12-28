@@ -17,6 +17,7 @@ const TESTS = [
   ['kicad:circuits', '資料で確かめた部品を回路の中で使った結線と計算'],
   ['kicad:every', '全部の記号を回路に入れた結線'],
   ['kicad:sweep', '全部の記号を 8 つの向きで描いた崩れ'],
+  ['kicad:reach', '全部の記号を名前だけで頼み、公開版の置き場から引いて描けるか'],
   ['kicad:compare', 'KiCad 自身が描いた図との突き合わせ'],
   ['kicad:roundtrip', 'to-kicad で書いた回路図と、KiCad のネットリスト'],
 ];
