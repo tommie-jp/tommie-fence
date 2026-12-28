@@ -54,3 +54,47 @@ export const insertsKicadSymbol: Case = {
     }
   },
 };
+
+/**
+ * 写していない記号を、利用者の索引の元のライブラリから読んで描く (`src/cards/vscodeCards.ts`)。索引が無いうちは描けず、
+ * 索引を作ると描けて、Problems に「情報」で出る。文書の隣には何も写さない。
+ * 索引の置き場は `scripts/e2e.mjs` が決めた一時の場所 (拡張は起きたときに置き場を決めるので、ここでは替えられない)。
+ */
+export const drawsFromIndex: Case = {
+  name: 'draws a KiCad symbol that was never copied, straight from the index',
+  run: async () => {
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    const cache = process.env['TOMMIE_FENCE_CACHE'];
+    if (folder === undefined || cache === undefined) throw new Error('scripts/e2e.mjs から立てていません');
+    if (searchBlocked() !== null) return;
+    const page = vscode.Uri.joinPath(folder.uri, 'e2e-kicad-index.md');
+    const symbols = join(cache, 'symbols');
+    const render = (document: vscode.TextDocument): Thenable<string> => vscode.commands.executeCommand<string>('markdown.api.render', document);
+    const ours = (severity: vscode.DiagnosticSeverity): readonly vscode.Diagnostic[] =>
+      vscode.languages.getDiagnostics(page).filter((one) => one.severity === severity);
+    try {
+      await vscode.workspace.fs.writeFile(page, new TextEncoder().encode('# 索引\n\n```circuit\nparts:\n  U1: kicad 5,4 My/E2E1\n```\n'));
+      const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(page));
+      expectThat(!(await render(editor.document)).includes('E2EPIN'), '索引が無いのに描けています');
+      await until(() => ours(vscode.DiagnosticSeverity.Error).length > 0, '索引が無いうちは Error が載る');
+
+      mkdirSync(symbols);
+      writeFileSync(join(symbols, 'My.kicad_sym'), LIBRARY);
+      indexDirectory(symbols, cache);
+      // 表は文書の版ごとに覚えているので、1 字直して読み直させる。
+      await editor.edit((edit) => edit.insert(new vscode.Position(1, 0), '\n'));
+
+      expectThat((await render(editor.document)).includes('E2EPIN'), 'プレビューに索引の記号が出ていません');
+      await until(() => ours(vscode.DiagnosticSeverity.Error).length === 0, '索引から読めた記号を誤りと言わない');
+      await until(() => ours(vscode.DiagnosticSeverity.Information).some((one) => one.message.includes('My/E2E1') && one.range.start.line === 5), '読んだ記号が「情報」で載る');
+      const copied = await vscode.workspace.fs.stat(vscode.Uri.joinPath(folder.uri, '.tommie-fence')).then(() => true, () => false);
+      expectThat(!copied, '描いただけなのに、記号を写しています');
+    } finally {
+      await vscode.commands.executeCommand('workbench.action.files.revert');
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      await vscode.workspace.fs.delete(page).then(undefined, () => undefined);
+      rmSync(symbols, { recursive: true, force: true });
+      rmSync(join(cache, 'kicad'), { recursive: true, force: true });
+    }
+  },
+};

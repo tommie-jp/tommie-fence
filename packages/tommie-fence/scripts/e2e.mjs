@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runTests } from '@vscode/test-electron';
 
@@ -25,14 +28,20 @@ const env = Object.fromEntries(Object.entries(process.env)
   .filter(([key]) => key !== 'ELECTRON_RUN_AS_NODE' && !key.startsWith('VSCODE_')));
 for (const key of Object.keys(process.env)) if (!(key in env)) delete process.env[key];
 
+/** KiCad の索引の置き場。**利用者の索引を読まない・書かない**ように、空の一時の場所に向ける (拡張は起きたときに置き場を決める)。 */
+const cache = mkdtempSync(join(tmpdir(), 'tommie-fence-e2e-cache-'));
+
 try {
   await runTests({
     version,
     extensionDevelopmentPath: here('..'),
     extensionTestsPath: here('../dist-test/e2e/desktop.cjs'),
+    extensionTestsEnv: { TOMMIE_FENCE_CACHE: cache },
     launchArgs: [here('../../../examples'), '--disable-extensions', '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes'],
   });
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
+  process.exitCode = 1;
+} finally {
+  rmSync(cache, { recursive: true, force: true });
 }
