@@ -68,6 +68,7 @@
     "kicad-symbols": "*",
     "markdown-it": "^15.0.0",
     "part-card": "*",
+    "part-index": "*",
     "rollup": "^4.63.4",
     "rollup-plugin-dts": "^6.5.1",
     "sharp": "^0.35.3",

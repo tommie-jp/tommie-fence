@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { cardIssueLines, findCardDir, loadCardDir } from 'part-card/node';
+import { createReportingFiller } from 'part-index/node';
 import { withCards } from 'fence-kit';
 import { compareFigures, compareText } from '../core/index.ts';
 import type { DocumentComparison } from '../core/index.ts';
@@ -38,8 +39,11 @@ export function compareMain(argv: readonly string[]): number {
   const cards = cardDir === null ? null : loadCardDir(cardDir);
   if (cards !== null) for (const line of cardIssueLines(cards)) console.error(line);
 
+  // 内蔵にも手元の写しにも無い KiCad の記号は、利用者の索引があれば、その元のライブラリから読む。
+  const table = createReportingFiller((line) => console.error(line))(markdown, cards?.table);
+
   const shown = relative(process.cwd(), target) || target;
-  const comparison = withCards(cards?.table, () => compareFigures(netFiguresOf(markdown, cards?.table), {
+  const comparison = withCards(table, () => compareFigures(netFiguresOf(markdown, table), {
     ...(figures === null ? {} : { figures }),
     ...(base === null ? {} : { base }),
     ...(same.length === 0 ? {} : { same }),

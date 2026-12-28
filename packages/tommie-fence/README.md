@@ -125,6 +125,8 @@ Under that exception, drawings rendered from them are not required to carry the 
 The command **Find a KiCad Symbol and Insert It** (desktop only) searches the full official library (about 23,000 symbols). On first use
 it asks before downloading the library (about 12 MB, a fixed version, from gitlab.com) and keeps it in the user cache directory;
 if KiCad is installed, it can use that instead. The symbol you pick is copied into `.tommie-fence/kicad/` in the workspace.
+Once that index exists, the preview also draws official symbols that are not copied yet, and lists them in the Problems panel as
+information: such a figure draws only on this machine, so copy the symbols to keep the document.
 Nothing you type is sent anywhere.
 
 **Import a KiCad Schematic** and **Export the Circuit as a KiCad Schematic** (desktop only) convert between `.kicad_sch` files and

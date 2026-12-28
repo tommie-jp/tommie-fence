@@ -9,6 +9,7 @@ import { collectFiles, guardTerminal, reportNetlist, writeOutput } from 'fence-k
 import { withCardsUsed } from 'fence-kit';
 import type { CardTable } from 'fence-kit';
 import { cliCards, strictCardsMessage } from 'part-card/cli';
+import { createReportingFiller } from 'part-index/node';
 import { FROM_KICAD, SPICE, TO_KICAD, USAGE, parseArgs } from './args.ts';
 import { fromKicad } from './fromKicad.ts';
 import { checkHeading, reportErrors, reportNotices, reportProblem } from './report.ts';
@@ -142,6 +143,10 @@ function main(argv: readonly string[]): number {
     reportProblem(`${cards}\n\n${USAGE}`);
     return 2;
   }
+  // 内蔵にも手元の写しにも無い KiCad の記号は、利用者の索引があれば、その元のライブラリから読む (手元版の MCP と同じ)。
+  // 手元の物を読まない (`--no-cards`)・公開できるかを確かめる (`--strict-cards`) ときは読まない。
+  const isFilling = !parsed.value.flags.has('--no-cards') && !cards.strict;
+  const fill = isFilling ? createReportingFiller(reportProblem) : (_text: string, table: CardTable | undefined) => table;
   let failed = 0;
 
   try {
@@ -152,7 +157,7 @@ function main(argv: readonly string[]): number {
     const written = new Map<string, string>();
 
     for (const target of targets.flatMap(collectFiles)) {
-      const table = cards.tableFor(target);
+      const own = cards.tableFor(target);
       /** 手元のカードを有効にして組む。`--strict-cards` なら、手元のカードの型番を使った図を誤りに数える。 */
       const strictOf = (job: Job, used: readonly string[]): number => {
         if (!cards.strict || used.length === 0) return 0;
@@ -160,6 +165,7 @@ function main(argv: readonly string[]): number {
         return 1;
       };
       for (const job of jobsFor(target, outDir)) {
+        const table = fill(job.source, own);
         // check は何も書き出さないので、書き出し先の重なりは起きない。
         if (command === 'check') {
           const { value, used } = withCardsUsed(table, () => checkJob(job));

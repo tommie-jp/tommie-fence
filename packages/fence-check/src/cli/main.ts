@@ -8,6 +8,7 @@ import { withCards } from 'fence-kit';
 import { guardTerminal, writeOutput } from 'fence-kit/cli';
 import type { CardTable, SceneFence } from 'fence-kit';
 import { cardIssueLines, findCardDir, loadCardDir } from 'part-card/node';
+import { createReportingFiller } from 'part-index/node';
 import {
   checkFence, diffBaseline, formatBaselineSummary, formatFindingsJson, formatRow, formatSummary, formatTop,
   readAllowList, readBaselineRows, rowsOf, shrunkBaseline, summarize, topFigures,
@@ -153,6 +154,8 @@ async function main(argv: readonly string[]): Promise<number> {
   const options = min === null ? {} : { min };
   const figures: FigureResult[] = [];
   const cardsOf = cardLoader();
+  // 内蔵にも手元の写しにも無い KiCad の記号は、利用者の索引があれば、その元のライブラリから読む (circuit-fence の CLI と同じ)。
+  const fill = createReportingFiller((line) => console.error(line));
   for (const target of targets) {
     let files: string[];
     try {
@@ -163,7 +166,7 @@ async function main(argv: readonly string[]): Promise<number> {
     }
     for (const path of files) {
       const text = readFileSync(path, 'utf8');
-      const cards = cardsOf(path);
+      const cards = fill(text, cardsOf(path));
       const shown = relative(process.cwd(), path) || path;
       const fences: FenceInput[] = only.flatMap((fence) =>
         EXTRACT[fence](text).map((block) => ({ fence, source: block.source, line: block.line })));

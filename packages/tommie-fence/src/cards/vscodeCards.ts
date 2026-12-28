@@ -1,5 +1,6 @@
 import { dirname, join } from 'node:path';
 import * as vscode from 'vscode';
+import { createDocFill, drawnNotes } from './indexFill.ts';
 import { createCardStore } from './store.ts';
 import { setCardLookup } from './cardHooks.ts';
 
@@ -11,6 +12,8 @@ import { setCardLookup } from './cardHooks.ts';
  * - 文書から上へ辿って `.tommie-fence/parts/` を探す (ワークスペースのフォルダより上は見ない)
  * - カードのファイルを見張り、変わったらプレビューを描き直し、Problems を組み直す
  * - 信頼されていないワークスペースでは読まない (信頼されたら読む)
+ * - 内蔵にも手元の写しにも無い KiCad の記号は、利用者の索引 (「KiCad の記号を探して挿入」などで作った物) があれば、
+ *   その元のライブラリから読んで描く。読んだ記号は Problems に「情報」で出す (写さないと、ほかの所では描けない)
  */
 
 const GLOB = '**/.tommie-fence/parts/*.part.yaml';
@@ -20,6 +23,7 @@ const KICAD_GLOB = '**/.tommie-fence/kicad/*.kicad_symdir/*.{kicad_sym,pins.yaml
 const isCardFile = (uri: vscode.Uri): boolean =>
   /\/\.tommie-fence\/(?:parts\/[^/]+\.part\.yaml|kicad\/[^/]+\.kicad_symdir\/[^/]+\.(?:kicad_sym|pins\.yaml))$/.test(uri.path);
 const SOURCE = 'tommie-fence (部品カード)';
+const INDEX_SOURCE = 'tommie-fence (KiCad の記号)';
 /** Problems に並べるために探すカードの上限。 */
 const MAX_FILES = 2000;
 
@@ -41,8 +45,36 @@ export function registerCards(context: vscode.ExtensionContext, changed: () => v
     stopFor: (path) => vscode.workspace.getWorkspaceFolder(vscode.Uri.file(path))?.uri.fsPath ?? null,
     enabled: () => vscode.workspace.isTrusted,
   });
-  setCardLookup((uri) => (uri.scheme === 'file' ? own.tableFor(uri.fsPath) : undefined));
   const collection = vscode.languages.createDiagnosticCollection('tommie-fence-cards');
+  const fromIndex = vscode.languages.createDiagnosticCollection('tommie-fence-kicad-index');
+  const fills = createDocFill();
+  /** 索引を読めない理由は、同じ文を 1 度だけ出す。 */
+  let warned = '';
+
+  setCardLookup((uri) => {
+    const base = uri.scheme === 'file' ? own.tableFor(uri.fsPath) : undefined;
+    if (!vscode.workspace.isTrusted) return base;
+    const key = uri.toString();
+    const document = vscode.workspace.textDocuments.find((one) => one.uri.toString() === key);
+    if (document === undefined) return base;
+    let isFresh = false;
+    const filled = fills.of(key, document.version, base, () => {
+      isFresh = true;
+      return document.getText();
+    });
+    if (isFresh) {
+      fromIndex.set(uri, drawnNotes(document.getText(), filled.drawn).map(({ line, message }) => {
+        const item = new vscode.Diagnostic(new vscode.Range(line - 1, 0, line - 1, Number.MAX_SAFE_INTEGER), message, vscode.DiagnosticSeverity.Information);
+        item.source = INDEX_SOURCE;
+        return item;
+      }));
+      if (filled.problem !== null && filled.problem !== warned) {
+        warned = filled.problem;
+        void vscode.window.showWarningMessage(filled.problem);
+      }
+    }
+    return filled.cards;
+  });
 
   /** カードのファイルそのものの言うことを Problems に出す。 */
   const publish = async (): Promise<void> => {
@@ -73,6 +105,7 @@ export function registerCards(context: vscode.ExtensionContext, changed: () => v
 
   const reload = (): void => {
     own.clear();
+    fills.clear();
     changed();
     void publish();
   };
@@ -89,6 +122,11 @@ export function registerCards(context: vscode.ExtensionContext, changed: () => v
   const watchers = [GLOB, KICAD_GLOB].map((glob) => vscode.workspace.createFileSystemWatcher(glob));
   context.subscriptions.push(
     collection,
+    fromIndex,
+    vscode.workspace.onDidCloseTextDocument((document) => {
+      fills.forget(document.uri.toString());
+      fromIndex.delete(document.uri);
+    }),
     ...watchers.flatMap((watcher) => [watcher, watcher.onDidCreate(reload), watcher.onDidChange(reload), watcher.onDidDelete(reload)]),
     vscode.workspace.onDidCreateFiles((event) => reloadIfCard(event.files)),
     vscode.workspace.onDidDeleteFiles((event) => reloadIfCard(event.files)),

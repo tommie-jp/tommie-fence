@@ -1,8 +1,5 @@
 import { existsSync } from 'node:fs';
-import { EMPTY_CARD_TABLE } from 'fence-kit';
-import type { KicadSymbolText } from 'fence-kit';
-import { kicadRefsIn } from 'part-index';
-import { NO_INDEX, openIndex, takeFromIndex } from 'part-index/node';
+import { NO_INDEX, fillFromIndex, kicadDrawnNote, kicadRefsMissing, openIndex } from 'part-index/node';
 import type { KicadIndex } from 'part-index/node';
 import { KICAD_UNSEARCHED, undrawnNote } from '../core/kicad.ts';
 import type { KicadLibrary } from '../core/kicad.ts';
@@ -29,24 +26,21 @@ type Words = {
   /** 記号を 1 つ取り出せない。 */
   readonly untaken: (ref: string, why: string) => string;
   /** ライブラリから読んで描いた、という知らせ。 */
-  readonly drawn: (refs: string) => string;
+  readonly drawn: (refs: readonly string[]) => string;
 };
-
-const KEEP = '文書に残すなら .tommie-fence/kicad/ に写します';
-const HOW = 'VS Code の命令「KiCad の記号を探して挿入」か、part-card vendor-kicad';
 
 const LOCAL: Words = {
   none: WITHOUT_INDEX,
   failed: (why) => why,
   untaken: (ref, why) => `${ref}: ${why}`,
-  drawn: (refs) => `お知らせ: ${refs} は、この機械の KiCad のライブラリから読みました。${KEEP} (写さないと、VS Code のプレビューやほかの機械では描けません): ${HOW}`,
+  drawn: (refs) => kicadDrawnNote(refs),
 };
 
 const SERVER: Words = {
   none: KICAD_UNSEARCHED.broken,
   failed: () => KICAD_UNSEARCHED.broken,
   untaken: (ref) => `${ref}: このサーバーのライブラリから読めませんでした`,
-  drawn: (refs) => `お知らせ: ${refs} は、このサーバーに置いた KiCad の公式ライブラリから読みました。${KEEP} (写さないと、VS Code のプレビューや CLI では描けません): ${HOW}`,
+  drawn: (refs) => kicadDrawnNote(refs, 'このサーバーに置いた KiCad の公式ライブラリ'),
 };
 
 function kicadOf(open: () => KicadIndex | null, words: Words): KicadLibrary {
@@ -66,26 +60,16 @@ function kicadOf(open: () => KicadIndex | null, words: Words): KicadLibrary {
     search: (query) => withIndex<ReturnType<KicadLibrary['search']>>(words.none, words.failed, (index) => index.search(query, { limit: LIMITS.kicadHits })),
 
     fill: (text, cards) => {
-      const wanted = kicadRefsIn(text).filter((ref) => !Object.hasOwn(cards?.kicad ?? {}, ref));
+      const wanted = kicadRefsMissing(text, cards);
       const same = { cards, notes: [] };
       if (wanted.length === 0) return same;
       return withIndex<ReturnType<KicadLibrary['fill']>>({ cards, notes: [undrawnNote(wanted, words.none)] }, (why) => ({ cards, notes: [words.failed(why)] }), (index) => {
-        const refs = wanted.filter((ref) => index.has(ref)).slice(0, LIMITS.kicadSymbols);
-        if (refs.length === 0) return same;
-        const symbols: Record<string, KicadSymbolText> = {};
-        const notes: string[] = [];
-        const drawn: string[] = [];
-        takeFromIndex(index, refs).forEach((taken, at) => {
-          if (!taken.ok) {
-            notes.push(words.untaken(refs[at] ?? '', taken.error));
-            return;
-          }
-          drawn.push(`${taken.library}/${taken.name}`);
-          for (const file of taken.files) symbols[`${taken.library}/${file.name}`] = { text: file.text };
-        });
-        if (drawn.length > 0) notes.push(words.drawn(drawn.join('・')));
-        const base = cards ?? EMPTY_CARD_TABLE;
-        return { cards: { ...base, kicad: { ...symbols, ...base.kicad } }, notes };
+        const filled = fillFromIndex(index, wanted, cards, LIMITS.kicadSymbols);
+        if (filled.drawn.length === 0 && filled.failed.length === 0) return same;
+        return {
+          cards: filled.cards,
+          notes: [...filled.failed.map(({ ref, error }) => words.untaken(ref, error)), ...(filled.drawn.length === 0 ? [] : [words.drawn(filled.drawn)])],
+        };
       });
     },
   };
