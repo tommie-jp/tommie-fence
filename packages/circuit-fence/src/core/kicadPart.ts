@@ -1,6 +1,7 @@
 import { cardKicad, cardKicadRefs, inKicadUnit, kicadPinIds, kicadPinNumbers, kicadPlainName, kicadUnitId, kicadUnitLetters } from 'fence-kit';
 import type { KicadGraphic, KicadPin, KicadResult, KicadSymbol } from 'fence-kit';
 import { bundledKicadRefs, bundledKicadSymbol, isBundledKicadRef, kicadCardOf, kicadCardPinNames } from 'kicad-symbols';
+import { numberingCautions } from './kicadNumbering.ts';
 import { turnKicadGraphic, turnKicadPin } from './kicadTurn.ts';
 import type { PartType, PinSide, Turn } from './parts.ts';
 import { icStepOf } from './tex/icShape.ts';
@@ -43,7 +44,7 @@ export type KicadUnit = {
   readonly card: string | null;
   /** 手元の `*.pins.yaml` で名前を決めたピンの数。 */
   readonly given: number;
-  /** 番号と名前の食い違い: 束ねた 1 本に `*.pins.yaml` が違う名前を付けている・同じ番号のピンが離れて 2 本ある。 */
+  /** 番号と名前の食い違い: データシートと番号が違う型番 (`kicadNumbering.ts`)・束ねた 1 本に `*.pins.yaml` が違う名前を付けている・同じ番号のピンが離れて 2 本ある。 */
   readonly cautions: readonly string[];
   /** 手元の写しから描いたか (内蔵でない)。 */
   readonly local: boolean;
@@ -250,7 +251,7 @@ function plainUnitOf(id: string, value: string | null): KicadUnit | null {
   const unit: KicadUnit = {
     ref: value, symbol: chosen.symbol, unit: chosen.unit, card: cardNames === null ? null : kicadCardOf(value),
     given: own.filter((pin) => givenName(pin) !== undefined).length, local: chosen.found.local,
-    cautions: [...own.filter((pin) => givenNames(pin).length > 1).map((pin) => `${pin.number} は 1 本のピンなので、名前は ${givenNames(pin)[0]} だけを使います (${givenNames(pin).slice(1).join('・')} は使いません)`), ...twinCautions(pins, owners)],
+    cautions: [...numberingCautions(value), ...own.filter((pin) => givenNames(pin).length > 1).map((pin) => `${pin.number} は 1 本のピンなので、名前は ${givenNames(pin)[0]} だけを使います (${givenNames(pin).slice(1).join('・')} は使いません)`), ...twinCautions(pins, owners)],
     graphics: inKicadUnit(chosen.symbol.graphics, chosen.unit).filter((graphic) => !isDot(graphic)),
     pins,
   };

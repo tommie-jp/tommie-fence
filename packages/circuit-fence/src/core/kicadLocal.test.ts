@@ -128,6 +128,17 @@ describe('手元の KiCad の記号', () => {
     expect(said(result)).toContain('U1 は KiCad の記号 My/X1 (手元の写し) で描きました (ピンの名前は KiCad のまま (データシートで未確認)、呼び名の読み替え: 2 番の IN → IN2・3 番の IN → IN3)');
   });
 
+  test('番号がデータシートと違う型番は、お知らせで言う。つながりと名前は変えない', () => {
+    const text = symbol(pin('1', 'B2', 5.08), pin('2', 'E', 2.54), pin('3', 'B1', 0)).replaceAll('X1', '2N2646');
+    const rows = ROWS.map((row) => row.replace('My/X1', 'Transistor_BJT/2N2646').replace('U1', 'Q1'));
+    const result = compile({ 'Transistor_BJT/2N2646': { text } }, ...rows, '  - Q1.E |- 3,4');
+
+    expect(result.errors).toEqual([]);
+    expect(result.netlist.find((net) => net.refs.includes('R1.2'))?.refs).toContain('Q1.E');
+    expect(said(result)).toContain('データシートの番号 (1 E・2 B1・3 B2) とは違います');
+    expect(said(compile({ 'My/X1': { text: TEXT } }, ...ROWS, '  - U1.1 |- 3,4'))).not.toContain('データシートの番号');
+  });
+
   test('pins.yaml の名前で指せて、図にも刷る', () => {
     const result = compile({ 'My/X1': { text: TEXT, pins: { 2: 'INA' } } }, ...ROWS, '  - U1.INA |- 3,4');
 
