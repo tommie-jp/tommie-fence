@@ -271,6 +271,9 @@ jobs:
       # 早く終わるジョブに足す (結線は、全数を 3 組に分けても遅い)。
       - if: matrix.name == '回路の中'
         run: npm run kicad:find
+      # 公開版と同じ置き場 (1 記号 1 ファイルに開いた物) を作り、公開版の口でも同じ問いを通す。
+      - if: matrix.name == '回路の中'
+        run: npm run kicad:find -- --public
 
   # **公開版と同じ ngspice でも試す。** 公開版のイメージ (packages/fence-mcp/Dockerfile) は Debian trixie の
   # 44 で、上の ubuntu-latest に入る版とは違う (2026-12 は 45.2)。版によって解析の答えや表の名前が

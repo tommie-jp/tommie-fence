@@ -28,6 +28,8 @@ export const ASKS = [
   { ask: 'rotary encoder', ref: /^Device\/RotaryEncoder/, board: true },
   { ask: 'フォトカプラ', ref: /^Isolator(_Analog)?\//, board: true },
   { ask: 'triac', ref: /^(Device\/.*TRIAC|Triac_Thyristor\/)/i, board: true },
+  // 部品の表にも内蔵の記号にも無い部品。公式ライブラリを引けないと描けない。
+  { ask: 'UJT', ref: /^(Device\/Q_[NP]UJT|Transistor_BJT\/2N264[67]$)/, board: false },
   { ask: 'NE555', ref: /^Timer\/NE555/, board: true },
   { ask: 'LM358', ref: /^Amplifier_Operational\/LM358/, board: true },
   { ask: '74HC595', ref: /^74xx\/74HC595/, board: true },
