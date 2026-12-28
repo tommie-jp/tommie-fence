@@ -40,6 +40,8 @@ export function activate(context: vscode.ExtensionContext) {
     refresh();
     refreshProblems();
   });
+  // 起きる前から開いていた文書は、部品の表の引き口が付く前に検査している。描ける記号に「ありません」と残るので、組み直す。
+  refreshProblems();
   // KiCad の公式の記号を言葉から探して、図に足す (52 の docs/197 の期 C)。Node で索引を引くのでデスクトップだけ。
   registerFindKicad(context, reloadCards);
   // KiCad の回路図を取り込む・書き出す (52 の docs/215 の段 7)。ファイルを書くのでデスクトップだけ。

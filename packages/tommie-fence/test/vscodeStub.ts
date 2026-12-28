@@ -29,9 +29,10 @@ export const listeners: {
 export const executed: unknown[][] = [];
 
 /** テストが差し替える窓の状態。 */
-export const state: { activeTextEditor: unknown; textDocuments: unknown[] } = {
+export const state: { activeTextEditor: unknown; textDocuments: unknown[]; workspaceFolder: string | undefined } = {
   activeTextEditor: undefined,
   textDocuments: [],
+  workspaceFolder: undefined,
 };
 
 /** 診断の置き場への書き込み (`['set', uri, 診断]` / `['delete', uri]`)。 */
@@ -122,7 +123,7 @@ export const workspace = {
     return Promise.resolve([]);
   },
   getWorkspaceFolder() {
-    return undefined;
+    return state.workspaceFolder === undefined ? undefined : { uri: Uri.file(state.workspaceFolder) };
   },
   onDidGrantWorkspaceTrust: () => ({ dispose() {} }),
   onDidChangeWorkspaceFolders: () => ({ dispose() {} }),
@@ -162,7 +163,10 @@ export class Diagnostic {
 }
 
 export const ViewColumn = { Beside: 2 };
-export const Uri = { joinPath: (...parts: unknown[]) => ({ toString: () => parts.join('/') }) };
+export const Uri = {
+  joinPath: (...parts: unknown[]) => ({ toString: () => parts.join('/') }),
+  file: (path: string) => ({ scheme: 'file', fsPath: path, toString: () => `file://${path}` }),
+};
 export class EventEmitter {
   event = () => ({ dispose() {} });
   fire() {}

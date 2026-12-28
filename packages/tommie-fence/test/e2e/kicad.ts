@@ -68,6 +68,7 @@ export const drawsFromIndex: Case = {
     if (folder === undefined || cache === undefined) throw new Error('scripts/e2e.mjs から立てていません');
     if (searchBlocked() !== null) return;
     const page = vscode.Uri.joinPath(folder.uri, 'e2e-kicad-index.md');
+    const second = vscode.Uri.joinPath(folder.uri, 'e2e-kicad-index-2.md');
     const symbols = join(cache, 'symbols');
     const render = (document: vscode.TextDocument): Thenable<string> => vscode.commands.executeCommand<string>('markdown.api.render', document);
     const ours = (severity: vscode.DiagnosticSeverity): readonly vscode.Diagnostic[] =>
@@ -89,9 +90,17 @@ export const drawsFromIndex: Case = {
       await until(() => ours(vscode.DiagnosticSeverity.Information).some((one) => one.message.includes('My/E2E1') && one.range.start.line === 5), '読んだ記号が「情報」で載る');
       const copied = await vscode.workspace.fs.stat(vscode.Uri.joinPath(folder.uri, '.tommie-fence')).then(() => true, () => false);
       expectThat(!copied, '描いただけなのに、記号を写しています');
+
+      // 索引があるときに開いた文書は、1 字も直さなくても誤りと言わない (上は、直したあとの検査だけを見ている)。
+      await vscode.workspace.fs.writeFile(second, new TextEncoder().encode(editor.document.getText()));
+      await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(second));
+      const onSecond = (): readonly vscode.Diagnostic[] => vscode.languages.getDiagnostics(second);
+      await until(() => onSecond().some((one) => one.message.includes('My/E2E1')), '開いただけで、読んだ記号が載る');
+      expectThat(onSecond().every((one) => one.severity !== vscode.DiagnosticSeverity.Error), '開いた直後に、描ける記号を誤りと言っています');
     } finally {
       await vscode.commands.executeCommand('workbench.action.files.revert');
       await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      await vscode.workspace.fs.delete(second).then(undefined, () => undefined);
       await vscode.workspace.fs.delete(page).then(undefined, () => undefined);
       rmSync(symbols, { recursive: true, force: true });
       rmSync(join(cache, 'kicad'), { recursive: true, force: true });
