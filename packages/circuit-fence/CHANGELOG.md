@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.96.0] - 2026-12-29
+
 ### Added
 
 - **渡された `.subckt` で計算できる** (`compileCircuit` の `models`)。メーカーが `.subckt` で配る部品や、UJT のように SPICE の素子に無い部品も回せる。

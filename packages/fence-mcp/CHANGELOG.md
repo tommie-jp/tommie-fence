@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-29
+
 ### Added
 
 - **`fence_simulate` が、`models` で `.subckt` 〜 `.ends` を受ける (手元版も公開版も)。** メーカーが `.subckt` で配る部品や UJT を回せる。
