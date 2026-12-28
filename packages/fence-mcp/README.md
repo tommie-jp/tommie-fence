@@ -344,6 +344,7 @@ Settings come from environment variables only.
 | `FENCE_MCP_TRUST_PROXY` | `0` | With `1`, the client address is read from the rightmost `X-Forwarded-For` entry. Set it **only behind a reverse proxy** |
 | `FENCE_MCP_RATE_PER_MINUTE` | `120` | Calls one client may make per minute. Beyond that, 429 |
 | `FENCE_MCP_LANG`, `FENCE_MCP_VIEW`, `FENCE_MCP_SIM` | `ja`, `1`, `auto` | See "Language and view settings" above |
+| `FENCE_MCP_KICAD` | (empty = bundled symbols only) | Folder (absolute path) that holds the official KiCad symbols (about 23,000). Make it with `node dist/kicad-library.cjs <folder>`. If it is set but cannot be read, the server does not start |
 
 **It does not speak HTTPS.** To expose it, put an HTTPS reverse proxy (Caddy, nginx) in front and
 forward to `127.0.0.1:8787`. With Caddy that is three lines (use your own name).
@@ -415,6 +416,13 @@ docker run -d --name fence-mcp --restart unless-stopped --memory=1536m \
 
 It runs as the unprivileged `node` user and writes only to a temporary folder (a fontconfig file and cache, and the
 netlist and result of a simulation while it runs). Noto Sans CJK is installed for Japanese text.
+
+**The image also holds the official KiCad symbols (about 23,000).** The build downloads the pinned official library (about 12 MB)
+from gitlab.com, checks its digest, unpacks it into one file per symbol and builds the index (the build fails if it cannot be
+downloaded or read back). The image grows by about 310 MB. The folder is `/app/kicad` (`FENCE_MCP_KICAD`). The symbols are
+CC-BY-SA 4.0 (with the KiCad exception); the source and the license sit in the same folder. Memory measured with these symbols
+(2026-12-28, fence-mcp 0.35.1, x86-64 Linux): about 100 MB right after start, about 290 MB after drawing 1,000 official symbols in
+a row, and about 520 MB with 16 concurrent requests for drawings of FPGAs with many units.
 
 Memory was about 95 MB right after start. The rest was measured before TeX was removed (x86-64 Linux): about 430 MB
 after the first schematic, about 760 MB after 120 different schematics in a row, and about 880 MB right after
@@ -607,8 +615,10 @@ looks up the parts on those cards too.
 The local version can also search the **official KiCad symbols** (about 23,000) through `fence_parts`. Build the index first
 with `part-card kicad-fetch` or `part-card kicad-index`
 ([guide, in Japanese](https://github.com/tommie-jp/tommie-fence/blob/main/packages/part-card/README.ja.md#kicad-の記号を探す)).
-With an index, symbols that are not copied into the workspace are drawn too, and the result names them. The public server does not have this.
-Without an index, and on the public server, a search that finds nothing says that the KiCad symbols were not searched.
+With an index, symbols that are not copied into the workspace are drawn too, and the result names them.
+The public server does the same when the library is placed on it (`FENCE_MCP_KICAD`; the [container](#container) image includes it).
+A local server without an index, and a public server without the library, say that the KiCad symbols were not searched when a search finds nothing.
+**The symbols are drawn only inside that MCP server.** To keep a document, copy them into `.tommie-fence/kicad/` (the VS Code preview and the CLI draw copied symbols only).
 
 `kind` is one of `circuit` `breadboard` `perfboard` `copper` `vna` `scope` `spectrum`
 `graph` `logic`, or the short fence spellings `bread` `perf`.

@@ -20,6 +20,13 @@ COPY . .
 RUN npm ci --workspace fence-mcp --include-workspace-root=false \
  && npm run build --workspace fence-mcp -- --production
 
+# KiCad の公式の記号 (約 23,000 個) の置き場を作る。版を固定した公式ライブラリ (約 12 MB) を gitlab.com から取り、
+# 中身の指紋を確かめ、1 記号 1 ファイルに開いて (約 280 MB)、索引 (約 33 MB) を作る。
+# **取れない・指紋が違う・作った物から引けないときは、ここでビルドが落ちる** (ライブラリの欠けたイメージを作らない)。
+# 索引は置き場を絶対パスで覚えるので、次の段でも同じ道 (/app/kicad) に写す。
+RUN node packages/fence-mcp/dist/kicad-library.cjs /app/kicad \
+ && cp packages/kicad-symbols/LICENSE.md /app/kicad/LICENSE.md
+
 # 走らせるのに要る依存だけに入れ直す (束に入らない sharp。版は同じ package-lock.json)。
 # npm は各コアへのリンクと空のフォルダを残すので、それは消す (次の段へは node_modules だけを運ぶ)。
 RUN npm ci --omit=dev --workspace fence-mcp --include-workspace-root=false \
@@ -42,14 +49,18 @@ WORKDIR /app
 COPY --from=build /repo/node_modules ./node_modules
 COPY --from=build /repo/packages/fence-mcp/package.json /repo/packages/fence-mcp/LICENSE ./packages/fence-mcp/
 COPY --from=build /repo/packages/fence-mcp/dist ./packages/fence-mcp/dist
+# KiCad の公式の記号 (CC-BY-SA 4.0。出どころとライセンスは同じフォルダの NOTICE.md と LICENSE.md)。
+COPY --from=build /app/kicad ./kicad
 
 # コンテナの中では全部の口で待つ (外から届くかは `docker run -p` と手前の中継が決める)。
 # FENCE_MCP_SIM は、入れてある ngspice だけを使う (WebAssembly 版はメモリの上限を切れない)。
 # MALLOC_ARENA_MAX は glibc が確保するメモリの置き場を絞る (測った所、常駐が約 50 MB 減った)。
+# FENCE_MCP_KICAD は、KiCad の公式の記号を引くフォルダ (上で写した物。引けなければ起きずに止まる)。
 ENV NODE_ENV=production \
     FENCE_MCP_HOST=0.0.0.0 \
     FENCE_MCP_PORT=8787 \
     FENCE_MCP_SIM=process \
+    FENCE_MCP_KICAD=/app/kicad \
     MALLOC_ARENA_MAX=2
 
 # root では走らせない (node:* のイメージに入っている一般ユーザー)。

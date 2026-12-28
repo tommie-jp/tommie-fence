@@ -62,8 +62,10 @@
   (`part-card vendor-kicad`。読み込みは `packages/part-card/src/kicadDir.ts`、表は部品カードと同じ `CardTable`)。**MIT のパッケージのソースに KiCad 由来の字を写さない**
   (試験の入力も手で書いた S 式にする)。Release の対象ではない (束に入って配られる)
 - `packages/part-index` — KiCad の公式の記号 (約 23,000 個) の全文検索 (52 の docs/197 の期 C)。版を固定した公式ライブラリを取り、
-  SQLite の索引を控えの場所に作る。使うのは `part-card search`・拡張のコマンド・手元版の MCP・playground (WASM)。
-  **図を描く経路には入れない** — 描くのは写した `.kicad_sym` だけで、公開版の MCP にも入れない。Release の対象ではない
+  SQLite の索引を控えの場所に作る。使うのは `part-card search`・拡張のコマンド・MCP (手元版と公開版)・playground (WASM)。
+  **コアの図を描く経路には入れない** — コアが描くのは渡された `.kicad_sym` だけ。索引から記号を取り出して渡すのは宿主の仕事で、
+  手元版の MCP は利用者の索引を、公開版の MCP は置き場を名指ししたライブラリ (`FENCE_MCP_KICAD`。イメージを作るときに
+  `dist/kicad-library.cjs` が 1 記号 1 ファイルに開く) を引く。CLI と VS Code のプレビューは引かない (写した物だけ)。Release の対象ではない
 - `packages/fence-check` — circuit / breadboard / perfboard の図の崩れ (胴の重なり・線が胴を
   通る・線の十字と 4 方向の交点・名札の衝突) を数える CLI (52 の docs/148)。**自分では描かない** —
   各コアの `scenesOf*` が返す幾何 (fence-kit の `Scene`) を見るだけ。`compare` は、同じ回路を描いた図の
@@ -178,7 +180,7 @@ npm run kicad:nets                           # 同じ記号の全部のピンに
 npm run kicad:pads                           # ピンの番号を、KiCad のフットプリントのパッドと突き合わせる
 npm run kicad:circuits                       # 資料で確かめた部品 (約 1,900 個) を回路の中で使い、つながり・計算した数・KiCad のネットリストを確かめる
 npm run kicad:every                          # 全部の記号を回路に入れて、全部のピンがつながるかを確かめる (約 6 分。`-- --no-kicad` なら 2 分半)
-npm run kicad:find                           # 部品を言葉で探して、回路図と実体図に描けるかを採点する (100 点満点)
+npm run kicad:find                           # 部品を言葉で探して、回路図と実体図に描けるかを採点する (100 点満点。`-- --public` で公開版の置き場と口で)
 npm run kicad:compare                        # 同じ記号を KiCad 自身に描かせて、線と字の置き場を比べる (Docker が要る)
 npm run kicad:all                            # 上の KiCad の試験を全部、順に (使い方は scripts/kicad-sweep/README.md)
 ./doBuild.sh                                 # .vsix を作って入れ直す (拡張は 1 つ)

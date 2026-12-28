@@ -41,7 +41,7 @@ export type Host = {
   readonly local?: (path: string, kind: Kind | null) => { readonly doc: Doc; readonly context: Context };
   /** 回路図を ngspice で回す口。渡さなければ `fence_simulate` は並ばない。 */
   readonly simulator?: Simulator;
-  /** 手元の KiCad の公式ライブラリを引く口。**手元版だけが渡す。** */
+  /** KiCad の公式ライブラリを引く口。手元版は利用者の索引を、公開版は置き場を名指ししたライブラリ (`FENCE_MCP_KICAD`) を渡す。 */
   readonly kicad?: KicadLibrary;
   /**
    * 会話の中に図を出す画面 (1 つの HTML)。渡さなければ画面は出さない (道具は同じに使える)。
@@ -307,7 +307,7 @@ const partsOutput = {
       ref: z.string(), description: z.string(), footprint: z.string(), datasheet: z.string(),
       pins: z.number(), units: z.number(), bundled: z.boolean(), prefix: z.string(),
     })),
-  }).optional().describe('Symbols of the official KiCad library that match (local server with an index only)'),
+  }).optional().describe('Symbols of the official KiCad library that match (servers that hold the library only)'),
   notes,
 };
 

@@ -304,6 +304,7 @@ node packages/fence-mcp/dist/http.cjs      # http://127.0.0.1:8787/mcp で待つ
 | `FENCE_MCP_TRUST_PROXY` | `0` | `1` なら、相手の住所を `X-Forwarded-For` のいちばん右から読む。**手前に中継を置くときだけ** `1` にする |
 | `FENCE_MCP_RATE_PER_MINUTE` | `120` | 相手 1 人が 1 分に呼べる回数。越えたら 429 |
 | `FENCE_MCP_LANG`・`FENCE_MCP_VIEW`・`FENCE_MCP_SIM` | `ja`・`1`・`auto` | 上の「言葉と画面の設定」 |
+| `FENCE_MCP_KICAD` | (空 = 内蔵の記号だけ) | KiCad の公式の記号 (約 23,000 個) を置いたフォルダ (絶対パス)。`node dist/kicad-library.cjs <フォルダ>` で作る。書いたのに引けなければ、起きずに止まる |
 
 **HTTPS は持たない。** 外へ出すときは、手前に HTTPS の中継 (Caddy や nginx) を置いて、
 `127.0.0.1:8787` へ渡す。Caddy なら次の 3 行 (名前は自分の物に替える)。
@@ -370,6 +371,12 @@ docker run -d --name fence-mcp --restart unless-stopped --memory=1536m \
 
 中では一般ユーザー (`node`) で走り、書き込むのは一時フォルダだけ (fontconfig の設定と覚え、計算の間のネットリストと結果)。
 日本語の字のために Noto Sans CJK を入れてある。
+
+**KiCad の公式の記号 (約 23,000 個) もイメージに入る。** 作るときに、版を固定した公式ライブラリ (約 12 MB) を gitlab.com から取り、
+中身の指紋を確かめ、1 記号 1 ファイルに開いて索引を作る (取れない・引けないときは、ビルドが落ちる)。イメージは約 310 MB 大きくなる。
+置き場は `/app/kicad` (`FENCE_MCP_KICAD`)。記号は CC-BY-SA 4.0 (KiCad の例外つき) で、出どころとライセンスを同じフォルダに置く。
+この記号を引いて測ったメモリは (2026-12-28、fence-mcp 0.35.1、x86-64 の Linux)、起きた直後に約 100 MB、公式の記号を 1,000 個続けて描いて約 290 MB、
+ユニットの多い FPGA の図を 16 本同時に頼んで約 520 MB だった。
 
 メモリは、起きた直後に約 95 MB だった。以下は TeX を外す前の測定で (x86-64 の Linux)、回路図を 1 枚描くと約 430 MB、
 違う回路図を 120 枚続けて描いて約 760 MB、例の全部を描いた直後に約 880 MB だった。今は TeX のエンジンを読み込まないので小さいはずだが、測り直していない。
@@ -543,8 +550,10 @@ fence-mcp そのものは MIT ([LICENSE](LICENSE))。ただしデスクトップ
 
 手元版は、**KiCad の公式の記号** (約 23,000 個) も `fence_parts` で探せる。先に `part-card kicad-fetch` か `kicad-index` で
 [索引を作る](https://github.com/tommie-jp/tommie-fence/blob/main/packages/part-card/README.ja.md#kicad-の記号を探す)。
-索引があれば、手元に写していない記号も描く (取った記号を結果に書く)。公開版には無い。
-索引が無いときと公開版では、部品が見つからなければ、KiCad の記号は探していないと言う。
+索引があれば、手元に写していない記号も描く (取った記号を結果に書く)。
+公開版は、ライブラリを置いてあれば (`FENCE_MCP_KICAD`。[コンテナ](#コンテナ) のイメージには入っている) 同じように探して描く。
+索引が無い手元版と、ライブラリを置いていない公開版では、部品が見つからなければ、KiCad の記号は探していないと言う。
+**描けるのはその MCP サーバーの中だけ。** 文書に残すなら `.tommie-fence/kicad/` に写す (VS Code のプレビューと CLI は、写した記号だけを描く)。
 
 `kind` に書けるのは `circuit` `breadboard` `perfboard` `copper` `vna` `scope` `spectrum`
 `graph` `logic` と、フェンスに書く短い綴りの `bread` `perf`。

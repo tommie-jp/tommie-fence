@@ -10,6 +10,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { indexDirectory } from 'part-index/node';
 import { LIMITS } from './core/limits.ts';
 
 /**
@@ -275,6 +276,53 @@ describe('束ねたサーバー (公開版・Streamable HTTP)', () => {
  * 依存を入れ忘れていれば、リポジトリの node_modules に助けられずに落ちる。
  * OS ごとの実装は、この機械の分だけ (`--targets host`。取りに行かない)。
  */
+describe('束ねたサーバー (公開版・KiCad の記号の置き場つき)', () => {
+  /** `FENCE_MCP_KICAD` に書くフォルダ。手で書いた記号 1 つから、公開版のイメージを作るときと同じ形に作る。 */
+  let placed = '';
+  beforeAll(() => {
+    placed = mkdtempSync(join(tmpdir(), 'mcp-e2e-kicad-'));
+    mkdirSync(join(placed, 'symbols'));
+    writeFileSync(join(placed, 'symbols', 'My.kicad_sym'),
+      '(kicad_symbol_lib (symbol "UJT1" (property "Description" "Unijunction transistor") (symbol "UJT1_1_1" (pin input line (at 0 0 0) (length 2.54) (name "E") (number "1")))))');
+    indexDirectory(join(placed, 'symbols'), placed);
+  });
+  afterAll(() => {
+    rmSync(placed, { recursive: true, force: true });
+  });
+  const start = (dir: string) => spawn(process.execPath, ['dist/http.cjs'], { cwd: home, env: { ...process.env, FENCE_MCP_PORT: '0', FENCE_MCP_KICAD: dir }, stdio: ['ignore', 'ignore', 'pipe'] });
+
+  it('内蔵に無い記号を探して、写さずに描く (道具のスレッドの中から引く)', async () => {
+    const server = start(placed);
+    const urlOf = new Promise<string>((resolve, reject) => {
+      let said = '';
+      server.stderr?.on('data', (chunk: Buffer) => {
+        said += chunk.toString('utf8');
+        const found = /(http:\/\/127\.0\.0\.1:\d+)\/mcp/.exec(said);
+        if (found?.[1] !== undefined) resolve(found[1]);
+      });
+      server.once('exit', (code) => reject(new Error(`公開版が始まらずに終わりました (${code}): ${said}`)));
+    });
+    const asked = new Client({ name: 'fence-mcp-test', version: '0' });
+    try {
+      await asked.connect(new StreamableHTTPClientTransport(new URL(`${await urlOf}/mcp`)));
+      const parts = (await asked.callTool({ name: 'fence_parts', arguments: { query: 'unijunction' } })) as unknown as Result;
+      expect(textOf(parts)).toContain('My/UJT1 — Unijunction transistor');
+      const drawn = (await asked.callTool({ name: 'fence_render', arguments: { kind: 'circuit', source: 'parts:\n  Q1: kicad 5,4 My/UJT1\n' } })) as unknown as Result;
+      expect(textOf(drawn)).toContain('このサーバーに置いた KiCad の公式ライブラリから読みました');
+      expect(drawn.content.some(({ type }) => type === 'image')).toBe(true);
+    } finally {
+      await asked.close();
+      server.kill();
+    }
+  });
+
+  it('置き場を引けなければ、起きずに止まる (欠けたまま動かない)', () => {
+    const refused = spawnSync(process.execPath, ['dist/http.cjs'], { cwd: home, env: { ...process.env, FENCE_MCP_PORT: '0', FENCE_MCP_KICAD: join(placed, 'none') }, encoding: 'utf8' });
+    expect(refused.status).toBe(2);
+    expect(refused.stderr).toContain('FENCE_MCP_KICAD');
+  });
+});
+
 describe('デスクトップ拡張 (.mcpb) の中身', () => {
   const scratch = mkdtempSync(join(tmpdir(), 'fence-mcpb-test-'));
   const stage = join(scratch, 'stage');

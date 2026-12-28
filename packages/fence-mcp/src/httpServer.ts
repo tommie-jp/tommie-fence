@@ -25,8 +25,11 @@ import type { ServerLang } from './words/index.ts';
  * 道は 3 つ: `/mcp` (POST だけ)、`/healthz` (生きているか)、`/` (何のサーバーかを 1 行で)。
  */
 
-/** サーバーの上のファイルを読む口 (`local`) と、その機械の KiCad を引く口 (`kicad`) は、型の上でも渡せない。 */
-export type PublicHost = Omit<Host, 'local' | 'kicad'>;
+/**
+ * サーバーの上のファイルを読む口 (`local`) は、型の上でも渡せない。
+ * KiCad を引く口 (`kicad`) は、置き場を名指しした物 (`serverKicad`) だけを渡す — 機械の控えの索引を引く `localKicad` は渡さない。
+ */
+export type PublicHost = Omit<Host, 'local'>;
 
 /** 400 で断った理由。`version` は知らない版のプロトコル、`json` は読めない本文、`other` はそのほか。 */
 export type Refused = 'version' | 'json' | 'other';

@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import { parse, resolve } from 'node:path';
+import { isAbsolute, parse, resolve } from 'node:path';
 import { ENGINE_CHOICES, isEngineChoice } from 'fence-sim/node';
 import type { EngineChoice } from 'fence-sim/node';
 import { isServerLang } from '../words/index.ts';
@@ -17,6 +17,9 @@ import type { ServerLang } from '../words/index.ts';
  * 手元版 (stdio) だけが読む `FENCE_MCP_ROOT` は、`path` で読める範囲 (そのフォルダの下だけ)。
  * 無ければ、起こしたフォルダ (作業ディレクトリ) の下だけ — AI が読み込んだ文書に唆されて、機械のどこかの設定ファイルを読まされないため。
  * 起こしたフォルダが根かホームのときは、範囲が決まらないので `path` を読まない。
+ *
+ * 公開版 (HTTP) だけが読む `FENCE_MCP_KICAD` は、KiCad の公式の記号を置いたフォルダ (`dist/kicad-library.cjs` が作る)。
+ * 無ければ、公開版は内蔵の記号だけを描く。
  */
 
 export class ConfigError extends Error {}
@@ -61,4 +64,17 @@ export function rootOf(env: Env, cwd: string = process.cwd(), home: string = hom
   if (written !== '') return written;
   const here = resolve(cwd);
   return here === parse(here).root || here === resolve(home) ? null : here;
+}
+
+/**
+ * 公開版が KiCad の公式の記号を引くフォルダ。書いていなければ null (内蔵の記号だけを描く)。
+ *
+ * **書いたときだけ引く。** 機械にたまたまある索引 (`part-card kicad-index` で作った、公式でないライブラリかもしれない) を、
+ * 公開版が黙って外へ見せないため。受け口と道具のスレッドの両方が、同じ値を読む。
+ */
+export function kicadDirOf(env: Env): string | null {
+  const raw = (env['FENCE_MCP_KICAD'] ?? '').trim();
+  if (raw === '') return null;
+  if (!isAbsolute(raw)) throw new ConfigError(`FENCE_MCP_KICAD: フォルダを絶対パスで書きます (書かれていたのは「${raw}」)`);
+  return raw;
 }

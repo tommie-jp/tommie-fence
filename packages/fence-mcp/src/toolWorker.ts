@@ -1,7 +1,8 @@
 import { parentPort } from 'node:worker_threads';
 import type { Png } from './core/render.ts';
 import { libraryNear } from './host/library.ts';
-import { simOf } from './host/env.ts';
+import { kicadDirOf, simOf } from './host/env.ts';
+import { serverKicad } from './host/kicad.ts';
 import { simulatorNear } from './host/simulator.ts';
 import type { FromThread, ToThread } from './host/toolThread.ts';
 import { whereOf } from './host/where.ts';
@@ -11,7 +12,7 @@ import type { ServerLang } from './words/index.ts';
 
 /**
  * 道具のスレッドの入口 (公開版)。束ねると `dist/tool-worker.cjs`。立てる・止めるのは `host/toolThread.ts`。
- * 絵は受け口の側に頼む。**手元のファイルを読む口 (`local`) は渡さない。**
+ * 絵は受け口の側に頼む。**手元のファイルを読む口 (`local`) は渡さない。** KiCad の記号は、置き場を名指ししたとき (`FENCE_MCP_KICAD`) だけ引く。
  */
 if (parentPort === null) throw new Error('道具のスレッドとして起こしてください');
 const port = parentPort;
@@ -33,6 +34,8 @@ function ask<T>(message: (id: number) => FromThread): Promise<T> {
 const library = libraryNear(__dirname);
 // 日本語と英語の表で、同じ 1 つの順番待ちを使う。
 const simulating = simulatorNear(__dirname, simOf(process.env));
+// 引けるかは、受け口が始まる前に確かめてある (http.ts)。
+const kicadDir = kicadDirOf(process.env);
 const tools = (lang: ServerLang): ReadonlyMap<string, Tool> => new Map(toolsOf({
   library,
   drawers: {
@@ -43,6 +46,7 @@ const tools = (lang: ServerLang): ReadonlyMap<string, Tool> => new Map(toolsOf({
     },
   },
   ...simulating,
+  ...(kicadDir === null ? {} : { kicad: serverKicad(kicadDir) }),
   onFailure: (error) => {
     console.error(`fence-mcp: 道具の中で失敗しました: ${whereOf(error)}`);
   },

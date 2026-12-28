@@ -6,7 +6,7 @@
  */
 
 import type { EngineChoice } from 'fence-sim/node';
-import { ConfigError, flag, serverLangOf, simOf, viewWanted } from './env.ts';
+import { ConfigError, flag, kicadDirOf, serverLangOf, simOf, viewWanted } from './env.ts';
 import type { ServerLang } from '../words/index.ts';
 
 export { ConfigError } from './env.ts';
@@ -32,6 +32,8 @@ export type HttpConfig = {
   readonly view: boolean;
   /** 回路図を回すエンジン。null なら `fence_simulate` を出さない。 */
   readonly sim: EngineChoice | null;
+  /** KiCad の公式の記号を置いたフォルダ (`FENCE_MCP_KICAD`)。null なら内蔵の記号だけを描く。 */
+  readonly kicad: string | null;
 };
 
 /**
@@ -92,5 +94,6 @@ export function configOf(env: Readonly<Record<string, string | undefined>>): Htt
     lang: serverLangOf(env),
     view: viewWanted(env),
     sim: simOf(env),
+    kicad: kicadDirOf(env),
   };
 }

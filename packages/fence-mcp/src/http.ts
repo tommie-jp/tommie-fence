@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { VERSION } from './core/version.ts';
 import { ConfigError, HTTP_LIMITS, configOf } from './host/config.ts';
 import type { HttpConfig } from './host/config.ts';
+import { kicadSymbolsIn, serverKicad } from './host/kicad.ts';
 import { libraryNear } from './host/library.ts';
 import { bakePng, inTurn } from './host/png.ts';
 import type { PngBaker } from './host/png.ts';
@@ -35,6 +36,22 @@ function config(): HttpConfig {
 }
 
 const settings = config();
+
+/**
+ * KiCad の公式の記号を置いたフォルダ (`FENCE_MCP_KICAD`) を書いたのに引けなければ、始めない。
+ * 起きてしまうと `/healthz` は答えるので、ライブラリの欠けた版が気付かれずに動き続ける。
+ */
+function kicad(): { readonly kicad: ReturnType<typeof serverKicad> } | Record<string, never> {
+  if (settings.kicad === null) return {};
+  try {
+    console.error(`fence-mcp: KiCad の公式の記号 ${kicadSymbolsIn(settings.kicad)} 個を引けます (FENCE_MCP_KICAD)`);
+    return { kicad: serverKicad(settings.kicad) };
+  } catch (error) {
+    console.error(`fence-mcp: FENCE_MCP_KICAD のフォルダから KiCad の記号を引けません。${error instanceof Error ? error.message : String(error)}`);
+    process.exit(2);
+  }
+}
+const kicadHost = kicad();
 
 /**
  * PNG を焼く。失敗の文面はサーバーの中の話なので、相手に返さず、種類と場所だけを標準エラーに書く。
@@ -72,6 +89,8 @@ const server = createHttpServer(createListener({
     drawers,
     // 回すのは道具のスレッドの側 (同じ設定を読む)。こちらは、道具を並べるのと、スレッドが無いときのため。
     ...simulatorNear(here, settings.sim),
+    // 引くのも道具のスレッドの側 (同じ環境変数を読む)。こちらは、スレッドが無いときのため。
+    ...kicadHost,
     onFailure: (error) => console.error(`fence-mcp: 道具の中で失敗しました: ${whereOf(error)}`),
     ...(settings.view && view !== undefined ? { view } : {}),
   },

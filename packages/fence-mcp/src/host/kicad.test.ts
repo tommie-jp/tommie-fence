@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { indexDirectory } from 'part-index/node';
 import { toolsOf } from '../tools.ts';
 import type { Host } from '../tools.ts';
-import { localKicad } from './kicad.ts';
+import { kicadSymbolsIn, localKicad, serverKicad } from './kicad.ts';
 
 /** 手元版の MCP が KiCad の公式の記号を探し、写していない記号も描く (52 の docs/197 の段 C4)。 */
 
@@ -95,5 +95,48 @@ describe('索引があるとき', () => {
 
   test('訳語の無い日本語は、部品の表にも無いときだけ理由を言う', async () => {
     expect((await call('fence_parts', { query: 'ほげ' })).said).toContain('KiCad の記号: 「ほげ」は訳語の表に無い');
+  });
+});
+
+/** 公開版は、名指ししたフォルダのライブラリだけを引く (`FENCE_MCP_KICAD`)。 */
+describe('公開版 (置き場を名指しする)', () => {
+  const placed = (): string => join(root, 'placed');
+  beforeEach(() => {
+    indexDirectory(join(root, 'symbols'), placed());
+  });
+
+  test('探して、写していない記号も描き、サーバーから読んだと言う', async () => {
+    const found = await call('fence_parts', { query: '温度センサ I2C' }, serverKicad(placed()));
+    expect(found.out['kicad']).toMatchObject({ total: 2, hits: [{ ref: 'My/TMP1' }, { ref: 'My/TMP2' }] });
+    const { said, out } = await call('fence_check', { markdown: FENCE }, serverKicad(placed()));
+    expect(out['ok']).toBe(true);
+    expect(said).toContain('My/TMP2 は、このサーバーに置いた KiCad の公式ライブラリから読みました');
+    expect(said).toContain('part-card vendor-kicad');
+    expect(said).not.toContain('この機械');
+  });
+
+  test('機械の控えの索引は引かない (名指ししたフォルダだけ)', async () => {
+    // 控えの置き場 (TOMMIE_FENCE_CACHE) にだけ索引がある。
+    indexDirectory(join(root, 'symbols'), join(root, 'cache'));
+    const { said, out } = await call('fence_check', { markdown: FENCE }, serverKicad(join(root, 'elsewhere')));
+    expect(out['ok']).toBe(false);
+    expect(said).not.toContain('読みました');
+  });
+
+  test('引けないときは、サーバーの中の話 (パス・索引の作り方・失敗の文面) を返さない', async () => {
+    writeFileSync(join(placed(), 'kicad', 'index.sqlite'), '壊れた索引');
+    for (const [name, args] of [['fence_parts', { query: 'neon' }], ['fence_check', { markdown: FENCE }]] as const) {
+      const { said, out } = await call(name, args, serverKicad(placed()));
+      const all = `${said}\n${JSON.stringify(out)}`;
+      expect(all).toContain('いまこのサーバーでは探せません');
+      for (const inside of [root, 'kicad-fetch', 'kicad-index', 'sqlite', '作り直']) expect(all).not.toContain(inside);
+    }
+  });
+
+  test('始まる前の確かめ: 引ければ記号の数、引けなければ理由を投げる', () => {
+    expect(kicadSymbolsIn(placed())).toBe(2);
+    expect(() => kicadSymbolsIn(join(root, 'elsewhere'))).toThrow('索引がありません');
+    rmSync(join(root, 'symbols'), { recursive: true });
+    expect(() => kicadSymbolsIn(placed())).toThrow('記号のフォルダがありません');
   });
 });

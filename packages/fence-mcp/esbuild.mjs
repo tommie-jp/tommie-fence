@@ -40,7 +40,7 @@ const GIT_HASH = gitHash();
 const NATIVE = ['sharp'];
 
 /**
- * 入口は 3 つ。手元版 (stdio)・公開版 (Streamable HTTP)・npm から手元版を起こす役。CommonJS で出すのは、依存の yaml が CJS 実装を
+ * 入口は 3 つ。手元版 (stdio)・公開版 (Streamable HTTP)・npm から手元版を起こす役 (ほかに、公開版のための道具が 2 つ)。CommonJS で出すのは、依存の yaml が CJS 実装を
  * 持ち込むため (circuit-fence の esbuild.mjs と同じ事情)。package.json は "type": "module" なので拡張子は .cjs。
  */
 const ENTRIES = [
@@ -49,6 +49,8 @@ const ENTRIES = [
   { entry: 'src/http.ts', outfile: 'dist/http.cjs', bin: true },
   // 道具を動かすスレッド (公開版が使う)。`worker_threads` は入口をパスで受け取るので、別のファイルとして出す。
   { entry: 'src/toolWorker.ts', outfile: 'dist/tool-worker.cjs', bin: false },
+  // 公開版が引く KiCad の公式の記号の置き場を作る (公開版のイメージを作るときに 1 度回す。Dockerfile)。
+  { entry: 'src/kicadLibrary.ts', outfile: 'dist/kicad-library.cjs', bin: true },
 ];
 
 for (const { entry, outfile, bin } of ENTRIES) {
