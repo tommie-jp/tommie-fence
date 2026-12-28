@@ -4,6 +4,10 @@
 // - `board`: ブレッドボードかユニバーサル基板に載せて使う部品か。面実装だけの部品と、基板に載せない部品は false (実体図の点に入れない)
 // **問いは、点が上がるように選び直さない。** 描けない部品を外すと、足りない所が見えなくなる。
 // ネオンランプの実体図は、ふつうのランプの姿でも描けたことにする (専用の姿は無い)。
+import { CLASSICS } from '../kicad-reach/names/classics.mjs';
+
+const exactly = (ref) => new RegExp(`^${ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+
 export const ASKS = [
   { ask: 'ネオン管', ref: /^Device\/Lamp_Neon$/, board: true },
   { ask: 'neon lamp', ref: /^Device\/Lamp_Neon$/, board: true },
@@ -45,6 +49,8 @@ export const ASKS = [
   { ask: 'AMS1117-3.3', ref: /^Regulator_Linear\/AMS1117-3\.3$/, board: false },
   { ask: 'WS2812B', ref: /^LED\/WS2812B/, board: false },
   { ask: 'USB_C_Receptacle', ref: /^Connector\/USB_C_Receptacle/, board: false },
+  // 定番の表 (kicad:reach と同じ物)。見るのは、探せるかと回路図に描けるか。実体図の点には入れない。
+  ...CLASSICS.map(({ ask, ref, like }) => ({ ask, ref: like ?? exactly(ref), board: false })),
 ];
 
 /** 無い部品。似た物を「当たり」として返すと、違う部品で図を描かせる。 */

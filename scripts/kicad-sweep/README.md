@@ -76,19 +76,37 @@ npm run kicad:reach                         # 公開版と同じ置き場 (1 記
 npm run kicad:reach -- Device Timer/NE555P  # 名指しした物だけ
 npm run kicad:reach -- --host=local         # 索引のある手元版の口で (1 個に 0.5 秒ほどかかるので、無作為の 200 個。--sample=0 で全数)
 npm run kicad:reach -- --host=bare          # 索引の無い手元版の口で、全数。断るのが正しく、断りが索引の作り方を言うかを見る
+npm run kicad:reach -- --names=classics     # 名前の表の物だけ (classics・github・textbook・all)
+npm run kicad:reach -- --url=http://127.0.0.1:8787/mcp --names=classics --sample=100 --per-minute=300
+                                            # 動いているサーバーに HTTP で (定番と、無作為の 100 個)。配備の後の確かめに使う
 npm run kicad:reach -- --list=out.tsv       # 見つけた物を全部、1 行ずつ書き出す
+npm run kicad:image                         # 公開版のイメージを作り、配備と同じ形で起こして、HTTP で全数 (Docker が要る)
 ```
 
 | 見つける物 | 中身 | 合否 |
 | --- | --- | --- |
 | `refused` | 名前だけで頼んで、断られた | `known.json` の `refused` (わざと断る記号) と同じなら合格。**多ければ、宿主が引けない記号がある** |
 | `wrong` | 断らずに、書庫の記号と違うピンの番号を描いた (別の記号を引いた) | 1 件でも不合格 |
+| `misled` | 描けない記号 (ピンが無いなど) なのに、「手元に写すと描けます」と勧めた | 1 件でも不合格 |
+| `unguided` | 断ったのに、次の手を言わない (公式ライブラリに無い名前には探し直すこと、`--host=bare` では索引の作り方) | 1 件でも不合格 |
 | `failed` | 道具が倒れた・答えを読めない | 1 件でも不合格 |
-| `unguided` | (`--host=bare` だけ) 断ったのに、索引の作り方を言わない | 1 件でも不合格 |
 
 - ユニットに分かれた記号は、道具がそう言ったら 1 つ目 (`U1A`) で頼み直す。見るのは最初のユニットだけ (全部のユニットと向きは `kicad:sweep`)
 - **表は書き直さない。** `refused` は `kicad:sweep` の表で、ここに `--update` は無い。合わないときは、宿主か読み手を直す
-- 見るのは道具を直に呼んだ答えで、公開版のイメージ (Dockerfile) と、配備したサーバーは見ていない
+- 道具を直に呼ぶので、公開版のイメージ (Dockerfile)・読むだけの置き場・メモリの上限の誤りは見えない。それは `npm run kicad:image` が見る
+  (使うメモリの最大が上限 768 MB の 85% を越えるか、コンテナが止まったら不合格)。CI でも回る (PR では関係する所を触ったときだけ)
+
+### 名前の表 (`scripts/kicad-reach/names/`)
+
+全数は「引けない記号が無いか」しか言わない。表は、よく使う部品ほど重く見た割合と、今の書庫に無い古い名前への断り方を見る。
+
+| 表 | 中身 | 見る物 |
+| --- | --- | --- |
+| `classics.mjs` | 入門書によく出るのに GitHub では少ない部品 30 個 (UJT・ダイアック・真空管など)。手で選んだ | **1 個でも描けなければ不合格。** `kicad:find` が、日本語や型番で探せるかも見る |
+| `github.json` | GitHub の回路図 370 枚の、公式の記号 521 個と、今の書庫に無い名前 48 個 | 使った枚数で重みを付けた割合。無い名前には、断って探し直すように言うか |
+| `textbook.json` | 教科書 tommie-circuit-workbook の回路図 1,049 枚を `circuit-fence to-kicad` で書き出した物の、公式の記号 54 個 | 同じ割合 |
+
+数え直すのは `names/count.mjs` (`.kicad_sch` のフォルダを渡す)。**入れるのは名前と枚数だけ**で、回路図と、その出どころの一覧は入れない。
 
 ## 回路の中で使う試験 (`kicad:circuits`)
 

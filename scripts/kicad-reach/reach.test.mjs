@@ -2,7 +2,7 @@
 // (KiCad 由来の字は入れない)。
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { HOSTS, answerOf, numbersOf, reach, sourceOf, verdictOf } from './reach.mjs';
+import { HOSTS, answerOf, numbersOf, reach, reachAbsent, sourceOf, verdictOf } from './reach.mjs';
 
 const pin = (number, name = '') => `(pin input line (at -7.62 0 0) (length 2.54) (name "${name}") (number "${number}"))`;
 const BODY = '(rectangle (start -5.08 7.62) (end 5.08 -7.62) (stroke (width 0.254) (type default)) (fill (type background)))';
@@ -115,7 +115,7 @@ describe('合否', () => {
 
     assert.equal(ok, false);
     assert.match(lines.join('\n'), /refused My\/X1: refused の中身/);
-    assert.match(lines.at(-1), /表に無い不合格 1 件・.*図になった記号 0 個/);
+    assert.match(lines.at(-1), /不合格 1 件・.*図になった記号 0 個/);
   });
 
   test('表にある記号が図になったら不合格 (kicad:sweep の表と合わない)', () => {
@@ -145,5 +145,19 @@ describe('合否', () => {
 
     assert.equal(lines.filter((line) => line.startsWith('  refused')).length, 2);
     assert.ok(lines.includes('  ほか 3 件'));
+  });
+});
+
+describe('断り方', () => {
+  test('描けない記号に「手元に写すと描けます」と勧めたら misled。描ける記号を引けないときは refused だけ', async () => {
+    const vendor = `${ABSENT}。手元 (.tommie-fence/kicad/) に写すと描けます`;
+    assert.deepEqual(found(await reach('My/LOGO', SYMBOLS, async () => refused(vendor))), ['refused', 'misled']);
+    assert.deepEqual(found(await reach('My/X1', SYMBOLS, async () => refused(vendor))), ['refused']);
+  });
+
+  test('書庫に無い名前は、断って探し直すように言えばよい', async () => {
+    assert.deepEqual(found(await reachAbsent('Device/CP', async () => refused(ABSENT, ['お知らせ: 無い名前です。fence_parts で探し直します']))), []);
+    assert.deepEqual(found(await reachAbsent('Device/CP', async () => refused(ABSENT))), ['unguided']);
+    assert.deepEqual(found(await reachAbsent('Device/CP', async () => drawn(['1', null]))), ['wrong']);
   });
 });

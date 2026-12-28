@@ -50,6 +50,7 @@ export const KINDS = [
   { name: 'kicad-circuits', group: 'kicad', script: 'kicad:circuits', inAll: true, about: '資料で確かめた部品を回路の中で使い、つながりと計算の数を確かめる' },
   { name: 'kicad-find', group: 'kicad', script: 'kicad:find', inAll: true, about: '公式ライブラリの部品を言葉で探し、回路図と実体図に描けるかを 100 点満点で採点する' },
   { name: 'kicad-reach', group: 'kicad', script: 'kicad:reach', inAll: true, about: '全部の記号を名前だけで道具に頼み、公開版の置き場から引いて描けるかを確かめる' },
+  { name: 'kicad-image', group: 'kicad', script: 'kicad:image', inAll: false, about: '公開版のイメージを配備と同じ形で起こし、HTTP で全部の記号を頼んで、メモリの最大も見る (Docker が要る)' },
   { name: 'kicad-every', group: 'kicad', script: 'kicad:every', about: '記号の全部を回路に入れて、全部のピンがつながるかを確かめる (KiCad 込みで 6 分ほど)' },
   { name: 'kicad-compare', group: 'kicad', script: 'kicad:compare', about: 'KiCad の描いた図と比べる (Docker が要る)' },
   { name: 'kicad-roundtrip', group: 'kicad', script: 'kicad:roundtrip', about: '図を KiCad の回路図に書き、KiCad のネットリストと比べて 100 点満点で採点する (Docker が要る)' },

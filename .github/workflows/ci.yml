@@ -279,6 +279,40 @@ jobs:
       - if: matrix.name == '回路の中'
         run: npm run kicad:reach
 
+  # **公開版のイメージを配備と同じ形で起こし、HTTP で全部の記号を頼む。** Dockerfile・読むだけの置き場・メモリの上限の誤りは、
+  # 道具を直に呼ぶ kicad:reach では見えない。イメージを作るのに数分かかるので、PR では関係する所を触ったときだけ回す
+  # (main への push では毎回)。
+  kicad-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    name: KiCad の記号の全数 (公開版のイメージ)
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2   # PR のときに、取り込む先 (HEAD^1) と比べる
+      - id: touched
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ] || git diff --name-only HEAD^1 | grep -qE '^(package-lock\.json|\.dockerignore|\.github/workflows/ci\.yml|packages/(fence-mcp|part-index|part-card|kicad-symbols)/|packages/fence-kit/src/kicad|scripts/(kicad-reach|kicad-sweep)/)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "関係する所を触っていないので飛ばします"
+          fi
+      - if: steps.touched.outputs.run == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - if: steps.touched.outputs.run == 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/tommie-fence/kicad/*.tar.gz
+          key: kicad-archives-${{ hashFiles('packages/part-index/src/node.ts', 'scripts/kicad-sweep/footprints.mjs') }}
+      - if: steps.touched.outputs.run == 'true'
+        run: npm ci
+      - if: steps.touched.outputs.run == 'true'
+        run: npm run kicad:image
+
   # **公開版と同じ ngspice でも試す。** 公開版のイメージ (packages/fence-mcp/Dockerfile) は Debian trixie の
   # 44 で、上の ubuntu-latest に入る版とは違う (2026-12 は 45.2)。版によって解析の答えや表の名前が
   # 違うことがある。土台のイメージを変えたら、ここも合わせる。版が 44 でなければ、試験が飛ばさずに落とす (fence-sim の testing.ts)。

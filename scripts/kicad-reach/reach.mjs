@@ -9,11 +9,18 @@ import { compare } from '../kicad-sweep/report.mjs';
 export const REACH = {
   refused: '名前だけで頼んで、断られた',
   wrong: '断らずに、書庫の記号と違うピンを描いた',
+  misled: '描けない記号なのに、「手元に写すと描けます」と勧めた',
+  unguided: '公式ライブラリに無い名前を断ったのに、次の手を言わない',
   failed: '道具が倒れた・答えを読めない',
 };
 
 /** 端末に並べる断りの文の長さ。 */
 const WIDTH = 120;
+
+/** できない事を勧める文の目印 (circuit-fence の `kicadPart.ts`)。 */
+const VENDOR = '写すと描けます';
+/** 無い名前を断るときに言うはずの、次の手の目印 (fence-mcp の `host/kicad.ts`)。 */
+const LOOK_AGAIN = 'fence_parts';
 
 /** 索引の作り方を言う文の目印 (part-index の `NO_INDEX`)。 */
 const INDEX_HOW = 'part-card kicad-fetch';
@@ -66,14 +73,13 @@ export function numbersOf(name, symbols) {
 const sorted = (list) => [...new Set(list)].sort();
 const same = (a, b) => a.length === b.length && a.every((one, at) => one === b[at]);
 
-/**
- * 記号 1 つを名前だけで頼む。`check` は `fence_check` を呼ぶ口、`symbols` は答え合わせに使う同じライブラリの字。
- * ユニットに分かれた記号は、道具がそう言ったら 1 つ目 (`U1A`) で頼み直す (AI と同じ手順)。
- */
-export async function reach(ref, symbols, check, { guide = null } = {}) {
-  const [, name] = ref.split('/');
+function notebook() {
   const findings = [];
-  const add = (key, detail) => findings.push({ check: key, count: 1, detail, at: null });
+  return { findings, add: (check, detail) => findings.push({ check, count: 1, detail, at: null }) };
+}
+
+/** 名前だけで頼んだ答え。ユニットを選べと言われたら、1 つ目で頼み直す。 */
+async function askFor(ref, check) {
   const ask = async (id) => {
     try {
       const { structuredContent: out } = await check({ kind: 'circuit', source: sourceOf(id, ref) });
@@ -82,15 +88,32 @@ export async function reach(ref, symbols, check, { guide = null } = {}) {
       return { kind: 'failed', said: `例外: ${error instanceof Error ? error.message : String(error)}`, notes: [] };
     }
   };
-  let answer = await ask('U1');
-  let asked = 1;
-  if (answer.kind === 'units') {
-    answer = await ask('U1A');
-    asked += 1;
-  }
+  const answer = await ask('U1');
+  return answer.kind === 'units' ? { answer: await ask('U1A'), asked: 2 } : { answer, asked: 1 };
+}
+
+/** 今の書庫に無い名前 (古い名前など) を頼む。断って、次の手 (探し直す) を言えばよい。 */
+export async function reachAbsent(ref, check) {
+  const { findings, add } = notebook();
+  const { answer, asked } = await askFor(ref, check);
+  if (answer.kind === 'failed') add('failed', answer.said);
+  else if (answer.kind === 'drawn') add('wrong', '公式ライブラリに無い名前が図になった');
+  else if (!answer.notes.some((text) => text.includes(LOOK_AGAIN))) add('unguided', answer.said);
+  return { ref, asked, drawn: answer.kind === 'drawn' ? 1 : 0, findings };
+}
+
+/**
+ * 記号 1 つを名前だけで頼む。`check` は `fence_check` を呼ぶ口、`symbols` は答え合わせに使う同じライブラリの字。
+ * ユニットに分かれた記号は、道具がそう言ったら 1 つ目 (`U1A`) で頼み直す (AI と同じ手順)。
+ */
+export async function reach(ref, symbols, check, { guide = null } = {}) {
+  const [, name] = ref.split('/');
+  const { findings, add } = notebook();
+  const { answer, asked } = await askFor(ref, check);
   if (answer.kind === 'failed') add('failed', answer.said);
   else if (answer.kind !== 'drawn') {
     add('refused', answer.said);
+    if (guide === null && answer.said.includes(VENDOR) && numbersOf(name, symbols) === null) add('misled', answer.said);
     if (guide !== null && ![answer.said, ...answer.notes].some((text) => text.includes(guide))) add('unguided', answer.said);
   } else {
     const wanted = numbersOf(name, symbols);
@@ -105,7 +128,7 @@ export async function reach(ref, symbols, check, { guide = null } = {}) {
  *
  * - 断った記号が表より多い: 宿主が引けない記号がある (**これを見つけるための試験**)
  * - 断った記号が表より少ない: 読み手が断るはずの記号が図になった (kicad:sweep の表と合わない)
- * - `wrong`・`failed`・`unguided` は 1 件でも不合格
+ * - `refused` のほかは 1 件でも不合格
  */
 export function verdictOf(results, known, { host, isPartial = false, shown = 30 }) {
   const table = 'refused' in host.checks ? { refused: known.refused ?? {} } : {};
@@ -122,7 +145,7 @@ export function verdictOf(results, known, { host, isPartial = false, shown = 30 
       ...rest(worse),
       ...stale.slice(0, shown).map(({ ref }) => `  断るはずの記号が図になった: ${ref}`),
       ...rest(stale),
-      `\n**不合格**: ${host.title}で、表に無い不合格 ${worse.length} 件・表 (known.json の refused) にあるのに図になった記号 ${stale.length} 個。`
+      `\n**不合格**: ${host.title}で、不合格 ${worse.length} 件・表 (known.json の refused) にあるのに図になった記号 ${stale.length} 個。`
       + '記号を引く所 (宿主) か読み手を直します。表は npm run kicad:sweep の物で、ここでは書き直しません',
     ],
   };
