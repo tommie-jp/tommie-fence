@@ -1,22 +1,24 @@
 <!-- markdownlint-disable-file MD041 -->
 
-## AI に図を描かせる (MCP サーバーを npm から入れる)
+## AI に図を描かせる (MCP サーバーを入れる)
 
-Claude Code などの AI に図を描かせるときは、MCP サーバーを使う。`{{PKG}}` とは別のパッケージで、
-npm の [`tommie-fence-mcp`](https://www.npmjs.com/package/tommie-fence-mcp) にある。Node.js 20 以上が要る。
-`npm install` は要らない。登録しておくと、アプリが `npx` でサーバーを取ってきて起こす。
+Claude などの AI に図を描かせるには、`{{PKG}}` とは別の「MCP サーバー」を入れる。
 
-**Claude Code (Linux・WSL)**:
+- **Claude Desktop (Windows 11):** コマンドは使わない。[ファイルを 1 つ入れる](https://github.com/tommie-jp/tommie-fence/blob/{{TAG}}/README.ja.md#claude-desktop-に入れる)
+- **Claude Code:** 下のコマンドを 1 行打つ。先に [Claude Code](https://code.claude.com/docs/ja/setup) (Windows では `claude.exe`) と
+  [Node.js 20 以上](https://nodejs.org/ja/download)を入れておく
 
-```bash
-claude mcp add tommie-fence -- npx -y tommie-fence-mcp
-```
-
-**Claude Code (Windows 11)** — PowerShell かコマンドプロンプトで打つ:
+Windows 11 (PowerShell):
 
 ```bat
-claude mcp add tommie-fence -- cmd /c npx -y tommie-fence-mcp
+claude mcp add -s user tommie-fence -- cmd /c npx -y tommie-fence-mcp
 ```
 
-MCP サーバーの版は、この Release の版とは別に付く。ほかのアプリでの入れ方は
-[README の「MCP サーバーを入れる」](https://github.com/tommie-jp/tommie-fence/blob/{{TAG}}/README.ja.md#mcp-サーバーを入れる)。
+Linux・WSL:
+
+```bash
+claude mcp add -s user tommie-fence -- npx -y tommie-fence-mcp
+```
+
+`claude mcp list` で `tommie-fence` が `Connected` と出れば、「555 で LED を点滅させるブレッドボード図を描いて」と頼める。
+`claude` が見つからないと出たときは [うまくいかないとき](https://github.com/tommie-jp/tommie-fence/blob/{{TAG}}/README.ja.md#うまくいかないとき)。

@@ -2,52 +2,87 @@
 
 ## インストール
 
-- **Claude Code など:** npm から入れる。下の「npm から入れる」
-- **Claude Desktop (Windows):** npm でも入るが、ファイル 1 つで入るデスクトップ拡張のほうが手軽。下の「デスクトップ拡張を入れる」
+使っているアプリで選ぶ。どちらも、図は自分の PC の中で描く。
 
-### npm から入れる
+| 使うアプリ | 入れ方 | 先に要る物 |
+| --- | --- | --- |
+| Claude Desktop (Windows 11) | ファイルを 1 つ入れる (下の A) | 無し |
+| Claude Code (Windows 11・Linux・WSL) | コマンドを 1 行打つ (下の B) | Claude Code と Node.js 20 以上 |
 
-Node.js 20 以上が要る。npm の [`tommie-fence-mcp`](https://www.npmjs.com/package/tommie-fence-mcp) を MCP のクライアントに登録する。
-`npm install` は要らない。登録しておくと、アプリが `npx` でサーバーを取ってきて起こす。
+Windows で迷ったら、コマンドを使わない A のほうが簡単。
 
-**Claude Code (Linux・WSL)**:
+### A. Claude Desktop に入れる
 
-```bash
-claude mcp add tommie-fence -- npx -y tommie-fence-mcp@{{VER}}
-```
+1. このページの下の Assets から `tommie-fence-{{VER}}.mcpb` を落とす
+2. Claude Desktop の左上の **≡** → **ファイル** → **設定** → **デスクトップアプリ** → **拡張機能の管理** を開く
+3. 落とした `tommie-fence-{{VER}}.mcpb` を、その画面にドラッグする
+4. 説明の言葉 (`ja` か `en`) と、読んでよいフォルダを決めて保存する
+5. 新しい会話で「**555 で LED を点滅させるブレッドボード図を描いて**」と頼む。図が出れば完了
 
-**Claude Code (Windows 11)** — PowerShell かコマンドプロンプトで打つ:
-
-```bat
-claude mcp add tommie-fence -- cmd /c npx -y tommie-fence-mcp@{{VER}}
-```
-
-- 上の行は、この版に固定する。版を決めずに使うときは `@{{VER}}` を外す
-- 前の版を登録してあれば、`claude mcp remove tommie-fence` で外してから打つ
-- npm には、この Release ができた後に出る。`@{{VER}}` が見つからないと言われたら、数分待つ
-- 設定ファイルに書く形は [README の「npm から入れる」](https://github.com/tommie-jp/tommie-fence/blob/{{TAG}}/README.ja.md#npm-から入れる)
-
-### デスクトップ拡張を入れる (Claude Desktop)
-
-Claude Desktop (Windows のアプリ) に入れるデスクトップ拡張。図は手元の機械の中で描き、外へは何も送らない。
-**Release の URL からは直に入れられない** ので、いったんファイルを落としてから入れる。
-画面の名前は、アプリの版と言語で少し違うことがある。
-
-1. 下の Assets の `tommie-fence-{{VER}}.mcpb` を落とし、手元の分かりやすい場所 (「ダウンロード」など) に置く
-2. Claude Desktop で **≡** (左上のメニューのアイコン) → **ファイル** → **設定** → **デスクトップアプリ** →
-   **拡張機能の管理** を開く
-3. この画面に `tommie-fence-{{VER}}.mcpb` をドラッグする。または **詳細設定 (Advanced settings)** を押し、
-   **Extension Developer** の欄の **Install Extension…** からファイルを選ぶ
-4. 説明の言葉 (`ja` か `en`) と、読んでよいフォルダ (既定は書類のフォルダ) を決めて保存する
-
+画面の名前は、アプリの版で少し違うことがある。ドラッグで入らなければ、**詳細設定 (Advanced settings)** → **Install Extension…** からファイルを選ぶ。
 古い版が入っていれば、同じ手順で入れ替わる。
 
-**「プラグイン」の画面には入らない。** Skills とプラグインを入れる画面に `.mcpb` を置くと
-「.zip、.plugin、.skill、.md ファイルのみ使用できます。」と断られる。
+### B. Claude Code に入れる
+
+**1. 要る物を確かめる。** ターミナル (Windows はスタートメニューの「PowerShell」、WSL で使うなら WSL の中) で、次の 2 行を打つ。
+
+```bash
+node --version
+claude --version
+```
+
+`node` が `v20` 以上で、`claude` も版の番号が出れば、次へ進む。出なければ、先に入れてターミナルを開き直す。
+
+- `node`: [Node.js のダウンロード](https://nodejs.org/ja/download)
+- `claude`: [Claude Code の入れ方](https://code.claude.com/docs/ja/setup)。Windows では `claude.exe` が入る
+
+**2. 登録する。** 自分の OS のほうを 1 行だけ打つ。
+
+Windows 11:
+
+```bat
+claude mcp add -s user tommie-fence -- cmd /c npx -y tommie-fence-mcp
+```
+
+Linux・WSL:
+
+```bash
+claude mcp add -s user tommie-fence -- npx -y tommie-fence-mcp
+```
+
+`-s user` は「どのフォルダで Claude Code を開いても使う」の意味。`npm install` は要らない。
+
+**3. つながったかを確かめる。** `tommie-fence` の行に `Connected` と出ればよい。初回はダウンロードがあるので、だめなら少し待ってもう一度打つ。
+
+```bash
+claude mcp list
+```
+
+**4. 描かせる。** Claude Code を開き直して「**555 で LED を点滅させるブレッドボード図を描いて**」と頼む。
+
+この版に固定するときは、`tommie-fence-mcp` を `tommie-fence-mcp@{{VER}}` と書く (npm に出るのは、この Release の数分後)。
+
+### うまくいかないとき
+
+| 出たこと | すること |
+| --- | --- |
+| `claude` が見つからない (`The term 'claude' is not recognized…`) | Claude Code が入っていないか、PATH が通っていない。入れたのに出るなら、下の「PATH を通す」 |
+| `node` が見つからない | Node.js を入れて、ターミナルを開き直す |
+| `tommie-fence` は登録済みと言われる (`already exists`) | そのまま使える。登録し直すなら、先に `claude mcp remove tommie-fence` |
+| 図の画像が Claude に届かない | Claude Code が古いことがある。`claude update` で新しくする |
+| Claude Desktop で `.mcpb` が断られる | 「プラグイン」の画面に置いている。**拡張機能の管理** の画面に置く |
+
+**PATH を通す (Windows)。** `%USERPROFILE%\.local\bin` に `claude.exe` があるのを確かめてから、PowerShell で次を 1 回打つ。
+
+```powershell
+$bin = "$env:USERPROFILE\.local\bin"
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User").TrimEnd(";") + ";$bin", "User")
+$env:Path += ";$bin"
+```
 
 ### 入った版を確かめる
 
-デスクトップ拡張なら、同じ画面の下の **ローカル MCP サーバー** で `tommie-fence` を選び、**ログを表示** を押す。
+デスクトップ拡張なら、**拡張機能の管理** の画面の下のほうの **ローカル MCP サーバー** で `tommie-fence` を選び、**ログを表示** を押す。
 起きるたびに `fence-mcp {{VER}} (Node …)` の行が出る。
 どの入れ方でも、会話の中で図を 1 枚描かせ、結果の末尾の「版:」の行が `fence-mcp {{VER}}` になっているかで分かる。
 

@@ -2,20 +2,20 @@
 
 ## インストール
 
-VS Code 1.90 以降。まだ Marketplace には出していないので、下の Assets の
-`tommie-fence-{{VER}}.vsix` を落として入れる。
+要る物は VS Code 1.90 以上だけ。
 
-**コマンドで入れる** (落としたフォルダで):
+1. このページの下の Assets から `tommie-fence-{{VER}}.vsix` を落とす
+2. VS Code で拡張機能の画面 (`Ctrl+Shift+X`) を開く
+3. その画面の右上の **…** → **VSIX からのインストール…** (Install from VSIX...) で、落としたファイルを選ぶ
+4. フェンスを書いた `.md` を開いて `Ctrl+Shift+V` を押す。プレビューでフェンスが図になれば完了
 
-```bash
-code --install-extension tommie-fence-{{VER}}.vsix      # VS Code
-codium --install-extension tommie-fence-{{VER}}.vsix    # VSCodium
-cursor --install-extension tommie-fence-{{VER}}.vsix    # Cursor
-```
+試す `.md` が無ければ、[README の「書き方の例」](https://github.com/tommie-jp/tommie-fence/blob/{{TAG}}/README.ja.md#書き方の例)を写す。
+入れずに試すなら [プレイグラウンド](https://tommie-jp.github.io/tommie-fence/)。
 
-**画面から入れる**: 拡張機能ビュー (`Ctrl+Shift+X`) の右上の「…」→
-「VSIX からのインストール…」(Install from VSIX...) → 落とした `.vsix` を選ぶ。
+### 困ったとき・ほかの入れ方
 
+- **コマンドで入れる** (落としたフォルダで): `code --install-extension tommie-fence-{{VER}}.vsix`。
+  VSCodium は `codium`、Cursor は `cursor` に替える
 - **上書きで入る。** 前の版を消す必要はない。入れたら VS Code を再読み込み
   (コマンドパレットの「開発者: ウィンドウの再読み込み」) する
 - **WSL / Remote SSH / Dev Container** では、リモート側のウィンドウで同じコマンドを
@@ -25,5 +25,3 @@ cursor --install-extension tommie-fence-{{VER}}.vsix    # Cursor
   `code --uninstall-extension tommie.circuit-fence` など
 - 落としたファイルの確かめ: `sha256sum -c SHA256SUMS` (Windows は
   `certutil -hashfile tommie-fence-{{VER}}.vsix SHA256` の値を `SHA256SUMS` と見比べる)
-
-入れずに試すなら [playground](https://tommie-jp.github.io/tommie-fence/)。

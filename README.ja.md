@@ -107,66 +107,111 @@ VNA・オシロスコープ・スペクトラム・グラフでは、測った�
 
 ### MCP サーバーを入れる
 
-入れ方は次の 3 つ。どれも、図は自分の PC の中で描く。
+使っているアプリで選ぶ。どちらも、図は自分の PC の中で描く。
 
-- **Claude Desktop (Windows 11):** [デスクトップ拡張](packages/fence-mcp/README.ja.md#デスクトップ拡張-mcpb)。ファイル 1 つを入れるだけ
-- **Claude Code など:** [npm から入れる](#npm-から入れる)。Node.js 20 以上が要る。1 行で登録できる
-- **main の途中の物を使う:** [リポジトリから作る版](packages/fence-mcp/README.ja.md#リポジトリから束ねる)
+| 使うアプリ | 入れ方 | 先に要る物 |
+| --- | --- | --- |
+| Claude Desktop (Windows 11) | [ファイルを 1 つ入れる](#claude-desktop-に入れる) | 無し |
+| Claude Code (Windows 11・Linux・WSL) | [コマンドを 1 行打つ](#npm-から入れる) | Claude Code と Node.js 20 以上 |
 
-ほかに、ネット越しに使う公開版のサーバーもある。使えるのは、管理者からアクセスキーをもらった人だけ
-([入れ方の一覧](packages/fence-mcp/docs/introduction.ja.md#試し方))。
+Windows で迷ったら、コマンドを使わない Claude Desktop のほうが簡単。
+ブラウザやスマートフォンの claude.ai では、この 2 つは使えない (自分の PC のサーバーを起こせないため)。
+
+#### Claude Desktop に入れる
+
+1. [fence-mcp の Release](https://github.com/tommie-jp/tommie-fence/releases?q=fence-mcp) のいちばん上を開き、Assets の `tommie-fence-<版>.mcpb` を落とす
+2. Claude Desktop の左上の **≡** → **ファイル** → **設定** → **デスクトップアプリ** → **拡張機能の管理** を開く
+3. 落とした `.mcpb` を、その画面にドラッグする
+4. 説明の言葉 (`ja` か `en`) と、読んでよいフォルダを決めて保存する
+5. 新しい会話で「**555 で LED を点滅させるブレッドボード図を描いて**」と頼む。図が出れば完了
 
 #### npm から入れる
 
-npm の [`tommie-fence-mcp`](https://www.npmjs.com/package/tommie-fence-mcp) を、自分の PC で動く AI のアプリに登録する。
-`npm install` は要らない。登録しておくと、アプリが `npx` でサーバーを取ってきて起こす。
+Claude Code に、npm の [`tommie-fence-mcp`](https://www.npmjs.com/package/tommie-fence-mcp) を登録する。
 
-| アプリ | OS | 手順 |
-| --- | --- | --- |
-| Claude Code (ターミナル・VS Code) | Linux・WSL | 下の 1 |
-| Claude Code (ターミナル・VS Code) | Windows 11 | 下の 2 |
-| Claude Desktop | Windows 11 | 下の 3 (ファイル 1 つで入る[デスクトップ拡張](packages/fence-mcp/README.ja.md#デスクトップ拡張-mcpb)のほうが手軽) |
-
-- **要る物:** Node.js 20 以上 (アプリを動かす側の OS に入れる。WSL で使うなら WSL の中)
-- **使えない所:** ブラウザやスマートフォンの claude.ai。自分の PC のサーバーを起こせないため
-- **確かめた範囲:** Linux と Windows 11 の `npx` で、サーバーが起きて図を描けることを確かめた (アプリに登録して使う所は、Windows ではまだ)。macOS は当分サポートの対象外
-- ほかの MCP クライアントでも、`npx -y tommie-fence-mcp` を起こすように登録すれば使える見込み
-
-**1. Claude Code (Linux・WSL)** — ターミナルで打つ。
+**1. 要る物を確かめる。** ターミナル (Windows はスタートメニューの「PowerShell」、WSL で使うなら WSL の中) で、次の 2 行を打つ。
 
 ```bash
-claude mcp add tommie-fence -- npx -y tommie-fence-mcp
+node --version
+claude --version
 ```
 
-**2. Claude Code (Windows 11)** — PowerShell かコマンドプロンプトで打つ。`npx` は `cmd /c` を通して起こす。
+`node` が `v20` 以上で、`claude` も版の番号が出れば、次へ進む。出なければ、先に入れてターミナルを開き直す。
+
+- `node`: [Node.js のダウンロード](https://nodejs.org/ja/download)
+- `claude`: [Claude Code の入れ方](https://code.claude.com/docs/ja/setup)。Windows では `claude.exe` が入る
+
+**2. 登録する。** 自分の OS のほうを 1 行だけ打つ。
+
+Windows 11:
 
 ```bat
-claude mcp add tommie-fence -- cmd /c npx -y tommie-fence-mcp
+claude mcp add -s user tommie-fence -- cmd /c npx -y tommie-fence-mcp
 ```
 
-**3. Claude Desktop (Windows 11)** — 設定ファイル `claude_desktop_config.json` に次を足し、アプリを起動し直す。
+Linux・WSL:
 
-```json
-{
-  "mcpServers": {
-    "tommie-fence": {
-      "command": "cmd",
-      "args": ["/c", "npx", "-y", "tommie-fence-mcp"]
+```bash
+claude mcp add -s user tommie-fence -- npx -y tommie-fence-mcp
+```
+
+`-s user` は「どのフォルダで Claude Code を開いても使う」の意味。`npm install` は要らない。
+
+**3. つながったかを確かめる。** `tommie-fence` の行に `Connected` と出ればよい。初回はダウンロードがあるので、だめなら少し待ってもう一度打つ。
+
+```bash
+claude mcp list
+```
+
+**4. 描かせる。** Claude Code を開き直して「**555 で LED を点滅させるブレッドボード図を描いて**」と頼む。
+
+#### うまくいかないとき
+
+| 出たこと | すること |
+| --- | --- |
+| `claude` が見つからない (`The term 'claude' is not recognized…`) | Claude Code が入っていないか、PATH が通っていない。入れたのに出るなら、下の「PATH を通す」 |
+| `node` が見つからない | Node.js を入れて、ターミナルを開き直す |
+| `tommie-fence` は登録済みと言われる (`already exists`) | そのまま使える。登録し直すなら、先に `claude mcp remove tommie-fence` |
+| 図の画像が Claude に届かない | Claude Code が古いことがある。`claude update` で新しくする |
+| Claude Desktop で `.mcpb` が断られる | 「プラグイン」の画面に置いている。**拡張機能の管理** の画面に置く |
+
+**PATH を通す (Windows)。** `%USERPROFILE%\.local\bin` に `claude.exe` があるのを確かめてから、PowerShell で次を 1 回打つ。
+
+```powershell
+$bin = "$env:USERPROFILE\.local\bin"
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User").TrimEnd(";") + ";$bin", "User")
+$env:Path += ";$bin"
+```
+
+#### ほかの入れ方
+
+- **Claude Desktop に npm の物を登録する:** `claude_desktop_config.json` に次を足し、アプリを起動し直す (Windows 11 の形。この登録の仕方は、まだ試していない)
+
+  ```json
+  {
+    "mcpServers": {
+      "tommie-fence": {
+        "command": "cmd",
+        "args": ["/c", "npx", "-y", "tommie-fence-mcp"]
+      }
     }
   }
-}
-```
+  ```
+
+- **ほかの MCP クライアント:** `npx -y tommie-fence-mcp` を起こすように登録すれば使える見込み
+- **main の途中の物を使う:** [リポジトリから作る版](packages/fence-mcp/README.ja.md#リポジトリから束ねる)
+- **ネット越しの公開版:** 使えるのは、管理者からアクセスキーをもらった人だけ ([入れ方の一覧](packages/fence-mcp/docs/introduction.ja.md#試し方))
 
 ### VS Code 拡張を入れる
 
-Marketplace にはまだ出していない。
-[Releases](https://github.com/tommie-jp/tommie-fence/releases) の `tommie-fence-v…` から `.vsix` を落として入れる。
+要る物は VS Code 1.90 以上だけ。Marketplace にはまだ出していないので、ファイルを落として入れる。
 
-```bash
-code --install-extension tommie-fence-<版>.vsix
-```
+1. [拡張の最新の Release](https://github.com/tommie-jp/tommie-fence/releases/latest) を開き、Assets の `tommie-fence-<版>.vsix` を落とす
+2. VS Code で拡張機能の画面 (`Ctrl+Shift+X`) を開く
+3. その画面の右上の **…** → **VSIX からのインストール…** で、落としたファイルを選ぶ
+4. フェンスを書いた `.md` を開いて `Ctrl+Shift+V` を押す。プレビューでフェンスが図になれば完了
 
-`.md` を開いて `Ctrl+Shift+V` を押すと、プレビューでフェンスが図になる。
+試す `.md` が無ければ、[上の「書き方の例」](#書き方の例)を写す。コマンドで入れるなら `code --install-extension tommie-fence-<版>.vsix`。
 `.md` のタブを、図のエディタに切り替えることもできる。
 
 ### Codespaces

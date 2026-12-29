@@ -115,68 +115,111 @@ A line that cannot be read does not stop the editor: it stays as you wrote it an
 
 ### Installing the MCP server
 
-There are three ways. All of them draw the figures on your own PC.
+Pick the app you use. Both ways draw the figures on your own PC.
 
-- **Claude Desktop (Windows 11):** the [desktop extension](packages/fence-mcp/README.md#desktop-extension-mcpb), a single file to install
-- **Claude Code and others:** [install from npm](#installing-from-npm), one line to register; needs Node.js 20 or later
-- **To use the tip of main:** [build it from the repository](packages/fence-mcp/README.md#bundling-it-from-the-repository)
+| Your app | How | What you need first |
+| --- | --- | --- |
+| Claude Desktop (Windows 11) | [Install one file](#installing-in-claude-desktop) | Nothing |
+| Claude Code (Windows 11, Linux, WSL) | [Run one command](#installing-from-npm) | Claude Code and Node.js 20 or later |
 
-There is also a public server you can use over the network, but only with an access key from its administrator
-([all the ways to connect](packages/fence-mcp/docs/introduction.md#ways-to-try-it)).
+If you are on Windows and not sure, Claude Desktop is easier: there are no commands to type.
+Neither works in claude.ai in a browser or on a phone, which cannot start a server on your PC.
 The tool descriptions can be switched to English ([language settings](packages/fence-mcp/README.md#language-and-view-settings)).
+
+#### Installing in Claude Desktop
+
+1. Open the newest [fence-mcp release](https://github.com/tommie-jp/tommie-fence/releases?q=fence-mcp) and download `tommie-fence-<version>.mcpb` from its Assets
+2. In Claude Desktop, open **≡** (top left) → **File** → **Settings** → **Desktop app** → **Manage extensions** ([more detail](packages/fence-mcp/README.md#desktop-extension-mcpb))
+3. Drag the `.mcpb` file onto that screen
+4. Choose the language of the descriptions (`ja` or `en`) and the folder it may read, then save
+5. In a new chat, ask "**Draw a breadboard diagram of a 555 blinking an LED**". When the drawing appears, you are done
 
 #### Installing from npm
 
-Register [`tommie-fence-mcp`](https://www.npmjs.com/package/tommie-fence-mcp) from npm with an AI app that runs on your own PC.
-You do not need `npm install`: once registered, the app fetches and starts the server through `npx`.
+This registers [`tommie-fence-mcp`](https://www.npmjs.com/package/tommie-fence-mcp) from npm with Claude Code.
 
-| App | OS | Steps |
-| --- | --- | --- |
-| Claude Code (terminal, VS Code) | Linux, WSL | 1 below |
-| Claude Code (terminal, VS Code) | Windows 11 | 2 below |
-| Claude Desktop | Windows 11 | 3 below (the single-file [desktop extension](packages/fence-mcp/README.md#desktop-extension-mcpb) is easier) |
-
-- **You need:** Node.js 20 or later, installed on the OS the app runs on (inside WSL if you use WSL)
-- **It does not work in:** claude.ai in a browser or on a phone, which cannot start a server on your PC
-- **Tested so far:** started through `npx`, the server runs and draws on Linux and Windows 11 (using it from an app on Windows is not tested yet). macOS is not supported for now
-- Other MCP clients should work too if you register `npx -y tommie-fence-mcp` as the command
-
-**1. Claude Code (Linux, WSL)** — run this in a terminal.
+**1. Check what you need.** In a terminal (PowerShell on Windows; inside WSL if you use WSL), run:
 
 ```bash
-claude mcp add tommie-fence -- npx -y tommie-fence-mcp
+node --version
+claude --version
 ```
 
-**2. Claude Code (Windows 11)** — run this in PowerShell or the Command Prompt. `npx` is started through `cmd /c`.
+Go on if `node` shows `v20` or later and `claude` shows a version. If not, install what is missing and reopen the terminal.
+
+- `node`: [download Node.js](https://nodejs.org/en/download)
+- `claude`: [set up Claude Code](https://code.claude.com/docs/en/setup). On Windows this installs `claude.exe`
+
+**2. Register it.** Run the one line for your OS.
+
+Windows 11:
 
 ```bat
-claude mcp add tommie-fence -- cmd /c npx -y tommie-fence-mcp
+claude mcp add -s user tommie-fence -- cmd /c npx -y tommie-fence-mcp
 ```
 
-**3. Claude Desktop (Windows 11)** — add this to `claude_desktop_config.json` and restart the app.
+Linux, WSL:
 
-```json
-{
-  "mcpServers": {
-    "tommie-fence": {
-      "command": "cmd",
-      "args": ["/c", "npx", "-y", "tommie-fence-mcp"]
+```bash
+claude mcp add -s user tommie-fence -- npx -y tommie-fence-mcp
+```
+
+`-s user` makes it available whichever folder you open Claude Code in. You do not need `npm install`.
+
+**3. Check the connection.** The `tommie-fence` line should say `Connected`. The first start downloads the package, so if it fails, wait a little and run it again.
+
+```bash
+claude mcp list
+```
+
+**4. Ask for a drawing.** Reopen Claude Code and ask "**Draw a breadboard diagram of a 555 blinking an LED**".
+
+#### If something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| `claude` is not found (`The term 'claude' is not recognized…`) | Claude Code is not installed, or it is not on your PATH. If you did install it, see "Add it to PATH" below |
+| `node` is not found | Install Node.js and reopen the terminal |
+| `tommie-fence` already exists | You can use it as it is. To register it again, run `claude mcp remove tommie-fence` first |
+| The picture does not reach Claude | Claude Code may be too old. Run `claude update` |
+
+**Add it to PATH (Windows).** Check that `claude.exe` is in `%USERPROFILE%\.local\bin`, then run this once in PowerShell.
+
+```powershell
+$bin = "$env:USERPROFILE\.local\bin"
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User").TrimEnd(";") + ";$bin", "User")
+$env:Path += ";$bin"
+```
+
+#### Other ways to install
+
+- **Register the npm package with Claude Desktop:** add this to `claude_desktop_config.json` and restart the app (the form for Windows 11; not tried yet)
+
+  ```json
+  {
+    "mcpServers": {
+      "tommie-fence": {
+        "command": "cmd",
+        "args": ["/c", "npx", "-y", "tommie-fence-mcp"]
+      }
     }
   }
-}
-```
+  ```
+
+- **Other MCP clients** should work too if you register `npx -y tommie-fence-mcp` as the command
+- **To use the tip of main:** [build it from the repository](packages/fence-mcp/README.md#bundling-it-from-the-repository)
+- **The public server over the network** needs an access key from its administrator ([all the ways to connect](packages/fence-mcp/docs/introduction.md#ways-to-try-it))
 
 ### Installing the VS Code extension
 
-It is not on the Marketplace yet.
-Download the `.vsix` from a `tommie-fence-v…` release on the
-[releases page](https://github.com/tommie-jp/tommie-fence/releases) and install it:
+All you need is VS Code 1.90 or later. It is not on the Marketplace yet, so you install it from a file.
 
-```bash
-code --install-extension tommie-fence-<version>.vsix
-```
+1. Open the [latest release of the extension](https://github.com/tommie-jp/tommie-fence/releases/latest) and download `tommie-fence-<version>.vsix` from its Assets
+2. In VS Code, open the Extensions view (`Ctrl+Shift+X`)
+3. Choose **…** at the top right of that view → **Install from VSIX...**, and pick the file
+4. Open a `.md` that has a fence and press `Ctrl+Shift+V`. When the fence turns into a drawing in the preview, you are done
 
-Open a `.md` and press `Ctrl+Shift+V`: the fences turn into drawings in the preview.
+No `.md` to try? Copy the one in [What you write](#what-you-write). From a terminal: `code --install-extension tommie-fence-<version>.vsix`.
 You can also switch the `.md` tab itself to a drawing editor.
 
 ### Codespaces
