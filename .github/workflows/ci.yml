@@ -313,22 +313,23 @@ jobs:
       - if: steps.touched.outputs.run == 'true'
         run: npm run kicad:image
 
-  # **公開版と同じ ngspice でも試す。** 公開版のイメージ (packages/fence-mcp/Dockerfile) は Debian trixie の
-  # 44 で、上の ubuntu-latest に入る版とは違う (2026-12 は 45.2)。版によって解析の答えや表の名前が
-  # 違うことがある。土台のイメージを変えたら、ここも合わせる。版が 44 でなければ、試験が飛ばさずに落とす (fence-sim の testing.ts)。
+  # **公開版と同じ ngspice でも試す。** 公開版のイメージ (packages/fence-mcp/Dockerfile) は Debian trixie-backports の
+  # 47 で、上の ubuntu-latest に入る版とは違う (2026-12 は 45.2)。版によって解析の答えや表の名前が
+  # 違うことがある。土台のイメージを変えたら、ここも合わせる。版が 47 でなければ、試験が飛ばさずに落とす (fence-sim の testing.ts)。
   ngspice:
     runs-on: ubuntu-latest
     container: node:22-trixie-slim
     timeout-minutes: 15
-    name: ngspice 44 (fence-sim)
+    name: ngspice 47 (fence-sim)
     steps:
       - uses: actions/checkout@v7
-      - run: scripts/apt-install.sh ngspice
+      - run: echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sources.list.d/backports.list
+      - run: scripts/apt-install.sh ngspice/trixie-backports
       - run: ngspice --version
       - run: npm ci
       - run: npm test --workspace=fence-sim
         env:
-          FENCE_SIM_TEST_NGSPICE: '44'
+          FENCE_SIM_TEST_NGSPICE: '47'
 
   # **Windows でも試験とビルドを回す。** OS ごとに 1 ジョブで、全パッケージを順に回し、
   # 落ちたパッケージを最後にまとめて言う (1 つ落ちても残りは回す)。型検査・lint・例の図の差分は

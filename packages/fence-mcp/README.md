@@ -133,7 +133,7 @@ named `out`. The syntax is in [circuit-fence](../circuit-fence/docs/01-syntax.md
   wrong bias does not go unnoticed. A switch that is meant to be off is named too
 - `sweep` tries several part values and returns a table. Put the chosen value in `values` and call again to get the
   schematic with the value replaced
-- The `ngspice` installed on the machine does the work (tested with 44), or else the bundled WebAssembly build (45.2).
+- The `ngspice` installed on the machine does the work (tested with 47), or else the bundled WebAssembly build (47).
   `FENCE_MCP_SIM` selects one (see "Language and view settings"). The result says which one ran,
   and the text below the result graph names the ngspice version. To ask for the version without running anything, call `fence_guide` with no arguments
 - R, C, L, sources, diodes, transistors, FETs, op amps and transformers can be run, and so can common ICs (`LM358` `LM324` `TL071` `TL072`
@@ -572,7 +572,7 @@ inside it**, and some of those carry licences with more conditions than MIT.
 | libvips ([`@img/sharp-libvips-*`](https://github.com/lovell/sharp-libvips); inside `@img/sharp-win32-x64` on Windows) | LGPL-3.0-or-later | Baking PNGs. Used by sharp |
 | [`sharp`](https://sharp.pixelplumbing.com/) | Apache-2.0 | Baking PNGs |
 
-- `server/sim-worker.mjs`, which runs simulations, contains eecircuit-engine (MIT) and, inside it, ngspice 45.2 (modified BSD;
+- `server/sim-worker.mjs`, which runs simulations, contains eecircuit-engine (MIT) and, inside it, ngspice 47 (modified BSD;
   `numparam` and KLU are LGPL-2). The foundry model files, which a fence cannot use, are left out. The notices are in
   `server/THIRD_PARTY.md`
 - The other dependencies are under permissive licences such as MIT, Apache-2.0, ISC and BSD. So are

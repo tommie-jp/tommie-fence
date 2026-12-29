@@ -5,7 +5,7 @@ import type { Engine, EngineResult, RunOptions, Vector } from '../core/types.ts'
 /**
  * 束に入れた WebAssembly 版の ngspice を、別のスレッドで回す。
  *
- * 計算は途中で止められず、致命的なエラーのあとは返事も来ない。時間切れでスレッドごと捨て、次で立て直す。
+ * 計算は途中で止められず、致命的なエラーのあとは同じスレッドで回せない。時間切れとそのエラーのときはスレッドごと捨て、次で立て直す。
  * 起きているだけで 200 MB ほど使うので、しばらく頼まれなければ放す。回すたびに少しずつ太るので、回数でも立て直す。
  */
 export type WasmOptions = {
@@ -16,9 +16,9 @@ export type WasmOptions = {
 };
 
 /** 束に入れた ngspice の版。言うだけのために 200 MB のスレッドを立てない (合っているかは契約の試験が見る)。 */
-const WASM_VERSION = '45.2';
+const WASM_VERSION = '47';
 
-type Reply = { readonly id: number; readonly ok: boolean; readonly large?: boolean; readonly version: string; readonly vectors: readonly Vector[]; readonly log: string };
+type Reply = { readonly id: number; readonly ok: boolean; readonly large?: boolean; readonly dead?: boolean; readonly version: string; readonly vectors: readonly Vector[]; readonly log: string };
 type Live = { readonly thread: Worker; runs: number; idle: NodeJS.Timeout | null };
 
 export function wasmEngine({ worker, idleMs = 30_000, runsPerThread = 200 }: WasmOptions): Engine {
@@ -73,8 +73,12 @@ export function wasmEngine({ worker, idleMs = 30_000, runsPerThread = 200 }: Was
         ? { ok: false, reason: 'timeout', message: '時間切れ (回せない回路のときも、この形で止まります)' }
         : { ok: false, reason: 'failed', message: '計算の途中で落ちました' };
     }
-    current.idle = setTimeout(() => void drop(), idleMs);
-    current.idle.unref();
+    if (reply.dead === true) {
+      await drop();
+    } else {
+      current.idle = setTimeout(() => void drop(), idleMs);
+      current.idle.unref();
+    }
     if (reply.large === true) return { ok: false, reason: 'large', message: TOO_LARGE };
     if (UNSETTLED.test(reply.log)) return { ok: false, reason: 'failed', message: UNSETTLED_MESSAGE };
     if (!reply.ok || reply.vectors.length === 0) return { ok: false, reason: 'failed', message: reply.log === '' ? '結果が出ませんでした' : reply.log };

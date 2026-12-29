@@ -113,9 +113,9 @@ CLI では `fence-check compare` が同じことをする ([fence-check](../fenc
 - **動作点で切れているトランジスタと FET は、名前を挙げて知らせる** (`tran` `fft` `dc` を除く)。バイアスの誤りで増幅しない回路に気づける。
   スイッチとしてわざと切っている回路でも出る
 - `sweep` で部品の値を振ると、組ごとの表を返す。選んだ値を `values` に書いて呼び直すと、値を差し替えた回路図も返す
-- 計算するのは、機械に入っている `ngspice` (44 で確かめた)。無ければ束に入れた WebAssembly 版 (45.2)。
+- 計算するのは、機械に入っている `ngspice` (47 で確かめた)。無ければ束に入れた WebAssembly 版 (47)。
   環境変数 `FENCE_MCP_SIM` で選ぶ (下の「言葉と画面の設定」)。どちらで回したかは結果に出る。
-  結果の図の下にも `tommie-fence の ngspice 44.2 で計算` と字で出る。回す前に知りたいときは `fence_guide` を引数なしで呼ぶ
+  結果の図の下にも `tommie-fence の ngspice 47 で計算` と字で出る。回す前に知りたいときは `fence_guide` を引数なしで呼ぶ
 - 回せるのは R・C・L・電源・ダイオード・トランジスタ・FET・オペアンプ・トランスと、よく使う IC (`LM358` `LM324` `TL071` `TL072` `NE555` `TLC555`、
   78xx・78Lxx・`LM317`)、UJT (`2N2646` `2N2647`。KiCad の記号で描く)。IC と UJT はデータシートの標準値に合わせて自分で書いた簡単なモデルで、メーカーのモデルではない。
   ほかの IC やマイコンは断る。`spice:` に `U1: state=off` と書けば、その部品だけを外して計算する。
@@ -512,7 +512,7 @@ fence-mcp そのものは MIT ([LICENSE](LICENSE))。ただしデスクトップ
 | libvips ([`@img/sharp-libvips-*`](https://github.com/lovell/sharp-libvips)、Windows は `@img/sharp-win32-x64` の中) | LGPL-3.0-or-later | PNG に焼く。sharp が使う |
 | [`sharp`](https://sharp.pixelplumbing.com/) | Apache-2.0 | PNG に焼く |
 
-- 回路図を回す `server/sim-worker.mjs` には、eecircuit-engine (MIT) と、その中の ngspice 45.2 (修正 BSD。`numparam` と KLU は LGPL-2) が
+- 回路図を回す `server/sim-worker.mjs` には、eecircuit-engine (MIT) と、その中の ngspice 47 (修正 BSD。`numparam` と KLU は LGPL-2) が
   入っている。フェンスから使えない工場の部品モデルは抜いてある。著作権の表示は `server/THIRD_PARTY.md`
 - ほかの依存は MIT・Apache-2.0・ISC・BSD などの、条件の緩いライセンス。束 (`server/server.cjs`) に
   取り込んだ依存 (`yaml`・`zod`・MCP の SDK など) も同じ。

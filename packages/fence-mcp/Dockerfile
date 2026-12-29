@@ -34,13 +34,16 @@ RUN npm ci --omit=dev --workspace fence-mcp --include-workspace-root=false \
  && find node_modules -mindepth 1 -maxdepth 2 -type d -empty -delete
 
 # ---- 走らせる ----
-# trixie なのは ngspice が 44 だから (bookworm は 39)。
+# ngspice は trixie-backports の 47 を入れる (trixie そのものは 44)。CI の同じ版の試験 (ci.yml の ngspice) と揃える。
 FROM node:22-trixie-slim
 
 # 図の中の字 (PNG に焼くとき fontconfig が探す)。回路図の字も Noto Sans CJK JP。
 # ngspice は fence_simulate が使う (無くても束の中の WebAssembly 版で回るが、遅くメモリも食う)。
-RUN apt-get update \
- && apt-get install -y --no-install-recommends fontconfig fonts-noto-cjk ngspice \
+# backports の版は進むので、47 でなくなったらここで落とす (試していない版を黙って公開しない)。
+RUN echo 'deb http://deb.debian.org/debian trixie-backports main' > /etc/apt/sources.list.d/backports.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends fontconfig fonts-noto-cjk ngspice/trixie-backports \
+ && ngspice --version | grep -q 'ngspice-47' \
  && rm -rf /var/lib/apt/lists/* \
  && fc-cache -f
 

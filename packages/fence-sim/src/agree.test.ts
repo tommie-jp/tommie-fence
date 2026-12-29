@@ -8,7 +8,7 @@ import { simulate } from './simulate.ts';
 
 /**
  * 同じ回路を、機械の ngspice と束の中の WebAssembly 版で回して、答えを 1 つずつ比べる。
- * 版が違っても答えが変わらないことを見る (公開版は 44、束の中は 45.2。CI は 44 と、Ubuntu に入る版の 2 つで回す)。
+ * 版が違っても答えが変わらないことを見る (公開版も束の中も 47。CI は 47 と、Ubuntu に入る版の 2 つで回す)。
  */
 const markdown = readFileSync(new URL('../../circuit-fence/examples/26-spice.md', import.meta.url), 'utf8');
 const [DIVIDER, LOWPASS, RISE, AMPLIFIER] = extractCircuitFences(markdown).map(({ source }) => source) as [string, string, string, string];

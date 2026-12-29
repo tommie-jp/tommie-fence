@@ -98,9 +98,9 @@ MCP の道具 `fence_simulate` の計算の中身。機械に入れた `ngspice`
 
 | 環境 | 使う ngspice | 確かめたこと | 印 | メモ |
 | --- | --- | --- | --- | --- |
-| Linux (ubuntu-latest) | WebAssembly 版 (45.2) と、apt のネイティブ版 | 同じ試験を両方に当て、答えを比べる | CI | [ci.yml](../.github/workflows/ci.yml) の `check (fence-sim)` |
-| Linux (Debian trixie の Docker) | ネイティブ版 (44) | 公開版の MCP サーバーと同じ版で試験を回す | CI | `ngspice 44 (fence-sim)` |
-| Windows (windows-latest) | WebAssembly 版 (45.2) | 単体試験とビルド | CI | `test (windows-latest)`。ネイティブ版では確かめていない |
+| Linux (ubuntu-latest) | WebAssembly 版 (47) と、apt のネイティブ版 | 同じ試験を両方に当て、答えを比べる | CI | [ci.yml](../.github/workflows/ci.yml) の `check (fence-sim)` |
+| Linux (Debian trixie の Docker、backports) | ネイティブ版 (47) | 公開版の MCP サーバーと同じ版で試験を回す | CI | `ngspice 47 (fence-sim)` |
+| Windows (windows-latest) | WebAssembly 版 (47) | 単体試験とビルド | CI | `test (windows-latest)`。ネイティブ版では確かめていない |
 
 ## 字の対応: 日本語
 

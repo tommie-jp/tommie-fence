@@ -25,7 +25,7 @@
     "check": "npm run typecheck && npm run test"
   },
   "dependencies": {
-    "eecircuit-engine": "1.9.0"
+    "eecircuit-engine": "2.2.0"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",

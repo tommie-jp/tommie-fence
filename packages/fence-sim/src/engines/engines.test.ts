@@ -136,6 +136,18 @@ const native = await nativeVersion();
 if (native === null) test.skip('ネイティブ版 (この機械には ngspice が無い)', () => undefined);
 else contract(`ネイティブ版 ${native}`, processEngine());
 
+test('WebAssembly 版は、致命的なエラーのあとスレッドを立て直し、次の計算を回す', async () => {
+  const engine = wasmEngine({ worker });
+  try {
+    const options = { timeoutMs: 5_000, maxValues: 1_000_000 };
+    const fatal = await engine.run('* t\nV1 in 0 DC 1\nD1 in 0 DM\n.model DM D (IS=1e-14 FOO=3)\n.op\n.end\n', options);
+    expect(fatal.ok).toBe(false);
+    expect(await engine.run(DIVIDER, options)).toMatchObject({ ok: true });
+  } finally {
+    await engine.dispose();
+  }
+});
+
 describe('エンジンの選び方と、読み取り', () => {
   test('ngspice が見つからなければ、そう言う', async () => {
     expect(await processVersion('no-such-ngspice')).toBeNull();
@@ -168,9 +180,8 @@ describe('エンジンの選び方と、読み取り', () => {
     // exports の条件を通さずに、束ねるときに読む `.mjs` を開く。
     const path = createRequire(import.meta.url).resolve('eecircuit-engine').replace(/\.umd\.js$/, '.mjs');
     const slim = slimEngine(readFileSync(path, 'utf8'));
-    expect(slim).not.toContain('/modelcard.');
-    expect(slim).not.toContain('sky130');
-    expect(slim.length).toBeLessThan(9_000_000);
+    for (const model of ['SKY130 Spice File', 'GlobalFoundries', 'PTM65N', 'ASAP7 adapted from', 'predictive research model', 'BSIM-IMG 103.1.0 default-based']) expect(slim).not.toContain(model);
+    expect(slim.length).toBeLessThan(10_500_000);
     expect(() => slimEngine('')).toThrow('WebAssembly の入り方');
   });
 });

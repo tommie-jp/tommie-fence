@@ -8,7 +8,7 @@ import type { ModelKind } from './models.ts';
  * 外のプログラムを起こす種類 (`d_process`) が ngspice にあり、鍵の値に字を許すとファイルの名前も書けてしまう。
  *
  * 知らない鍵を通さないのは、もう 1 つ理由がある。機械の ngspice は無視するだけだが、WebAssembly 版は返事をせずに止まる。
- * 鍵の表は、ngspice 44.2 と 45.2 の両方が受ける物だけ (`fence-sim` の `models.test.ts` が両方で確かめる)。
+ * 鍵の表は、ngspice 47 のネイティブ版と WebAssembly 版の両方が受ける物だけ (`fence-sim` の `models.test.ts` が両方で確かめる)。
  */
 export type GivenKind = ModelKind | 'VDMOS';
 export type GivenModel = {
