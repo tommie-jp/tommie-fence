@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-30
+
 ### Changed
 
 - `fence_simulate` の ngspice を 47 に上げた。公開版は 44.2 から、機械に `ngspice` が無いときに使う束の中の WebAssembly 版は 45.2 から
