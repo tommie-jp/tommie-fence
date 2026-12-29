@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-30
+
 ### Added
 
 - **`fence_render` が、playground のリンクが 2 KB (2048 字) を越えたら知らせる。** 文面と `notes` の両方に字数を出す。
