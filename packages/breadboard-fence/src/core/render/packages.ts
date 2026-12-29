@@ -51,18 +51,13 @@ export function renderDip(part: PlacedPart, layout: Layout, theme: RenderTheme):
   // **`pins[0]` は 1 番ピンとは限らない** — 升の並びは固定で、回すと名前のほうが
   // 巡る (`placement/place.ts` の spun)。だから名前で引く。
   const pinOne = part.pins.findIndex((pin) => (pin.number ?? pin.name) === '1');
-  // **名前で呼ぶ DIP は番号と名前の 2 段** (52 の docs/95)。刷る名前は表の印字
-  // (呼び名が番号になった `NC` も `NC` と刷る)。
-  // 名前で呼ぶかは置いたとき (`placeDip`) に決まっている — ピンが番号を持つか。
-  const printed = part.pins.some((pin) => pin.number !== undefined) && lookupNamedChip(part.type, part.variant) === null
-    ? lookupPinout(part.value ?? part.label, part.pins.length)
-    : null;
+  // **名前で呼ぶ DIP は番号と名前の 2 段** (52 の docs/95)。刷る名前は、置いたとき (`placeDip`) に
+  // 決めた印字 (表か `pins:`。呼び名が番号になった `NC` も `NC` と刷る)。
+  const hasPrintedNames = part.pins.some((pin) => pin.printed !== undefined);
   const options = {
     points,
-    names: printed === null
-      ? part.pins.map((pin) => pin.name)
-      : part.pins.map((pin) => printed.names[Number(pin.number) - 1] ?? pin.name),
-    ...(printed === null ? {} : { numbers: part.pins.map((pin) => pin.number ?? pin.name) }),
+    names: part.pins.map((pin) => pin.printed ?? pin.name),
+    ...(!hasPrintedNames ? {} : { numbers: part.pins.map((pin) => pin.number ?? pin.name) }),
     pinOne: pinOne < 0 ? 0 : pinOne,
     pitch: layout.pitch,
     caption: caption(part),
@@ -80,7 +75,8 @@ export function renderDip(part: PlacedPart, layout: Layout, theme: RenderTheme):
   // 面実装しか無い型番 (3SK291) は、変換基板に載せた実寸の胴で描く。
   const paint = plateInkOf(part);
   const painted = paint === null ? {} : { paint };
-  if (printed?.chip !== undefined) return drawDipAdapter({ ...options, chip: printed.chip, label: part.id, ...painted });
+  const chip = hasPrintedNames && part.variant === null ? adapterChipOf(part) : undefined;
+  if (chip !== undefined) return drawDipAdapter({ ...options, chip, label: part.id, ...painted });
   // 姿があれば DIP 化した変換基板 (`dip8/sop`)。外形は DIP と同じ。
   return part.variant === null || isWideDip(part.variant) ? dipChip(options) : drawDipAdapter({ ...options, variant: part.variant, ...painted });
 }

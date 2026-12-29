@@ -133,6 +133,9 @@ parts:
 `label` は機種名 (`Analog Discovery 2` / `Analog Discovery 3` など)。AD3 の例は
 `examples/10-bh-ad3.md` (`pins: [V+, V-, GND, W1, 1+, 1-, 2+, 2-]`、AD2 の `10-bh-ad2.md` と同じ回路)。
 
+**表に無い IC のピンの名前は、マップ形式の `pins:` で書く** (`type: dip8` `holes: [e5]` `pins: [OUT, IN-, IN+, GND, NC, NC, EN, VCC]`。
+1 番から順に、ピンの数ちょうど。`sipN` も同じ)。
+
 マップ形式で書けるキーは `type` `at` `label` `value` `model` `pins` `holes` `turn` `color` の 9 つ。
 **機器は `model:` に型番を書くとピンの名前が表から出る** (`model: NRF24L01+`。`pins:` を書けば使うピンだけ、表に無い名前は断る)。表は文法リファレンスの「型番で書く」。
 
@@ -143,7 +146,7 @@ parts:
 ネットリストは名前。2 本以上に刷られた名前 (`NC` `GROUND`) は番号で呼ぶ。表に無い型番は番号だけで、お知らせが出る。
 
 **表に無い型番は、部品カードで足せる** — コードを書かずに `.tommie-fence/parts/型番.part.yaml` を置く
-(書き方は [part-card](../../part-card/README.ja.md))。図 1 枚だけなら、カードを書かずに機器 (`type: device`) の `pins:` で名前を書ける。
+(書き方は [part-card](../../part-card/README.ja.md))。図 1 枚だけなら、カードを書かずに、マップ形式の `pins:` で名前を書ける (`type: dip8` `sip4` と機器の `type: device`)。
 
 <!-- part-rows:chips begin `npm run rows` が書き出す。手で直さない (52 の docs/160) -->
 

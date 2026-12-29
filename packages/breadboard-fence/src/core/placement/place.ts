@@ -1,4 +1,4 @@
-import { fail, notice, ok, safeToken } from '../errors.ts';
+import { fail, ok, safeToken } from '../errors.ts';
 import { formatAddress, isCrossing, parseAddress, tierOf, withTier } from '../model/address.ts';
 import { offBoardReason } from '../model/board.ts';
 import { HOLE_ROWS } from '../types.ts';
@@ -9,13 +9,14 @@ import type {
 } from '../types.ts';
 import type { BoardPart, Connector, NamedChip } from 'fence-kit';
 import {
-  adapterFor, deviceLookOf, drawsOwnLeads, isDirectSmd, lookupDiscrete, lookupNamedChip, lookupPinout, pinoutModels, smdLooksOf, smdSuggestion,
+  adapterFor, deviceLookOf, drawsOwnLeads, isDirectSmd, lookupDiscrete, lookupNamedChip, lookupPinout, smdLooksOf, smdSuggestion,
   tappedTransformerPins,
 } from 'fence-kit';
 import type { Turn } from '../parts/orient.ts';
 import { isPolarVariant, typesWithVariants, variantsOf } from '../parts/variants.ts';
 import { WIDE_ROW_SPAN, WIDE_VARIANT, isWideDip, wideSizesText } from '../parts/wide.ts';
 import { describeUnknownType, lookupFootprint } from './footprints.ts';
+import { modelOf, printedName, unnamedDipNotice, writtenPinsProblem } from './pinNames.ts';
 
 export type PlaceResult = { readonly parts: readonly PlacedPart[]; readonly errors: readonly FenceError[] };
 
@@ -337,6 +338,12 @@ function placeOnTier(spec: PartSpec, board: Board): Result<PlacedPart> {
     return fail(`部品 ${safeToken(spec.id)}: ${safeToken(spec.type)} は胴がリードを持つので shift= は書けません`, spec.line, `shift=${base.shift}`);
   }
 
+  // **ピンの名前を書けるのは、名前が決まっていない部品だけ。** リレーやボードは表の名前で呼ぶ
+  // (書き手の名前と食い違うと、3 つのフェンスの突き合わせが外れる)。黙って捨てない。
+  if (spec.pins !== null && footprint.kind !== 'dip' && footprint.kind !== 'sip' && footprint.kind !== 'device') {
+    return fail(`部品 ${safeToken(spec.id)}: pins は dipN・sipN・device だけに書けます (${safeToken(spec.type)} のピンの名前は決まっています)`, spec.line);
+  }
+
   if (footprint.kind === 'device') {
     if (!spec.pins || spec.pins.length === 0) {
       return fail(`部品 ${safeToken(spec.id)}: ボード外の機器には pins (ピン名の配列) が要ります`, spec.line);
@@ -572,51 +579,25 @@ function placeDip(spec: PartSpec, board: Board, base: PartBase, pinCount: number
   const overflow = rightEdge(spec, board, anchor.value.col + pinCount / 2 - 1);
   if (overflow) return { ok: false, error: overflow };
 
-  const names = Array.from({ length: pinCount }, (_, index) => String(index + 1));
-  const pins = dualRowPins(anchor.value, oppositeRow, spun(names, spec.turn));
-  // **型番がピンの名前の表にあれば名前で呼ぶ** (52 の docs/95)。番号は `number` に残す。
+  const refusal = spec.pins === null ? null : writtenPinsProblem(spec.pins, pinCount);
+  if (refusal !== null) return fail(`部品 ${safeToken(spec.id)}: ${refusal}`, spec.line);
+
+  const numbers = Array.from({ length: pinCount }, (_, index) => String(index + 1));
+  const pins = dualRowPins(anchor.value, oppositeRow, spun(numbers, spec.turn));
+  // **`pins:` で書いた名前が先** (`sipN` と同じ)。無ければ、**型番がピンの名前の表にあれば名前で呼ぶ** (52 の docs/95)。番号は `number` に残す。
   // 変換基板 (`dip8/sop`) は中身の IC が違うので引かない。
-  const pinout = spec.variant === null || wide ? lookupPinout(modelOf(spec), pinCount) : null;
+  const names = spec.pins ?? (spec.variant === null || wide ? lookupPinout(modelOf(spec), pinCount)?.names : null) ?? null;
   return ok({
     ...base,
     kind: 'dip',
     bridges: [],
-    pins: pinout === null ? pins : pins.map((pin) => ({ ...pin, name: printedName(pinout.names, pin.name), number: pin.name })),
+    pins: names === null ? pins : pins.map((pin) => ({
+      ...pin,
+      name: printedName(names, pin.name),
+      number: pin.name,
+      printed: names[Number(pin.name) - 1] ?? pin.name,
+    })),
   });
-}
-
-/**
- * DIP の型番。1 行の形では穴の後ろの字 (`U1: dip8 e5 NE555`) がラベルに入るので、
- * 値が無ければそちらを見る。`l=` で差し替えた字は図のラベルであって型番ではない。
- */
-const modelOf = (spec: PartSpec): string | null => spec.value ?? (spec.labelTagged ? null : spec.label);
-
-/**
- * 型番がピンの名前の表に無い DIP のお知らせ (52 の docs/95 の決め 3。回路図と同じ文面)。
- * **エラーにはしない** — 表に無い IC も番号で描ければ試せる。型番を書かない DIP と
- * 変換基板 (`dip8/sop`) は言わない。
- */
-function unnamedDipNotice(spec: PartSpec, part: PlacedPart): FenceError[] {
-  const model = modelOf(spec);
-  if (part.kind !== 'dip' || !(spec.variant === null || isWideDip(spec.variant)) || model === null || lookupNamedChip(spec.type, null) !== null) return [];
-  if (part.pins.some((pin) => pin.number !== undefined)) return [];
-  const known = pinoutModels(part.pins.length);
-  const listed = known.length === 0
-    ? `${spec.type} の型番は表にありません`
-    : `${spec.type} で表にあるのは ${known.join(' / ')}`;
-  return [notice(
-    `${safeToken(spec.id)} の型番 ${safeToken(model)} のピンの名前は表に無いので、番号で描きました (${listed})`,
-    spec.line,
-  )];
-}
-
-/**
- * 番号 (`'2'`) のピンを表の名前で呼ぶ。**2 本以上に刷られた名前** (TL071 の `NC`) は
- * どのピンか決まらないので番号のまま (回路図と同じ)。
- */
-function printedName(names: readonly string[], number: string): string {
-  const name = names[Number(number) - 1] ?? number;
-  return names.filter((other) => other === name).length === 1 ? name : number;
 }
 
 /** 幅広 DIP のピンの行として書ける行 (溝の上か下か)。 */

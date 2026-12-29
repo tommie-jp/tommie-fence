@@ -85,7 +85,9 @@ export function validateExpandedPart(raw: unknown): Validation {
   const pins = raw.pins === undefined ? null : asTextList(raw.pins);
   if (raw.pins !== undefined && pins === null) return invalid('pins はピン名の配列です (pins: [VCC, GND]。+ や - は引用符で囲みます: pins: ["+", "-"])');
   if (pins && pins.length > LIMITS.devicePins) return invalid(`pins は ${LIMITS.devicePins} 本までです`);
-  const repeated = pins?.find((pin, index) => pins.indexOf(pin) !== index);
+  // **2 列の IC の `NC` だけは何本でも書ける** (使わないピン。番号で呼び分けられる)。
+  const isSpare = (pin: string): boolean => pin === 'NC' && /^dip\d/.test(type);
+  const repeated = pins?.find((pin, index) => pins.indexOf(pin) !== index && !isSpare(pin));
   if (repeated !== undefined) return invalid(`ピン名 ${safeToken(repeated)} が 2 回出てきます`);
   const badPin = pins?.find((pin) => !isPinName(pin));
   if (badPin !== undefined) {

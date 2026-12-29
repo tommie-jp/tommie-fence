@@ -331,7 +331,8 @@ logic (ロジックアナライザの画面) も**基板も部品も無い**。s
   `examples/12-sheets.md` (perf)・`16-sheets.md` (bread)・`09-sheets.md` (copper)
 - **表に無い部品を足すときは、まず部品カード** (`*.part.yaml`。手引きは `packages/part-card/README.ja.md`)。
   型番でピンの名前が変わり、既にある姿 (`dipN` `sipN` `transistor/…` `device` `board`) で実物と同じ穴に挿さるならカード。
-  穴の位置や胴の絵が部品ごとに違う物 (リレー・コネクタ・新しい記号) だけがコード。図 1 枚だけなら `type: device` の `pins:` で足りる。
+  穴の位置や胴の絵が部品ごとに違う物 (リレー・コネクタ・新しい記号) だけがコード。図 1 枚だけなら `type: device` の `pins:` で足りる
+  (bread は `type: dip8` にも `pins:` を書ける。circuit と perf の `dipN` には書けない)。
   手元で試すなら `.tommie-fence/parts/`、公開側に足すなら `packages/fence-kit/parts/` に置いて `npm run cards` → `npm run rows` → 各フェンスの `npm run gallery`。
   `node <root>/packages/fence-check/dist/part-card.cjs check <カード>` で検め、`preview` で焼いた図を**データシートの端子図と 1 本ずつ見比べる**
   (並びが正しいかは機械では見られない)

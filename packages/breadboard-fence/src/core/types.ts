@@ -393,10 +393,12 @@ export type PlacedPin = {
   readonly name: string;
   readonly address: Address | null;
   /**
-   * DIP のピンの番号 (`1`〜)。**名前で呼ぶ DIP 型だけが持つ** (ピンの名前の表にある型番の
-   * `dipN`、リレーなど)。配線はこちらでも指せ (`U1.2` = `U1.TRIG`)、胴には名前の外側に刷る。
+   * DIP のピンの番号 (`1`〜)。**名前で呼ぶ DIP 型だけが持つ** (ピンの名前の表にある型番か
+   * `pins:` を書いた `dipN`、リレーなど)。配線はこちらでも指せ (`U1.2` = `U1.TRIG`)、胴には名前の外側に刷る。
    */
   readonly number?: string;
+  /** DIP の胴に刷る名前 (表の印字か、`pins:` に書いた名前)。呼び名が番号になった `NC` も、ここは `NC`。 */
+  readonly printed?: string;
 };
 
 /**
