@@ -67,7 +67,8 @@ export type Tool = {
   readonly description: string;
   readonly inputSchema: z.ZodRawShape;
   readonly outputSchema?: z.ZodRawShape;
-  readonly run: (args: unknown) => Promise<ToolResult>;
+  /** `caller` は呼び出した AI のアプリの名前 (図の刻印に使う)。分からなければ省く。 */
+  readonly run: (args: unknown, caller?: string | null) => Promise<ToolResult>;
 };
 
 /** どの ngspice で回すか。分からなければ言わないだけにする (版のために手引きを失敗にしない)。 */
@@ -94,15 +95,15 @@ const bounded = (result: ToolResult): ToolResult => (textSizeOf(result) > LIMITS
 /** 引数の誤りを、例外のまま出さずに「読めなかった」という結果にする。 */
 function guarded<Shape extends z.ZodRawShape>(
   shape: Shape,
-  body: (args: z.infer<z.ZodObject<Shape>>) => ToolResult | Promise<ToolResult>,
+  body: (args: z.infer<z.ZodObject<Shape>>, caller: string | null) => ToolResult | Promise<ToolResult>,
   onFailure: Host['onFailure'],
 ): Tool['run'] {
   const schema = z.object(shape);
-  return async (raw) => {
+  return async (raw, caller = null) => {
     const parsed = schema.safeParse(raw ?? {});
     if (!parsed.success) return failure(`引数を読めませんでした: ${z.prettifyError(parsed.error)}`);
     try {
-      return bounded(await body(parsed.data));
+      return bounded(await body(parsed.data, caller));
     } catch (error) {
       if (error instanceof InputError) return failure(error.message);
       if (onFailure !== undefined) {
@@ -468,13 +469,14 @@ export function toolsOf(host: Host, lang: ServerLang = 'ja'): readonly Tool[] {
       description: words.render.description,
       inputSchema: renderShape,
       outputSchema: renderOutput,
-      run: guard(renderShape, async (args) => {
+      run: guard(renderShape, async (args, caller) => {
         const { doc, context } = documentOf(args, host, lang);
         const { content, report } = await renderDocument(doc, context, {
           ...(args.figure === undefined ? {} : { figure: args.figure }),
           format: args.format ?? 'png',
           scale: args.scale ?? LIMITS.scale.default,
           standalone: args.standalone ?? false,
+          caller,
         }, host.drawers);
         return { content, structuredContent: report };
       }),

@@ -1,9 +1,10 @@
 import { isFigureLayer, toggleLayer } from 'fence-kit/layers';
 import { VERSION } from '../core/version.ts';
+import { copyImage, copyText } from './copy.ts';
 import { createLink, isBag } from './link.ts';
 import type { Bag } from './link.ts';
 import { markupOf } from './markup.ts';
-import type { ViewLang, ViewState } from './markup.ts';
+import type { Copied, ViewLang, ViewState } from './markup.ts';
 import { imageHiding, isVector, modelOf, vectorOf, withImage } from './model.ts';
 
 /**
@@ -34,6 +35,7 @@ let state: ViewState = {
   canFullscreen: false,
   fullscreen: false,
   hidden: [],
+  copied: null,
 };
 /** 道具の引数 (画像が届かなかったときに、同じ引数で描き直してもらう)。 */
 let input: Bag | null = null;
@@ -176,7 +178,7 @@ function show(result: Bag): void {
   fitWidth = 0;
   generation += 1;
   sharpened.clear();
-  update({ phase: 'ready', model: modelOf(result), selected: 0, unopened: null, fetching: false });
+  update({ phase: 'ready', model: modelOf(result), selected: 0, unopened: null, fetching: false, copied: null });
 }
 
 /**
@@ -273,10 +275,17 @@ function applyContext(context: Bag): void {
 async function openLink(url: string): Promise<void> {
   try {
     const answer = await link.openLink(url);
-    if (answer['isError'] === true) update({ unopened: url });
+    if (answer['isError'] === true) update({ unopened: url, copied: null });
   } catch {
-    update({ unopened: url });
+    update({ unopened: url, copied: null });
   }
+}
+
+/** コピーの結果を出す。待つ間にほかの図へ移っていたら、その図の結果に見えるので出さない。 */
+async function copy(what: Copied['what'], work: Promise<boolean>): Promise<void> {
+  const [asked, selected] = [generation, state.selected];
+  const ok = await work;
+  if (asked === generation && selected === state.selected) update({ copied: { what, ok }, unopened: null });
 }
 
 /**
@@ -451,7 +460,7 @@ root?.addEventListener('click', (event) => {
       zoom = 1;
       frameHeight = null;
       fitWidth = 0;
-      update({ selected: Number(button.dataset['value'] ?? 0), unopened: null });
+      update({ selected: Number(button.dataset['value'] ?? 0), unopened: null, copied: null });
       void sharpen();
       break;
     case 'zoom-in':
@@ -478,6 +487,14 @@ root?.addEventListener('click', (event) => {
       break;
     case 'open':
       if (figure?.link != null) void openLink(figure.link);
+      break;
+    case 'copy-image': {
+      const source = figure?.raster ?? figure?.image ?? null;
+      if (source !== null) void copy('image', copyImage(source));
+      break;
+    }
+    case 'copy-link':
+      if (figure?.link != null) void copy('link', copyText(figure.link));
       break;
     default:
       break;

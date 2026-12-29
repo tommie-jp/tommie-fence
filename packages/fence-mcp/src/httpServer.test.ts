@@ -110,6 +110,17 @@ describe('公開版の受け口 (Streamable HTTP)', () => {
     expect(result.content[0]?.text).toContain('circuit');
   });
 
+  it('描いた図の刻印に、fence-mcp の版と、User-Agent から読んだ AI のアプリの名前を入れる', async () => {
+    const { url } = await open();
+    const stampOf = async (headers: Record<string, string>): Promise<string | undefined> => {
+      const response = await post(url, callTool('fence_render', { markdown: PERF, format: 'svg' }), headers);
+      const { result } = (await response.json()) as { result: { content: { text: string }[] } };
+      return />(perfboard-fence [^<]*)<\/text>/.exec(result.content[1]?.text ?? '')?.[1];
+    };
+    expect(await stampOf({ 'user-agent': 'claude-code/2.1.355 (cli)' })).toMatch(new RegExp(` · fence-mcp ${VERSION} · Claude Code$`));
+    expect(await stampOf({ 'user-agent': 'node' })).toMatch(new RegExp(` · fence-mcp ${VERSION}$`));
+  });
+
   it('path を書いても読まない (サーバーの上のファイルを開く口が無い)', async () => {
     const { url } = await open();
     const response = await post(url, callTool('fence_check', { path: '/etc/passwd' }));

@@ -68,7 +68,7 @@ describe('道具の結果を画面の形に直す', () => {
     const failed = modelOf({ isError: true, content: [{ type: 'text', text: 'markdown: 文字で渡します' }], structuredContent: 'x' });
     expect(failed).toMatchObject({ failed: true, text: 'markdown: 文字で渡します', figures: [] });
     const odd = modelOf({ content: 'x', structuredContent: { total: 'many', notes: [1, 'a'], figures: [7, { rendered: 'yes', errors: 'x' }] } });
-    expect(odd.figures).toEqual([{ index: 1, kind: '', label: '', ok: false, rendered: false, image: null, width: null, errors: [], notices: [], erc: [], problems: [], link: null }]);
+    expect(odd.figures).toEqual([{ index: 1, kind: '', label: '', ok: false, rendered: false, raster: null, image: null, width: null, errors: [], notices: [], erc: [], problems: [], link: null }]);
     expect(odd).toMatchObject({ total: 1, notes: ['a'], missingImages: false });
   });
 

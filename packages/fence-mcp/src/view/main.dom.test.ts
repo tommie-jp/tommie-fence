@@ -327,6 +327,49 @@ describe('束ねた画面を、公式の宿主側の実装と本物のサーバ�
     expect(text()).toContain('リンクを開けませんでした');
   });
 
+  it('「図をコピー」は届いた PNG を、「URL をコピー」は playground の URL をクリップボードへ書く', async () => {
+    const { window } = dom;
+    const images: Record<string, Promise<Blob>>[] = [];
+    const texts: string[] = [];
+    Object.assign(window, {
+      ClipboardItem: class {
+        constructor(readonly items: Record<string, Promise<Blob>>) {}
+      },
+    });
+    Object.defineProperty(window.navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        write: ([item]: { items: Record<string, Promise<Blob>> }[]) => {
+          if (item !== undefined) images.push(item.items);
+          return Promise.resolve();
+        },
+        writeText: (value: string) => {
+          texts.push(value);
+          return Promise.resolve();
+        },
+      },
+    });
+    // 画面が SVG に差し替わっていても、写すのは PNG。
+    expect(src()).toMatch(/^data:image\//);
+    press('[data-act="copy-image"]');
+    await vi.waitFor(() => expect($('[role="status"]')?.textContent).toBe('図をコピーしました'));
+    const blob = await images[0]?.['image/png'];
+    expect(blob?.type).toBe('image/png');
+    expect(blob?.size).toBe(PNG.length);
+
+    press('[data-act="copy-link"]');
+    await vi.waitFor(() => expect($('[role="status"]')?.textContent).toContain('URL をコピーしました'));
+    expect(texts[0]).toMatch(/^https:\/\/tommie-jp\.github\.io\/tommie-fence\/#perfboard\//);
+  });
+
+  it('クリップボードを使わせてもらえなければ、図は写し方を言い、URL は字で出す', async () => {
+    Object.defineProperty(dom.window.navigator, 'clipboard', { configurable: true, value: undefined });
+    press('[data-act="copy-image"]');
+    await vi.waitFor(() => expect($('[role="status"]')?.textContent).toContain('右クリック'));
+    press('[data-act="copy-link"]');
+    await vi.waitFor(() => expect($('textarea.address')?.textContent).toMatch(/#perfboard\//));
+  });
+
   it('図が 2 枚なら一覧が出て、選んだ図に切り替わる', async () => {
     const { args, result } = await render(TWO);
     await bridge.sendToolInput({ arguments: args });

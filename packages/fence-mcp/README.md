@@ -256,7 +256,7 @@ The public version does not accept `path`.
 ## The in-conversation figure view
 
 A view that shows the figures `fence_render` drew right inside the conversation (MCP Apps; one
-HTML page, about 12 KB). A client that supports MCP Apps opens it together with the tool result.
+HTML page, about 23 KB). A client that supports MCP Apps opens it together with the tool result.
 A client that does not ignores it and receives the PNG and the text as before.
 
 - **View only.** Zoom in, zoom out and fit (with the buttons, or by pinching on a phone); show it
@@ -273,6 +273,15 @@ A client that does not ignores it and receives the PNG and the text as before.
 - "Open in the playground" opens the same figure in the
   [playground](https://tommie-jp.github.io/tommie-fence/) (if the client refuses to open it, the
   address is shown as text). **Edit the figure there.** It cannot be edited inside the view
+- "Copy figure" puts the figure on the clipboard as a PNG. A client may refuse clipboard access;
+  then right-click the figure (long-press on a phone) and copy it
+- "Copy URL" copies a URL to share. It opens the same figure in the playground. The figure itself is
+  inside the URL and nothing is stored on a server, so **anyone with the URL can read the figure**.
+  The button is not shown when the figure is too long for a URL
+- The stamp at the lower right of a figure drawn by `fence_render` shows the fence version, the
+  `fence-mcp` version and the name of the calling AI app (`circuit-fence 0.96.0 · fence-mcp 0.36.1 ·
+  Claude Code`). The name is what the app calls itself; it is left out when unknown. MCP does not
+  tell the server the model name. `stamp: off` under `style:` removes the whole stamp
 - The view loads nothing from outside (script, text and pictures are all in the one page). Colours
   and light or dark follow the client. The view speaks Japanese when the client's language is
   Japanese, English otherwise

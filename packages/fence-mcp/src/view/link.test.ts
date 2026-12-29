@@ -81,12 +81,12 @@ describe('会話の中に図を出す画面 (サーバーの側)', () => {
     expect(render?._meta).toEqual({ ui: { resourceUri: VIEW_URI }, 'ui/resourceUri': VIEW_URI });
   });
 
-  it('画面は MCP Apps の MIME タイプのリソースで、外への申告を書かない (外からは何も読まない)', async () => {
+  it('画面は MCP Apps の MIME タイプのリソースで、外から読む申告は書かない。頼む権限はクリップボードへの書き込みだけ', async () => {
     const { resources } = await client.listResources();
     const listed = resources.find(({ uri }) => uri === VIEW_URI);
-    expect(listed).toMatchObject({ mimeType: VIEW_MIME, _meta: { ui: { prefersBorder: true } } });
+    expect(listed).toMatchObject({ mimeType: VIEW_MIME, _meta: { ui: { prefersBorder: true, permissions: { clipboardWrite: {} } } } });
     const { contents } = await client.readResource({ uri: VIEW_URI });
-    expect(contents).toEqual([{ uri: VIEW_URI, mimeType: VIEW_MIME, text: '<!doctype html><main id="app"></main>', _meta: { ui: { prefersBorder: true } } }]);
+    expect(contents).toEqual([{ uri: VIEW_URI, mimeType: VIEW_MIME, text: '<!doctype html><main id="app"></main>', _meta: { ui: { prefersBorder: true, permissions: { clipboardWrite: {} } } } }]);
   });
 
   it('画面を渡さないサーバーは、書き添えもリソースも出さない', async () => {

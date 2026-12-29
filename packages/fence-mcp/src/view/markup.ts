@@ -10,6 +10,9 @@ import type { FigureView, ViewModel } from './model.ts';
 
 export type ViewLang = 'ja' | 'en';
 
+/** 何をコピーしたか (図の画像か、共有の URL か) と、できたか。 */
+export type Copied = { readonly what: 'image' | 'link'; readonly ok: boolean };
+
 export type ViewState = {
   readonly lang: ViewLang;
   /** waiting: 結果を待っている。ready: 結果が届いた。cancelled: 道具が取り消された。 */
@@ -27,6 +30,8 @@ export type ViewState = {
   readonly fullscreen: boolean;
   /** 隠している層。図を切り替えても続ける。 */
   readonly hidden: readonly FigureLayer[];
+  /** コピーのボタンを押した結果。押していなければ null。 */
+  readonly copied: Copied | null;
 };
 
 type Wording = {
@@ -50,6 +55,13 @@ type Wording = {
   readonly exitFullscreen: string;
   readonly open: string;
   readonly unopened: string;
+  readonly copyImage: string;
+  readonly copyLink: string;
+  readonly copyLinkHint: string;
+  readonly copiedImage: string;
+  readonly copiedLink: string;
+  readonly uncopiedImage: string;
+  readonly uncopiedLink: string;
   readonly more: (total: number, shown: number) => string;
   readonly figures: string;
   readonly layers: string;
@@ -77,6 +89,13 @@ const WORDING: Readonly<Record<ViewLang, Wording>> = {
     exitFullscreen: '元に戻す',
     open: 'プレイグラウンドで開く',
     unopened: 'リンクを開けませんでした。このアドレスを写して開いてください',
+    copyImage: '図をコピー',
+    copyLink: 'URL をコピー',
+    copyLinkHint: '開くと同じ図が出る、共有用の URL',
+    copiedImage: '図をコピーしました',
+    copiedLink: 'URL をコピーしました。開くと同じ図が出ます',
+    uncopiedImage: 'コピーできませんでした。図を右クリック (スマホは長押し) して、画像をコピーしてください',
+    uncopiedLink: 'コピーできませんでした。このアドレスを写してください',
     more: (total, shown) => `この文書の図は ${total} 枚です (ここに出ているのは ${shown} 枚)`,
     figures: '図の一覧',
     layers: 'レイヤー',
@@ -102,6 +121,13 @@ const WORDING: Readonly<Record<ViewLang, Wording>> = {
     exitFullscreen: 'Exit full screen',
     open: 'Open in the playground',
     unopened: 'The link could not be opened. Copy this address and open it yourself',
+    copyImage: 'Copy figure',
+    copyLink: 'Copy URL',
+    copyLinkHint: 'A URL to share that opens the same figure',
+    copiedImage: 'Figure copied',
+    copiedLink: 'URL copied. It opens the same figure',
+    uncopiedImage: 'Could not copy. Right-click the figure (long-press on a phone) and copy the image',
+    uncopiedLink: 'Could not copy. Copy this address yourself',
     more: (total, shown) => `This document has ${total} figures (${shown} shown here)`,
     figures: 'Figures',
     layers: 'Layers',
@@ -143,11 +169,28 @@ function toolbarOf(figure: FigureView, state: ViewState, words: Wording): string
       `<button type="button" data-act="zoom-in" aria-label="${escapeHtml(words.zoomIn)}" title="${escapeHtml(words.zoomIn)}">+</button>`,
     ].join('');
   const open = figure.link === null ? '' : `<button type="button" class="open" data-act="open">${escapeHtml(words.open)}</button>`;
+  const copy = [
+    figure.image === null ? '' : `<button type="button" data-act="copy-image">${escapeHtml(words.copyImage)}</button>`,
+    figure.link === null ? '' : `<button type="button" data-act="copy-link" title="${escapeHtml(words.copyLinkHint)}">${escapeHtml(words.copyLink)}</button>`,
+  ].join('');
   // 全画面の間は、画像の無い図に切り替えても戻れるように出し続ける。
   const full = state.fullscreen || (state.canFullscreen && figure.image !== null)
     ? `<button type="button" data-act="fullscreen" aria-pressed="${state.fullscreen ? 'true' : 'false'}">${escapeHtml(state.fullscreen ? words.exitFullscreen : words.fullscreen)}</button>`
     : '';
-  return zoom === '' && open === '' && full === '' ? '' : `<div class="toolbar">${zoom}${full}<span class="gap"></span>${open}</div>`;
+  return zoom === '' && open === '' && full === '' ? '' : `<div class="toolbar">${zoom}${full}<span class="gap"></span>${copy}${open}</div>`;
+}
+
+/** 字で出すアドレス (宿主が開けなかった・コピーできなかったとき)。 */
+const addressOf = (url: string): string => `<textarea class="address" readonly rows="3">${escapeHtml(url)}</textarea>`;
+
+/** コピーのボタンを押した結果のひとこと。URL をコピーできなければ、アドレスを字で出す。 */
+function copiedOf({ copied }: ViewState, link: string | null, words: Wording): string {
+  if (copied === null) return '';
+  const { what, ok } = copied;
+  const said = what === 'image'
+    ? (ok ? words.copiedImage : words.uncopiedImage)
+    : (ok ? words.copiedLink : words.uncopiedLink);
+  return `<p class="quiet" role="status">${escapeHtml(said)}</p>${what === 'link' && !ok && link !== null ? addressOf(link) : ''}`;
 }
 
 /** 層の出し入れの釦。押してある釦の層が、図に出ている。層が 1 つしか無い図には出さない。 */
@@ -164,7 +207,7 @@ function figureOf(figure: FigureView, state: ViewState, words: Wording): string 
   const { tone, said } = statusOf(figure, words);
   const unopened = state.unopened === null
     ? ''
-    : `<p class="quiet">${escapeHtml(words.unopened)}</p><textarea class="address" readonly rows="3">${escapeHtml(state.unopened)}</textarea>`;
+    : `<p class="quiet">${escapeHtml(words.unopened)}</p>${addressOf(state.unopened)}`;
   return [
     '<header class="head">',
     `<h2><span class="kind">${escapeHtml(figure.kind)}</span> ${escapeHtml(figure.label === '' ? words.figure(figure.index) : figure.label)}</h2>`,
@@ -174,6 +217,7 @@ function figureOf(figure: FigureView, state: ViewState, words: Wording): string 
     toolbarOf(figure, state, words),
     layersBar(figure, state, words),
     unopened,
+    copiedOf(state, figure.link, words),
     list(words.problems, figure.problems, 'bad'),
     list(words.errors, figure.errors, 'bad'),
     list(words.erc, figure.erc, 'plain'),

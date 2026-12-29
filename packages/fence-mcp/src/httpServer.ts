@@ -281,7 +281,7 @@ export function createListener({ host, config, log = () => undefined, now = Date
       req,
       res,
       body: parsed,
-      createServer: () => createServer(host, lang, runFor?.(who)),
+      createServer: () => createServer(host, lang, runFor?.(who), req.headers['user-agent']),
       onError: (error) => {
         // 断っただけの要求でも呼ばれる。失敗として残すのは、500 で返したときだけ。
         trouble.where = whereOf(error);

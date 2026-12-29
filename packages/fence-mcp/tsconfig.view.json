@@ -5,7 +5,7 @@
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["src/view/main.ts", "src/view/main.dom.test.ts", "src/view/jsdom.d.ts"],
+  "include": ["src/view/main.ts", "src/view/copy.ts", "src/view/main.dom.test.ts", "src/view/jsdom.d.ts"],
   // 本体の設定の exclude を打ち消す。
   "exclude": []
 }

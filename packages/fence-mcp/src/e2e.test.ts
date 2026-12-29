@@ -187,6 +187,16 @@ describe('束ねたサーバー (stdio)', () => {
     expect((result.structuredContent as { ok: boolean }).ok).toBe(true);
   });
 
+  it('fence_render: 刻印に、つないできたアプリの名乗りを入れる (新しい版の相手も)', async () => {
+    const args = { kind: 'circuit', source: LOW_PASS, format: 'svg' };
+    const stamp = /fence-mcp [\d.]+(?: · |<\/text><text [^>]*>)fence-mcp-test<\/text>/;
+    expect(textOf(await call('fence_render', args))).toMatch(stamp);
+    const modern = new ModernClient({ name: 'fence-mcp-test', version: '0' }, { versionNegotiation: { mode: 'auto' } });
+    await modern.connect(new ModernStdioTransport({ command: process.execPath, args: ['dist/server.cjs'], cwd: home, stderr: 'ignore' }));
+    expect(textOf(await modern.callTool({ name: 'fence_render', arguments: args }) as unknown as Result)).toMatch(stamp);
+    await modern.close();
+  });
+
   it('fence_simulate: 束の中の ngspice で本当に回し、結果の graph フェンスをそのまま描ける', async () => {
     const result = await call('fence_simulate', { source: LOW_PASS });
     expect(result.isError).toBeFalsy();
@@ -259,6 +269,15 @@ describe('束ねたサーバー (公開版・Streamable HTTP)', () => {
     const { width, height } = pngSize(result.content.find(({ type }) => type === 'image')?.data ?? '');
     expect(width).toBeGreaterThan(100);
     expect(height).toBeGreaterThan(50);
+  });
+
+  it('刻印の AI の名前は、道具のスレッドまで届く', async () => {
+    const response = await fetch(`${webUrl}/mcp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'user-agent': 'codex-mcp-client/0.180.0' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'fence_render', arguments: { kind: 'circuit', source: LOW_PASS, format: 'svg' } } }),
+    });
+    expect(await response.text()).toMatch(/fence-mcp [\d.]+(?: · |<\/text><text [^>]*>)Codex</);
   });
 
   it('要求ごとの記録は 1 行の JSON で、図の中身を含まない', async () => {

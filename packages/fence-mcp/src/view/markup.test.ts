@@ -5,7 +5,7 @@ import type { FigureView, ViewModel } from './model.ts';
 import { pageOf } from './page.ts';
 
 const figure = (over: Partial<FigureView> = {}): FigureView => ({
-  index: 1, kind: 'perfboard', label: '', ok: true, rendered: true, image: 'data:image/png;base64,AAAA', width: null, errors: [], notices: [], erc: [], problems: [], link: null, ...over,
+  index: 1, kind: 'perfboard', label: '', ok: true, rendered: true, image: 'data:image/png;base64,AAAA', raster: 'data:image/png;base64,AAAA', width: null, errors: [], notices: [], erc: [], problems: [], link: null, ...over,
 });
 
 const model = (figures: readonly FigureView[], over: Partial<ViewModel> = {}): ViewModel => ({
@@ -13,7 +13,7 @@ const model = (figures: readonly FigureView[], over: Partial<ViewModel> = {}): V
 });
 
 const state = (over: Partial<ViewState> = {}): ViewState => ({
-  lang: 'ja', phase: 'ready', model: model([figure()]), selected: 0, unopened: null, fetching: false, canFullscreen: false, fullscreen: false, hidden: [], ...over,
+  lang: 'ja', phase: 'ready', model: model([figure()]), selected: 0, unopened: null, fetching: false, canFullscreen: false, fullscreen: false, hidden: [], copied: null, ...over,
 });
 
 describe('画面の中身', () => {
@@ -67,6 +67,26 @@ describe('画面の中身', () => {
     const html = markupOf(state({ model: model([figure({ link: 'https://tommie-jp.github.io/tommie-fence/#perfboard/x' })]) }));
     expect(html).toContain('<button type="button" class="open" data-act="open">プレイグラウンドで開く</button>');
     expect(markupOf(state({ lang: 'en', model: model([figure({ link: 'https://tommie-jp.github.io/tommie-fence/#perfboard/x' })]) }))).toContain('Open in the playground');
+  });
+
+  it('「図をコピー」は画像のある図に、「URL をコピー」はリンクのある図に出す', () => {
+    const link = 'https://tommie-jp.github.io/tommie-fence/#perfboard/x';
+    expect(markupOf(state())).toContain('data-act="copy-image">図をコピー</button>');
+    expect(markupOf(state())).not.toContain('data-act="copy-link"');
+    const noImage = markupOf(state({ model: model([figure({ image: null, raster: null, link })]) }));
+    expect(noImage).not.toContain('data-act="copy-image"');
+    expect(noImage).toContain('>URL をコピー</button>');
+  });
+
+  it('コピーの結果をひとこと出し、URL をコピーできなければアドレスを字で出す', () => {
+    const link = 'https://tommie-jp.github.io/tommie-fence/#perfboard/x';
+    const said = (what: 'image' | 'link', ok: boolean): string => markupOf(state({ model: model([figure({ link })]), copied: { what, ok } }));
+    expect(said('image', true)).toContain('role="status">図をコピーしました</p>');
+    expect(said('link', true)).toContain('URL をコピーしました');
+    expect(said('link', true)).not.toContain('<textarea');
+    expect(said('image', false)).toContain('右クリック');
+    expect(said('image', false)).not.toContain('<textarea');
+    expect(said('link', false)).toContain(`<textarea class="address" readonly rows="3">${link}</textarea>`);
   });
 
   it('図が 2 枚以上なら一覧を出し、選んだ図を見せる', () => {

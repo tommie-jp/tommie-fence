@@ -27,6 +27,8 @@ export type FigureView = {
   readonly rendered: boolean;
   /** 画像 (`data:` のアドレス)。届いていなければ null。 */
   readonly image: string | null;
+  /** コピーに使う画像。画面に出す `image` を SVG に差し替えても、届いた画像 (PNG など) のまま持つ。 */
+  readonly raster: string | null;
   /** 図を出す幅 (px)。PNG の幅で、SVG に差し替えても同じ大きさに出すために覚える。分からなければ null。 */
   readonly width: number | null;
   readonly errors: readonly string[];
@@ -92,6 +94,7 @@ export function modelOf(result: Bag): ViewModel {
       ok: row['ok'] === true,
       rendered,
       image,
+      raster: image?.startsWith(SVG_PREFIX) === true ? null : image,
       width: typeof row['width'] === 'number' && row['width'] > 0 ? row['width'] : null,
       errors: strings(row['errors']),
       notices: strings(row['notices']),

@@ -19,7 +19,7 @@ import type { ServerLang } from '../words/index.ts';
 
 /** 受け口 → 道具のスレッド。 */
 export type ToThread =
-  | { readonly type: 'call'; readonly id: number; readonly name: string; readonly args: unknown; readonly lang: ServerLang }
+  | { readonly type: 'call'; readonly id: number; readonly name: string; readonly args: unknown; readonly lang: ServerLang; readonly caller?: string | null }
   | { readonly type: 'drawn'; readonly id: number; readonly ok: true; readonly value: unknown }
   | { readonly type: 'drawn'; readonly id: number; readonly ok: false; readonly message: string }
   | { readonly type: 'ping' };
@@ -47,7 +47,7 @@ export type ToolThreadOptions = {
   readonly report?: (message: string) => void;
 };
 
-export type ToolRunner = (name: string, args: unknown, lang: ServerLang) => Promise<ToolResult>;
+export type ToolRunner = (name: string, args: unknown, lang: ServerLang, caller?: string | null) => Promise<ToolResult>;
 
 const failure = (text: string): ToolResult => ({ content: [{ type: 'text', text }], isError: true });
 
@@ -156,7 +156,7 @@ export function createToolThread({ spawn, drawers, stallMs, maxWaiting = Infinit
     }, beatMs);
   };
 
-  return (name, args, lang) => {
+  return (name, args, lang, caller = null) => {
     live ??= start();
     const current = live;
     if (current.waiting.size >= maxWaiting) return Promise.resolve(failure(CROWDED_MESSAGE));
@@ -164,7 +164,7 @@ export function createToolThread({ spawn, drawers, stallMs, maxWaiting = Infinit
     const id = lastId;
     return new Promise<ToolResult>((resolve) => {
       // 渡せなければここで例外になり、約束が失敗で終わる (待ちには入れない)。
-      current.thread.postMessage({ type: 'call', id, name, args, lang } satisfies ToThread);
+      current.thread.postMessage({ type: 'call', id, name, args, lang, caller } satisfies ToThread);
       current.waiting.set(id, resolve);
       watch(current);
     });

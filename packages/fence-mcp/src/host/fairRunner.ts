@@ -39,14 +39,14 @@ function createCounter(): { readonly of: (who: string) => number; readonly take:
 export function createFairRunner(run: ToolRunner, limits: FairLimits): (who: string) => ToolRunner {
   const calling = createCounter();
   const simulating = createCounter();
-  return (who) => async (name, args, lang) => {
+  return (who) => async (name, args, lang, caller) => {
     const simulates = name === 'fence_simulate';
     if (simulates && simulating.of(who) >= limits.simulate) return refuse(BUSY_MESSAGE);
     if (calling.of(who) >= limits.tools) return refuse(CLIENT_BUSY_MESSAGE);
     calling.take(who);
     if (simulates) simulating.take(who);
     try {
-      return await run(name, args, lang);
+      return await run(name, args, lang, caller);
     } finally {
       calling.give(who);
       if (simulates) simulating.give(who);

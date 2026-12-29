@@ -11,6 +11,7 @@ import type { Kind } from './kinds.ts';
 import { layoutCountLines, layoutTotalOf } from './layout.ts';
 import { LIMITS } from './limits.ts';
 import { longLinkNote, shareLink } from './share.ts';
+import { stampMcp } from './stamp.ts';
 import { tidiedNote } from './tidy/tidy.ts';
 
 /**
@@ -45,6 +46,8 @@ export type RenderRequest = {
   readonly scale: number;
   /** SVG を単体で見られる形にする (下地を敷いて線の色を決める)。 */
   readonly standalone?: boolean;
+  /** 呼び出した AI のアプリの名前。図の右下の刻印に、サーバーの版と並べる。 */
+  readonly caller?: string | null;
 };
 
 /** 道具が返す中身の 1 つ (MCP の content と同じ形だが、SDK の型は借りない)。 */
@@ -140,7 +143,8 @@ async function drawFigure(figure: Figure, request: RenderRequest, drawers: Drawe
   const shared = shareLink(figure.kind, figure.source);
   const { link } = shared;
   const linked = link === null ? {} : { link };
-  const { svg, said } = svgOf(figure);
+  const { svg: plain, said } = svgOf(figure);
+  const svg = plain === null ? null : stampMcp(plain, figure.kind, request.caller ?? null);
   lines.push(...said);
   const problems = [...said];
   const notes: string[] = [];

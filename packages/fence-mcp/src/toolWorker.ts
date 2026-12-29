@@ -54,12 +54,12 @@ const tools = (lang: ServerLang): ReadonlyMap<string, Tool> => new Map(toolsOf({
 }, lang).map((tool) => [tool.name, tool]));
 const tables: Readonly<Record<ServerLang, ReadonlyMap<string, Tool>>> = { ja: tools('ja'), en: tools('en') };
 
-async function call({ id, name, args, lang }: Extract<ToThread, { type: 'call' }>): Promise<void> {
+async function call({ id, name, args, lang, caller }: Extract<ToThread, { type: 'call' }>): Promise<void> {
   say({ type: 'started', id });
   const tool = tables[lang].get(name);
   const result = tool === undefined
     ? { content: [{ type: 'text' as const, text: 'その名前の道具はありません' }], isError: true }
-    : await tool.run(args);
+    : await tool.run(args, caller);
   say({ type: 'done', id, result });
 }
 
