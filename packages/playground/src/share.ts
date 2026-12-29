@@ -5,24 +5,73 @@ import type { Kind } from './kinds.ts';
  * 書いたフェンスを URL に載せる。**アドレス欄をそのまま渡せば同じ図が出る**
  * ようにするためのもの (mermaid.live と同じ流儀)。
  *
- * 形は `#<種類>/<base64url>`。サーバーに何も預けないので、リンクが切れない。
- * 圧縮はしない — フェンスは数百バイトの YAML で、詰めても URL の長さは
- * 変わらないほう (base64 の 4/3 倍) が効く。**種類を頭に平文で置く**のは、
+ * 形は 2 つ。サーバーに何も預けないので、リンクが切れない。
+ *
+ * - `#<種類>/<base64url>` … 中身をそのまま載せた形
+ * - `#<種類>/z.<base64url>` … zlib で詰めた形。長い図ほど短くなる
+ *
+ * 組むのは fence-mcp の `share.ts` (短いほうを選ぶ)。**読み口は足すだけ。減らさない** —
+ * 配ってあるリンクを切らないため。**種類を頭に平文で置く**のは、
  * リンクを見ただけでどのフェンスか分かるようにするため。
  */
 
+/** 詰めた形の印。`.` は base64url に無い字なので、そのままの形と取り違えない。 */
+const PACKED = 'z.';
+
+/**
+ * 詰めた中身を戻した大きさの上限。短いリンクが何 GB にも膨らむことがあるので、ここで止める。
+ * fence-mcp がリンクにする図は 10 万字までで、UTF-8 では 1 字が 3 バイトまで。
+ */
+export const SHARE_BYTES = 300_000;
+
 const decoder = new TextDecoder();
 
-/** base64url → 元の字。読めなければ null (外から来た字なので投げない)。 */
-function fromBase64Url(data: string): string | null {
+/** base64url → バイト列。読めなければ null (外から来た字なので投げない)。 */
+function fromBase64Url(data: string): Uint8Array<ArrayBuffer> | null {
   try {
     const padded = data.replaceAll('-', '+').replaceAll('_', '/');
     const binary = atob(padded);
-    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-    return decoder.decode(bytes);
+    return Uint8Array.from(binary, (character) => character.charCodeAt(0));
   } catch {
     return null;
   }
+}
+
+type Unpacked = { readonly text: string } | { readonly why: string };
+
+const UNREADABLE = 'リンクの中身を読めませんでした';
+
+/**
+ * 詰めた中身を戻す。**上限を越えたところで読むのをやめる** (全部戻してから測ると、膨らんだ後になる)。
+ * 途中で切れたリンクと字の化けたリンクは、zlib の検算が合わずに投げる。
+ */
+async function unpack(bytes: Uint8Array<ArrayBuffer>): Promise<Unpacked> {
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+  const inflating = new TextDecoder();
+  let text = '';
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return { text: text + inflating.decode() };
+      size += value.byteLength;
+      if (size > SHARE_BYTES) {
+        await reader.cancel();
+        return { why: 'リンクの中身が大きすぎます' };
+      }
+      text += inflating.decode(value, { stream: true });
+    }
+  } catch {
+    return { why: UNREADABLE };
+  }
+}
+
+/** `/` の後ろ (そのままの形か、詰めた形) を、フェンスの中身に戻す。 */
+async function sourceOf(payload: string): Promise<Unpacked> {
+  const isPacked = payload.startsWith(PACKED);
+  const bytes = fromBase64Url(isPacked ? payload.slice(PACKED.length) : payload);
+  if (bytes === null) return { why: UNREADABLE };
+  return isPacked ? unpack(bytes) : { text: decoder.decode(bytes) };
 }
 
 /**
@@ -54,7 +103,7 @@ const shown = (text: string): string =>
  * **種類は別名でも受ける** (`kinds.ts` の `toKind`) — リンクは昔の綴りで
  * 書かれていることがあり、綴りを変えた日に配ってあるものを切らないため。
  */
-export function decodeShare(hash: string): Shared | null {
+export async function decodeShare(hash: string): Promise<Shared | null> {
   const body = hash.startsWith('#') ? hash.slice(1) : hash;
   const slash = body.indexOf('/');
   // 区切りが無いものは共有リンクではない (ただの `#見出し` かもしれない)。
@@ -64,10 +113,10 @@ export function decodeShare(hash: string): Shared | null {
   const kind = toKind(spelling);
   if (kind === null) return { ok: false, why: `知らない種類です: ${shown(spelling)}` };
 
-  const source = fromBase64Url(body.slice(slash + 1));
-  if (source === null) return { ok: false, why: 'リンクの中身を読めませんでした' };
-  if (source === '') return { ok: false, why: 'リンクに中身がありません' };
-  return { ok: true, kind, source };
+  const read = await sourceOf(body.slice(slash + 1));
+  if ('why' in read) return { ok: false, why: read.why };
+  if (read.text === '') return { ok: false, why: 'リンクに中身がありません' };
+  return { ok: true, kind, source: read.text };
 }
 
 /**

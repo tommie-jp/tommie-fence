@@ -111,8 +111,8 @@ function sync(kind: Change): void {
  * 頁の側から `#` を書くことはもう無いので、鳴るのは人が貼ったときだけ。
  */
 function listenHash(): void {
-  window.addEventListener('hashchange', () => {
-    const shared = openShared(location.hash);
+  window.addEventListener('hashchange', async () => {
+    const shared = await openShared(location.hash);
     // 共有リンクでないハッシュ (ただの `#見出し`) には何も言わない。
     // **読めないリンクは黙って捨てない** — 渡した相手には「前の図のまま何も
     // 起きない」としか見えない。
@@ -126,7 +126,7 @@ function listenHash(): void {
  */
 async function openFirst(): Promise<void> {
   // 共有リンクで来た人には、一覧が届く前に、その図を出す。
-  const shared = openShared(location.hash);
+  const shared = await openShared(location.hash);
   let opened = shared?.ok === true;
 
   const asked = docFrom(location.search, location.href);

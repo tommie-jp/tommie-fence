@@ -84,9 +84,11 @@ function openLink(kind: Kind, source: string): void {
 /**
  * `#` に配ってあるリンクがあれば開く。読めたかどうかは返すので、呼ぶ側が
  * 断りを言う (開いたときと、開いたままの頁に貼られたときで言い方が違う)。
+ * 戻しているあいだに別のリンクへ移っていたら、何もしない (後から来たほうを上書きしない)。
  */
-export function openShared(hash: string): Shared | null {
-  const shared = decodeShare(hash);
+export async function openShared(hash: string): Promise<Shared | null> {
+  const shared = await decodeShare(hash);
+  if (location.hash !== hash) return null;
   if (shared !== null && shared.ok) openLink(shared.kind, shared.source);
   return shared;
 }

@@ -77,6 +77,8 @@ export const LIMITS = {
   exampleChars: 60_000,
   /** playground のリンクの長さ。越えたら出さない (貼れない長さのリンクは役に立たない)。 */
   linkChars: 4_000,
+  /** リンクがこれより長ければ知らせる (2 KB)。URL の長さに決まった上限は無いが、これを越えると途中で切る貼り先がある。 */
+  linkNoticeChars: 2_048,
 } as const;
 
 /** 結果が `LIMITS.outputChars` を越えるときの文 (道具の出口と、図を 1 枚ずつ確かめる途中の両方で言う)。 */

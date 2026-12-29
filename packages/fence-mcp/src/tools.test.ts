@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { LIMITS } from './core/limits.ts';
@@ -162,11 +163,28 @@ describe('道具の表', () => {
     expect((result.structuredContent as { notes: string[] }).notes).toEqual([]);
   });
 
-  it('fence_render: リンクを作れない図 (長すぎる) では、svg で呼び直す手だけを言う', async () => {
-    const long = ['```perf', 'board:', '  size: 12x6', 'parts:', '  R1: resistor c3 c7 330', `# ${'x'.repeat(LIMITS.linkChars)}`, '```'].join('\n');
-    const result = await tool(tools, 'fence_render').run({ markdown: long });
-    expect((result.structuredContent as { figures: { link?: string }[] }).figures[0]?.link).toBeUndefined();
+  /** 詰めても縮まない注釈を付けて、リンクだけを長くした図。 */
+  const withNoise = (chars: number): string => {
+    const lines = Array.from({ length: Math.ceil(chars / 64) }, (_, at) => `# ${createHash('sha256').update(String(at)).digest('hex')}`);
+    return ['```perf', 'board:', '  size: 12x6', 'parts:', '  R1: resistor c3 c7 330', ...lines, '```'].join('\n');
+  };
+  type Linked = { ok: boolean; notes: string[]; figures: { link?: string }[] };
+
+  it('fence_render: リンクを作れない図 (長すぎる) では、付けていないことと、svg で呼び直す手だけを言う', async () => {
+    const result = await tool(tools, 'fence_render').run({ markdown: withNoise(12_000) });
+    const report = result.structuredContent as Linked;
+    expect(report.figures[0]?.link).toBeUndefined();
+    expect(report.notes.join('\n')).toContain('playground のリンクは付けていません');
     expect(said(result)).toContain('画像が利用者に見えないクライアントもあるので、見えていないときは format: svg で呼び直します。');
+  });
+
+  it('fence_render: リンクが 2 KB を越えたら、文面と notes の両方で知らせる (リンクは付ける。図は誤りにしない)', async () => {
+    const result = await tool(tools, 'fence_render').run({ markdown: withNoise(4_000) });
+    const report = result.structuredContent as Linked;
+    expect(report.figures[0]?.link?.length).toBeGreaterThan(LIMITS.linkNoticeChars);
+    expect(report.ok).toBe(true);
+    expect(report.notes.filter((line) => line.includes('目安の 2048 字'))).toHaveLength(1);
+    expect(said(result)).toContain('目安の 2048 字');
   });
 
   it('fence_render: 1 枚も描けなかった回には言わない', async () => {

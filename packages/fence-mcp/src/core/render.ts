@@ -9,7 +9,7 @@ import { InputError } from './input.ts';
 import type { Kind } from './kinds.ts';
 import { layoutCountLines, layoutTotalOf } from './layout.ts';
 import { LIMITS } from './limits.ts';
-import { shareLink } from './share.ts';
+import { longLinkNote, shareLink } from './share.ts';
 import { tidiedNote } from './tidy/tidy.ts';
 
 /**
@@ -135,7 +135,8 @@ const rounded = (scale: number): number => Math.round(scale * 100) / 100;
 async function drawFigure(figure: Figure, request: RenderRequest, drawers: Drawers): Promise<Drawn> {
   const report = figureReport(figure);
   const lines = [figureText(figure)];
-  const link = shareLink(figure.kind, figure.source);
+  const shared = shareLink(figure.kind, figure.source);
+  const { link } = shared;
   const linked = link === null ? {} : { link };
   const { svg, said } = svgOf(figure);
   lines.push(...said);
@@ -151,6 +152,11 @@ async function drawFigure(figure: Figure, request: RenderRequest, drawers: Drawe
       notes.push(`図 ${figure.index}: ${partial}`);
     }
     if (link !== null) lines.push(`  playground で開く: ${link}`);
+    const long = longLinkNote(shared);
+    if (long !== null) {
+      lines.push(`  ${long}`);
+      notes.push(`図 ${figure.index}: ${long}`);
+    }
     return { figure: { ...report, rendered, problems: problems.map((line) => line.trim()), ...extra, ...linked }, lines, content, notes };
   };
   /** 図を返せなかった理由は、文面と構造化した結果の両方に載せる。 */
