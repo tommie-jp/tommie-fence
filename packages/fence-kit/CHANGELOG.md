@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.77.0] - 2026-12-31
+
 ### Added
 
 - 図の層 (`layers.ts`)。コアが付ける層の印と、字を一番手前へ移す `liftText`・層を隠す `hideLayers`。`sheets:` の枚をまたぐ線は配線の層に入る

@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [0.97.0] - 2026-12-31
+
 ### Added
 
 - **`dipN` `sipN` をマップ形式で書き、`pins:` でピンに名前を付けられる** (`type: dip8` / `at:` / `label:` / `pins:` / `turn:`)。
