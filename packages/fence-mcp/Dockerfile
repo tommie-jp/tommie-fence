@@ -4,7 +4,8 @@
 #
 # リポジトリの直下で作る (束にする材料が packages/ の各コアと examples にまたがるため):
 #
-#   docker build -f packages/fence-mcp/Dockerfile -t fence-mcp .
+#   docker build -f packages/fence-mcp/Dockerfile -t fence-mcp \
+#     --build-arg GIT_HASH="$(git rev-parse --short=9 HEAD)" --build-arg GIT_DATE="$(git show -s --format=%cI HEAD)" .
 #   docker run --rm -p 127.0.0.1:8787:8787 --memory=1536m fence-mcp
 #
 # 外へ出すのは、手前に置く HTTPS の中継 (Caddy や nginx) の仕事にする。README.ja.md の「公開版」を参照。
@@ -14,8 +15,10 @@ FROM node:22-trixie-slim AS build
 WORKDIR /repo
 
 # 依存は package-lock.json に書かれた版のまま入れる (npm ci)。入れるのは fence-mcp が束ねる分だけ。
+# 版の行に出すコミット。.git を写さないので、外から渡す (日時は `git show -s --format=%cI HEAD`。無ければ出ない)。
 ARG GIT_HASH=unknown
-ENV FENCE_MCP_GIT_HASH=$GIT_HASH
+ARG GIT_DATE=
+ENV FENCE_MCP_GIT_HASH=$GIT_HASH FENCE_MCP_GIT_DATE=$GIT_DATE
 COPY . .
 RUN npm ci --workspace fence-mcp --include-workspace-root=false \
  && npm run build --workspace fence-mcp -- --production

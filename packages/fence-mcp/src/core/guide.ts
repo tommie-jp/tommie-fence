@@ -7,7 +7,7 @@ import type { Library, LibraryDoc, Section } from './library.ts';
 import { LIMITS } from './limits.ts';
 import { findDoc, findSection, mentionsOf } from './sectionSearch.ts';
 import type { FoundSection } from './sectionSearch.ts';
-import { GIT_HASH } from './build.ts';
+import { buildLabel } from './build.ts';
 import { VERSION } from './version.ts';
 
 /**
@@ -43,7 +43,7 @@ export function overview(library: Library, simulates: Simulates | null = null): 
   });
   return [
     'tommie-fence は、Markdown のフェンスに YAML を書くと電子工作の図になる道具です。',
-    `サーバー (fence-mcp) の版: ${VERSION} (git ${GIT_HASH})`,
+    `サーバー (fence-mcp) の版: ${VERSION} (${buildLabel()})`,
     ...(engine === null ? [] : [`計算 (fence_simulate) に使う ngspice の版: ${engine.version} (${ENGINE_READING[engine.name]})`]),
     '',
     '種類 (kind):',

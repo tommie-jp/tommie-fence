@@ -35,6 +35,22 @@ function gitHash() {
 const GIT_HASH = gitHash();
 
 /**
+ * 束に刻むコミットの日時 (ISO 8601)。**ビルドした日時ではない** — 古いソースを今日組んでも新しく見えないように、
+ * 中身がいつの物かを刻む (同じコミットからは同じ束になる)。.git の無い所では環境変数 FENCE_MCP_GIT_DATE で受ける。
+ * 取れなければ空 (版の行に日時を出さない)。ハッシュだけを渡されたときに、別のコミットの日時を付けない。
+ */
+function gitDate() {
+  if (process.env.FENCE_MCP_GIT_DATE || process.env.FENCE_MCP_GIT_HASH) return process.env.FENCE_MCP_GIT_DATE ?? '';
+  try {
+    return execFileSync('git', ['show', '-s', '--format=%cI', 'HEAD'], { cwd: here, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return '';
+  }
+}
+/** 版の埋め込み。束ねる所の全部に同じ物を渡す。 */
+const BUILD = { __GIT_HASH__: JSON.stringify(GIT_HASH), __GIT_DATE__: JSON.stringify(gitDate()) };
+
+/**
  * 束ねない 1 つ。sharp は OS ごとのネイティブ実装を持つ。dependencies に載せて、呼ぶ側の node_modules に任せる。
  */
 const NATIVE = ['sharp'];
@@ -64,7 +80,7 @@ for (const { entry, outfile, bin } of ENTRIES) {
     external: NATIVE,
     ...(bin ? { banner: { js: '#!/usr/bin/env node' } } : {}),
     // CommonJS には import.meta が無い。
-    define: { 'import.meta.url': 'undefined', __GIT_HASH__: JSON.stringify(GIT_HASH) },
+    define: { 'import.meta.url': 'undefined', ...BUILD },
     sourcemap: !production,
     minify: production,
     logLevel: 'info',
@@ -88,7 +104,7 @@ await esbuild.build({
   format: 'cjs',
   platform: 'node',
   target: 'node20',
-  define: { __GIT_HASH__: JSON.stringify(GIT_HASH) },
+  define: BUILD,
   logLevel: 'warning',
 });
 const { collectLibrary } = await import(pathToFileURL(collector).href);

@@ -27,7 +27,7 @@ AI に回路図を描かせて出来を点数で見るのは [ベンチマーク
 | VS Code の Claude Code (手元版) | `npm run build --workspace=fence-mcp` の後、`claude mcp add tommie-fence -- node …/dist/server.cjs` ([手元で使う](../README.ja.md#手元で使う-stdio)) | 同上 |
 
 - **公開する前のブランチを試すなら手元版、公開した版を試すなら公開版。** 公開版は Release と別に更新するので、
-  どの版を試したかは、`fence_guide` の頭の行 (`サーバー (fence-mcp) の版: 0.9.4 (git 530407596)`) で必ず記録する
+  どの版を試したかは、`fence_guide` の頭の行 (`サーバー (fence-mcp) の版: 0.38.1 (2026-12-30 06:35 JST、git 37b4198d4)`) で必ず記録する
 - 公開版に渡した図は、公開版のサーバーへ送られる (保存はしない)。プロンプトの入力は作り物の回路だけなので、そのまま渡してよい
 - 道具の名前は、クライアントとつないだ名前で変わる (Claude Duet でコネクタの名前が `tommie-fence-mcp` なら
   `mcp__tommie-fence-mcp__fence_guide`)。プロンプトは `fence_guide` のような短い名前で書いてある
@@ -68,7 +68,7 @@ AI に回路図を描かせて出来を点数で見るのは [ベンチマーク
 
 - T0a: 7 つの道具が見えるか。見えた名前をそのまま書く。1 つでも無ければ、ここで止めて報告する。
 - T0b: fence_guide を引数なしで呼ぶ。
-  期待: 「サーバー (fence-mcp) の版: … (git …)」の行がある。「計算 (fence_simulate) に使う ngspice の版: …」の行もある。種類 (kind) が 9 つ並ぶ。
+  期待: 「サーバー (fence-mcp) の版: … (日時、git …)」の行がある。「計算 (fence_simulate) に使う ngspice の版: …」の行もある。種類 (kind) が 9 つ並ぶ。
   版・git・ngspice の版を報告に写す。
 
 # T1 手引き (fence_guide)

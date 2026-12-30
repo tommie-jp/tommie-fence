@@ -125,7 +125,7 @@ step('スキーマの移植性 (--strict)', () => {
 
 step('fence_guide (引数なし)', () => {
   const text = said(call('fence_guide', {}));
-  const version = /サーバー \(fence-mcp\) の版: (\S+)(?: \(git (\w+)\))?/.exec(text);
+  const version = /サーバー \(fence-mcp\) の版: (\S+)(?: \((?:[^()]*、)?git ([\w-]+)\))?/.exec(text);
   assert.ok(version !== null, `版の行がありません\n${text}`);
   if (values.url === undefined) {
     assert.equal(version[1], JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version, 'package.json の版と違います (build し直します)');

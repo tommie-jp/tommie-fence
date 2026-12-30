@@ -419,7 +419,9 @@ stop notices go to standard error.
 Build the [Dockerfile](Dockerfile) from the repository root.
 
 ```sh
-docker build -f packages/fence-mcp/Dockerfile -t fence-mcp .
+docker build -f packages/fence-mcp/Dockerfile -t fence-mcp \
+  --build-arg GIT_HASH="$(git rev-parse --short=9 HEAD)" \
+  --build-arg GIT_DATE="$(git show -s --format=%cI HEAD)" .
 docker run -d --name fence-mcp --restart unless-stopped --memory=1536m \
   -p 127.0.0.1:8787:8787 \
   -e FENCE_MCP_TRUST_PROXY=1 -e FENCE_MCP_ALLOWED_HOSTS=fence-mcp.example.com \
