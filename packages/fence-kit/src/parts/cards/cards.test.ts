@@ -322,7 +322,7 @@ describe('withCards', () => {
       { models: ['test-nano'], package: 'board', pins, role: 'b', source: 's', chip: 'ATmega328P', 'row-span': 6, usb: 'micro-b' },
     );
     withCards(cards, () => {
-      expect(lookupDiscrete('transistor', 'XN100')).toEqual({ model: 'XN100', kind: 'npn', names: ['E', 'C', 'B'] });
+      expect(lookupDiscrete('transistor', 'XN100')).toEqual({ model: 'XN100', kind: 'npn', names: ['E', 'C', 'B'], pkg: 'TO-92' });
       expect(lookupModule('xm-1')?.roleEn).toBe('m');
       expect(resolveDeviceModel('XM-1', ['OUT'])).toEqual({ ok: true, model: 'XM-1', names: ['OUT'] });
       expect(lookupBoardPart('test-nano')).toMatchObject({ name: 'test-nano', chip: 'ATmega328P', rowSpan: 6, reach: 0.55, usb: 'micro-b' });

@@ -43,6 +43,8 @@ export type Discrete = {
   readonly model: string;
   readonly kind: DiscreteKind;
   readonly names: readonly [string, string, string];
+  /** パッケージ (データシートの名前)。直付けの姿と同じ物かを見るのに使う。 */
+  readonly pkg: string;
 };
 
 /**
@@ -79,7 +81,7 @@ const BY_MODEL: ReadonlyMap<string, DiscreteRow> = new Map(
 export function lookupDiscrete(type: string, model: string | null): Discrete | null {
   if (model === null) return null;
   const row = BY_MODEL.get(`${type}:${model.trim().toUpperCase()}`) ?? cardDiscrete(type, model);
-  return row === undefined ? null : { model: row.models[0] ?? '', kind: row.kind, names: row.names };
+  return row === undefined ? null : { model: row.models[0] ?? '', kind: row.kind, names: row.names, pkg: row.pkg };
 }
 
 /** 表にある型番 (行ごとに代表の綴り 1 つ)。種類を渡すとその種類だけ。 */

@@ -85,16 +85,20 @@ function unwiredPins(input: ErcInput): FenceError[] {
   const found: FenceError[] = [];
   const terminals = terminalsOf(input);
   const known = new Set(terminals.flatMap(({ pins }) => pins.map(([ref]) => ref)));
-  const skipped = new Set(input.unused.map(({ ref }) => ref));
+  // 配線の端や `nets:` と同じく、番号 (`Q1.3`) でも書ける。ネットリストの名前 (`Q1.D`) に読み替える。
+  const numbered = new Map<string, string>(input.parts.flatMap((part) =>
+    part.pins.map((_, index) => [`${part.id}.${index + 1}`, pinRef(part, index)] as const)));
+  const refOf = (written: string): string => (known.has(written) ? written : numbered.get(written) ?? written);
+  const skipped = new Set(input.unused.map(({ ref }) => refOf(ref)));
 
   // **使わないと書いたピンの矛盾を黙らせない。** 綴りの誤りは断り、実際につながっていたら言う
   // (後から配線を足したとき、古い印が嘘にならないように)。
   for (const { ref, line } of input.unused) {
-    if (!known.has(ref)) {
+    if (!known.has(refOf(ref))) {
       found.push(fenceError(`unused: に書いたピンがありません: ${safeToken(ref)}`, line, ref));
       continue;
     }
-    const net = netOf.get(ref);
+    const net = netOf.get(refOf(ref));
     const owner = ref.slice(0, ref.indexOf('.'));
     if (net && net.refs.some((other) => !other.startsWith(`${owner}.`))) {
       found.push(notice(`unused: に書いたピンがつながっています: ${safeToken(ref)}`, line, ref));
