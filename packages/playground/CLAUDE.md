@@ -258,6 +258,8 @@ npx -y serve packages/playground/dist   # 手元で開く (python3 -m http.serve
   (描きかけの番号だけ持つ)。jsdom で覆う
 - `page/layers.ts` — 図の層 (基板・配線・部品・文字など) を出し入れする釦。層の決め事は fence-kit の `layers.ts`。
   jsdom で覆う
+- `page/copyFigure.ts` — 「図をコピー」(帯と窓の 2 か所)。いまのフェンスの公開する図を PNG でクリップボードへ写す。
+  書く所は `fence-kit/clipboard` (fence-mcp の画面と同じ)
 - `page/labels.ts` — 見出しの一文・文書の名札・出どころ。文書は引数で受ける。
   jsdom で覆う
 - `page/dialog.ts` — 釦から開く `<dialog>` の作法 (`aria-expanded`)。jsdom で覆う

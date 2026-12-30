@@ -279,7 +279,7 @@ A client that does not ignores it and receives the PNG and the text as before.
   inside the URL and nothing is stored on a server, so **anyone with the URL can read the figure**.
   The button is not shown when the figure is too long for a URL
 - The stamp at the lower right of a figure drawn by `fence_render` shows the fence version, the
-  `fence-mcp` version and the name of the calling AI app (`circuit-fence 0.96.0 · fence-mcp 0.36.1 ·
+  `fence-mcp` version and the name of the calling AI app (`circuit-fence 0.96.0 · fence-mcp 0.38.1 ·
   Claude Code`). The name is what the app calls itself; it is left out when unknown. MCP does not
   tell the server the model name. `stamp: off` under `style:` removes the whole stamp
 - The view loads nothing from outside (script, text and pictures are all in the one page). Colours

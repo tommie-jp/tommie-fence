@@ -1,6 +1,6 @@
 import { missingNote, sourceOf } from '../data.ts';
 import { render } from '../fences.ts';
-import type { NetRow } from '../fences.ts';
+import type { NetRow, Output } from '../fences.ts';
 import type { DocFence } from '../document.ts';
 import { attached } from './data.ts';
 import { els } from './els.ts';
@@ -64,6 +64,9 @@ function paintEmpty(missing: string | null): void {
   showNote(missing);
 }
 
+/** いまのフェンスを、頁が持つ添付と KiCad の記号で描く。窓に出す図と、コピーする図で同じ物を使う。 */
+export const outputOf = (fence: DocFence): Output => render(fence.kind, fence.source, sourceOf(attached()), kicadCards());
+
 type PaintOptions = {
   /** Markdown の窓が開いているか。**閉じているあいだは描かない。** */
   readonly open: boolean;
@@ -84,10 +87,9 @@ export function paintFence(fence: DocFence | null, { open, hasDoc }: PaintOption
     return;
   }
 
-  const files = attached();
-  const output = render(fence.kind, fence.source, sourceOf(files), kicadCards());
+  const output = outputOf(fence);
   // `data:` の名前を添えていなければ、頁の釦を案内する (コアの断りは頁の釦を知らない)。
-  const missing = missingNote(fence.source, files);
+  const missing = missingNote(fence.source, attached());
 
   // SVG は各コアが**それ自体で完結した形**で返し、フェンスから来た字は
   // 組む前にエスケープしてある (拡張のプレビューも同じものを貼っている)。

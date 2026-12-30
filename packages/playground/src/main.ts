@@ -1,4 +1,5 @@
 import { docFrom } from './files.ts';
+import { listenCopyFigure, syncCopyFigure } from './page/copyFigure.ts';
 import { listenAttach } from './page/data.ts';
 import { renderTry } from './page/demo.ts';
 import { els } from './page/els.ts';
@@ -88,6 +89,7 @@ function sync(kind: Change): void {
   showDocName(ws.doc, ws.dirty());
   syncSilk();
   syncKicadOut();
+  syncCopyFigure();
   if (plan.map) refreshMap();
   openFigureForMapless(kind);
   // 内蔵に無い KiCad の記号を使う図なら、頁の置き場から取って来て描き直す。
@@ -164,6 +166,7 @@ async function start(): Promise<void> {
   listenFiles();
   listenQr();
   listenKicadOut();
+  listenCopyFigure();
   buildSilk();
   listenSilk();
   listenAttach();

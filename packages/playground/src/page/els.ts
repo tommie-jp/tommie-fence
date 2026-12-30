@@ -32,6 +32,8 @@ export const els = {
   qrUrl: need('qr-url'),
   qrKind: need('qr-kind'),
   qrCode: need('qr-code'),
+  copyFigure: need<HTMLButtonElement>('copy-figure'),
+  copyFigureMd: need<HTMLButtonElement>('copy-figure-md'),
   kicadOut: need<HTMLButtonElement>('kicad-out'),
   // Markdown の窓
   mdBox: need<HTMLDialogElement>('md-box'),

@@ -1,11 +1,11 @@
+import { copyImage, copyText } from 'fence-kit/clipboard';
 import { isFigureLayer, toggleLayer } from 'fence-kit/layers';
 import { VERSION } from '../core/version.ts';
-import { copyImage, copyText } from './copy.ts';
 import { createLink, isBag } from './link.ts';
 import type { Bag } from './link.ts';
 import { markupOf } from './markup.ts';
 import type { Copied, ViewLang, ViewState } from './markup.ts';
-import { imageHiding, isVector, modelOf, vectorOf, withImage } from './model.ts';
+import { figureLayers, imageHiding, isVector, modelOf, vectorOf, withImage } from './model.ts';
 
 /**
  * 会話の中に図を出す画面の入口。**ブラウザーの中 (宿主が作る枠の中) で動く。** 決まりは `link.ts`、
@@ -489,7 +489,10 @@ root?.addEventListener('click', (event) => {
       if (figure?.link != null) void openLink(figure.link);
       break;
     case 'copy-image': {
-      const source = figure?.raster ?? figure?.image ?? null;
+      if (figure === undefined) break;
+      // 層を隠しているときは、見えているとおりの図を写す (届いた PNG には全部の層が入っている)。
+      const isHiding = figureLayers(figure).some((name) => state.hidden.includes(name));
+      const source = isHiding ? imageHiding(figure, state.hidden) : figure.raster ?? figure.image;
       if (source !== null) void copy('image', copyImage(source));
       break;
     }

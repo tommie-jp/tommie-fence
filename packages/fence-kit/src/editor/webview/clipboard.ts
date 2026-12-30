@@ -1,5 +1,6 @@
 /**
- * 図の画像と URL をクリップボードへ書く。画面は宿主が作った枠の中で動くので、クリップボードを使わせてもらえないことがある。
+ * 図の画像と URL をクリップボードへ書く。fence-mcp の画面と playground が使う。
+ * ホストが作った枠の中や古いブラウザーでは、クリップボードを使わせてもらえないことがある。
  * **投げずに、できたかを返す** (できなければ、呼ぶ側が人に別の手を言う)。
  */
 
@@ -7,6 +8,15 @@ const PNG_PREFIX = 'data:image/png;base64,';
 
 /** 縦横の分からない SVG を焼くときの幅 (px)。 */
 const FALLBACK_SIDE = 1200;
+
+/** SVG を焼く倍率。元の大きさだと粗い。 */
+const SVG_SCALE = 2;
+
+/** canvas の広さの上限 (px)。iOS の Safari は約 1,677 万 px を越えると描けない。 */
+const MAX_PIXELS = 16_000_000;
+
+/** SVG の字を、`copyImage` に渡せるアドレスにする。 */
+export const svgAddress = (svg: string): string => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
 /** 画像 1 枚を PNG にする。PNG で届いた物はそのまま使い、ほか (SVG・WebP など) は焼き直す。 */
 async function pngOf(source: string): Promise<Blob> {
@@ -18,10 +28,12 @@ async function pngOf(source: string): Promise<Blob> {
   image.src = source;
   await image.decode();
   const canvas = document.createElement('canvas');
-  // SVG は元の大きさだと粗いので、2 倍で焼く。
-  const scale = source.startsWith('data:image/svg+xml') ? 2 : 1;
-  canvas.width = (image.naturalWidth || FALLBACK_SIDE) * scale;
-  canvas.height = (image.naturalHeight || FALLBACK_SIDE) * scale;
+  const width = image.naturalWidth || FALLBACK_SIDE;
+  const height = image.naturalHeight || FALLBACK_SIDE;
+  const wanted = source.startsWith('data:image/svg+xml') ? SVG_SCALE : 1;
+  const scale = Math.min(wanted, Math.sqrt(MAX_PIXELS / (width * height)));
+  canvas.width = Math.floor(width * scale);
+  canvas.height = Math.floor(height * scale);
   const context = canvas.getContext('2d');
   if (context === null) throw new Error('canvas');
   // 図は白い紙で読むように描いてある。

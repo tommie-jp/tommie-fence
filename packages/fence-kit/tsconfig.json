@@ -28,6 +28,8 @@
   "exclude": [
     "src/editor/webview/map.ts",
     "src/editor/webview/notice.ts",
+    "src/editor/webview/clipboard.ts",
+    "src/editor/webview/clipboard.dom.test.ts",
     "src/editor/webview/symbolSearch.ts",
     "src/editor/webview/symbolSearch.dom.test.ts",
     // VS Code の外での入口 (`dist/map.web.js`)。`theme.ts` は字だけなのでこちらに残す。

@@ -10,7 +10,10 @@ import { els } from './els.ts';
 let svg = '';
 let hidden: readonly FigureLayer[] = [];
 
-const paint = (): void => { els.figure.innerHTML = hideLayers(svg, hidden); };
+/** 隠している層を除いた図。窓に出す図と、コピーする図で同じ物を使う。 */
+export const visibleFigure = (whole: string): string => hideLayers(whole, hidden);
+
+const paint = (): void => { els.figure.innerHTML = visibleFigure(svg); };
 
 function buttonOf(name: FigureLayer): HTMLButtonElement {
   const button = document.createElement('button');

@@ -134,6 +134,8 @@
             </label>
             <!-- 回路図のフェンスを見ているときだけ出す (`page/kicadOut.ts`)。読むほうは「開く」と、落とす。 -->
             <button type="button" id="kicad-out" title="いまの回路図を KiCad の回路図 (.kicad_sch) で落とす" hidden>KiCad に書き出す</button>
+            <!-- いまのフェンスの公開する図を、PNG でクリップボードへ写す (`page/copyFigure.ts`)。窓の中にも同じ釦がある。 -->
+            <button type="button" id="copy-figure" title="いまの図を PNG の画像としてコピーする" hidden>図をコピー</button>
             <button type="button" id="qr" aria-expanded="false">QR</button>
           </div>
           <!-- **よく押すものは隠さない** (52 の docs/46)。保存が 2 タップに
@@ -203,6 +205,10 @@
           </section>
           <section class="pane pane-out">
             <div class="out">
+              <!-- 帯の釦は開いている窓の後ろに隠れるので、図の上にも置く。 -->
+              <div class="figure-tools">
+                <button type="button" id="copy-figure-md" title="この図を PNG の画像としてコピーする" hidden>図をコピー</button>
+              </div>
               <div class="figure" id="figure"></div>
               <!-- 図の層の出し入れ (`page/layers.ts`)。層の無い図 (計器の画面・グラフ) では畳む。 -->
               <div class="layers" id="layers" role="group" aria-label="レイヤー" hidden></div>

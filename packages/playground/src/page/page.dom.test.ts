@@ -347,3 +347,55 @@ describe('silk', () => {
     expect(els.silkPick.hidden).toBe(true);
   });
 });
+
+describe('copyFigure', () => {
+  const doc = { name: 't.md', title: 't', from: null, url: null, fromLink: false, crlf: false };
+  const FENCE = '```breadboard\nboard: half\nparts:\n  R1: resistor a5 a10 330\n```\n';
+
+  beforeAll(async () => {
+    const { listenCopyFigure } = await import('./copyFigure.ts');
+    listenCopyFigure();
+  });
+
+  test('フェンスがあるときだけ、帯と窓に釦が出る', async () => {
+    const { ws } = await import('./workspace.ts');
+    const { syncCopyFigure } = await import('./copyFigure.ts');
+    const { els } = await import('./els.ts');
+
+    ws.open(doc, FENCE);
+    syncCopyFigure();
+    expect([els.copyFigure.hidden, els.copyFigureMd.hidden]).toEqual([false, false]);
+
+    ws.open(doc, '# 字だけ\n');
+    syncCopyFigure();
+    expect([els.copyFigure.hidden, els.copyFigureMd.hidden]).toEqual([true, true]);
+  });
+
+  test('クリップボードを使えなければ、釦の字とログで言う', async () => {
+    const { ws } = await import('./workspace.ts');
+    const { els } = await import('./els.ts');
+    ws.open(doc, FENCE);
+
+    els.copyFigureMd.click();
+
+    await vi.waitFor(() => expect(els.copyFigureMd.textContent).toBe('コピーできません'));
+    expect(document.querySelector('#log-rows li')?.textContent).toContain('図をコピーできませんでした');
+  });
+
+  test('隠している層は、コピーする図からも除く', async () => {
+    const { ws } = await import('./workspace.ts');
+    const { outputOf, paintFence } = await import('./paint.ts');
+    const { visibleFigure } = await import('./layers.ts');
+    ws.open(doc, FENCE);
+    const fence = ws.current();
+    if (fence === null) throw new Error('フェンスがありません');
+    paintFence(fence, { open: true, hasDoc: true });
+    const press = (): void => document.querySelector<HTMLButtonElement>('#layers button[data-layer="part"]')?.click();
+
+    press();
+    expect(visibleFigure(outputOf(fence).svg)).toContain('<g data-layer="part" display="none">');
+
+    press();
+    expect(visibleFigure(outputOf(fence).svg)).not.toContain('display="none"');
+  });
+});

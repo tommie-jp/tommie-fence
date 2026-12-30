@@ -245,7 +245,7 @@ MCP Apps に対応したクライアントは、道具の返事と一緒にこ�
 - クライアントが画像を画面へ渡さないときは、画面が自分で `fence_render` をもう一度呼んで図を受け取る
 
 `fence_render` の図の右下には、フェンスの版に続けて、`fence-mcp` の版と、呼び出した AI のアプリの名前
-(`circuit-fence 0.96.0 · fence-mcp 0.36.1 · Claude Code`) を刻む。収まらなければ下の行へ折り返す。名前はアプリの名乗りから取り、
+(`circuit-fence 0.96.0 · fence-mcp 0.38.1 · Claude Code`) を刻む。収まらなければ下の行へ折り返す。名前はアプリの名乗りから取り、
 分からなければ出さない。モデルの名前 (Opus や GPT など) は MCP では届かないので出せない。`style:` の `stamp: off` で全部消える。
 
 画面とクライアントの話し方は、公式の実装 (`@modelcontextprotocol/ext-apps` の `AppBridge`) を相手にした試験と、

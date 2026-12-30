@@ -13,6 +13,7 @@
     "./cli": "./src/cli/index.ts",
     "./layers": "./src/layers.ts",
     "./webview": "./src/editor/webview/map.ts",
+    "./clipboard": "./src/editor/webview/clipboard.ts",
     "./shell": {
       "types": "./dist/types/shell.d.ts",
       "import": "./dist/shell.mjs",
