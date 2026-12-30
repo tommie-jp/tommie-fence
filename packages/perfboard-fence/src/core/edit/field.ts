@@ -93,7 +93,8 @@ function layoutOf(source: string, id: string): Layout | null {
   const line = part?.line ?? null;
   const lines = normalized.split('\n');
   const written = line === null ? undefined : lines[line - 1];
-  if (part === undefined || line === null || written === undefined) return null;
+  // 入れ子の部品は種類と値が別々の行にあるので、欄の書き換えは断る (名前だけは変えられる)。
+  if (part === undefined || part.block === true || line === null || written === undefined) return null;
   const text = ownPart(lines, line, id, written);
   if (text === null) return null;
 
@@ -133,7 +134,7 @@ export function partFields(source: string, id: string): PartFields | null {
     label: '',
     color: '',
     // **ラベルの欄はこの文法に無い。** 字を添えたいときは注釈で書く。
-    can: ['id', 'type', 'value'],
+    can: part.block === true ? ['id'] : ['id', 'type', 'value'],
   };
 }
 

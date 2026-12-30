@@ -28,7 +28,8 @@ export function writeFence(
 
   const made = new Map<number, string>();
   // 行の分からない部品 (機器は別の並び) は置き場が無いので触らない。
-  for (const part of doc.parts) if (part.line !== null) made.set(part.line, spellPart(part));
+  // 入れ子で書いた部品は 1 行に落ちないので触らない。
+  for (const part of doc.parts) if (part.line !== null && part.block !== true) made.set(part.line, spellPart(part));
   for (const note of doc.notes) if (note.line !== null) made.set(note.line, `- ${spellNote(note)}`);
   for (const { line } of doc.wires) {
     if (line !== null && !made.has(line)) made.set(line, `- ${spellWires(doc.wires.filter((wire) => wire.line === line))}`);

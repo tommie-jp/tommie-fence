@@ -7,6 +7,7 @@ import { footprintOf, pinsOf } from '../parts/footprint.ts';
 import type { Address, FenceError } from '../types.ts';
 import { MIRROR_REFUSAL, MIRROR_WORD, isRotationWord, orientOf, refusesMirror, rotationWord } from '../parts/orient.ts';
 import type { Turn } from '../parts/orient.ts';
+import { BLOCK_REFUSAL } from './block.ts';
 import { diffAfter } from './diff.ts';
 import { isLocated, locatePart, offBoardCheck } from './move.ts';
 import type { MoveResult } from './move.ts';
@@ -89,6 +90,7 @@ function anchoredTurn(
   | null {
   const found = locatePart(source, id);
   if (!isLocated(found)) return { ok: false, error: found.error };
+  if (found.part.block === true) return { ok: false, error: fenceError(`${safeToken(id)}: ${BLOCK_REFUSAL}`, found.part.line) };
   return orientOf(found.part.type) === 'full'
     ? { ok: true, turn: found.part.turn, type: found.part.type, line: found.lineNumber }
     : null;

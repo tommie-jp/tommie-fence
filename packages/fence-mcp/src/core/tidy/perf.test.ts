@@ -102,6 +102,15 @@ describe('ユニバーサル基板の置き方の案', () => {
     expect(tidied!.source).not.toContain('TIMING');
   });
 
+  it('入れ子で書いた IC は、holes: の行の穴だけを書き替える', () => {
+    // ピンの名前に、穴の番地と同じ綴り (`j9`) を混ぜる。
+    const block = ['  U1:', '    type: dip8', '    pins: [GND, j9, OUT, RESET, CTRL, THR, DIS, VCC]', '    holes: [j9]'].join('\n');
+    const nested = TANGLED.replace('  U1: dip8 j9 NE555', block);
+    const plan = tidiedPerfOf(nested);
+    expect(plan?.source).toMatch(/ {2}U1:\n {4}type: dip8\n {4}pins: \[GND, j9, OUT, RESET, CTRL, THR, DIS, VCC\]\n {4}holes: \[[a-x]\d+\]\n/);
+    expect(netsOf(plan!.source)).toEqual(netsOf(nested));
+  });
+
   it('案を渡し直すと、完成でよいと言う', () => {
     expect(check(tidied!.source).report.notes.join('\n')).toMatch(/直す所はありません/);
   });

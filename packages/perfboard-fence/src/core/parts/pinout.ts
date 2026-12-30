@@ -10,8 +10,11 @@ import { footprintOf } from './footprint.ts';
  *
  * **1 列のヘッダ (`sip4`) も同じ表を引く** — 面実装を 1 列の変換基板に載せた物
  * (`Q1: sip4 f3 3SK291` の `Q1.G1`)。DIP と違って胴に番号は刷らず、名前だけ。
+ *
+ * **`pins:` に書いた名前が先** (52 の docs/231)。変換基板でも書いたとおりに呼ぶ。
  */
 export function dipPinout(part: PlacedPart): readonly string[] | null {
+  if (part.pinNames !== undefined) return part.pinNames;
   const kind = footprintOf(part.type, null)?.kind;
   if (part.variant !== null || (kind !== 'dip' && kind !== 'sip')) return null;
   return lookupPinout(part.value, part.pins.length)?.names ?? null;
@@ -32,7 +35,7 @@ export function dipPinName(names: readonly string[], index: number): string {
  */
 export function unnamedDipNotices(parts: readonly PlacedPart[]): FenceError[] {
   return parts.flatMap((part) => {
-    if (part.variant !== null || part.value === null || footprintOf(part.type, null)?.kind !== 'dip') return [];
+    if (part.variant !== null || part.value === null || part.pinNames !== undefined || footprintOf(part.type, null)?.kind !== 'dip') return [];
     if (dipPinout(part) !== null) return [];
     const known = pinoutModels(part.pins.length);
     const listed = known.length === 0

@@ -3,6 +3,8 @@ import { perfboardScene } from './render/scene.ts';
 import { attachSourceText } from './errors.ts';
 import { createLayout } from './model/layout.ts';
 import type { Band } from './model/layout.ts';
+import { holesLineOf } from './edit/block.ts';
+import type { HolesLine } from './edit/block.ts';
 import { parseFence } from './parser/parseFence.ts';
 import { placeParts } from './placement/place.ts';
 import { renderAxisLabels, renderPlate } from './render/board.ts';
@@ -268,6 +270,16 @@ export function wiringOfPerfboard(input: string, options: { readonly cards?: Car
       spell: (row, col) => formatAddress({ row, col }, board),
     };
   });
+}
+
+/** 入れ子で書いた部品 (`pins:` を持つ `dipN` `sipN`) の、穴の書かれた所。行は 1 から、`text` は穴のほかを空白にした行。 */
+export function blockHolesOfPerfboard(input: string): ReadonlyMap<string, HolesLine> {
+  const source = normalizeNewlines(input);
+  const lines = source.split('\n');
+  return new Map(parseFence(source).doc.parts.flatMap((part) => {
+    const at = part.block === true ? holesLineOf(lines, part) : null;
+    return at === null ? [] : [[part.id, at] as const];
+  }));
 }
 
 function scenesOf(input: string): readonly Scene[] {

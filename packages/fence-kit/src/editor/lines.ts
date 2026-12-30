@@ -149,7 +149,7 @@ export function emptiedUnder(lines: readonly string[], key: string, drop: Readon
  *
  * 1 行で書いたものなら `line` そのもの。
  */
-function blockEndOf(lines: readonly string[], line: number): number {
+export function blockEndOf(lines: readonly string[], line: number): number {
   const depth = depthOf(lines[line - 1] ?? '');
   let end = line;
   for (let at = line; at < lines.length; at += 1) {

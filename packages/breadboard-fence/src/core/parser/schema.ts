@@ -1,4 +1,4 @@
-import { deviceLookOf, deviceProductName, lookupPartSize, partSizes, resolveDeviceModel } from 'fence-kit';
+import { deviceLookOf, deviceProductName, lookupPartSize, partSizes, repeatedPinName, resolveDeviceModel } from 'fence-kit';
 import type { PartSize } from 'fence-kit';
 import { safeToken } from '../errors.ts';
 import { LIMITS, clampText, isPinName } from '../limits.ts';
@@ -85,10 +85,8 @@ export function validateExpandedPart(raw: unknown): Validation {
   const pins = raw.pins === undefined ? null : asTextList(raw.pins);
   if (raw.pins !== undefined && pins === null) return invalid('pins はピン名の配列です (pins: [VCC, GND]。+ や - は引用符で囲みます: pins: ["+", "-"])');
   if (pins && pins.length > LIMITS.devicePins) return invalid(`pins は ${LIMITS.devicePins} 本までです`);
-  // **2 列の IC の `NC` だけは何本でも書ける** (使わないピン。番号で呼び分けられる)。
-  const isSpare = (pin: string): boolean => pin === 'NC' && /^dip\d/.test(type);
-  const repeated = pins?.find((pin, index) => pins.indexOf(pin) !== index && !isSpare(pin));
-  if (repeated !== undefined) return invalid(`ピン名 ${safeToken(repeated)} が 2 回出てきます`);
+  const repeated = pins === null ? null : repeatedPinName(pins, type);
+  if (repeated !== null) return invalid(`ピン名 ${safeToken(repeated)} が 2 回出てきます`);
   const badPin = pins?.find((pin) => !isPinName(pin));
   if (badPin !== undefined) {
     return invalid(

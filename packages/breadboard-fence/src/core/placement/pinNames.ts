@@ -12,16 +12,6 @@ import type { FenceError, PartSpec, PlacedPart } from '../types.ts';
 export const modelOf = (spec: PartSpec): string | null => spec.value ?? (spec.labelTagged ? null : spec.label);
 
 /**
- * `pins:` に書いた名前の断り。**数字だけの名前は、そのピン自身の番号だけ** — 別のピンの番号を
- * 名前にすると、`U1.2` がどちらのピンか決まらない。
- */
-export function writtenPinsProblem(names: readonly string[], pinCount: number): string | null {
-  if (names.length !== pinCount) return `pins は ${pinCount} 本ぶんの名前を書きます (今は ${names.length} 本)`;
-  const wrong = names.findIndex((name, index) => /^\d+$/.test(name) && name !== String(index + 1));
-  return wrong < 0 ? null : `ピン ${wrong + 1} に、別のピンの番号 ${safeToken(names[wrong] ?? '')} は付けられません`;
-}
-
-/**
  * 番号 (`'2'`) のピンを表の名前で呼ぶ。**2 本以上に刷られた名前** (TL071 の `NC`) は
  * どのピンか決まらないので番号のまま (回路図と同じ)。
  */

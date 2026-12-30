@@ -7,6 +7,7 @@ import { isOnBoard, offBoardReason } from '../model/board.ts';
 import { isEdgeMount } from '../parts/types.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import type { Address, Board, FenceError, PartSpec, Spelling } from '../types.ts';
+import { holesLineOf } from './block.ts';
 import { diffAfter } from './diff.ts';
 import { locateTokens } from './shared.ts';
 
@@ -32,6 +33,7 @@ const fail = (message: string, line: number | null): MoveResult =>
 
 export type Located = {
   readonly part: PartSpec;
+  /** 穴の書かれた行。入れ子の部品では `holes:` の値のほかが空白 (`block.ts`)。 */
   readonly line: string;
   readonly lineNumber: number;
   readonly addresses: readonly Address[];
@@ -57,8 +59,8 @@ export function locatePart(source: string, id: string): Located | { readonly err
   if (part === undefined) return { error: fenceError(`部品がありません: ${safeToken(id)}`, null) };
   if (part.line === null) return { error: fenceError(`${safeToken(id)} の行が分かりません`, null) };
 
-  const line = normalized.split('\n')[part.line - 1];
-  if (line === undefined) return { error: fenceError(`${safeToken(id)} の行が見つかりません`, part.line) };
+  const written = holesLineOf(normalized.split('\n'), part);
+  if (written === null) return { error: fenceError(`${safeToken(id)} の穴の行が見つかりません`, part.line) };
 
   const points = new Map<string, Address>();
   for (const point of doc.points) {
@@ -78,7 +80,7 @@ export function locatePart(source: string, id: string): Located | { readonly err
     return { error: fenceError(`${safeToken(id)} は穴で置かれていないので動かせません`, part.line) };
   }
 
-  return { part, line, lineNumber: part.line, addresses, points, board: doc.board };
+  return { part, line: written.text, lineNumber: written.lineNumber, addresses, points, board: doc.board };
 }
 
 export const isLocated = (found: Located | { error: FenceError }): found is Located => !('error' in found);

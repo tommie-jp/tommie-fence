@@ -11,6 +11,7 @@ import { parseFence } from '../parser/parseFence.ts';
 import { holesOf, partPrefix } from '../parts/catalog.ts';
 import { resolveTypeName, splitPartType } from '../parts/types.ts';
 import type { Address, Board, FenceError } from '../types.ts';
+import { BLOCK_REFUSAL } from './block.ts';
 import { diffAfterLines } from './diff.ts';
 import { locateTokens } from './shared.ts';
 import { flipPart, turnPart } from './turn.ts';
@@ -314,6 +315,7 @@ export function duplicatePart(source: string, id: string, newId: string): Additi
 
   const found = locatePart(normalized, id);
   if (!isLocated(found)) return { ok: false, error: found.error };
+  if (found.part.block === true) return fail(`${safeToken(id)}: ${BLOCK_REFUSAL}`, found.part.line);
 
   const located = locateTokens(found.line, found.addresses, found.points, found.board);
   if (located === null) return fail(`${safeToken(id)} の穴を行の中に見つけられませんでした`, null);
@@ -339,5 +341,6 @@ export function duplicatePart(source: string, id: string, newId: string): Additi
   const last = doc.parts.reduce((deepest, one) => Math.max(deepest, one.line ?? 0), 0);
   // **複製も「置く」の一種**なので、`board:` が無ければ同じように書き足す。
   const added = [...boardLine(lines), ...appendUnderKey(lines, 'parts', last, renamed.trim())];
+  if (!landed(normalized, added, newId)) return fail(LANDED, null);
   return { ok: true, value: { edits: [], lines: added, diff: diffAfterLines(normalized, added) } };
 }

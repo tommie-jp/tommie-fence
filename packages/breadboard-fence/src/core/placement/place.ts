@@ -10,13 +10,13 @@ import type {
 import type { BoardPart, Connector, NamedChip } from 'fence-kit';
 import {
   adapterFor, deviceLookOf, drawsOwnLeads, isDirectSmd, lookupDiscrete, lookupNamedChip, lookupPinout, smdLooksOf, smdSuggestion,
-  tappedTransformerPins,
+  tappedTransformerPins, writtenPinsProblem,
 } from 'fence-kit';
 import type { Turn } from '../parts/orient.ts';
 import { isPolarVariant, typesWithVariants, variantsOf } from '../parts/variants.ts';
 import { WIDE_ROW_SPAN, WIDE_VARIANT, isWideDip, wideSizesText } from '../parts/wide.ts';
 import { describeUnknownType, lookupFootprint } from './footprints.ts';
-import { modelOf, printedName, unnamedDipNotice, writtenPinsProblem } from './pinNames.ts';
+import { modelOf, printedName, unnamedDipNotice } from './pinNames.ts';
 
 export type PlaceResult = { readonly parts: readonly PlacedPart[]; readonly errors: readonly FenceError[] };
 
@@ -579,7 +579,7 @@ function placeDip(spec: PartSpec, board: Board, base: PartBase, pinCount: number
   const overflow = rightEdge(spec, board, anchor.value.col + pinCount / 2 - 1);
   if (overflow) return { ok: false, error: overflow };
 
-  const refusal = spec.pins === null ? null : writtenPinsProblem(spec.pins, pinCount);
+  const refusal = spec.pins === null ? null : writtenPinsProblem(spec.pins, pinCount, safeToken);
   if (refusal !== null) return fail(`部品 ${safeToken(spec.id)}: ${refusal}`, spec.line);
 
   const numbers = Array.from({ length: pinCount }, (_, index) => String(index + 1));

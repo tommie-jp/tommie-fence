@@ -129,6 +129,7 @@ export function placeParts(specs: readonly PartSpec[], board: Board): Placement 
       variant: spec.variant,
       value: spec.value,
       color: spec.color,
+      ...(spec.pinNames === undefined ? {} : { pinNames: spec.pinNames }),
       ...(spec.socket === true ? { socket: true } : {}),
       ...(spec.uses === undefined ? {} : { uses: spec.uses }),
       ...(spec.onboard === undefined ? {} : { onboard: spec.onboard }),

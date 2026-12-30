@@ -1,10 +1,11 @@
-import { normalizeNewlines } from 'fence-kit';
+import { REWRITE_REFUSAL, normalizeNewlines } from 'fence-kit';
 import type { Edit, Span } from 'fence-kit';
 import { fenceError, safeToken } from '../errors.ts';
 import { formatAddress, isAddressSpelling, parseAddress } from '../model/address.ts';
 import { isSolderable } from '../model/board.ts';
 import { parseFence } from '../parser/parseFence.ts';
 import type { Address, Board } from '../types.ts';
+import { holesLineOf } from './block.ts';
 import { diffAfter } from './diff.ts';
 import type { MoveResult } from './move.ts';
 import { addressTokensOn, locateTokens } from './shared.ts';
@@ -47,7 +48,7 @@ export type Doc = {
   readonly names: ReadonlyMap<string, Address>;
   readonly board: Board;
   /** 部品ごとの穴 (縮退を見るのに使う)。 */
-  readonly parts: readonly { readonly id: string; readonly line: number; readonly holes: readonly Address[] }[];
+  readonly parts: readonly { readonly id: string; readonly line: number; readonly holes: readonly Address[]; readonly isLocated: boolean }[];
 };
 
 /**
@@ -86,10 +87,10 @@ export function scan(source: string): Doc {
     });
   }
 
-  const parts: { id: string; line: number; holes: Address[] }[] = [];
+  const parts: { id: string; line: number; holes: Address[]; isLocated: boolean }[] = [];
   for (const part of doc.parts) {
-    const text = part.line === null ? undefined : lines[part.line - 1];
-    if (part.line === null || text === undefined) continue;
+    const at = holesLineOf(lines, part);
+    if (part.line === null) continue;
 
     const holes: Address[] = [];
     for (const hole of part.holes) {
@@ -97,16 +98,15 @@ export function scan(source: string): Doc {
       if (address !== null) holes.push(address);
     }
     if (holes.length !== part.holes.length) continue;
-    parts.push({ id: part.id, line: part.line, holes });
-
-    const located = locateTokens(text, holes, names, doc.board);
-    if (located === null) continue;
+    const located = at === null ? null : locateTokens(at.text, holes, names, doc.board);
+    parts.push({ id: part.id, line: part.line, holes, isLocated: located !== null });
+    if (at === null || located === null) continue;
     for (const [index, token] of located.tokens.entries()) {
       const address = holes[index];
       if (address === undefined) continue;
-      const spelling = text.slice(token.column, token.column + token.length);
+      const spelling = at.text.slice(token.column, token.column + token.length);
       written.push({
-        line: part.line,
+        line: at.lineNumber,
         column: token.column,
         length: token.length,
         address,
@@ -184,6 +184,8 @@ export function movePoint(source: string, at: Address, to: Address, trial = fals
   for (const part of doc.parts) {
     const moves = part.holes.some((hole) => same(hole, at));
     const lands = part.holes.some((hole) => same(hole, to));
+    // **書かれた場所の分からない部品は置いていかない。** 残りだけ動かすと、黙って接続が切れる。
+    if (moves && !part.isLocated) return fail(`${safeToken(part.id)}: ${REWRITE_REFUSAL}`, part.line);
     if (moves && lands) {
       return fail(
         `${safeToken(part.id)} のピンが同じ穴に重なります (先に ${safeToken(part.id)} のほうを動かします)`,

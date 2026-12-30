@@ -9,6 +9,7 @@
 
 - 図の層 (`layers.ts`)。コアが付ける層の印と、字を一番手前へ移す `liftText`・層を隠す `hideLayers`。`sheets:` の枚をまたぐ線は配線の層に入る
 - 図の画像 (PNG) と字をクリップボードへ書く `fence-kit/clipboard` (`copyImage` `copyText` `svgAddress`)。fence-mcp の画面と playground が使う
+- `pins:` に書いた IC のピンの名前の決まり (`repeatedPinName` `writtenPinsProblem`) と、入れ子の項目の終わりの行 (`blockEndOf`)
 
 ## [0.76.0] - 2026-12-28
 

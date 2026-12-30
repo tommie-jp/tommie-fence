@@ -1,9 +1,10 @@
-import { FLOW_REFUSAL, dropLines, emptiedUnder, isKeyLine, keyLineOf } from 'fence-kit';
+import { FLOW_REFUSAL, applyLineEdits, dropLines, emptiedUnder, isKeyLine, keyLineOf } from 'fence-kit';
 import type { LineEdit, NetDiff } from 'fence-kit';
 import { fenceError, safeToken } from '../errors.ts';
 import { normalizeNewlines } from 'fence-kit';
 import { parseFence } from '../parser/parseFence.ts';
 import type { FenceError, NoteSpec } from '../types.ts';
+import { linesOfPart } from './block.ts';
 import { diffAfterLines } from './diff.ts';
 import { pinRefSpans } from './pinRefs.ts';
 
@@ -79,7 +80,8 @@ export function deletePart(source: string, id: string): RemovalResult {
     if (isKeyLine(lines[line - 1], 'wires')) return fail(`${safeToken(id)} を指す配線: ${FLOW_REFUSAL}`, line);
   }
 
-  const drop = new Set<number>([part.line, ...noteLines, ...pinWires]);
+  // **入れ子で書いた部品は中身の行も消す。** 名前の行だけ消すと、残った中身でフェンスが読めなくなる。
+  const drop = new Set<number>([...linesOfPart(lines, part), ...noteLines, ...pinWires]);
   // **最後の 1 つを消したら鍵ごと。** 空の `parts:` / `notes:` は読めない。
   // ただし**読めない行が鍵の下に残るなら鍵は残す** (`emptiedUnder`)。
   const items = new Set(drop);
@@ -91,6 +93,13 @@ export function deletePart(source: string, id: string): RemovalResult {
 
   if (doc.wires.length > 0 && doc.wires.every((wire) => wire.line !== null && pinWires.has(wire.line)) && emptiedUnder(lines, 'wires', items)) {
     drop.add(keyLineOf(lines, 'wires'));
+  }
+
+  // 波かっこが何行にもわたる書き方は、終わりの行を字下げから決められない。読めなくなるなら消さない。
+  const yamlErrors = (text: string): number =>
+    parseFence(text).errors.filter((error) => error.message.startsWith('YAML')).length;
+  if (part.block === true && yamlErrors(applyLineEdits(normalized, dropLines(drop))) > yamlErrors(normalized)) {
+    return fail(`${safeToken(id)}: ${FLOW_REFUSAL}`, part.line);
   }
 
   return removal(normalized, drop, noteLines.size + pinWires.size);

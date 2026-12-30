@@ -12,6 +12,7 @@ import { parseWireChain } from './wires.ts';
 import { EMPTY_STYLE, parseStyle } from './style.ts';
 import { parseNoteLine } from './notes.ts';
 import { parseDevice } from './devices.ts';
+import { isMappedPart, parseMappedPart } from './mappedPart.ts';
 import { isReferenceable } from '../limits.ts';
 import { isAddressSpelling } from '../model/address.ts';
 import { isSeq } from 'yaml';
@@ -341,7 +342,7 @@ function readFence(source: string): ParseResult {
         continue;
       }
       ids.add(id);
-      // **入れ子なら基板の外の機器**。1 行に畳めない情報 (ピンの名前の並び) を持つ。
+      // **入れ子は、ピンの名前の並びを持つ物** — 基板の外の機器と、`pins:` を書く `dipN` `sipN`。
       if (isMap(item.value)) {
         const entries = (item.value as { toJSON?: () => unknown }).toJSON?.() as Record<string, unknown> | undefined;
         // **USB ケーブルは基板にも帯にも置かない部品**なので、機器とは別の列に集める (52 の docs/157)。
@@ -351,6 +352,14 @@ function readFence(source: string): ParseResult {
             const label = cable.label === null ? null : clampText(cable.label, LIMITS.labelLength);
             cables.push({ id, partId: cable.partId, far: cable.far, label, size: cable.size, line });
           } else errors.push(fenceError(`${safeToken(id)}: ${cable.message}`, line, cable.token));
+          continue;
+        }
+        if (isMappedPart(entries)) {
+          // 行は**名前の行** (編集がブロックの頭として使う)。
+          const at = lineOf(item.key as Node);
+          const mapped = parseMappedPart(id, entries, board ?? DEFAULT_BOARD);
+          if (mapped.ok) parts.push({ ...mapped.value, line: at });
+          else errors.push({ ...mapped.error, line: at });
           continue;
         }
         const device = parseDevice(id, entries ?? {});

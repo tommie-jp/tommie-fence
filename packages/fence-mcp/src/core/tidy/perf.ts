@@ -1,5 +1,5 @@
 import type { CardTable } from 'fence-kit';
-import { scenesOfPerfboard, wiringOfPerfboard } from 'perfboard-fence/src/core';
+import { blockHolesOfPerfboard, scenesOfPerfboard, wiringOfPerfboard } from 'perfboard-fence/src/core';
 import type { PerfWiring } from 'perfboard-fence/src/core';
 import { checkFence, rowsOf } from 'fence-check';
 import { runFigure } from '../cores.ts';
@@ -190,18 +190,22 @@ function written(source: string, setup: Setup, { state, routed }: ReturnType<typ
     && !/^\s*(#|title:|board:)/.test(line) && /\b[a-z]\d{1,2}\b/.test(line));
   if (parts[0] < 0 || wires[0] < 0 || isPinned) return null;
   const next = new Map<number, string | null>();
+  // 入れ子で書いた IC は、穴が `holes:` の行にある。
+  const blocks = blockHolesOfPerfboard(source);
   for (const [index, { id, shapes }] of items.entries()) {
-    const at = lines.findIndex((line, row) => isIn(row, parts) && line.trimStart().startsWith(`${id}:`));
+    const block = blocks.get(id);
+    const at = block !== undefined ? block.lineNumber - 1 : lines.findIndex((line, row) => isIn(row, parts) && line.trimStart().startsWith(`${id}:`));
     const line = lines[at];
     const { shape, row, col } = state.places[index]!;
     const pins = wiring.parts[index]!.pins;
     if (line === undefined) return null;
     const spots = shapes[shape]!.pins.map((pin) => ({ row: row + pin.row, col: col + pin.col }));
     const holes = new Map(pins.map(({ hole }, pin) => [hole, wiring.spell(spots[pin]!.row, spots[pin]!.col)]));
-    const names = new Set([...line.matchAll(/\b[a-z]\d{1,2}\b/g)].map(([hole]) => hole).filter((hole) => holes.has(hole)));
+    const names = new Set([...(block?.text ?? line).matchAll(/\b[a-z]\d{1,2}\b/g)].map(([hole]) => hole).filter((hole) => holes.has(hole)));
     // 2 ピンの部品は両方の穴、IC などは左上の穴 1 つか全部の穴が書いてある。
     if (names.size !== pins.length && !(names.size === 1 && pins.length > 2)) return null;
-    next.set(at, line.replace(/\b[a-z]\d{1,2}\b/g, (hole) => holes.get(hole) ?? hole).replace(/\s+cap=\w+/, ''));
+    next.set(at, line.replace(/\b[a-z]\d{1,2}\b/g, (hole, column: number) => (
+      block !== undefined && !block.text.startsWith(hole, column) ? hole : holes.get(hole) ?? hole)).replace(/\s+cap=\w+/, ''));
   }
   const fed = new Set(wiring.feeds.map(({ row, col }) => wiring.spell(row, col)));
   for (let index = points[0] + 1; index < points[1]; index += 1) {

@@ -112,6 +112,7 @@ export {
   HDMI_CABLE_TYPE, USB_CABLE_TYPE, drawUsbCable, readHdmiCable, readUsbCable, usbCableBox, usbCableListValue, usbCableMinLength,
 } from './parts/usbCable.ts';
 export type { HdmiCableRead, UsbCableOptions, UsbCableRead } from './parts/usbCable.ts';
+export { repeatedPinName, writtenPinsProblem } from './parts/writtenPins.ts';
 export type { DeviceModelPins, ModuleRow } from './parts/modules.ts';
 export type { AdapterChip, GateUnit, IcSides, Pinout, PinoutRow } from './parts/pinouts.ts';
 export { drawModuleOutline, moduleBox, moduleSide } from './parts/moduleOutline.ts';
@@ -188,7 +189,7 @@ export { indentOn } from './editor/documentLike.ts';
 export type { DocLike, EditorLike } from './editor/documentLike.ts';
 export {
   FLOW_ADD_REFUSAL, FLOW_REFUSAL, RENAME_REFUSAL, REWRITE_REFUSAL, SHARED_LINE_REFUSAL, afterLastLine, appendUnderKey, emptiedUnder, applyEdits, applyLineEdits, applyRewrite, dropLines, indentOf,
-  insertLines, isFlowKey, isKeyLine, keyLineOf, keysUnder, wireEndToken,
+  blockEndOf, insertLines, isFlowKey, isKeyLine, keyLineOf, keysUnder, wireEndToken,
 } from './editor/lines.ts';
 export { fenceToAppend } from './editor/newFence.ts';
 export { commentAt, dressLine, keepSpacing } from './editor/dressLine.ts';

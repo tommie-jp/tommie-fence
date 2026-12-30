@@ -695,17 +695,14 @@ function renderChip(
     // **1 番ピンはピンの並びの先頭** (`parts/footprint.ts` の pinsOf が 1 番から返す)。
     // 回してもピンの並びのほうが回るので、切り欠きは常に 0 番の側。
     // 姿があれば DIP 化した変換基板 (`dip8/sop`)。外形は DIP と同じ。
-    // 型番がピンの名前の表にあれば、番号 (縁) と名前 (胴の外) の 2 段 (52 の docs/95)。
+    // `pins:` を書くか、型番がピンの名前の表にあれば、番号 (縁) と名前 (胴の外) の 2 段 (52 の docs/95)。
     const printed = dipPinout(part);
     // 面実装しか無い型番 (3SK291) は、変換基板に載せた実寸の胴で描く。
     const chip = printed === null ? undefined : lookupPinout(part.value, part.pins.length)?.chip;
-    if (printed !== null && chip !== undefined) {
-      return drawDipAdapter({ ...shared, names: printed, pinOne: 0, chip, label: part.id, paint: partInk(theme, part) });
-    }
-    if (printed !== null) return dipChip({ ...shared, names: printed, numbers, pinOne: 0 });
-    return part.variant === null
-      ? dipChip({ ...shared, names: numbers, pinOne: 0 })
-      : drawDipAdapter({ ...shared, names: numbers, pinOne: 0, variant: part.variant, paint: partInk(theme, part) });
+    const names = printed ?? numbers;
+    if (part.variant !== null) return drawDipAdapter({ ...shared, names, pinOne: 0, variant: part.variant, paint: partInk(theme, part) });
+    if (chip !== undefined) return drawDipAdapter({ ...shared, names, pinOne: 0, chip, label: part.id, paint: partInk(theme, part) });
+    return dipChip({ ...shared, names, ...(printed === null ? {} : { numbers }), pinOne: 0 });
   }
   if (kind === 'sip') {
     // **名前は行の増える側へ。** この基板に溝は無いので、どちらでも読めるほうを

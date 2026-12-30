@@ -23,20 +23,20 @@ export function parseDevice(id: string, entries: Record<string, unknown>): Parse
     return fail(`機器の名前に使えません: ${safeToken(id)}`, id);
   }
 
-  for (const key of Object.keys(entries)) {
-    if (!(KEYS as readonly string[]).includes(key)) {
-      return fail(`知らない機器の項目です: ${safeToken(key)} (${KEYS.join(' / ')})`, key);
-    }
-  }
-
   // **入れ子なら機器、にしない。** 部品を書き間違えて字下げした人が、
   // 基板の外に箱が出ているのを見て気づけないまま終わる。
   if (entries.type !== 'device') {
     const written = entries.type === undefined ? '(書かれていません)' : String(entries.type);
     return fail(
-      `入れ子で書けるのは基板の外の機器だけです: ${safeToken(id)} の type に device と書きます (いまは ${safeToken(written)})`,
+      `入れ子で書けるのは基板の外の機器 (type: device) と、pins: でピンの名前を付ける dipN・sipN だけです: ${safeToken(id)} の type は ${safeToken(written)}`,
       entries.type === undefined ? undefined : written,
     );
+  }
+
+  for (const key of Object.keys(entries)) {
+    if (!(KEYS as readonly string[]).includes(key)) {
+      return fail(`知らない機器の項目です: ${safeToken(key)} (${KEYS.join(' / ')})`, key);
+    }
   }
 
   // **`at:` は側か番地。** 番地で書けば、基板の外の好きな場所に置ける
