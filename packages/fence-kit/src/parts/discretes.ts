@@ -1,6 +1,7 @@
 import { BUNDLED_CARDS } from './cards/bundled.gen.ts';
 import { discreteRows } from './cards/convert.ts';
 import { cardDiscrete } from './cards/scope.ts';
+import { smdTable } from './smd.ts';
 
 /**
  * 3 ピンのディスクリート部品 (トランジスタ・FET・三端子レギュレータ) のピンの名前の表
@@ -82,6 +83,18 @@ export function lookupDiscrete(type: string, model: string | null): Discrete | n
   if (model === null) return null;
   const row = BY_MODEL.get(`${type}:${model.trim().toUpperCase()}`) ?? cardDiscrete(type, model);
   return row === undefined ? null : { model: row.models[0] ?? '', kind: row.kind, names: row.names, pkg: row.pkg };
+}
+
+/**
+ * 直付けの SOT (`transistor/sot23`) の、端子の番号順のピンの名前。**表のパッケージが、書いた姿と同じ型番だけ**引く —
+ * TO-92 の型番 (2SC1815) の並びは足の順で、SOT の番号とは合わない。合わなければ null (番号で呼ぶ)。
+ * 直付けの姿を持つフェンスは、必ずここを通す (条件をフェンスごとに書くと、片方だけ番号のまま残る)。
+ */
+export function directSotPins(type: string, variant: string | null, model: string | null): Discrete['names'] | null {
+  const spec = smdTable().find(([key]) => key === variant)?.[1];
+  if (spec?.kind !== 'sot') return null;
+  const found = lookupDiscrete(type, model);
+  return found !== null && found.pkg === spec.name ? found.names : null;
 }
 
 /** 表にある型番 (行ごとに代表の綴り 1 つ)。種類を渡すとその種類だけ。 */

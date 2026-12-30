@@ -117,7 +117,7 @@ export type { DeviceModelPins, ModuleRow } from './parts/modules.ts';
 export type { AdapterChip, GateUnit, IcSides, Pinout, PinoutRow } from './parts/pinouts.ts';
 export { drawModuleOutline, moduleBox, moduleSide } from './parts/moduleOutline.ts';
 export type { ModuleOutline, ModuleOutlineOptions } from './parts/moduleOutline.ts';
-export { VERIFY_NOTES, discreteModels, discreteTable, lookupDiscrete } from './parts/discretes.ts';
+export { VERIFY_NOTES, directSotPins, discreteModels, discreteTable, lookupDiscrete } from './parts/discretes.ts';
 export type { Discrete, DiscreteKind, DiscreteRow, DiscreteType } from './parts/discretes.ts';
 export type { NamedChip, NamedChipPin } from './parts/namedChips.ts';
 export {

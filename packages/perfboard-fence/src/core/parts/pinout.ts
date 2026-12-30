@@ -1,4 +1,4 @@
-import { lookupDiscrete, lookupPinout, pinoutModels } from 'fence-kit';
+import { directSotPins, lookupDiscrete, lookupPinout, pinoutModels } from 'fence-kit';
 import { notice, safeToken } from '../errors.ts';
 import type { FenceError, PlacedPart } from '../types.ts';
 import { footprintOf } from './footprint.ts';
@@ -58,8 +58,6 @@ export function unnamedDipNotices(parts: readonly PlacedPart[]): FenceError[] {
  */
 export function discretePins(part: PlacedPart): readonly string[] | null {
   if (footprintOf(part.type, null)?.kind !== 'three-lead') return null;
-  const found = lookupDiscrete(part.type, part.value);
-  if (found === null) return null;
-  if (!(part.variant ?? '').startsWith('sot')) return found.names;
-  return part.variant === 'sot23' && found.pkg === 'SOT-23' ? found.names : null;
+  if ((part.variant ?? '').startsWith('sot')) return directSotPins(part.type, part.variant, part.value);
+  return lookupDiscrete(part.type, part.value)?.names ?? null;
 }
