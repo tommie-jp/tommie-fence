@@ -96,6 +96,8 @@ parts:
 ```
 
 - ネットリストの箱のピンは図に刷った名前で出る (`U1.GP0` `J1.VBUS` `M1.ECHO`)
+- **型番の表に無い IC も、マップ形式でピンに名前を付けられる** (`dipN` `sipN`。基板のフェンスと同じ決まり)。
+  `U1: {type: dip8, at: "6,4", label: XYZ123, pins: [OUT, IN-, IN+, GND, NC, NC, EN, VCC]}`。1 番から順にピンの数だけ書く。`NC` は `dipN` だけ何本でも
 - **型番の表にある機器は `model:` で書ける** (`model: NRF24L01+`)。`pins:` を書かなければ表の全部、書けば使うピンだけ (表に無い名前は断る)、`label:` を書かなければ箱の名前は型番。`type: ic3` も `model: A3144` で 3 本が出る。表は文法リファレンスの「型番で書く」
 
 ### 種類
@@ -162,7 +164,7 @@ parts:
 | `not` / `buffer` | `in` / `out` |
 | `spdt` | `in` (`c`) / `1` `2` |
 | `slide-switch` | 同上 (記号も同じ) |
-| `dipNN` | `1` 〜 ピンの本数。型番が下の表にあれば印字の名前でも (`U1.TRIG` = `U1.2`) |
+| `dipNN` | `1` 〜 ピンの本数。型番が下の表にあれば印字の名前でも (`U1.TRIG` = `U1.2`)。マップ形式の `pins:` で書いた名前でも (`sipNN` も) |
 | `ic` | 型番の印字の名前 (`U1.TRIG`) か番号 (`U1.2`)。`dipNN` と同じ |
 | `nmos-dg` | `G1` `G2` `D` `S` (`gate1` `gate2` `drain` `source` でも。`G` だけは断る) |
 | `device` | `pins:` に書いた名前 (`1` 〜 本数でも可) |
@@ -180,7 +182,7 @@ parts:
 表に無い型番は番号だけで描き、お知らせが出る。2 本以上に刷られた名前 (`NC` `GROUND`) は番号で指す。
 
 **表に無い型番は、部品カードで足せる** — コードを書かずに `.tommie-fence/parts/型番.part.yaml` を置く
-(書き方は [part-card](../../part-card/README.ja.md))。図 1 枚だけなら、カードを書かずに機器 (`type: device`) の `pins:` で名前を書ける。
+(書き方は [part-card](../../part-card/README.ja.md))。図 1 枚だけなら、カードを書かずに `type: dip8` `sip4` のマップ形式の `pins:` で名前を書ける。
 
 <!-- part-rows:chips begin `npm run rows` が書き出す。手で直さない (52 の docs/160) -->
 

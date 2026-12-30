@@ -1,9 +1,9 @@
-import { resolveDeviceModel } from 'fence-kit';
+import { repeatedPinName, resolveDeviceModel, writtenPinsProblem } from 'fence-kit';
 import { isMap, isScalar, isSeq } from 'yaml';
 import type { Node, Pair } from 'yaml';
 import { fail, ok, safeToken } from '../errors.ts';
 import { LIMITS } from '../limits.ts';
-import { IC3, MAP_TYPES, NO_TURN } from '../parts.ts';
+import { IC3, NO_TURN, isChipType, isMapType, lookupPartType, partTypeNames } from '../parts.ts';
 import type { Turn } from '../parts.ts';
 import type { PartSpec, Result } from '../types.ts';
 import { readAddress, readTurnWords } from './compact.ts';
@@ -27,6 +27,9 @@ import type { Points } from './compact.ts';
  *
  * **3 ピンの IC (`type: ic3`) も同じ形で書く** — ピンの名前が品ごとに違うので、
  * 書き手が並べる (`pins: [+Vs, Vout, GND]`)。本数は 3 本ちょうど。
+ *
+ * **`dipN` `sipN` も書ける** — 型番の表に無い IC のピンに名前を付ける (52 の docs/231。決まりは
+ * 基板のフェンスと同じ `fence-kit` の `writtenPins.ts`)。
  */
 
 type LineOf = (node: Node | Pair | null | undefined) => number | null;
@@ -39,6 +42,12 @@ const KEYS = ['type', 'at', 'label', 'model', 'pins', 'turn'] as const;
  * ピンの区切り、空白は端点の区切りなので入れられない。`+` `-` は `V+` `1-` のために通す。
  */
 const PIN_NAME = /^[\w+-]+$/;
+
+/** `dipN` `sipN` のピンの名前。データシートの綴り (`/OE` `RST#` `P1.0` `VIN(5V)`) を通す。引用符・`\`・`,` は除く。 */
+const CHIP_PIN_NAME = /^(?!.*["'`\\,])[!-~]+$/;
+
+/** その長さ。基板のフェンスと同じ (`pinNameLength`)。 */
+const CHIP_NAME_LENGTH = 24;
 
 /** 数字だけの名前は番号 (`M1.2`) と取り違えるので断る。 */
 const DIGITS = /^\d+$/;
@@ -81,12 +90,17 @@ export function parseDevicePart(
   }
 
   const type = textOf(fields.get('type')?.value);
-  if (type === null || !MAP_TYPES.includes(type)) {
+  if (type === null || !isMapType(type)) {
     return fail(
-      `マップ形式で書けるのは type: ${MAP_TYPES.join(' / ')} だけです。ほかの部品は「${safeToken(id)}: 種類 番地 …」の 1 行で書きます`,
+      `マップ形式で書けるのは type: device / ic3 / dipN / sipN だけです。ほかの部品は「${safeToken(id)}: 種類 番地 …」の 1 行で書きます`,
       // 指すのは部品の ID の行 (1 行形式で書き直す行)。
       line,
     );
+  }
+
+  if (isChipType(type)) {
+    const problem = chipProblem(id, type, fields);
+    if (problem !== null) return fail(problem, fields.get('model')?.line ?? line);
   }
 
   const atField = fields.get('at');
@@ -98,7 +112,7 @@ export function parseDevicePart(
   const pinsField = fields.get('pins');
   const modelField = fields.get('model');
   const pins = modelField === undefined
-    ? readPins(id, pinsField, line)
+    ? isChipType(type) ? readChipPins(id, type, pinsField, line) : readPins(id, pinsField, line)
     : readModelPins(id, modelField, pinsField, line);
   if (!pins.ok) return pins;
   if (type === IC3) {
@@ -122,6 +136,52 @@ export function parseDevicePart(
     spelling: [atToken], written: type,
     ...(modelName === null ? {} : { model: { name: modelName, pins: pinsField !== undefined, label: written.value !== null } }),
   });
+}
+
+/** `dipN` `sipN` をマップ形式で書けない理由。無ければ null。 */
+function chipProblem(id: string, type: string, fields: ReadonlyMap<string, Field>): string | null {
+  if (lookupPartType(type) === null) {
+    const family = partTypeNames().filter((name) => isChipType(name) && name.startsWith(type.slice(0, 3)));
+    return `${safeToken(type)} はありません (${family.join(' / ')})`;
+  }
+  if (fields.has('model')) return `${type} の型番は label: に書きます (model: は機器 (device) と ic3 だけ)`;
+  return fields.has('pins') ? null
+    : `部品 ${safeToken(id)} のピンの名前 (pins: [名前, …]) を書きます。名前が要らなければ「${safeToken(id)}: ${type} 番地 [型番]」の 1 行で書きます`;
+}
+
+/** `dipN` `sipN` のピンの名前。**ピンの数だけ、1 番から順に**並べる。 */
+function readChipPins(id: string, type: string, field: Field | undefined, line: number): Result<readonly string[]> {
+  const read = readNames(field, line, CHIP_PIN_NAME, '半角の英数字と記号', CHIP_NAME_LENGTH);
+  if (!read.ok) return read;
+  const names = read.value;
+  const at = field?.line ?? line;
+  // 配線の端は大文字小文字を区別せずに引くので、`Q` と `q` も同じ名前。
+  const repeated = repeatedPinName(names, type) ?? repeatedIgnoringCase([...new Set(names)]);
+  if (repeated !== undefined) return fail(twice(repeated), at, repeated);
+  const problem = writtenPinsProblem(names, Object.keys(lookupPartType(type)?.pins ?? {}).length, safeToken);
+  return problem === null ? ok(names) : fail(`部品 ${safeToken(id)}: ${problem}`, at);
+}
+
+const repeatedIgnoringCase = (names: readonly string[]): string | undefined => {
+  const lower = names.map((name) => name.toLowerCase());
+  return names.find((_, index) => lower.indexOf(lower[index] ?? '') !== index);
+};
+
+const twice = (name: string): string => `ピンの名前 ${safeToken(name)} が 2 回あります (大文字小文字は区別しません)`;
+
+/** ピンの名前の字。YAML が数と読む名前 (`1.10`) は、書いたとおりの綴りを取る。 */
+const nameOf = (node: unknown): string | null =>
+  (isScalar(node) && typeof node.value === 'number' ? node.source ?? String(node.value) : textOf(node));
+
+/** `pins:` の並びを字にする。1 つずつの綴りだけを見る。 */
+function readNames(field: Field | undefined, line: number, pattern: RegExp, letters: string, longest: number = LIMITS.idLength): Result<readonly string[]> {
+  if (!isSeq(field?.value)) return fail('pins は [VCC, GND] のように名前を並べて書きます', field?.line ?? line);
+  const names = field.value.items.map(nameOf);
+  const bad = names.findIndex((name) => name === null || !pattern.test(name) || name.length > longest);
+  if (bad >= 0) {
+    return fail(`ピンの名前 ${safeToken(names[bad] ?? '?')} は使えません (${letters} だけの ${longest} 文字まで)`, field.line, names[bad] ?? undefined);
+  }
+  return ok(names.filter((name) => name !== null));
 }
 
 type Field = { readonly value: unknown; readonly line: number };
@@ -175,27 +235,16 @@ function readPins(
   line: number,
 ): Result<readonly string[]> {
   if (field === undefined) return fail(`部品 ${safeToken(id)} のピンの名前 (pins: [名前, …]) を書きます`, line);
-  if (!isSeq(field.value)) return fail('pins は [VCC, GND] のように名前を並べて書きます', field.line);
+  const read = readNames(field, line, PIN_NAME, '英数字と _ + -');
+  if (!read.ok) return read;
+  const names = read.value;
 
-  const names: string[] = [];
-  const seen = new Set<string>();
-  for (const item of field.value.items) {
-    const name = textOf(item);
-    if (name === null || !PIN_NAME.test(name) || name.length > LIMITS.idLength) {
-      return fail(
-        `ピンの名前 ${safeToken(name ?? '?')} は使えません (英数字と _ + - だけの ${LIMITS.idLength} 文字まで)`,
-        field.line, name ?? undefined,
-      );
-    }
-    if (DIGITS.test(name)) {
-      return fail(`ピンの名前 ${safeToken(name)} は数字だけなので使えません (番号は ${safeToken(id)}.${name} で指せます)`, field.line, name);
-    }
-    if (seen.has(name.toLowerCase())) {
-      return fail(`ピンの名前 ${safeToken(name)} が 2 回あります (大文字小文字は区別しません)`, field.line, name);
-    }
-    seen.add(name.toLowerCase());
-    names.push(name);
+  const digits = names.find((name) => DIGITS.test(name));
+  if (digits !== undefined) {
+    return fail(`ピンの名前 ${safeToken(digits)} は数字だけなので使えません (番号は ${safeToken(id)}.${digits} で指せます)`, field.line, digits);
   }
+  const repeated = repeatedIgnoringCase(names);
+  if (repeated !== undefined) return fail(twice(repeated), field.line, repeated);
 
   if (names.length < MIN_PINS) return fail(`ピンは ${MIN_PINS} 本から書けます`, field.line);
   if (names.length > LIMITS.devicePins) return fail(`ピンは ${LIMITS.devicePins} 本までです`, field.line);

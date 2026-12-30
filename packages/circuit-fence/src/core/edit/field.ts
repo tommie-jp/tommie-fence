@@ -116,7 +116,7 @@ export function setField(source: string, handle: string, field: PartField, text:
   // 機器はブロックで書くので、値は `label:` の 1 行に書く (`device.ts`)。
   // 種類はマップ形式そのものを決めるので替えられない。ID は名前の変更の道で替える。
   if (isDevicePart(part)) {
-    if (field !== 'value') return fail(`${partId}: 機器 (device) の${field === 'type' ? '種類' : 'この欄'}は升目からは替えられません。ブロックを手で書き換えます`, part.line);
+    if (field !== 'value') return fail(`${partId}: ブロックで書いた部品の${field === 'type' ? '種類' : 'この欄'}は升目からは替えられません。ブロックを手で書き換えます`, part.line);
     // 機器の名前は空白を含んでよい (`Analog Discovery`)。YAML に書けない字は引用符で囲む。
     if (/[\r\n]/.test(text)) return fail('改行を含む字は書けません', part.line);
     if ([...text].length > LIMITS.valueLength) return fail(`長すぎます (${LIMITS.valueLength} 文字まで)`, part.line);

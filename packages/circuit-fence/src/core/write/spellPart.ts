@@ -102,7 +102,7 @@ export function spellPartBlock(part: PartSpec): readonly string[] {
     `${FIELD_INDENT}at: ${part.spelling[0] ?? ''}`,
     ...(model === undefined ? [] : [`${FIELD_INDENT}model: ${yamlScalar(model.name)}`]),
     ...(!hasLabel || part.value === null ? [] : [`${FIELD_INDENT}label: ${yamlScalar(part.value)}`]),
-    ...(hasPins ? [`${FIELD_INDENT}pins: [${part.pinNames.join(', ')}]`] : []),
+    ...(hasPins ? [`${FIELD_INDENT}pins: [${part.pinNames.map(yamlScalar).join(', ')}]`] : []),
     ...(turn.length === 0 ? [] : [`${FIELD_INDENT}turn: ${turn.join(' ')}`]),
   ];
 }

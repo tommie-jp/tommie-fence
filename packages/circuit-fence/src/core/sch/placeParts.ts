@@ -9,7 +9,7 @@ import type { Address } from '../model/address.ts';
 import type { Circuit } from '../model/circuit.ts';
 import { pinPlacesOnGrid } from '../model/pinCells.ts';
 import type { Standard } from '../standard.ts';
-import { partTypeOf, pinRefName } from '../parts.ts';
+import { isNamedHeader, partTypeOf, pinRefName } from '../parts.ts';
 import type { PartType, PinSide } from '../parts.ts';
 import type { FenceError, MultiTerminalPart, OneTerminalPart, PartSpec, StyleSpec, TwoTerminalPart } from '../types.ts';
 import { partAnchorPoint } from '../draw/drawCircuit.ts';
@@ -209,7 +209,8 @@ function twoTerminalPart(part: TwoTerminalPart, ground: Ground): OutPart {
 
 /** 割り当てがあり、どのピンも同じ辺に出るように置ければ KiCad の記号、ほかは箱。 */
 function aroundPart(part: PartSpec, at: Mm, spots: readonly Spot[], isCell: boolean, ground: Ground): OutPart {
-  const native = ground.hasNative ? NATIVE_SYMBOLS.get(part.type) : undefined;
+  // ピンに名前を付けた `sipN` は箱で書く (KiCad の汎用のコネクタは、名前が `Pin_1` に決まっている)。
+  const native = ground.hasNative && !isNamedHeader(part) ? NATIVE_SYMBOLS.get(part.type) : undefined;
   const numbered = spots.map((spot) => ({ ...spot, number: native?.pins?.[isCell ? spot.name : spot.anchor ?? ''] ?? '', isCell }));
   const place = native === undefined || numbered.some(({ number }) => number === '') ? null : placeAround(native, at, numbered);
   const text = place === null ? null : embeddedText(place.ref);

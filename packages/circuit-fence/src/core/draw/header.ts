@@ -1,7 +1,7 @@
 import { boxPinoutOf } from '../icLayouts.ts';
 import { toPoint } from '../model/address.ts';
 import { NOTE_INK } from '../notes.ts';
-import { DEVICE, IC, SEG7_TYPES, isMapForm, isTurned, partTypeOf, seg7DeviceBox } from '../parts.ts';
+import { DEVICE, IC, SEG7_TYPES, isNamedHeader, isTurned, partTypeOf, seg7DeviceBox } from '../parts.ts';
 import type { PartType } from '../parts.ts';
 import { headerStepOf } from '../pinGrid.ts';
 import { labelText, valueText } from '../tex/figureText.ts';
@@ -10,7 +10,7 @@ import { namePlace } from '../tex/multiPlace.ts';
 import { NO_UNIT } from '../tex/partText.ts';
 import { icBox, icGeometry, icStepOf } from '../tex/icShape.ts';
 import type { IcGeometry } from '../tex/icShape.ts';
-import { deviceBox, headerGeometry } from '../tex/shapes.ts';
+import { deviceBox, headerGeometry, sipBox } from '../tex/shapes.ts';
 import type { MultiTerminalPart } from '../types.ts';
 import type { Canvas } from './canvas.ts';
 import { CAP_HEIGHT, PT_PER_CM } from './metrics.ts';
@@ -41,13 +41,14 @@ function headerOf(part: MultiTerminalPart, pitch: number): Header | null {
     const box = seg7DeviceBox(part.type, part.value);
     return { type, shape: headerGeometry(box.pins, box.halfWidth, box.nameArea, headerStepOf(pitch)) };
   }
-  if (part.type !== DEVICE || !isMapForm(part)) return null;
-  const box = deviceBox(part.pinNames, part.value);
+  if (!isNamedHeader(part)) return null;
+  const box = (part.type === DEVICE ? deviceBox : sipBox)(part.pinNames, part.value);
   return { type, shape: headerGeometry(box.pins, box.halfWidth, box.nameArea, headerStepOf(pitch)) };
 }
 
-/** 自前で宣言した箱の種類か (機器・働きで並べた IC・7 セグ)。 */
-export const isHeaderType = (type: string): boolean => type === DEVICE || type === IC || SEG7_TYPES.includes(type);
+/** 自前で宣言した箱の部品か (機器・名前を付けた `sipN`・働きで並べた IC・7 セグ)。 */
+export const isHeaderPart = (part: MultiTerminalPart): boolean =>
+  part.type === DEVICE || part.type === IC || SEG7_TYPES.includes(part.type) || isNamedHeader(part);
 
 export const isDrawableHeader = (part: MultiTerminalPart, pitch: number): boolean => {
   const header = headerOf(part, pitch);

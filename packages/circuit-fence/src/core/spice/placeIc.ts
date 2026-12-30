@@ -63,6 +63,15 @@ function chipOf(part: MultiTerminalPart, pinNode: PinNode): Chip | null {
   return { model: pinout.model, names: pinout.names, nodeOf: (name) => pinNode(part.id, `pin ${pinout.names.indexOf(name) + 1}`) };
 }
 
+/** `pins:` に書いた名前のうち、部品カードでは別の番号のピンの名前。**どちらが正しいか決められない**ので、黙って片方で回さない。 */
+const movedPin = (part: MultiTerminalPart, { names }: Chip): string | undefined => {
+  const known = names.map((name) => name.toLowerCase());
+  return part.pinNames?.find((name, index) => {
+    const lower = name.toLowerCase();
+    return lower !== 'nc' && known[index] !== lower && known.includes(lower);
+  });
+};
+
 /** 三端子レギュレーターの足 (`regulator` の記号は IN・GND・OUT。LM317 では GND の足が ADJ)。 */
 const REGULATOR_ANCHORS: readonly string[] = ['pin 1', 'pin 2', 'pin 3'];
 
@@ -280,6 +289,8 @@ export function placeIc(deck: IcDeck, part: MultiTerminalPart, parts: readonly P
     return ampChip === null ? placeTimer(deck, part, drawn) : placeKicadAmps(deck, part, ampChip, setting);
   }
   const chip = /^dip\d+$/.test(part.type) || part.type === IC ? chipOf(part, pinNode) : null;
+  const moved = chip === null ? undefined : movedPin(part, chip);
+  if (moved !== undefined) return deck.refuse(part, `pins: のピンの並びが、${safeToken(part.value ?? '')} の部品カードと違います (${safeToken(moved)} の番号)。どちらかを直すか、${leaveOutHint(part.id)}`);
   const amps = chip !== null && Object.hasOwn(AMPS, chip.model) ? AMPS[chip.model] as AmpChip : null;
   const isTimer = chip !== null && Object.hasOwn(TIMERS, chip.model);
   if (chip === null || (amps === null && !isTimer)) {

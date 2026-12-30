@@ -4,7 +4,8 @@ import { isMapForm } from '../parts.ts';
 import type { PartSpec } from '../types.ts';
 
 /**
- * 機器 (`device`) を升目から触るときの書き換え (52 の docs/66 の段 1)。
+ * ブロックで書いた部品 (機器 `device`・`ic3`・ピンに名前を付けた `dipN` `sipN`) を升目から触るときの書き換え
+ * (52 の docs/66 の段 1)。
  *
  * **機器はブロックで書く** (`M1:` の下に `type:` `at:` `pins:` …)。1 行を組み直す
  * 部品の道 (`writeFence`) に乗せると、鍵の行を 1 行形式で上書きして下の行が
@@ -16,11 +17,11 @@ import type { PartSpec } from '../types.ts';
  * 中の空行や浅いコメントで途切れ、消すと中身が宙に残った (コードレビューで出た)。
  */
 
-/** ブロックで書かれた部品 (機器と、ピンの名前を並べた `ic3`)。 */
+/** ブロックで書かれた部品 (機器と、ピンの名前を並べた `ic3` `dipN` `sipN`)。 */
 export const isDevicePart = isMapForm;
 
 /** 1 行に並べた形 (`M1: {type: device, …}`) は升目から書き換えない。 */
-export const FLOW_DEVICE = '1 行に並べた形の機器は升目からは書き換えられません。手で書き換えます';
+export const FLOW_DEVICE = '1 行に並べた形 ({ … }) の部品は升目からは書き換えられません。手で書き換えます';
 
 type Block = {
   /** 鍵の行。 */

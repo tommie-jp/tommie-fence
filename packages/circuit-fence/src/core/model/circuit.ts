@@ -191,7 +191,7 @@ function gateNumberNotice(part: PartSpec): FenceError[] {
 
 /**
  * 型番がピンの名前の表に無い DIP のお知らせ (52 の docs/95 の決め 3)。**エラーには
- * しない** — 表に無い IC も番号で描ければ試せる。直し方は 2 つ (表に足す・`device`)。
+ * しない** — 表に無い IC も番号で描ければ試せる。直し方は 2 つ (表に足す・`pins:` を書く)。
  */
 function unnamedDipNotice(part: PartSpec): FenceError[] {
   const unnamed = unnamedDip(part);
@@ -200,7 +200,7 @@ function unnamedDipNotice(part: PartSpec): FenceError[] {
     ? `${part.type} の型番は表にありません`
     : `${part.type} で表にあるのは ${unnamed.known.join(' / ')}`;
   return [fenceError(
-    `${part.id} の型番 ${safeToken(unnamed.model)} のピンの名前は表に無いので、番号で描きました (${known}。表に無い IC のピンに名前を出すなら device で pins: を書きます)`,
+    `${part.id} の型番 ${safeToken(unnamed.model)} のピンの名前は表に無いので、番号で描きました (${known}。名前を出すなら type: ${part.type} をマップ形式で書き、pins: に並べます)`,
     part.line,
   )];
 }

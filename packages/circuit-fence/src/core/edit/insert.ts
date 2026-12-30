@@ -288,7 +288,7 @@ export function duplicatePart(source: string, handle: string, newId: string): Re
   const original = partOfHandle(doc.parts, handle);
   // 機器はブロックで書くので、1 行を写す道では写せない。
   if (original !== null && isDevicePart(original)) {
-    return fail(`${handle}: 機器 (device) は升目からは写せません。ブロックを写して ID と at: を書き換えます`, original.line);
+    return fail(`${handle}: ${original.type} はブロックで書いてあるので、升目からは写せません。ブロックを写して ID と at: を書き換えます`, original.line);
   }
   const found = locatePart(doc, lines, handle);
   if (found === null) return fail(`部品が見つかりません: ${handle}`, null);

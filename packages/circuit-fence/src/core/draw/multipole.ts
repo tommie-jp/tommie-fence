@@ -20,7 +20,7 @@ import { CAP_HEIGHT, DEG, PT_PER_CM } from './metrics.ts';
 import { hasPinFont, placeOf, putGateNumbers, putNode, putPinNames } from './place.ts';
 import type { Place } from './place.ts';
 import { dipShape, dipchipShape, isDip, putDipNumbers, showsDipNumbers } from './dip.ts';
-import { drawHeader, headerPinPoint, isDrawableHeader, isHeaderType } from './header.ts';
+import { drawHeader, headerPinPoint, isDrawableHeader, isHeaderPart } from './header.ts';
 import { drawKicad, isDrawableKicad, isKicadType, kicadPinPoint } from './kicad.ts';
 import type { CaptionShift } from './captionMove.ts';
 import type { Vec } from './metrics.ts';
@@ -90,7 +90,7 @@ function multipoleOf(part: MultiTerminalPart, standard: Standard, pitch: number)
  */
 export function isDrawableMultipole(part: MultiTerminalPart, standard: Standard, pitch: number = DEFAULT_PITCH): boolean {
   // 自前で宣言した箱の部品 (機器・IC) は寸法の関数から組む (header.ts)。
-  if (isHeaderType(part.type)) return isDrawableHeader(part, pitch);
+  if (isHeaderPart(part)) return isDrawableHeader(part, pitch);
   if (isKicadType(part.type)) return isDrawableKicad(part);
   const type = partTypeOf(part);
   const symbol = type === null ? null : multipoleOf(part, standard, pitch)?.symbol ?? null;
@@ -226,7 +226,7 @@ function drawValues(canvas: Canvas, part: MultiTerminalPart, type: PartType, anc
 
 /** ピンを指す線の端 (図の座標、pt)。描けない部品なら null。 */
 export function pinPoint(part: MultiTerminalPart, anchor: string, pitch: number, standard: Standard): Vec | null {
-  if (isHeaderType(part.type)) return headerPinPoint(part, anchor, pitch);
+  if (isHeaderPart(part)) return headerPinPoint(part, anchor, pitch);
   if (isKicadType(part.type)) return kicadPinPoint(part, anchor, pitch);
   const placed = multipoleOf(part, standard, pitch);
   const at = placed?.symbol.anchors[anchor];
@@ -236,7 +236,7 @@ export function pinPoint(part: MultiTerminalPart, anchor: string, pitch: number,
 }
 
 export function drawMultipole(canvas: Canvas, part: MultiTerminalPart, pitch: number, wire: number, standard: Standard, moves?: CaptionShift): void {
-  if (isHeaderType(part.type)) {
+  if (isHeaderPart(part)) {
     drawHeader(canvas, part, pitch, wire);
     return;
   }

@@ -69,6 +69,10 @@ export function deviceBox(names: readonly string[], label: string | null): Devic
   return { pins: names.length, halfWidth: tenthsUp(Math.max(DEVICE_MIN_HALF_WIDTH, (nameArea + labelArea) / 2)), nameArea };
 }
 
+/** ピンに名前を付けた `sipN` の箱の寸法。番号も刷る (`1 VCC`) ので、番号のぶん広い。 */
+export const sipBox = (names: readonly string[], label: string | null): DeviceBox =>
+  deviceBox(names.map((name, index) => `${index + 1} ${name}`), label);
+
 /** 形の名前。**寸法が違えば別の形**にする (TeX の形は寸法を引数に取れない)。 */
 export const deviceShapeName = (box: DeviceBox): string =>
   `dev${box.pins}w${Math.round(box.halfWidth * 10)}n${Math.round(box.nameArea * 10)}`;

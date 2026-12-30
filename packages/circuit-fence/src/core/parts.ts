@@ -1,5 +1,5 @@
 import { lookupBoardPart, lookupConnectorSymbol, lookupDiscrete, lookupNamedChip, lookupPinout, pinoutModels } from 'fence-kit';
-import { DGFET_SHAPE, dipSwitchShapeName, OPTO_SHAPE, RELAY_SHAPE, REGULATOR_SHAPE, SMA_SHAPE, TAPPED_TRANSFORMER_SHAPES, deviceBox, deviceShapeName, connectorShapeName } from './tex/shapes.ts';
+import { DGFET_SHAPE, dipSwitchShapeName, OPTO_SHAPE, RELAY_SHAPE, REGULATOR_SHAPE, SMA_SHAPE, TAPPED_TRANSFORMER_SHAPES, deviceBox, deviceShapeName, sipBox, connectorShapeName } from './tex/shapes.ts';
 import type { BoardPart, DiscreteKind, NamedChip } from 'fence-kit';
 import type { DeviceBox } from './tex/shapes.ts';
 import { lookupIcPinout, type IcPinout } from './icLayouts.ts';
@@ -424,7 +424,7 @@ const dipCountOf = (type: string): number | null => {
  */
 export function unnamedDip(part: PartSpec): { readonly model: string; readonly known: readonly string[] } | null {
   const count = dipCountOf(part.type);
-  if (count === null || part.kind !== 'multi-terminal' || part.value === null) return null;
+  if (count === null || part.kind !== 'multi-terminal' || part.value === null || isMapForm(part)) return null;
   if (lookupPinout(part.value, count) !== null) return null;
   return { model: part.value, known: pinoutModels(count) };
 }
@@ -741,8 +741,10 @@ const DUAL_GATE_FET: PartType = {
   pinFont: '\\scriptsize',
 };
 
-/** マップ形式で書ける種類。ピンの名前を並べるので 1 行に畳めない形がある。 */
-export const MAP_TYPES: readonly string[] = [DEVICE, IC3];
+// ピンの数で呼ぶ箱 (`dip8` `sip4`) は、表に無い本数も含む。
+export const isChipType = (type: string): boolean => /^(dip|sip)\d+$/.test(type);
+/** マップ形式で書ける種類か。ピンの名前を並べるので 1 行に畳めない形がある。 */
+export const isMapType = (type: string): boolean => type === DEVICE || type === IC3 || isChipType(type);
 
 /**
  * ブロック (マップ形式) で書かれた部品か。**ピンの名前の並びを持つのはマップ形式
@@ -752,6 +754,14 @@ export const isMapForm = (
   part: PartSpec,
 ): part is MultiTerminalPart & { readonly pinNames: readonly string[] } =>
   part.kind === 'multi-terminal' && part.pinNames !== undefined;
+
+/** 片側にピンの名前を並べた箱 (機器と、名前を付けた `sipN`) か。 */
+export const isNamedHeader = (part: PartSpec): part is MultiTerminalPart & { readonly pinNames: readonly string[] } =>
+  isMapForm(part) && part.type !== IC3 && dipCountOf(part.type) === null;
+
+// 名前を付けた `sipN` は機器と同じ箱に、番号も刷る。
+const sipNamed = (names: readonly string[], label: string | null): PartType =>
+  ({ ...deviceChip(names, label), symbol: deviceShapeName(sipBox(names, label)), pinNumbers: names.map((_, index) => `${index + 1}`) });
 
 /**
  * 3 ピンの IC。**箱は三端子レギュレータと同じ** (1 = 左、2 = 下、3 = 右)。
@@ -1561,8 +1571,8 @@ export const lookupPartType = (name: string): PartType | null =>
  * 長さで箱の幅が変わる。部品を手に持っている所はこちらを使う。
  */
 export function partTypeOf(part: PartSpec): PartType | null {
-  if (isMapForm(part) && part.type === DEVICE) return deviceChip(part.pinNames, part.value);
   if (isMapForm(part) && part.type === IC3) return ic3Chip(part.pinNames);
+  if (isNamedHeader(part)) return part.type === DEVICE ? deviceChip(part.pinNames, part.value) : sipNamed(part.pinNames, part.value);
   // 働きで並べた IC は型番で並びを引く (無い型番は 1 行の読み手が断る)。
   if (part.type === IC && part.kind === 'multi-terminal') {
     const pinout = lookupIcPinout(part.value);
@@ -1571,11 +1581,11 @@ export function partTypeOf(part: PartSpec): PartType | null {
   if (part.type === KICAD && part.kind === 'multi-terminal') return kicadChipOf(part.id, part.value) ?? PART_TYPES.kicad;
   // 7 セグは箱に型番を刷るので、型番の長さで箱の幅が変わる (機器と同じ)。
   if (isSeg7(part.type) && part.kind === 'multi-terminal') return seg7Box(part.type, part.value);
-  // DIP は型番がピンの名前の表にあれば名前を刷る (52 の docs/95)。無ければ番号だけ。
+  // DIP は `pins:` の名前か、型番の表の名前を刷る (52 の docs/95・231)。無ければ番号だけ。
   const count = dipCountOf(part.type);
-  const pinout = count === null || part.kind !== 'multi-terminal' ? null : lookupPinout(part.value, count);
-  if (count !== null && pinout !== null) {
-    return namedDip(count, pinout.names, part.kind === 'multi-terminal' && part.turn.rotate % 180 === 90);
+  const names = count === null || part.kind !== 'multi-terminal' ? undefined : part.pinNames ?? lookupPinout(part.value, count)?.names;
+  if (count !== null && names !== undefined) {
+    return namedDip(count, names, part.kind === 'multi-terminal' && part.turn.rotate % 180 === 90);
   }
   return lookupPartType(part.type);
 }
