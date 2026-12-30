@@ -721,13 +721,16 @@ function placeSip(spec: PartSpec, board: Board, base: PartBase, pinCount: number
 
   // **1 列に並ぶ形の `r180` は名前を逆順にする。** 升は同じで、端が入れ替わる
   // (2 列の形と違って一周にならないので、半周ではなく逆順)。
-  const ordered = spec.turn.rotate === 0 ? names : [...names].reverse();
+  // 番号も名前と一緒に入れ替わる (`U1.1` はいつも 1 番のピン)。
+  const numbered = names.map((name, index) => ({ name, number: String(index + 1) }));
+  const ordered = spec.turn.rotate === 0 ? numbered : numbered.reverse();
   return ok({
     ...base,
     kind: 'sip',
     bridges: [],
-    pins: ordered.map((name, index) => ({
+    pins: ordered.map(({ name, number }, index) => ({
       name,
+      ...(name === number ? {} : { number }),
       address: { kind: 'hole', row: anchor.value.row, col: anchor.value.col + index } satisfies Address,
     })),
   });

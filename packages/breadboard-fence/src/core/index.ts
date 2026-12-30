@@ -815,7 +815,7 @@ function nearbyPins(part: PlacedPart, wanted: string): string {
   // 名前で呼ぶ DIP は、書き出しが合わなくてもピンの名前を並べる (8〜16 本なので読める)。
   const numbered = part.pins.filter((pin) => pin.number !== undefined);
   if (numbered.length === 0) return '';
-  return ` (ピンは ${numbered.map((pin) => safeToken(pin.name)).join(' / ')}。DIP の番号でも指せます)`;
+  return ` (ピンは ${numbered.map((pin) => safeToken(pin.name)).join(' / ')}。${part.kind === 'sip' ? '' : 'DIP の'}番号でも指せます)`;
 }
 
 /** 線の端の種類 (fence-check の Scene)。レールの穴・板の外の機器のピン・そのほかの穴。 */

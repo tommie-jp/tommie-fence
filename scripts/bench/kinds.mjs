@@ -14,7 +14,7 @@ const GROUPS = {
   after: 'AI の結果を見る (AI は呼ばない)',
   mcp: 'MCP サーバーの速さ',
   draw: '図を描く時間・メモリ・大きさ (場所を書かなければ例の図)',
-  check: '検査の質 (100 点満点)',
+  check: '検査の質 (100 点満点。pin-names は不合格の数)',
   kicad: 'KiCad の記号',
 };
 
@@ -43,6 +43,7 @@ export const KINDS = [
   { name: 'misses', group: 'check', script: 'bench:misses', inAll: true, about: '正しい図をわざと 1 か所壊し、fence_check が気づくかを数える' },
   { name: 'erc', group: 'check', script: 'bench:erc', about: '壊した図に KiCad の ERC が言うことを正解にして、fence_check を採点する (Docker が要る)' },
   { name: 'tools', group: 'check', script: 'bench:tools', inAll: true, about: 'MCP の道具を 1 つずつ採点する (--only=compare で選ぶ)' },
+  { name: 'pin-names', group: 'check', script: 'pin-names', inAll: true, about: '部品カードの全部を書ける姿の全部で描き、ピンの名前が図に出るかを確かめる (不合格の数。型番を書けばその部品だけ)' },
   { name: 'cir', group: 'check', script: 'bench:cir', about: '図から書き出した計算を、人の書いた LTspice の .cir とくらべる (教科書の場所を書く)' },
   { name: 'kicad', group: 'kicad', script: 'kicad:sweep', inAll: true, about: '約 23,000 個を全部描いて、崩れを探す' },
   { name: 'kicad-nets', group: 'kicad', script: 'kicad:nets', inAll: true, about: '全部のピンに線を引いて、ネットリストを確かめる' },

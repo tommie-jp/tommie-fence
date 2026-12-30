@@ -59,6 +59,8 @@ jobs:
       - run: node --experimental-transform-types --disable-warning=ExperimentalWarning --test scripts/bench-tools/tools.test.mjs
       # 書かれた文書を壊していないか (docs/compatibility.ja.md)。固定した控えと比べる。
       - run: npm run compat:check
+      # 部品カードのピンの名前が、書ける姿の全部で図に出るか。
+      - run: npm run pin-names:check
 
   check:
     runs-on: ubuntu-latest

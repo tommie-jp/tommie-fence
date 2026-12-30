@@ -1,4 +1,4 @@
-import { packageHalfWidth, packageReach } from 'fence-kit';
+import { directSotPins, packageHalfWidth, packageReach } from 'fence-kit';
 import type { SmdSpec } from 'fence-kit';
 import { edgeLength, edgePoint } from '../model/board.ts';
 import type { Axis } from '../geometry/shapes.ts';
@@ -278,13 +278,15 @@ export function footprintOf(
       if (spec === null || spec.kind !== 'sot') return { ok: false, reason: `${part.id} の姿を引けません` };
       const angle = part.orient?.turn ?? 0;
       const mirror = part.orient?.mirror ?? false;
+      // 型番の表のパッケージが同じ SOT なら、番号でなくピンの名前で呼ぶ (`nets:` には番号でも書ける)。
+      const names = directSotPins(part.type, part.variant, part.value);
       return {
         ok: true,
         value: {
           part, center: part.at, angle, mirror,
           outline: placeRect(part.at, angle, mirror, sotOutline(spec)),
-          pins: sotPins(spec).map((pin) => ({
-            ...pin, points: pin.points.map((point) => place(part.at, angle, mirror, point.x, point.y)),
+          pins: sotPins(spec).map((pin, index) => ({
+            ...pin, name: names?.[index] ?? pin.name, points: pin.points.map((point) => place(part.at, angle, mirror, point.x, point.y)),
           })),
         },
       };
