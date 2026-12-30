@@ -26,6 +26,10 @@ h3{font-size:13px;font-weight:600;margin:0 0 2px}
 :root[data-display="fullscreen"] .stage{flex:1 1 0;min-height:60vh;max-height:none;container-type:size}
 :root[data-display="fullscreen"] .stage:not(.zoomed) img{width:min(100cqw,calc(100cqh * var(--ratio,1)));height:auto;max-width:100%;max-height:none}
 .toolbar{display:flex;align-items:center;gap:6px;margin:8px 0 0;flex-wrap:wrap}
+.layers{display:flex;align-items:center;gap:6px;margin:6px 0 0;flex-wrap:wrap}
+.layers .quiet{margin:0;font-size:12px}
+.layer[aria-pressed="true"]{border-color:var(--fg)}
+.layer[aria-pressed="false"]{color:var(--dim);background:transparent;border-style:dashed;text-decoration:line-through}
 .gap{flex:1 1 auto}
 button{font:inherit;color:var(--fg);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:4px 10px;min-height:32px;cursor:pointer}
 button:focus-visible{outline:2px solid var(--color-ring-primary,#4c8bf5);outline-offset:1px}

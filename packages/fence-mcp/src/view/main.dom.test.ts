@@ -288,6 +288,19 @@ describe('束ねた画面を、公式の宿主側の実装と本物のサーバ�
     expect(asked).toHaveLength(1);
   });
 
+  it('層の釦を押すと、画面を組み直さずに、その層だけが消えて戻る', async () => {
+    await vi.waitFor(() => expect($('[data-act="layer"][data-value="part"]')).not.toBeNull());
+    const image = $('#figure');
+    const shown = src();
+    expect(shown).toContain(encodeURIComponent('<g data-layer="part">'));
+    press('[data-act="layer"][data-value="part"]');
+    expect(src()).toContain(encodeURIComponent('<g data-layer="part" display="none">'));
+    expect($('[data-act="layer"][data-value="part"]')?.getAttribute('aria-pressed')).toBe('false');
+    expect($('#figure')).toBe(image);
+    press('[data-act="layer"][data-value="part"]');
+    expect(src()).toBe(shown);
+  });
+
   it('SVG を取れなければ、PNG のまま出しておく', async () => {
     bridge.oncalltool = () => Promise.reject(new Error('取り次げません'));
     const { args, result } = await render(PERF);

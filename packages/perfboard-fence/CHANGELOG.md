@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- 描く関数の引数 `layers: true` で、描いた物を層ごと (`<g data-layer="wire">` など) に包む。書かなければ図は今までと同じ
+
 ### Changed
 
 - **直付けの `transistor/sot23` に SOT-23 の型番 (`2N7002` `BSS84`) を書くと、ネットリストがピンの名前で呼ぶ** (`Q1.1` `Q1.2` `Q1.3` → `Q1.G` `Q1.S` `Q1.D`)。

@@ -1,3 +1,5 @@
+import { hideLayers, layersOf } from 'fence-kit/layers';
+import type { FigureLayer } from 'fence-kit/layers';
 import { isBag } from './link.ts';
 import type { Bag } from './link.ts';
 
@@ -52,6 +54,8 @@ const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filt
 
 const str = (value: unknown, fallback = ''): string => (typeof value === 'string' ? value : fallback);
 
+const svgAddress = (svg: string): string => `${SVG_HEAD}${encodeURIComponent(svg)}`;
+
 /** content の 1 つを、画像のアドレスにする。SVG の文字は `data:` の SVG にする。 */
 function imageOf(block: unknown): string | null {
   if (!isBag(block)) return null;
@@ -62,7 +66,7 @@ function imageOf(block: unknown): string | null {
   }
   if (block['type'] === 'text') {
     const svg = str(block['text']).trim();
-    return svg.startsWith('<svg') || svg.startsWith('<?xml') ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : null;
+    return svg.startsWith('<svg') || svg.startsWith('<?xml') ? svgAddress(svg) : null;
   }
   return null;
 }
@@ -107,6 +111,7 @@ export function modelOf(result: Bag): ViewModel {
 }
 
 const SVG_PREFIX = 'data:image/svg+xml';
+const SVG_HEAD = `${SVG_PREFIX};charset=utf-8,`;
 
 /** その図は SVG で出ている (拡大してもぼけない)。 */
 export const isVector = (figure: FigureView): boolean => figure.image?.startsWith(SVG_PREFIX) === true;
@@ -122,3 +127,18 @@ export const withImage = (model: ViewModel, index: number, image: string): ViewM
   ...model,
   figures: model.figures.map((figure) => (figure.index === index ? { ...figure, image } : figure)),
 });
+
+const svgOf = (figure: FigureView): string | null =>
+  (figure.image?.startsWith(SVG_HEAD) === true ? decodeURIComponent(figure.image.slice(SVG_HEAD.length)) : null);
+
+/** その図で出し入れできる層 (奥から手前の順)。SVG が届いていない図と、層の無い図 (計器の画面・グラフ) は空。 */
+export function figureLayers(figure: FigureView): readonly FigureLayer[] {
+  const svg = svgOf(figure);
+  return svg === null ? [] : layersOf(svg);
+}
+
+/** 選んだ層を隠した、画像のアドレス。届いた画像 (`figure.image`) は変えない。 */
+export function imageHiding(figure: FigureView, hidden: readonly FigureLayer[]): string | null {
+  const svg = hidden.length === 0 ? null : svgOf(figure);
+  return svg === null ? figure.image : svgAddress(hideLayers(svg, hidden));
+}

@@ -1,3 +1,4 @@
+import { liftText } from 'fence-kit';
 import {
   ANSWER_NOW, NO_FENCE, doneLines, figureReport, figureText, headLines, runDocument, runJob, summaryLine, versionsLine, versionsOf,
   withTidied,
@@ -116,9 +117,10 @@ function svgOf(figure: Figure): { readonly svg: string | null; readonly said: re
 /**
  * 単体で見られる SVG。circuit の線は読み手の文字色を拾うので、そのまま `<img>` やファイルで開くと色が決まらない。
  * PNG に焼く前と同じ色を付ける。ほかの図は、もとから単体で見られる。
+ * 層の印が付いた図 (回路図と基板の図) は、字を一番手前の層へ移す (会話の中の画面が、層ごとに出し入れする)。
  */
 function standaloneOf(figure: Figure, svg: string): string {
-  return figure.ran.circuit === null ? svg : paintCircuit(figure.ran.circuit, svg);
+  return liftText(figure.ran.circuit === null ? svg : paintCircuit(figure.ran.circuit, svg));
 }
 
 type Drawn = {
@@ -230,7 +232,8 @@ function placedOf(figure: Figure, context: Context): Figure {
   return { ...placed, doubts: figure.doubts, tips: figure.doubts.length > 0 ? [] : placed.tips };
 }
 
-export async function renderDocument(doc: Doc, context: Context, request: RenderRequest, drawers: Drawers): Promise<RenderResult> {
+export async function renderDocument(doc: Doc, given: Context, request: RenderRequest, drawers: Drawers): Promise<RenderResult> {
+  const context = request.format === 'svg' && request.standalone === true ? { ...given, layers: true } : given;
   const { figures: ran, dropped } = runDocument(doc, context);
   const figures = withTidied(ran, context.cards).map((figure) => placedOf(figure, context));
   const versions = versionsOf(figures.map(({ kind }) => kind));

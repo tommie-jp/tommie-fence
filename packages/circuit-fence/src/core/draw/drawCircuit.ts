@@ -622,6 +622,8 @@ export type DrawOptions = {
   readonly style?: StyleSpec;
   /** フェンスの中身そのもの。`- source` の注釈が図に書き出す。 */
   readonly source?: string;
+  /** 描いた物に層の印を付けるか (fence-kit の `layers.ts`)。 */
+  readonly layers?: boolean;
 };
 
 /**
@@ -637,7 +639,8 @@ export function partAnchorPoint(part: PartSpec, anchor: string, pitch: number, s
   return part.kind === 'multi-terminal' ? pinPoint(part, anchor, pitch, standard) : null;
 }
 
-export const drawCircuit = (circuit: Circuit, options: DrawOptions = {}): string | null => paint(circuit, options)?.svg() ?? null;
+export const drawCircuit = (circuit: Circuit, options: DrawOptions = {}): string | null =>
+  paint(circuit, options)?.svg(options.layers) ?? null;
 
 /**
  * 描いた図の、部品の名札と値の帯 (fence-check が名札の衝突を見る。model/scene.ts)。自前で描けない図は null。
@@ -677,7 +680,9 @@ function paintOnce(circuit: Circuit, options: DrawOptions, moves: CaptionMoves, 
   const canvas = recording(plain, trace);
   const cells = cellsOf(circuit);
 
+  plain.layer('grid');
   if (style.grid === true) drawGrid(plain, cells, style, pitch, wire);
+  plain.layer('part');
 
   const standard = style.standard ?? DEFAULT_STANDARD;
   const byId = new Map(circuit.parts.map((part) => [part.id, part]));
@@ -697,6 +702,7 @@ function paintOnce(circuit: Circuit, options: DrawOptions, moves: CaptionMoves, 
     const part = byId.get(end.part);
     return part === undefined ? null : partAnchorPoint(part, end.pin, pitch, standard, wire);
   };
+  plain.layer('wire');
   const portArrows = portArrowsOf(circuit);
   const placed: PlacedWire[] = [];
   for (const line of circuit.wires) {
@@ -713,11 +719,13 @@ function paintOnce(circuit: Circuit, options: DrawOptions, moves: CaptionMoves, 
     drawPortArrows(canvas, points, portArrows.get(line) ?? [], wire);
   }
 
+  plain.layer('joint');
   const spotOf = (address: Address): Vec => cm(toPoint(address, pitch));
   for (const { x, y } of branchDotsOf(circuit, placed, leads, spotOf)) {
     canvas.circle(x, y, NODE_RADIUS, { fill: 'ink', stroke: wire, reach: NODE_RADIUS + wire / 2 });
   }
 
+  plain.layer('text');
   const listing = listingOf(options.source ?? '');
   const beforeNotes = trace.boxes.length;
   for (const note of circuit.notes) {

@@ -256,6 +256,8 @@ npx -y serve packages/playground/dist   # 手元で開く (python3 -m http.serve
 - `page/log.ts` — 出来事の口 (`note` / `say` / `warn`)。jsdom で覆う
 - `page/paint.ts` — 窓の右側 (図・ネットリスト)。文書の状態は持たない
   (描きかけの番号だけ持つ)。jsdom で覆う
+- `page/layers.ts` — 図の層 (基板・配線・部品・文字など) を出し入れする釦。層の決め事は fence-kit の `layers.ts`。
+  jsdom で覆う
 - `page/labels.ts` — 見出しの一文・文書の名札・出どころ。文書は引数で受ける。
   jsdom で覆う
 - `page/dialog.ts` — 釦から開く `<dialog>` の作法 (`aria-expanded`)。jsdom で覆う

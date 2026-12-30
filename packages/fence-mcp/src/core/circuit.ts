@@ -29,8 +29,8 @@ const noticeEntry = (notice: FenceError): string =>
 const checkHeading = (label: string, unread: number): string =>
   (unread === 0 ? `${label}: 読めました` : `${label}: ${unread} 件読めませんでした`);
 
-export function runCircuit(source: string, label: string, offset: number): Ran {
-  const compiled = compileCircuit(source, { erc: true });
+export function runCircuit(source: string, label: string, offset: number, layers = false): Ran {
+  const compiled = compileCircuit(source, { erc: true, layers });
   const errors = shiftErrors(compiled.errors, offset).map(errorEntry);
   const base = { svg: '', readings: [], errors };
 

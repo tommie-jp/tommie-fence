@@ -16,6 +16,7 @@ import { isLang, type Lang } from './lang.ts';
 import { applyExpectations } from './expect.ts';
 import { linkColorOf, planLinks } from './sheetLinks.ts';
 import type { LinkLook, SheetPoint, StackLink } from './sheetLinks.ts';
+import { layerMarker, layersOf } from './layers.ts';
 import { swallowedNotes } from './swallowed.ts';
 
 /** 枚の外 (一番外側) に書けるキー。`board` と `style` は枚が書かなかったときの既定になる。 */
@@ -454,11 +455,13 @@ export function stackSheets(svgs: readonly string[], options: StackOptions | nul
     return `<svg x="${roundNum(shift)}" y="${roundNum(tops[at] ?? 0)}" width="${roundNum(frame.width)}" height="${roundNum(frame.height)}" viewBox="${box}">${prefixIds(frame.inner, index)}</svg>`;
   });
   const total = shift + width + (plan?.right ?? 0);
+  // 枚に層の印があれば、枚をまたぐ線も配線の層に入れる (`layers.ts`)。
+  const links = layerMarker(placed.some((one) => layersOf(one).length > 0))('wire', plan?.draw(width) ?? '');
   // 根の属性 (xmlns・版の印・role) は先頭の枚のものをそのまま使う。
   const keep = (frames[0]?.frame.attrs ?? '')
     .replace(/(?:^|\s)(?:viewBox|width|height)="[^"]*"/g, '')
     .trim();
-  return `<svg ${keep} viewBox="0 0 ${roundNum(total)} ${roundNum(height)}" width="${roundNum(total)}" height="${roundNum(height)}">${placed.join('')}${plan?.draw(width) ?? ''}</svg>`;
+  return `<svg ${keep} viewBox="0 0 ${roundNum(total)} ${roundNum(height)}" width="${roundNum(total)}" height="${roundNum(height)}">${placed.join('')}${links}</svg>`;
 }
 
 /** 線の太さと字の大きさを、積んだ図の単位へ。 */

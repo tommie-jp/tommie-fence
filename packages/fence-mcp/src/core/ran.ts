@@ -19,6 +19,8 @@ export type RunOptions = {
   readonly data?: DataSource;
   /** 手元の部品カードの表 (circuit・breadboard・perfboard)。 */
   readonly cards?: CardTable;
+  /** 描いた物に層の印を付ける (circuit・breadboard・perfboard・copper)。 */
+  readonly layers?: boolean;
 };
 
 export type Ran = {

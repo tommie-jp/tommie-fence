@@ -36,6 +36,8 @@ export type Context = {
   readonly dataFor?: (kind: Kind) => DataSource | undefined;
   /** 手元の部品カードの表。 */
   readonly cards?: CardTable;
+  /** 描いた物に層の印を付ける (fence-kit の `layers.ts`)。単体で見られる SVG を返すときだけ。 */
+  readonly layers?: boolean;
   /** 文書を読むときに分かったこと (部品カードの置き場の誤りなど)。結果の頭に添える。 */
   readonly notes?: readonly string[];
   /** KiCad の回路図を `path` で読んだとき、フェンスに直した中身。`fence_check` が返す。 */
@@ -96,6 +98,7 @@ export function runJob(job: Job, context: Context): Figure {
     ...(context.lang === undefined ? {} : { lang: context.lang }),
     ...(data === undefined ? {} : { data }),
     ...(context.cards === undefined ? {} : { cards: context.cards }),
+    ...(context.layers === true ? { layers: true } : {}),
   });
   // 読めなかった所のある図では言わない (落ちた部品を勘定に入れないまま、字の並びを言うことになる)。
   const labels = job.kind === 'circuit' && ran.failed === 0 ? crowdedLabelsOf(job.source, context.cards) : [];

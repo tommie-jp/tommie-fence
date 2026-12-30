@@ -1,6 +1,6 @@
-import { invisibleNotes, netProblems, applyExpectations, hasSheets, normalizeNewlines, renderSheets, textWidth, wireColor, swallowedNotes, withoutExpected } from 'fence-kit';
+import { invisibleNotes, netProblems, applyExpectations, hasSheets, layerMarker, normalizeNewlines, renderSheets, textWidth, wireColor, swallowedNotes, withoutExpected } from 'fence-kit';
 import { resolveLang } from 'fence-kit';
-import type { Lang, SheetExtras, SheetPoint } from 'fence-kit';
+import type { Lang, LayerOption, SheetExtras, SheetPoint } from 'fence-kit';
 import type { Net } from 'fence-kit';
 import { attachSourceText, fenceError, notice, safeToken, shiftErrors } from './errors.ts';
 import { checkErc } from './erc/erc.ts';
@@ -57,7 +57,7 @@ export type RenderResult = {
   readonly errorHtml: string;
 };
 
-export type RenderOptions = {
+export type RenderOptions = LayerOption & {
   /** 掴むための印を付ける (マップのエディタ用)。**既定では付けない**。 */
   readonly edit?: boolean;
   /** フェンスが始まる行 (Markdown の中での 1 始まり)。言うことの行番号を Markdown の行に直す。 */
@@ -138,7 +138,7 @@ export function renderCopper(input: string, options: RenderOptions = {}): Render
   return renderSheets(
     source,
     options,
-    (text, inner) => renderOneSheet(text, { ...inner, lang: options.lang }),
+    (text, inner) => renderOneSheet(text, { ...inner, lang: options.lang, layers: options.layers === true }),
     {
       makeError: (message, line, isNotice) => attachSourceText(
         [isNotice ? notice(message, line) : fenceError(message, line)], source,
@@ -287,26 +287,26 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
 
   // 基板 → 銅 → 方眼 → 穴 → ジャンパ → 部品 → 字 → 注釈 → 目盛。**注釈は一番上**
   // (指したものが下に隠れると印の意味が無くなる)。
+  const mark = layerMarker(options.layers);
   const body = renderTitle(doc.title, layout, theme)
-    + renderPlate(board, layout, theme, islands, made.slots)
-    + renderIslands(islands, layout, theme)
-    + (style.grid ? renderGrid(board, layout, theme) : '')
-    + renderVias(vias, layout, theme)
+    + mark('board', renderPlate(board, layout, theme, islands, made.slots))
+    + mark('copper', renderIslands(islands, layout, theme))
+    + mark('grid', style.grid ? renderGrid(board, layout, theme) : '')
+    + mark('copper', renderVias(vias, layout, theme))
     + (edit ? renderShapeHits(doc.copper, layout) + renderLineHits(lines, layout) : '')
-    + renderJumpers(wiring.jumpers.filter((jumper) => !jumper.device), layout, theme, colorOf, edit)
-    + footprints.map((footprint) => renderPart(layout, footprint, theme, edit)).join('')
-    + captions
-    + labels
+    + mark('wire', renderJumpers(wiring.jumpers.filter((jumper) => !jumper.device), layout, theme, colorOf, edit))
+    + mark('part', footprints.map((footprint) => renderPart(layout, footprint, theme, edit)).join(''))
+    + mark('text', captions + labels)
     // 機器の配線は銅にも部品にも重ねて**いちばん上**に (基板の縁をまたいで銅へ届く線)。
     // マップでは掴ませない (ピンの書き換えは editor の対象外)。
-    + renderJumpers(wiring.jumpers.filter((jumper) => jumper.device), layout, theme, colorOf)
-    + renderDevices(devices, layout, theme)
-    + renderNotes(notes, layout, theme, colorOf)
-    + renderRulers(board, layout, theme, { top: covered('top'), left: covered('left') })
+    + mark('wire', renderJumpers(wiring.jumpers.filter((jumper) => jumper.device), layout, theme, colorOf))
+    + mark('part', renderDevices(devices, layout, theme))
+    + mark('text', renderNotes(notes, layout, theme, colorOf))
+    + mark('board', renderRulers(board, layout, theme, { top: covered('top'), left: covered('left') }))
     + renderDescription(board, doc.f, layout, theme, lang)
-    + renderBack({ board, layout, theme, islands, slots: made.slots, vias, footprints, lang })
-    + (layout.listBand === null ? '' : renderList(rows, layout.listBand, theme, noteColor(listNotes[0]!, theme, colorOf)))
-    + (layout.sourceBand === null ? '' : renderSource(listing, layout.sourceBand, theme, noteColor(sourceNotes[0]!, theme, colorOf)))
+    + renderBack({ board, layout, theme, islands, slots: made.slots, vias, footprints, lang, mark })
+    + mark('list', (layout.listBand === null ? '' : renderList(rows, layout.listBand, theme, noteColor(listNotes[0]!, theme, colorOf)))
+    + (layout.sourceBand === null ? '' : renderSource(listing, layout.sourceBand, theme, noteColor(sourceNotes[0]!, theme, colorOf))))
     // 掴む層は**いちばん上** (升と節点)。
     + (edit ? renderHits(board, layout, editNodes(doc.copper, doc.parts, doc.wires)) : '');
 

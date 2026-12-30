@@ -39,6 +39,8 @@ export type { Lang } from './lang.ts';
 export { keptSourceLines } from './sourceListing.ts';
 export type { FenceBlock } from './fences.ts';
 export { escapeMarkup, element } from './markup.ts';
+export { FIGURE_LAYERS, LAYER_LABELS, hideLayers, isFigureLayer, layerMarker, layersOf, liftText, plainLayer, toggleLayer } from './layers.ts';
+export type { FigureLayer, LayerMark, LayerOption } from './layers.ts';
 export { BOARD_HALO_OPACITY, BOARD_INK_OPACITY, BOLD_FAMILY, num, svgText, TEXT_HALO_WIDTH } from './svg.ts';
 export {
   DEFAULT_TOLERANCE, HERTZ_HINT, capacitorCode, formatHertz, formatHertzShort, hertzUnit, inductorCode, isBareNumber,

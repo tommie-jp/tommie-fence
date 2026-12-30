@@ -1,5 +1,5 @@
 import { applyExpectations, netProblems, swallowedNotes, withCards } from 'fence-kit';
-import type { CardTable } from 'fence-kit';
+import type { CardTable, LayerOption } from 'fence-kit';
 import { attachSourceText, fenceError } from './errors.ts';
 import { buildCircuit } from './model/circuit.ts';
 import { unjoinedPinTouches } from './model/pinTouch.ts';
@@ -69,7 +69,7 @@ export type CompileResult = {
  * DOM も Node も使わない同期の純関数なので、VS Code のプレビュー・CLI・
  * サーバー側描画のどこからでも同じように呼べる。
  */
-export type CompileOptions = {
+export type CompileOptions = LayerOption & {
   /**
    * ERC (**組んでも動かない**の指摘) も出すか。省略時は出さない。
    *
@@ -153,7 +153,7 @@ function compile(fence: string, options: CompileOptions): CompileResult {
   const given = readGivenModels(options.spice === true ? options.models ?? {} : {}, spec?.temp ?? undefined);
   const givenErrors = given.problems.map((problem) => fenceError(problem, null));
   const spice = options.spice === true ? toSpice(circuit, spec, given.models, given.subckts) : null;
-  const svg = drawCircuit(circuit, { style: doc.style, source: doc.source });
+  const svg = drawCircuit(circuit, { style: doc.style, source: doc.source, layers: options.layers === true });
   // 描けない物が 1 つでもある図は描かない (一部だけ描くと記号の形が混ざる)。どの呼ぶ側でも同じ文で言う。
   const drawErrors = svg === null ? [fenceError(UNDRAWABLE, null)] : [];
 

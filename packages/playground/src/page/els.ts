@@ -41,6 +41,7 @@ export const els = {
   attachSaid: need('attach-said'),
   source: need<HTMLTextAreaElement>('source'),
   figure: need('figure'),
+  layers: need('layers'),
   try: need('try'),
   note: need('note'),
   netlist: need('netlist'),

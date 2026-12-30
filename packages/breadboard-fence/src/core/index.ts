@@ -1,5 +1,5 @@
 import { invisibleNotes, applyExpectations, deviceWireColor, hasSheets, keptSourceLines, renderSheets, resolveLang, splitSheets, withCards, swallowedNotes, withoutExpected } from 'fence-kit';
-import type { CardTable, Lang, Scene, SceneEndKind, SheetExtras, SheetPoint } from 'fence-kit';
+import type { CardTable, Lang, LayerOption, Scene, SceneEndKind, SheetExtras, SheetPoint } from 'fence-kit';
 import { breadboardScene } from './render/scene.ts';
 import { onboardPinHint, partNotices } from './parts/partNotices.ts';
 import { attachSourceText, fail, fenceError, notice, ok, safeToken, shiftErrors } from './errors.ts';
@@ -139,7 +139,7 @@ function editLayer(
 }
 
 /** 描き方の選び (既定は今までどおり)。 */
-export type RenderOptions = {
+export type RenderOptions = LayerOption & {
   /** 掴むための層を重ねる (マップのエディタ用)。**既定では出さない**。 */
   readonly edit?: boolean;
   /**
@@ -199,7 +199,7 @@ function renderAllSheets(input: string, options: RenderOptions): RenderResult {
       // 名前を書かなかった枚は splitSheets が `1枚め` `sheet1` を入れる。
       const caption = { name: /^(\d+枚め|sheet\d+)$/.test(name) ? null : name, number: drawnSheets };
       return renderOneSheet(text, {
-        ...inner,
+        ...inner, layers: options.layers === true,
         ...(options.lang === undefined ? {} : { lang: options.lang }),
         sheetList: { hold: drawnSheets < sheets.length, earlier, caption },
         onListed: (listing) => { earlier = listing.mode === 'none' ? earlier : [...earlier, { ...listing, caption }]; },
@@ -408,7 +408,7 @@ function renderOneSheet(input: string, options: OneSheetOptions): RenderResult &
       : [],
     partsList,
     view,
-    lang: language.lang,
+    lang: language.lang, layers: options.layers === true,
   });
 
   return {

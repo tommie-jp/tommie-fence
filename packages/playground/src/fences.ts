@@ -8,6 +8,7 @@ import { renderGraph, errorText as graphErrorText } from 'graph-fence/src/core';
 import { renderLogic, errorText as logicErrorText } from 'logic-fence/src/core';
 import { compileCircuit, errorLine, finishSvg, snippetLines } from 'circuit-fence/src/core';
 import type { FenceError } from 'circuit-fence/src/core';
+import { liftText } from 'fence-kit';
 import type { CardTable } from 'fence-kit';
 import type { Kind } from './kinds.ts';
 
@@ -52,10 +53,10 @@ const circuitText = (error: FenceError): string =>
   [errorLine(error), ...snippetLines(error)].join('\n');
 
 function renderCircuit(source: string, cards?: CardTable): Output {
-  const { svg, netlist, errors, notices, theme, width } = compileCircuit(source, cards === undefined ? {} : { cards });
+  const { svg, netlist, errors, notices, theme, width } = compileCircuit(source, { layers: true, ...(cards === undefined ? {} : { cards }) });
   // 注釈の字はもう入っている。色と大きさだけ当てる。描けない図の理由はコアが errors に入れる。
   return {
-    svg: svg === null ? '' : finishSvg(svg, { notes: [], theme, width, fitToText: true }),
+    svg: svg === null ? '' : liftText(finishSvg(svg, { notes: [], theme, width, fitToText: true })),
     netlist: nets(netlist),
     readings: [],
     // **お知らせも必ず出す。** `style: debug: off` は図に添える帯を伏せる指定で、
@@ -137,6 +138,9 @@ function renderLogicOutput(source: string): Output {
   };
 }
 
+/** 図の層に印を付けてもらう (`page/layers.ts` が層ごとに出し入れする)。 */
+const LAYERS = { layers: true } as const;
+
 /** `cards` は、頁が取って来た KiCad の記号の表 (`page/kicadSymbols.ts`)。 */
 export function render(kind: Kind, source: string, data?: DataSource, cards?: CardTable): Output {
   if (kind === 'circuit') return renderCircuit(source, cards);
@@ -147,10 +151,10 @@ export function render(kind: Kind, source: string, data?: DataSource, cards?: Ca
   if (kind === 'logic') return renderLogicOutput(source);
 
   const { svg, netlist, errors, notices } =
-    kind === 'breadboard' ? renderBreadboard(source) : kind === 'copper' ? renderCopper(source) : renderPerfboard(source);
+    kind === 'breadboard' ? renderBreadboard(source, LAYERS) : kind === 'copper' ? renderCopper(source, LAYERS) : renderPerfboard(source, LAYERS);
   const text = kind === 'breadboard' ? breadboardErrorText : kind === 'copper' ? copperErrorText : perfboardErrorText;
   return {
-    svg,
+    svg: liftText(svg),
     netlist: nets(netlist),
     readings: [],
     messages: [...errors, ...notices].map(text),

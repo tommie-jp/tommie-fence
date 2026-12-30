@@ -1,3 +1,5 @@
+import { layerMarker } from 'fence-kit';
+import type { FigureLayer } from 'fence-kit';
 import type { NoteAlign } from '../notes.ts';
 import { svgTextAnchorOf } from '../notes.ts';
 import { CAP_HEIGHT as CAP } from './metrics.ts';
@@ -103,12 +105,14 @@ export type Canvas = {
   readonly text: (markup: string, x: number, baseline: number, look: TextLook) => void;
   /** これから描く部品 (名札と値の持ち主)。部品を描き終えたら null に戻す。 */
   readonly owner: (id: string | null) => void;
+  /** これから描く物の層。`svg` に印を付けるよう頼んだときだけ、図に出る。 */
+  readonly layer: (name: FigureLayer) => void;
   /** 控えた名札と値の帯 (描いた順)。 */
   readonly captions: () => readonly Caption[];
   /** 今の外枠 (まだ何も無ければ null)。 */
   readonly bounds: () => Box | null;
-  /** SVG にする。 */
-  readonly svg: () => string;
+  /** SVG にする。`layers` なら、描いた物を層ごとに包む (fence-kit の `layers.ts`)。 */
+  readonly svg: (layers?: boolean) => string;
 };
 
 /** 線と記号の色。描き上がったあと、テーマの色に塗り替わる (render/theme.ts)。 */
@@ -116,7 +120,8 @@ export const INK = '#000';
 const PAPER = '#fff';
 
 export function createCanvas(): Canvas {
-  const items: string[] = [];
+  const runs: { readonly layer: FigureLayer; readonly items: string[] }[] = [{ layer: 'part', items: [] }];
+  let items = runs[0]!.items;
   const captions: Caption[] = [];
   let owner: string | null = null;
   let box: Box | null = null;
@@ -161,6 +166,10 @@ export function createCanvas(): Canvas {
       items.push(`<path fill="${fill}"${stroke}${join}${cap}${dash} d="${d}"/>`);
     },
     owner: (id) => { owner = id; },
+    layer: (name) => {
+      items = [];
+      runs.push({ layer: name, items });
+    },
     captions: () => captions,
     text: (markup, x, baseline, look) => {
       if (owner !== null && look.tag !== undefined) captions.push(captionOf(owner, x, baseline, { ...look, tag: look.tag }));
@@ -181,7 +190,8 @@ export function createCanvas(): Canvas {
       items.push(`<text ${attributes.join(' ')}>${markup}</text>`);
     },
     bounds: () => box,
-    svg: () => {
+    svg: (layers = false) => {
+      const mark = layerMarker(layers);
       const held = box ?? { left: 0, right: 0, bottom: 0, top: 0 };
       const left = held.left + ENGINE_SHIFT;
       const top = -held.top + ENGINE_SHIFT;
@@ -189,7 +199,7 @@ export function createCanvas(): Canvas {
       const height = held.top - held.bottom;
       return `<svg xmlns="http://www.w3.org/2000/svg" width="${round(width * PX_PER_PT)}" height="${round(height * PX_PER_PT)}"`
         + ` viewBox="${round(left)} ${round(top)} ${round(width)} ${round(height)}">`
-        + `<g stroke-miterlimit="10">${items.join('')}</g></svg>`;
+        + `<g stroke-miterlimit="10">${runs.map((run) => mark(run.layer, run.items.join(''))).join('')}</g></svg>`;
     },
   };
 }

@@ -79,18 +79,19 @@ function relocatedLines(relocated: readonly { readonly id: string; readonly from
 export function runFigure(kind: Kind, source: string, options: RunOptions): Ran {
   const { label, offset, data, cards } = options;
   const lang = options.lang === undefined ? {} : { lang: options.lang };
+  const layers = options.layers === true;
   const from = data === undefined ? {} : { data };
   switch (kind) {
     case 'circuit':
-      return withCardsUsed(cards, () => runCircuit(source, label, offset)).value;
+      return withCardsUsed(cards, () => runCircuit(source, label, offset, layers)).value;
     case 'breadboard': {
-      const result = withCardsUsed(cards, () => renderBreadboard(source, { offset, ...lang })).value;
+      const result = withCardsUsed(cards, () => renderBreadboard(source, { offset, layers, ...lang })).value;
       return boardRan(label, result, breadboardErrorText, relocatedLines(result.relocated));
     }
     case 'perfboard':
-      return boardRan(label, withCardsUsed(cards, () => renderPerfboard(source, { offset, ...lang })).value, perfboardErrorText);
+      return boardRan(label, withCardsUsed(cards, () => renderPerfboard(source, { offset, layers, ...lang })).value, perfboardErrorText);
     case 'copper':
-      return boardRan(label, renderCopper(source, { offset, ...lang }), copperErrorText);
+      return boardRan(label, renderCopper(source, { offset, layers, ...lang }), copperErrorText);
     case 'vna':
       return screenRan(label, renderVna(source, { offset, ...from, ...lang }), vnaErrorText);
     case 'scope':

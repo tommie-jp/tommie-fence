@@ -1,5 +1,5 @@
-import { element, num, svgText } from 'fence-kit';
-import type { Lang } from 'fence-kit';
+import { element, num, plainLayer, svgText } from 'fence-kit';
+import type { Lang, LayerMark } from 'fence-kit';
 import { hasBackGround } from '../model/board.ts';
 import type { BackLayout, Layout } from '../model/layout.ts';
 import type { Island } from '../geometry/islands.ts';
@@ -65,10 +65,11 @@ export type BackInput = {
   readonly vias: readonly ViaSpec[];
   readonly footprints: readonly Footprint[];
   readonly lang?: Lang;
+  readonly mark?: LayerMark;
 };
 
 export function renderBack(input: BackInput): string {
-  const { board, layout, theme, islands, slots, vias, footprints, lang = 'ja' } = input;
+  const { board, layout, theme, islands, slots, vias, footprints, lang = 'ja', mark = plainLayer } = input;
   const words = labelsOf(lang);
   const back = layout.back;
   if (back === null) return '';
@@ -108,6 +109,6 @@ export function renderBack(input: BackInput): string {
     .flatMap((one) => (one.part.kind === 'edge' && sides.includes(one.part.side)
       ? [[along(one.part.offset) - SMA.size / 2 - 1, along(one.part.offset) + SMA.size / 2 + 1] as const]
       : []));
-  return label + plate + cuts + ghost + holes + smas
-    + rulers(board, back, theme, { top: hidden(['top'], (offset) => offset), left: hidden(['right'], (offset) => offset) });
+  return label + mark(ground ? 'copper' : 'board', plate) + mark('copper', cuts + ghost + holes) + mark('part', smas)
+    + mark('board', rulers(board, back, theme, { top: hidden(['top'], (offset) => offset), left: hidden(['right'], (offset) => offset) }));
 }

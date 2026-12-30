@@ -13,7 +13,7 @@ const model = (figures: readonly FigureView[], over: Partial<ViewModel> = {}): V
 });
 
 const state = (over: Partial<ViewState> = {}): ViewState => ({
-  lang: 'ja', phase: 'ready', model: model([figure()]), selected: 0, unopened: null, fetching: false, canFullscreen: false, fullscreen: false, ...over,
+  lang: 'ja', phase: 'ready', model: model([figure()]), selected: 0, unopened: null, fetching: false, canFullscreen: false, fullscreen: false, hidden: [], ...over,
 });
 
 describe('画面の中身', () => {
@@ -32,6 +32,25 @@ describe('画面の中身', () => {
     expect(html).toContain('data-act="fit"');
     expect(html).not.toContain('role="tablist"');
     expect(html).not.toContain('data-act="open"');
+  });
+
+  it('層の釦は、その図にある層の分だけ出す。隠した層は図から消え、釦の印も外れる', () => {
+    const svg = '<svg><g data-layer="wire"><path/></g><g data-layer="text"><text>R1</text></g></svg>';
+    const layered = model([figure({ image: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` })]);
+    const shown = markupOf(state({ model: layered }));
+    expect(shown.match(/data-act="layer"/g)).toHaveLength(2);
+    expect(shown).toContain('data-value="wire" aria-pressed="true">配線</button>');
+    expect(markupOf(state({ model: layered, lang: 'en' }))).toContain('aria-pressed="true">Wires</button>');
+
+    const hidden = markupOf(state({ model: layered, hidden: ['wire'] }));
+    expect(hidden).toContain('data-value="wire" aria-pressed="false">配線</button>');
+    expect(decodeURIComponent(hidden)).toContain('<g data-layer="wire" display="none">');
+    expect(decodeURIComponent(hidden)).toContain('<g data-layer="text"><text>');
+  });
+
+  it('PNG のままの図と、層の無い図 (計器の画面) には、層の釦を出さない', () => {
+    expect(markupOf(state())).not.toContain('data-act="layer"');
+    expect(markupOf(state({ model: model([figure({ image: 'data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C%2Fsvg%3E' })]) }))).not.toContain('data-act="layer"');
   });
 
   it('全画面のボタンは、宿主ができるときに出し、全画面の間は戻るボタンになる', () => {

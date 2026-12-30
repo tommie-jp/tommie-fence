@@ -192,7 +192,7 @@ describe('道具の表', () => {
     expect(said(await tool(broken, 'fence_render').run({ markdown: PERF }))).not.toContain('画像が利用者に見えない');
   });
 
-  it('fence_render: standalone の svg は、circuit に下地を敷いて線の色を決める', async () => {
+  it('fence_render: standalone の svg は、circuit に下地を敷いて線の色を決め、図に層の印を付ける', async () => {
     const render = tool(tools, 'fence_render');
     const plain = said(await render.run({ markdown: example('circuit'), figure: 1, format: 'svg' }));
     expect(plain).toContain('currentColor');
@@ -201,9 +201,11 @@ describe('道具の表', () => {
     expect(alone).not.toContain('currentColor');
     expect(alone).toMatch(/<svg[^>]*><rect x="[-\d.]+" y="[-\d.]+" width="[\d.]+" height="[\d.]+" fill="#[0-9a-f]+"\/>/i);
 
-    // circuit でない図は、もとから単体で見られる。
-    const perf = await render.run({ markdown: PERF, format: 'svg', standalone: true });
-    expect(said(perf)).toBe(said(await render.run({ markdown: PERF, format: 'svg' })));
+    // circuit でない図は、もとから単体で見られる。足すのは層の印だけ。
+    expect(plain).not.toContain('data-layer');
+    expect(alone).toContain('<g data-layer="wire">');
+    expect(said(await render.run({ markdown: PERF, format: 'svg' }))).not.toContain('data-layer');
+    expect(said(await render.run({ markdown: PERF, format: 'svg', standalone: true }))).toContain('<g data-layer="board">');
   });
 
   it('fence_render: 図の多い文書は先頭の 4 枚だけ描き、残りの描き方を言う', async () => {

@@ -135,6 +135,26 @@ describe('paint', () => {
     expect(document.getElementById('note')?.hidden).toBe(true);
   });
 
+  test('層の釦を押すと、その層だけが消える。隠したままにした層は、描き直しても隠れている', async () => {
+    const { paintFence } = await import('./paint.ts');
+    const button = (): HTMLButtonElement | null => document.querySelector('#layers button[data-layer="part"]');
+    const isHidden = (): boolean => [...document.querySelectorAll('#figure [data-layer="part"]')].every((one) => one.getAttribute('display') === 'none');
+    paintFence(fence ?? null, { open: true, hasDoc: true });
+    expect(document.getElementById('layers')?.hidden).toBe(false);
+    expect(button()?.textContent).toBe('部品');
+    expect(isHidden()).toBe(false);
+
+    button()?.click();
+    expect(isHidden()).toBe(true);
+    expect(document.querySelector('#figure [data-layer="board"]')?.hasAttribute('display')).toBe(false);
+
+    paintFence(fence ?? null, { open: true, hasDoc: true });
+    expect(isHidden()).toBe(true);
+    expect(button()?.getAttribute('aria-pressed')).toBe('false');
+    button()?.click();
+    expect(isHidden()).toBe(false);
+  });
+
   test('フェンスが無ければ図を消して断りを出す', async () => {
     const { paintFence } = await import('./paint.ts');
 

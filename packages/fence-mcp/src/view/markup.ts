@@ -1,4 +1,6 @@
-import { isVector } from './model.ts';
+import { LAYER_LABELS } from 'fence-kit/layers';
+import type { FigureLayer } from 'fence-kit/layers';
+import { figureLayers, imageHiding, isVector } from './model.ts';
 import type { FigureView, ViewModel } from './model.ts';
 
 /**
@@ -23,6 +25,8 @@ export type ViewState = {
   readonly canFullscreen: boolean;
   /** いま全画面で出ている。 */
   readonly fullscreen: boolean;
+  /** 隠している層。図を切り替えても続ける。 */
+  readonly hidden: readonly FigureLayer[];
 };
 
 type Wording = {
@@ -48,6 +52,7 @@ type Wording = {
   readonly unopened: string;
   readonly more: (total: number, shown: number) => string;
   readonly figures: string;
+  readonly layers: string;
 };
 
 const WORDING: Readonly<Record<ViewLang, Wording>> = {
@@ -74,6 +79,7 @@ const WORDING: Readonly<Record<ViewLang, Wording>> = {
     unopened: 'リンクを開けませんでした。このアドレスを写して開いてください',
     more: (total, shown) => `この文書の図は ${total} 枚です (ここに出ているのは ${shown} 枚)`,
     figures: '図の一覧',
+    layers: 'レイヤー',
   },
   en: {
     waiting: 'Drawing the figure…',
@@ -98,6 +104,7 @@ const WORDING: Readonly<Record<ViewLang, Wording>> = {
     unopened: 'The link could not be opened. Copy this address and open it yourself',
     more: (total, shown) => `This document has ${total} figures (${shown} shown here)`,
     figures: 'Figures',
+    layers: 'Layers',
   },
 };
 
@@ -121,7 +128,7 @@ function stageOf(figure: FigureView, state: ViewState, words: Wording): string {
     const alt = `${words.figure(figure.index)} ${figure.label}`.trim();
     // SVG は元の大きさが PNG の半分ほどなので、PNG と同じ幅で出す (差し替えても図が縮まない)。
     const width = isVector(figure) && figure.width !== null ? ` width="${Math.round(figure.width)}"` : '';
-    return `<div class="stage" id="stage"><img id="figure" src="${escapeHtml(figure.image)}"${width} alt="${escapeHtml(alt)}"></div>`;
+    return `<div class="stage" id="stage"><img id="figure" src="${escapeHtml(imageHiding(figure, state.hidden) ?? figure.image)}"${width} alt="${escapeHtml(alt)}"></div>`;
   }
   if (!figure.rendered) return '';
   return `<p class="quiet">${escapeHtml(state.fetching ? words.fetching : words.noImage)}</p>`;
@@ -143,6 +150,16 @@ function toolbarOf(figure: FigureView, state: ViewState, words: Wording): string
   return zoom === '' && open === '' && full === '' ? '' : `<div class="toolbar">${zoom}${full}<span class="gap"></span>${open}</div>`;
 }
 
+/** 層の出し入れの釦。押してある釦の層が、図に出ている。層が 1 つしか無い図には出さない。 */
+function layersBar(figure: FigureView, state: ViewState, words: Wording): string {
+  const layers = figureLayers(figure);
+  if (layers.length < 2) return '';
+  const buttons = layers.map((name) => (
+    `<button type="button" class="layer" data-act="layer" data-value="${name}" aria-pressed="${state.hidden.includes(name) ? 'false' : 'true'}">${escapeHtml(LAYER_LABELS[state.lang][name])}</button>`
+  ));
+  return `<div class="layers" role="group" aria-label="${escapeHtml(words.layers)}"><span class="quiet">${escapeHtml(words.layers)}</span>${buttons.join('')}</div>`;
+}
+
 function figureOf(figure: FigureView, state: ViewState, words: Wording): string {
   const { tone, said } = statusOf(figure, words);
   const unopened = state.unopened === null
@@ -155,6 +172,7 @@ function figureOf(figure: FigureView, state: ViewState, words: Wording): string 
     '</header>',
     stageOf(figure, state, words),
     toolbarOf(figure, state, words),
+    layersBar(figure, state, words),
     unopened,
     list(words.problems, figure.problems, 'bad'),
     list(words.errors, figure.errors, 'bad'),

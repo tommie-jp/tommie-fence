@@ -204,6 +204,8 @@
           <section class="pane pane-out">
             <div class="out">
               <div class="figure" id="figure"></div>
+              <!-- 図の層の出し入れ (`page/layers.ts`)。層の無い図 (計器の画面・グラフ) では畳む。 -->
+              <div class="layers" id="layers" role="group" aria-label="レイヤー" hidden></div>
               <!-- 押すと**字と図が同時に変わる**釦 (52 の docs/41)。中身は
                    `page/demo.ts` が `demo.ts` から組む。当たる釦が無ければ畳む。 -->
               <div class="try" id="try" hidden></div>

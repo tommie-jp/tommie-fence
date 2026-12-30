@@ -1,4 +1,4 @@
-import { invisibleNotes, netProblems, applyExpectations, deviceWireColor, element, hasSheets, normalizeNewlines, num, renderSheets, resolveLang, splitSheets, withCards, swallowedNotes, withoutExpected } from 'fence-kit';
+import { invisibleNotes, netProblems, applyExpectations, deviceWireColor, element, hasSheets, layerMarker, normalizeNewlines, num, renderSheets, resolveLang, splitSheets, withCards, swallowedNotes, withoutExpected } from 'fence-kit';
 import { perfboardScene } from './render/scene.ts';
 import { attachSourceText } from './errors.ts';
 import { createLayout } from './model/layout.ts';
@@ -43,7 +43,7 @@ import { resolveStyle, themeForBoard } from './render/theme.ts';
 import type {
   Address, Board, FenceError, PartSpec, PointSpec, Rect, ResolvedNote, RoutedWire,
 } from './types.ts';
-import type { CardTable, Lang, Net, Scene, SheetExtras } from 'fence-kit';
+import type { CardTable, Lang, LayerOption, Net, Scene, SheetExtras } from 'fence-kit';
 
 /** 行の無いものを先に、あとは行の順に。同じ行なら見つけた順を保つ。 */
 const byLine = (errors: readonly FenceError[]): FenceError[] =>
@@ -94,7 +94,7 @@ export type RenderResult = {
 /** 切り抜いた図の刻印を、画布の右の縁からどれだけ内へ置くか (`render/view.ts` の縁の余白と同じ)。 */
 const VIEW_STAMP_INSET = 14;
 
-export type RenderOptions = {
+export type RenderOptions = LayerOption & {
   /** 掴むための層を重ねる (マップのエディタ用)。**既定では出さない**。 */
   readonly edit?: boolean;
   /**
@@ -179,7 +179,7 @@ function renderAllSheets(input: string, options: RenderOptions): RenderResult {
   return renderSheets(
     source,
     options,
-    (text, inner) => renderOneSheet(text, { ...inner, inSheets: true, ...(options.lang === undefined ? {} : { lang: options.lang }) }),
+    (text, inner) => renderOneSheet(text, { ...inner, inSheets: true, layers: options.layers === true, ...(options.lang === undefined ? {} : { lang: options.lang }) }),
     {
       makeError: (message, line, isNotice) => attachSourceText(
         [isNotice ? notice(message, line) : fenceError(message, line)], source,
@@ -586,20 +586,21 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
   // 描いた名札の帯 (fence-check の幾何)。`renderParts` が置き場を決めるたびに知らせてくる。
   const captionLog: { owner: string; box: Rect }[] = [];
   // 配線は基板の上、部品の下。線が部品の胴を隠すと、何が載っているか読めなくなる。
-  const figureDrawn = renderPlate(board, layout, PLATE)
+  const mark = layerMarker(options.layers);
+  const figureDrawn = mark('board', renderPlate(board, layout, PLATE)
       // スロット用の銅箔は基板の上、配線の下。**挿す穴ではない**ので、
       // 部品や線に隠れても困らない。
-      + renderSlots(board, layout, PLATE)
+      + renderSlots(board, layout, PLATE))
       // 半田付けした穴。**配線と部品の前に敷く** — 線の先が半田の玉に入って
       // 見えるほうが、実物の見た目に近い。
-      + renderJoints(soldered, layout, PLATE)
-      + renderWires(wiring.wires, layout, PLATE, hops.slice(0, wiring.wires.length), options.edit === true)
+      + mark('joint', renderJoints(soldered, layout, PLATE))
+      + mark('wire', renderWires(wiring.wires, layout, PLATE, hops.slice(0, wiring.wires.length), options.edit === true)
       // 機器へつなぐ線も基板の上まで引く。**どの穴へ行くのかが図に出ないと、
       // 帯に浮いた箱と基板が結び付かない。**
       + renderDeviceWires(
         wiring.deviceWires, placedDevices.placed, layout, THEME, hops.slice(wiring.wires.length),
-      )
-      + renderDevices(placedDevices.placed, THEME, options.edit === true)
+      ))
+      + mark('part', renderDevices(placedDevices.placed, THEME, options.edit === true)
       // **名札は基板に書いた字を避ける** (番地で置いたほうが強い)。
       + renderParts(placement.parts, layout, PLATE, options.edit === true, noteBands(notes, layout, PLATE), [
         // **名札は線を避ける** (基板の上の配線と、機器へ引いた線)。
@@ -608,15 +609,15 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
           const from = devicePin.get(wire.device)?.get(wire.pin);
           return from === undefined ? [] : [wireObstacle(from, layout.point(wire.hole))];
         }),
-      ], (owner, box) => { captionLog.push({ owner, box }); }, lang)
+      ], (owner, box) => { captionLog.push({ owner, box }); }, lang))
       // USB ケーブルは部品の上に載せる (口に挿した差し込みが基板の上に寝ている)。
-      + renderCables(cables, THEME.metrics.textSize / 9)
+      + mark('wire', renderCables(cables, THEME.metrics.textSize / 9)
       // ピンへ来る線は胴の上にも重ね、ピンの真ん中まで線を見せる (USB-C のパッドも同じ)。
-      + renderLeadWires(placement.parts, wiring.wires, layout, PLATE, hops.slice(0, wiring.wires.length))
+      + renderLeadWires(placement.parts, wiring.wires, layout, PLATE, hops.slice(0, wiring.wires.length)))
       // 半田付けした穴を部品と配線の上にもう一度。半田面と同じく、部品面の図でも
       // どこを付けるのかが読める。**胴に覆われた穴は透明度 50%** — 胴の下に穴があると
       // 分かり、しかも胴の形は読める。
-      + jointsOnTop(soldered, placement.parts, layout, PLATE)
+      + mark('joint', jointsOnTop(soldered, placement.parts, layout, PLATE))
       // **行と列の名前は機器とその配線より上、部品よりも上。** 基板の上に置いた
       // 機器のピンと線は名前の帯を必ず横切るので、下に敷くと行く先の列の名前が隠れる。
       // 縁から張り出す端面の SMA も同じで、部品の下に敷くと台座が `D`〜`F` を
@@ -624,11 +625,11 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
       // (`e1 d0 f0`) を読む手掛かりがちょうどその行なので、名前を上に出す。
       // 名前は地の色で縁取ってあるので、金物の上でも読め、コネクタの形も残る。
       // 注釈よりは下 (書いた人の印を隠さない)。
-      + renderAxisLabels(board, layout, PLATE, style.labels, rowLabelShifts)
+      + mark('board', renderAxisLabels(board, layout, PLATE, style.labels, rowLabelShifts))
       // 注釈は一番上。**指したものが下に隠れると印の意味が無くなる。**
-      + renderNotes(notes, layout, PLATE, options.edit === true);
+      + mark('text', renderNotes(notes, layout, PLATE, options.edit === true));
   // 凡例・部品表・書き出しは基板の外の帯。図とは重ならないので、順番はどこでもよい。
-  const bandsDrawn = (layout.legendBand === null
+  const bandsDrawn = mark('list', (layout.legendBand === null
         ? ''
         : renderLegend(painted, layout.legendBand, THEME, bare.board.width, lang))
       + (layout.ledLegendBand === null ? '' : renderLedLegend(placement.parts, layout.ledLegendBand, THEME, lang))
@@ -637,7 +638,7 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
         : renderPartsList(listed, layout.listBand, THEME, listNotes[0]?.color ?? null, listIcons, lang))
       + (layout.sourceBand === null
         ? ''
-        : renderSourceListing(listing, layout.sourceBand, THEME, sourceNotes[0]?.color ?? null));
+        : renderSourceListing(listing, layout.sourceBand, THEME, sourceNotes[0]?.color ?? null)));
   // 図の一部だけを描く (`view:`)。切るのは絵だけで、ネットリストと検査は全体のまま。掴むための図は全体を描く。
   const viewSpec = parsed.doc.view ?? null;
   const viewErrors: FenceError[] = [];
@@ -671,6 +672,7 @@ function renderOneSheet(input: string, options: RenderOptions): RenderResult & S
           style.labels,
           layout.backTop,
           lang,
+          mark,
         ))
       // 掴む層は**いちばん上**。下に敷くと、部品や配線が押しを先に取ってしまう。
       + (options.edit === true

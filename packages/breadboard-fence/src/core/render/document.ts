@@ -1,4 +1,5 @@
-import type { Lang } from 'fence-kit';
+import { layerMarker } from 'fence-kit';
+import type { Lang, LayerOption } from 'fence-kit';
 import type { Layout } from '../model/layout.ts';
 import type { Board, PartsListMode, PlacedPart, Point, Rect } from '../types.ts';
 import { captionBandOf, captionDrops, captionTextBandOf } from './captions.ts';
@@ -50,7 +51,7 @@ export type EditLayer = {
 /** 画布を伸ばしたときに、いちばん下の字と縁の間に残す余白。 */
 const OUTER_PAD = 14;
 
-export type DocumentInput = {
+export type DocumentInput = LayerOption & {
   readonly title: string | null;
   readonly board: Board;
   readonly layout: Layout;
@@ -214,34 +215,35 @@ export function renderDocument(input: DocumentInput): string {
       )),
     ];
   };
+  const mark = layerMarker(input.layers);
   const drawing = [
-    renderBoard(input.board, layout, theme, covered, lettered),
-    ...wireLayer(false),
-    renderHiddenColumnNumbers(input.board, layout, theme, covered, input.wires.map((wire) => wire.points)),
-    ...lifted.bodies,
-    input.cables ?? '',
+    mark('board', renderBoard(input.board, layout, theme, covered, lettered)),
+    ...wireLayer(false).map((svg) => mark('wire', svg)),
+    mark('board', renderHiddenColumnNumbers(input.board, layout, theme, covered, input.wires.map((wire) => wire.points))),
+    ...lifted.bodies.map((svg) => mark('part', svg)),
+    mark('wire', input.cables ?? ''),
     // パッド (Pico の SWD) へ入る線は板の上に載るので、部品の上・名札の下に描く。
-    ...wireLayer(true),
+    ...wireLayer(true).map((svg) => mark('wire', svg)),
     // パッドの名前はその線より上 (線は名前の下を通り、縁取りが線を消して字を読ませる)。
-    ...input.parts.filter((part) => part.kind === 'board').map((part) => renderBoardPadNames(part, layout, theme)),
+    ...input.parts.filter((part) => part.kind === 'board').map((part) => mark('text', renderBoardPadNames(part, layout, theme))),
     // 名札は**すべての部品の胴の上**に描く (`liftCaptions`)。
-    ...lifted.captions,
+    ...lifted.captions.map((svg) => mark('text', svg)),
     // 基板の外の機器も**掴めるように包む** (実機で「基板外の部品も対象にする」)。
     ...input.parts
       .filter((part) => part.kind === 'device')
       .map((part) => {
         const placement = input.devices.get(part.id);
         return placement
-          ? marked(renderDevice(part, placement, theme), { class: 'cf-chip', 'data-part': part.id })
+          ? mark('part', marked(renderDevice(part, placement, theme), { class: 'cf-chip', 'data-part': part.id }))
           : '';
       }),
     // 注釈は基板・部品・配線の上に重ねる。回路の一員ではないので最後に置く。
-    renderNotes(input.notes, layout, theme, input.sourceLines, edit !== null),
+    mark('text', renderNotes(input.notes, layout, theme, input.sourceLines, edit !== null)),
   ].filter(Boolean);
   const body = [
     ...(view === null || crop === null ? drawing : [renderCrop(drawing, view, crop, bandX + (bandWidth - crop.width) / 2, theme)]),
-    renderLedLegend(input.parts, bandX, figure, bandWidth, theme, lang),
-    renderPlates(plates, bandX, figure + legend, bandWidth, theme, lang),
+    mark('list', renderLedLegend(input.parts, bandX, figure, bandWidth, theme, lang)),
+    mark('list', renderPlates(plates, bandX, figure + legend, bandWidth, theme, lang)),
     renderOutsideNotes(input.notes, bandX, figure + list, bandWidth, theme, input.sourceLines),
     // 掴む層は**いちばん上**。下に敷くと、部品や配線が押しを先に取ってしまう。
     edit === null ? '' : renderHits(input.board, layout, edit.used, edit.names),

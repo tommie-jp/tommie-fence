@@ -1,9 +1,10 @@
+import { isFigureLayer, toggleLayer } from 'fence-kit/layers';
 import { VERSION } from '../core/version.ts';
 import { createLink, isBag } from './link.ts';
 import type { Bag } from './link.ts';
 import { markupOf } from './markup.ts';
 import type { ViewLang, ViewState } from './markup.ts';
-import { isVector, modelOf, vectorOf, withImage } from './model.ts';
+import { imageHiding, isVector, modelOf, vectorOf, withImage } from './model.ts';
 
 /**
  * 会話の中に図を出す画面の入口。**ブラウザーの中 (宿主が作る枠の中) で動く。** 決まりは `link.ts`、
@@ -32,6 +33,7 @@ let state: ViewState = {
   fetching: false,
   canFullscreen: false,
   fullscreen: false,
+  hidden: [],
 };
 /** 道具の引数 (画像が届かなかったときに、同じ引数で描き直してもらう)。 */
 let input: Bag | null = null;
@@ -152,6 +154,20 @@ function paint(): void {
 function update(changed: Partial<ViewState>): void {
   state = { ...state, ...changed };
   paint();
+}
+
+/**
+ * 層を出し入れする。画面は組み直さず、図の画像と釦の印だけを替える — 組み直すと、新しい画像を読み終えるまで
+ * 図の高さが無くなり、拡大して見ていた場所がずれる (押した釦の焦点も外れる)。
+ */
+function switchLayer(button: HTMLElement): void {
+  const name = button.dataset['value'];
+  const image = document.getElementById('figure');
+  const figure = state.model?.figures[state.selected];
+  if (!isFigureLayer(name) || figure === undefined || !(image instanceof HTMLImageElement)) return;
+  state = { ...state, hidden: toggleLayer(state.hidden, name) };
+  image.src = imageHiding(figure, state.hidden) ?? '';
+  button.setAttribute('aria-pressed', state.hidden.includes(name) ? 'false' : 'true');
 }
 
 function show(result: Bag): void {
@@ -453,6 +469,9 @@ root?.addEventListener('click', (event) => {
     case 'fit':
       zoom = 1;
       applyZoom();
+      break;
+    case 'layer':
+      switchLayer(button);
       break;
     case 'fullscreen':
       void toggleFullscreen();

@@ -82,7 +82,7 @@ h1 { font-size: 1.5rem; margin: 0 0 4px; }
 
 /* 窓と「試す」の釦。帯の釦 (`select, .bar button`) と同じ見た目で、
    余白だけ広い (押す面が字に近いので)。 */
-.qr-box button, .sign-box button, .md-head button, .try button {
+.qr-box button, .sign-box button, .md-head button, .try button, .layers button {
   font: inherit; font-size: 0.9rem; padding: 4px 12px; cursor: pointer;
   color: var(--ink); background: var(--paper);
   border: 1px solid var(--line); border-radius: 6px;
@@ -233,6 +233,10 @@ textarea {
 .figure { overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
 .figure:empty { display: none; }
 .figure svg { display: block; max-width: 100%; height: auto; }
+.layers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.layers[hidden] { display: none; }
+.layers button[aria-pressed="true"] { border-color: var(--ink); }
+.layers button[aria-pressed="false"] { opacity: .6; border-style: dashed; text-decoration: line-through; }
 
 /* マップは webview の代わり。中は別の頁 (fence-kit の殻) が動く。
    **頁の主役なので、最初から幅いっぱいに置く** (52 の docs/48)。中の図は
@@ -308,7 +312,7 @@ td { font-family: var(--mono); font-size: 12px; }
      同じ 36px にして、字は 13px (註) に落とす。指で押す面は 36 x 115px
      あるので、44px 角の指針は面積として満たしている。
      帯の釦は `body.full` がさらに 28px に詰める (下)。 */
-  select, .try button, .md-head button { min-height: 36px; padding: 6px 12px; }
+  select, .try button, .layers button, .md-head button { min-height: 36px; padding: 6px 12px; }
   .pick { width: 100%; }
   .pick select { flex: 1; min-width: 0; }
 

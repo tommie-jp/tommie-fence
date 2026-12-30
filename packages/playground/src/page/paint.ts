@@ -4,6 +4,7 @@ import type { NetRow } from '../fences.ts';
 import type { DocFence } from '../document.ts';
 import { attached } from './data.ts';
 import { els } from './els.ts';
+import { showFigure } from './layers.ts';
 import { kicadCards } from './kicadSymbols.ts';
 
 /**
@@ -57,7 +58,7 @@ export function paintReadings(lines: readonly string[]): void {
 
 /** 描くものが無いとき (フェンスの無い文書) の姿。`missing` はその断り。 */
 function paintEmpty(missing: string | null): void {
-  els.figure.replaceChildren();
+  showFigure('');
   paintNetlist([]);
   els.messages.hidden = true;
   showNote(missing);
@@ -90,7 +91,7 @@ export function paintFence(fence: DocFence | null, { open, hasDoc }: PaintOption
 
   // SVG は各コアが**それ自体で完結した形**で返し、フェンスから来た字は
   // 組む前にエスケープしてある (拡張のプレビューも同じものを貼っている)。
-  els.figure.innerHTML = output.svg;
+  showFigure(output.svg);
   showNote(null);
 
   paintNetlist(output.netlist);

@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- 描く関数の引数 `layers: true` で、描いた物を層ごと (`<g data-layer="wire">` など) に包む。書かなければ図は今までと同じ
+
 ## [0.19.0] - 2026-12-28
 
 ### Added

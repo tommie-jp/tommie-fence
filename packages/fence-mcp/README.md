@@ -264,6 +264,9 @@ A client that does not ignores it and receives the PNG and the text as before.
   support it); switch
   between figures when there are several. Lines that could not be read,
   inspection results (ERC) and notices are listed under the figure
+- The “Layers” buttons under the figure hide and show the board, copper, grid, wires, parts, solder,
+  parts list and text one by one. Text is the front layer. They appear for schematics and board figures
+  (breadboard, perfboard, copper-clad board), once the view has received the SVG
 - With the phone held sideways, the figure frame fits the height of the screen. Turning the phone
   keeps the zoom and the place you were looking at
 - On a computer, turn the mouse wheel over the figure to zoom, and drag a zoomed figure to move it
